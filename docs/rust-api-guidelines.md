@@ -176,7 +176,7 @@ or a link to one.
 | Definitions | Lump naming and comparison, fallible string conversion, map record ordering, game metadata, actor sounds and state lookup, boss effects and menu text. Every operation has an example or links to one. | None. |
 | Resources | Mount precedence, store-local IDs, borrowed bytes, map projections, catalog ranges, picture and palette decoding, and the typed errors of each decoder. Every operation has an example or links to one. | None. |
 | Engine | World tic ownership, stationary-player diagnostics, collision results, actor ID validity, level and player construction errors, and runtime records, which callers read freely but change only through level, world and player operations. Every operation has an example or links to one. | None. |
-| Render | Camera coordinates, scene replacement, palette writes, surface readback and screen wipes. | Review browser and native initialization contracts separately. Cover remaining upload, presentation and diagnostic paths. |
+| Render | Camera coordinates, scene replacement, palette writes, native and browser initialization, what each upload rejects and leaves in place, surface readback and screen wipes. Every operation has an example or links to one. | None. |
 | Scene | Separate mesh and artwork preparation, camera transport, best-effort sprite decoding and upload order. | Exercise missing artwork and renderer rejection through the public sprite workflow. |
 
 Keep representation deliberately public for decoded map records and renderer

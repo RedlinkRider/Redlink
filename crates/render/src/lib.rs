@@ -53,6 +53,8 @@
 //!     shade: ScreenShade::Plain,
 //!     framed: false,
 //! }])?;
+//! // The same image tiled around a reduced view.
+//! renderer.set_screen_border_fill(Some(0))?;
 //! # Ok(())
 //! # }
 //! ```
@@ -149,7 +151,7 @@ pub struct SurfaceSize {
 }
 
 impl SurfaceSize {
-    /// Creates physical surface dimensions.
+    /// Creates physical surface dimensions. See the [example](crate).
     #[must_use]
     pub const fn new(width: u32, height: u32) -> Self {
         Self { width, height }
@@ -312,13 +314,14 @@ impl std::fmt::Debug for Renderer<'_> {
 
 impl<'window> Renderer<'window> {
     /// Frames so far that recorded visible surfaces for a readback.
+    /// See the [example](Self::take_visible_surfaces).
     #[must_use]
     pub const fn visibility_samples(&self) -> u64 {
         self.visibility.samples()
     }
 
-    /// Times each pass on the GPU while `enabled`. Returns whether the
-    /// device supports timing.
+    /// Times each pass on the GPU while `enabled`. Returns whether the device
+    /// supports timing. See the [example](Self::take_visible_surfaces).
     pub fn set_gpu_timing(&mut self, enabled: bool) -> bool {
         if let Some(timer) = &mut self.timer {
             timer.set_enabled(enabled);
@@ -328,11 +331,13 @@ impl<'window> Renderer<'window> {
 
     /// GPU time per pass since the last call, or `None` when the device
     /// supports no timing. Results lag the frames they describe.
+    /// See the [example](Self::take_visible_surfaces).
     pub fn take_gpu_timings(&mut self) -> Option<GpuTimings> {
         self.timer.as_mut().map(GpuTimer::take)
     }
 
     /// Scene culling work since the last call; empty without a scene.
+    /// See the [example](Self::take_visible_surfaces).
     pub fn take_culling_stats(&mut self) -> CullingStats {
         self.scene
             .as_mut()
@@ -343,6 +348,7 @@ impl<'window> Renderer<'window> {
     /// Asks to measure, on the next frame that can, how many frustum-visible
     /// scene clusters the finished depth buffer hides. A diagnostic: the
     /// measuring frame draws those clusters a second time.
+    /// See the [example](Self::take_visible_surfaces).
     pub fn request_occlusion_sample(&mut self) {
         if let Some(scene) = &mut self.scene {
             scene.request_occlusion_sample(&self.device);
@@ -350,6 +356,7 @@ impl<'window> Renderer<'window> {
     }
 
     /// The latest completed occlusion sample, without blocking.
+    /// See the [example](Self::take_visible_surfaces).
     pub fn take_occlusion_sample(&mut self) -> Option<OcclusionSample> {
         self.scene.as_mut()?.collect_occlusion_sample(&self.device)
     }
@@ -363,7 +370,7 @@ impl<'window> Renderer<'window> {
         );
     }
 
-    /// The adapter this renderer draws with.
+    /// The adapter this renderer draws with. See the [example](Self::new).
     #[must_use]
     pub fn adapter(&self) -> AdapterReport {
         self.adapter.get_info().into()
@@ -377,6 +384,16 @@ impl<'window> Renderer<'window> {
     /// Reports invalid scene geometry, references, materials or colormap
     /// data, or scene tables that exceed backend limits. The previous
     /// scene remains active if the upload returns an error.
+    ///
+    /// ```
+    /// use redlink_render::{RenderError, Renderer, SceneUpload};
+    ///
+    /// // `Renderer::upload_map_scene` makes the upload of a map's scene.
+    /// fn show(renderer: &mut Renderer<'_>, scene: SceneUpload<'_>) -> Result<(), RenderError> {
+    ///     println!("{} triangles", scene.indices.len() / 3);
+    ///     renderer.set_scene(scene)
+    /// }
+    /// ```
     pub fn set_scene(
         &mut self,
         scene: SceneUpload<'_>,
@@ -405,6 +422,7 @@ impl<'window> Renderer<'window> {
     }
 
     /// Releases the active map scene and its render data immediately.
+    /// See the [example](Self::upload_map_scene).
     pub fn clear_scene(&mut self) {
         self.scene = None;
         self.image = None;
@@ -414,18 +432,19 @@ impl<'window> Renderer<'window> {
         self.configure_visibility();
     }
 
-    /// Enables or disables visible-surface sampling. While enabled, a
-    /// frame that draws the scene after [`Self::request_visible_surfaces`]
-    /// reports the surface IDs it shows through
-    /// [`Self::take_visible_surfaces`].
+    /// Enables or disables visible-surface sampling. While enabled, a frame
+    /// that draws the scene after [`Self::request_visible_surfaces`] reports
+    /// the surface IDs it shows through [`Self::take_visible_surfaces`].
+    /// See the [example](Self::take_visible_surfaces).
     pub fn set_surface_visibility(&mut self, enabled: bool) {
         self.visibility_enabled = enabled;
         self.configure_visibility();
     }
 
-    /// Samples the visible surfaces of the next scene frame that can; with
-    /// a readback still in flight the request waits for it. Callers pace
+    /// Samples the visible surfaces of the next scene frame that can; with a
+    /// readback still in flight the request waits for it. Callers pace
     /// requests, since each sample costs GPU time.
+    /// See the [example](Self::take_visible_surfaces).
     pub const fn request_visible_surfaces(&mut self) {
         self.visibility.request();
     }
@@ -439,6 +458,19 @@ impl<'window> Renderer<'window> {
     /// ```
     /// use redlink_render::Renderer;
     ///
+    /// fn start(renderer: &mut Renderer<'_>) {
+    ///     renderer.set_surface_visibility(true);
+    ///     if !renderer.set_gpu_timing(true) {
+    ///         println!("this device cannot time its work");
+    ///     }
+    /// }
+    ///
+    /// // Ask before drawing, and poll after it.
+    /// fn ask(renderer: &mut Renderer<'_>) {
+    ///     renderer.request_visible_surfaces();
+    ///     renderer.request_occlusion_sample();
+    /// }
+    ///
     /// fn poll(renderer: &mut Renderer<'_>, last: &mut Vec<u32>) {
     ///     if renderer.take_visible_surfaces(last) {
     ///         let visible: u64 = last.iter().map(|word| u64::from(word.count_ones())).sum();
@@ -447,9 +479,11 @@ impl<'window> Renderer<'window> {
     ///     if let Some(sample) = renderer.take_occlusion_sample() {
     ///         println!("Occlusion {sample:?}");
     ///     }
-    ///     if let Some(times) = renderer.take_gpu_timings() {
-    ///         println!("GPU timings {times:?}");
+    ///     if let Some(time) = renderer.take_gpu_timings().and_then(|times| times.main.mean_ms()) {
+    ///         println!("{time} ms for the scene on the GPU");
     ///     }
+    ///     println!("Culling {:?}", renderer.take_culling_stats());
+    ///     println!("{} surface samples so far", renderer.visibility_samples());
     /// }
     /// ```
     pub fn take_visible_surfaces(&mut self, out: &mut Vec<u32>) -> bool {
@@ -470,7 +504,13 @@ impl<'window> Renderer<'window> {
     }
 
     /// Replaces the active scene's plane heights. The table must have the
-    /// length uploaded with the scene.
+    /// length uploaded with the scene. Without a scene this does nothing.
+    /// See the [example](Self::upload_map_scene).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::PlaneHeightCount`] for another length, or
+    /// [`RenderError::InvalidPlaneHeight`] for a height that is not finite.
     pub fn set_plane_heights(
         &mut self,
         plane_heights: &[f32],
@@ -481,9 +521,15 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
-    /// Selects the uploaded material each batch is drawn with, by batch
-    /// index, so animated and switched textures need no geometry upload.
-    /// The table must have one entry per uploaded batch.
+    /// Selects the uploaded material each batch is drawn with, by batch index,
+    /// so animated and switched textures need no geometry upload. The table
+    /// must have one entry per uploaded batch. Without a scene this does
+    /// nothing. See the [example](Self::upload_map_scene).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::BatchMaterialCount`] for another length, or
+    /// [`RenderError::InvalidSceneBatch`] for an unknown material.
     pub fn set_batch_materials(
         &mut self,
         batch_materials: &[usize],
@@ -494,8 +540,13 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
-    /// Replaces the active scene's sector light levels. The table must
-    /// have the length uploaded with the scene.
+    /// Replaces the active scene's sector light levels. The table must have the
+    /// length uploaded with the scene. Without a scene this does nothing.
+    /// See the [example](Self::upload_map_scene).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::SectorLightCount`] for another length.
     pub fn set_sector_lights(
         &mut self,
         sector_lights: &[i32],
@@ -521,9 +572,10 @@ impl<'window> Renderer<'window> {
         self.set_camera(pose.position, pose.forward, level_tics)
     }
 
-    /// Updates the active scene's camera and wall scroll clock.
-    /// Both vectors use renderer coordinates. For map coordinates, convert
-    /// with [`CameraPose::from_map`] and use [`Self::set_camera_pose`].
+    /// Updates the active scene's camera and wall scroll clock. Both vectors
+    /// use renderer coordinates. For map coordinates, convert with
+    /// [`CameraPose::from_map`] and use [`Self::set_camera_pose`].
+    /// See the [example](Self::set_screen_blocks).
     ///
     /// # Errors
     ///
@@ -568,14 +620,15 @@ impl<'window> Renderer<'window> {
 
     /// Stretches the whole sky to the height of a level view, from the next
     /// [`Self::set_camera`]. Off until set.
+    /// See the [example](Self::set_screen_blocks).
     pub const fn set_stretch_sky(&mut self, enabled: bool) {
         self.stretch_sky = enabled;
     }
 
-    /// Places the bottom 128 rows of a taller sky where a classic sky lies,
-    /// as Helion's Dynamic sky mode does (see [`dynamic_sky_offset`]), from
-    /// the next [`Self::set_camera`]. Off until set; a stretched sky
-    /// overrides it.
+    /// Places the bottom 128 rows of a taller sky where a classic sky lies, as
+    /// Helion's Dynamic sky mode does (see [`dynamic_sky_offset`]), from the
+    /// next [`Self::set_camera`]. Off until set; a stretched sky overrides it.
+    /// See the [example](Self::set_screen_blocks).
     pub const fn set_dynamic_sky(&mut self, enabled: bool) {
         self.dynamic_sky = enabled;
     }
@@ -583,17 +636,24 @@ impl<'window> Renderer<'window> {
     /// Lets the pixels no surface of the world covers keep what the frames
     /// before left there, as the original does, instead of the background
     /// colour. Off until set; a transparent background overrides it.
+    /// See the [example](Self::set_screen_blocks).
     pub fn set_hall_of_mirrors(&mut self, enabled: bool) {
         self.hall_of_mirrors.set_enabled(enabled);
     }
 
     /// Leaves the pixels no surface of the world covers transparent in
     /// [`Self::screenshot`], instead of opaque in the background colour.
+    /// See the [example](Self::set_screen_blocks).
     pub fn set_transparent_background(&mut self, enabled: bool) {
         self.transparent_background = enabled;
     }
 
-    /// Replaces one set of map lines.
+    /// Replaces one set of map lines. See the [example](Self::set_map_view).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidMapLine`] for an end that is not finite,
+    /// or [`RenderError::TooManyMapLines`]. The previous lines then remain.
     pub fn set_map_lines(
         &mut self,
         set: MapLineSet,
@@ -641,9 +701,15 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
-    /// Replaces every screen image and the 256-colour RGBA8 palette they
-    /// are drawn with, packing the images into one atlas. Placed sprites
-    /// are cleared.
+    /// Replaces every screen image and the 256-colour RGBA8 palette they are
+    /// drawn with, packing the images into one atlas. Placed sprites are
+    /// cleared. See the [example](crate).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidScreenPalette`],
+    /// [`RenderError::InvalidScreenImage`] or
+    /// [`RenderError::ScreenAtlasTooLarge`].
     pub fn set_screen_images(
         &mut self,
         images: &[ScreenImage<'_>],
@@ -654,7 +720,13 @@ impl<'window> Renderer<'window> {
     }
 
     /// Replaces the images placed in viewport logical space, drawn over the
-    /// scene or map in order.
+    /// scene or map in order. See the [example](crate).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidScreenSprite`] for an image or colormap
+    /// row that was not uploaded, and for a position or scale that cannot be
+    /// drawn. The previous sprites then remain.
     pub fn set_screen_sprites(
         &mut self,
         sprites: &[ScreenSprite],
@@ -663,6 +735,12 @@ impl<'window> Renderer<'window> {
     }
 
     /// Sets the palette-indexed flat tiled around reduced scene viewports.
+    /// See the [example](crate).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidScreenSprite`] for an image that was not
+    /// uploaded. The previous fill then remains.
     pub fn set_screen_border_fill(
         &mut self,
         image: Option<u32>,
@@ -671,6 +749,7 @@ impl<'window> Renderer<'window> {
     }
 
     /// Sets a blended colour wash drawn before the screen sprites.
+    /// See the [example](Self::set_palette).
     ///
     /// # Errors
     ///
@@ -733,6 +812,31 @@ impl<'window> Renderer<'window> {
     }
 
     /// Replaces the palette-indexed world sprites and their lit palette.
+    /// Placed sprites are cleared.
+    ///
+    /// ```no_run
+    /// use redlink_render::{RenderError, Renderer, SceneAssets, WorldSprite, WorldSpriteImage};
+    ///
+    /// fn place(renderer: &mut Renderer<'_>, assets: &SceneAssets) -> Result<(), RenderError> {
+    ///     // One texel, hanging from its place on the floor: index and coverage.
+    ///     let image = WorldSpriteImage { width: 1, height: 1, offset: [0, 1], texels: &[112, 255] };
+    ///     renderer.set_world_sprite_images(&[image], &assets.colormap, assets.colormap_rows)?;
+    ///     renderer.set_world_sprites(&[WorldSprite {
+    ///         image: 0,
+    ///         position: [128.0, 0.0, -64.0],
+    ///         floor_height: 0.0,
+    ///         light_level: 160,
+    ///         fuzz: false,
+    ///     }])
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidWorldSpriteImage`] for a malformed image
+    /// or a lit palette with fewer than 32 rows, or
+    /// [`RenderError::WorldSpriteAtlasTooLarge`]. The previous images and
+    /// sprites then remain.
     pub fn set_world_sprite_images(
         &mut self,
         images: &[WorldSpriteImage<'_>],
@@ -752,11 +856,12 @@ impl<'window> Renderer<'window> {
     /// Sets the gamma correction level, below [`GAMMA_LEVELS`], for the
     /// palettes uploaded from now on; send the view palette again with
     /// [`Self::set_palette`] to brighten what is drawn already.
+    /// See the [example](Self::set_screen_blocks).
     pub fn set_gamma(&mut self, level: u8) {
         self.gamma = level.min(GAMMA_LEVELS - 1);
     }
 
-    /// The gamma correction level.
+    /// The gamma correction level. See the [example](Self::set_screen_blocks).
     #[must_use]
     pub const fn gamma(&self) -> u8 {
         self.gamma
@@ -764,6 +869,7 @@ impl<'window> Renderer<'window> {
 
     /// Filters the colours of the palettes uploaded from now on, like
     /// [`Self::set_gamma`]. Returns whether this changes the filter.
+    /// See the [example](Self::set_screen_blocks).
     pub fn set_color_blind_filter(&mut self, filter: ColorBlindFilter) -> bool {
         std::mem::replace(&mut self.color_blind_filter, filter) != filter
     }
@@ -773,7 +879,14 @@ impl<'window> Renderer<'window> {
         displayed_colors(colors, self.color_blind_filter, self.gamma)
     }
 
-    /// Replaces the static map-thing placements rendered as world sprites.
+    /// Replaces the placements rendered as world sprites.
+    /// See the [example](Self::set_world_sprite_images).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidWorldSprite`] for an image that was not
+    /// uploaded or a placement that is not finite. The previous sprites then
+    /// remain.
     pub fn set_world_sprites(
         &mut self,
         sprites: &[WorldSprite],
@@ -781,7 +894,25 @@ impl<'window> Renderer<'window> {
         self.world_sprites.set_sprites(&self.device, &self.queue, sprites)
     }
 
-    /// Uploads one RGBA8 image for aspect-preserving presentation.
+    /// Uploads one RGBA8 image for aspect-preserving presentation. The next
+    /// scene upload removes it.
+    ///
+    /// ```no_run
+    /// use redlink_render::{RenderError, Renderer};
+    ///
+    /// fn show_gray(renderer: &mut Renderer<'_>) -> Result<(), RenderError> {
+    ///     renderer.set_image_rgba(1, 1, &[128, 128, 128, 255])?;
+    ///     renderer.draw(|| {})?;
+    ///     Ok(())
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::EmptyImage`], [`RenderError::InvalidImageData`],
+    /// [`RenderError::ImageTooLarge`] or
+    /// [`RenderError::ImageExceedsDeviceLimit`]. The previous image then
+    /// remains.
     pub fn set_image_rgba(
         &mut self,
         width: u32,

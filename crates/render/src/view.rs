@@ -70,13 +70,45 @@ pub(super) fn perspective(tangents: [f32; 2]) -> Mat4 {
 
 impl Renderer<'_> {
     /// Sets the view's extra light and fixed colormap from the next
-    /// [`Self::set_camera`].
+    /// [`Self::set_camera`]. See the [example](Self::set_screen_blocks).
     pub const fn set_view_light(&mut self, light: ViewLight) {
         self.light = light;
     }
 
     /// Sets Redlink's view-size step, clamped to 2..=12. Steps 11 and 12 fill
     /// the surface, with different HUD visibility.
+    ///
+    /// The view settings together:
+    ///
+    /// ```no_run
+    /// use redlink_render::{CameraPose, ColorBlindFilter, RenderError, Renderer, ViewLight, ViewPalette};
+    ///
+    /// fn apply(renderer: &mut Renderer<'_>, palette: &ViewPalette) -> Result<(), RenderError> {
+    ///     renderer.set_screen_blocks(11);
+    ///     assert_eq!(renderer.screen_blocks(), 11);
+    ///     renderer.set_field_of_view_degrees(100.0);
+    ///     let [horizontal, _] = renderer.scene_view_tangents();
+    ///     println!("{} degrees wide", 2.0 * horizontal.atan().to_degrees());
+    ///
+    ///     renderer.set_hall_of_mirrors(true);
+    ///     renderer.set_transparent_background(false);
+    ///
+    ///     // These take effect with the next camera.
+    ///     renderer.set_view_light(ViewLight { extra_light: 1, ..Default::default() });
+    ///     renderer.set_stretch_sky(false);
+    ///     renderer.set_dynamic_sky(true);
+    ///     let camera = CameraPose::from_map(0.0, 0.0, 41.0, 0.0, 0.0)?;
+    ///     renderer.set_camera(camera.position, camera.forward, 0)?;
+    ///
+    ///     // And these with the next palette.
+    ///     renderer.set_gamma(2);
+    ///     println!("gamma correction {}", renderer.gamma());
+    ///     if renderer.set_color_blind_filter(ColorBlindFilter::Deuteranopia) {
+    ///         println!("the filter changed");
+    ///     }
+    ///     renderer.set_palette(&palette.plain, &palette.lit)
+    /// }
+    /// ```
     pub fn set_screen_blocks(&mut self, blocks: u8) {
         let blocks = blocks.clamp(2, 12);
         if blocks != self.screen_blocks {
@@ -87,6 +119,7 @@ impl Renderer<'_> {
 
     /// Sets the horizontal field of view of a 4:3 view in degrees, clamped to
     /// [`FIELD_OF_VIEW_RANGE_DEGREES`].
+    /// See the [example](Self::set_screen_blocks).
     pub fn set_field_of_view_degrees(&mut self, degrees: f32) {
         let (narrowest, widest) = FIELD_OF_VIEW_RANGE_DEGREES;
         if degrees.is_finite() {
@@ -94,13 +127,14 @@ impl Renderer<'_> {
         }
     }
 
-    /// Current view-size step.
+    /// Current view-size step. See the [example](Self::set_screen_blocks).
     #[must_use]
     pub const fn screen_blocks(&self) -> u8 {
         self.screen_blocks
     }
 
     /// Tangents of the scene's horizontal and vertical half view angles.
+    /// See the [example](Self::set_screen_blocks).
     #[must_use]
     pub fn scene_view_tangents(&self) -> [f32; 2] {
         let PixelRect { width, height, .. } = self.scene_viewport();

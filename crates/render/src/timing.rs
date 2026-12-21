@@ -35,6 +35,7 @@ pub struct PassTime {
 
 impl PassTime {
     /// Mean milliseconds per timed frame, when any frame was timed.
+    /// See the [example](crate::Renderer::take_visible_surfaces).
     #[must_use]
     pub fn mean_ms(self) -> Option<f64> {
         (self.frames > 0).then(|| self.total_ms / f64::from(self.frames))

@@ -14,6 +14,7 @@ impl Renderer<'_> {
     ///
     /// Calls `before_present` only after a frame has been acquired and
     /// submitted. Check [`FrameStatus`] for a skipped or lost surface.
+    /// See the [example](Self::new).
     ///
     /// # Errors
     ///
@@ -147,8 +148,8 @@ impl Renderer<'_> {
         Ok(Screenshot { width, height, rgba })
     }
 
-    /// Captures the current screen for the next wipe.
-    /// An unconfigured target leaves the capture unchanged.
+    /// Captures the current screen for the next wipe. An unconfigured target
+    /// leaves the capture unchanged. See the [example](Self::set_wipe).
     pub fn capture_wipe_start(&mut self) {
         if !self.configured {
             return;
@@ -202,7 +203,7 @@ impl Renderer<'_> {
         }
     }
 
-    /// Whether a start screen waits to melt.
+    /// Whether a start screen waits to melt. See the [example](Self::set_wipe).
     #[must_use]
     pub const fn has_wipe_start(&self) -> bool {
         self.wipe.has_start()
