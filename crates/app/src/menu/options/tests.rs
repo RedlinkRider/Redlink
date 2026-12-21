@@ -1,6 +1,7 @@
 use super::super::MapNamingScheme;
-use super::classic::{MOUSE_SENSITIVITY, SCREEN_SIZE};
 use super::*;
+use crate::screen::ScreenPicture;
+use redlink_ui::Thermometer;
 
 const LAST_VISIBLE_ROW: usize = OptionsLayout::Narrow.visible_rows() - 1;
 
@@ -51,8 +52,14 @@ fn sliders_step_with_the_arrows_and_enter_steps_right() {
     assert_eq!(next_screen_blocks(2, true), 3);
     menu.options.screen_blocks = 12;
     menu.options.mouse_sensitivity = 9;
-    assert_eq!(menu.options.slider(SCREEN_SIZE), (8, 9));
-    assert_eq!(menu.options.slider(MOUSE_SENSITIVITY), (9, 10));
+    assert_eq!(
+        menu.options.screen_size_slider(),
+        Thermometer { dot: 8, steps: 9 }
+    );
+    assert_eq!(
+        menu.options.mouse_sensitivity_slider(),
+        Thermometer { dot: 9, steps: 10 }
+    );
 }
 
 fn open_compatibility(menu: &mut DoomMenu) {

@@ -11,7 +11,6 @@ pub(crate) use keybindings::listed_keys;
 
 use redlink_input::Action;
 use redlink_render::{GAMMA_LEVELS, ScreenSprite};
-use redlink_resources::LumpName;
 use redlink_ui::{OptionsContents, OptionsLayout, OptionsPage, OptionsRow};
 use winit::keyboard::KeyCode;
 
@@ -20,7 +19,7 @@ use classic::ClassicOptions;
 use super::{DoomMenu, DoomMenuPage, MenuAction};
 use crate::accessibility::{Accessibility, AccessibilityOption};
 use crate::bindings::Bindings;
-use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
+use crate::screen::{ScreenFont, ScreenPictures};
 #[cfg(feature = "devtools")]
 use crate::settings::DevOption;
 #[cfg(not(target_arch = "wasm32"))]
@@ -272,9 +271,7 @@ pub(super) const PICTURE_NAMES: [&str; 16] = [
 ];
 
 pub(super) struct OptionsMenu {
-    title: Option<ScreenPicture>,
     classic: ClassicOptions,
-    font: ScreenFont,
     page: OptionsPage,
     pub(super) messages_on: bool,
     pub(super) screen_blocks: u8,
@@ -328,14 +325,10 @@ impl OptionsMenu {
     }
 
     pub(super) fn new(pictures: &ScreenPictures, font: ScreenFont) -> Self {
-        let picture = |name: &str| {
-            LumpName::parse(name).ok().and_then(|name| pictures.get(name))
-        };
         let settings = RedlinkSettings::default();
         Self {
-            title: picture("M_OPTTTL"),
-            classic: ClassicOptions::new(pictures),
-            page: OptionsPage::new(pictures, font.clone()),
+            classic: ClassicOptions::new(pictures, font.clone()),
+            page: OptionsPage::new(pictures, font),
             messages_on: true,
             screen_blocks: 10,
             mouse_sensitivity: 5,
@@ -369,7 +362,6 @@ impl OptionsMenu {
             parent_selection: None,
             selection: 0,
             first_visible: 0,
-            font,
         }
     }
 }

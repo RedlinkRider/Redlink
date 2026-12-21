@@ -1166,7 +1166,7 @@ mod tests {
         menu.cursor_moved([-40.0, 63.0 + 1.0]);
         assert_eq!(menu.click([-40.0, 63.0 + 1.0]), None);
         assert_eq!(menu.page, DoomMenuPage::Skill);
-        menu.cursor_moved([400.0, 63.0 + 4.0 * redlink_ui::ITEM_STEP + 1.0]);
+        menu.cursor_moved([400.0, 63.0 + 4.0 * 16.0 + 1.0]);
         assert_eq!(menu.skill_selected, 4);
     }
 

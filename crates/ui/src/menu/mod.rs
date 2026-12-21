@@ -1,8 +1,12 @@
 //! What the menu pages draw, from plain values, and which row a point is on.
 
+mod classic_options;
 mod main_menu;
 mod options;
 
+pub use classic_options::{
+    ClassicOptionsContents, ClassicOptionsPage, ClassicOptionsRows, Thermometer,
+};
 pub use main_menu::{
     MainMenu, MainMenuContents, MainMenuItem, MenuMessage, MenuPage,
     main_menu_picture_names,
@@ -14,7 +18,7 @@ use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
 
 /// Distance between the rows of a classic menu. Source: `LINEHEIGHT`.
-pub const ITEM_STEP: f32 = 16.0;
+const ITEM_STEP: f32 = 16.0;
 const SKULL_FRAME_SECONDS: f32 = 8.0 / 35.0;
 /// Where the skull stands from the left end and top of the selected row.
 const SKULL_OFFSET: [f32; 2] = [-32.0, -5.0];
@@ -47,7 +51,7 @@ impl SkullCursor {
 
     /// Draws the skull beside row `selected` of the menu at `origin`, or `>`
     /// without its picture.
-    pub fn draw(&self, page: &mut Page<'_>, origin: [f32; 2], selected: usize) {
+    fn draw(&self, page: &mut Page<'_>, origin: [f32; 2], selected: usize) {
         let position = [
             origin[0] + SKULL_OFFSET[0],
             origin[1] + SKULL_OFFSET[1] + selected as f32 * ITEM_STEP,
@@ -90,14 +94,14 @@ impl Label {
 
 /// A page being drawn: pictures go straight to the output, and text over them
 /// at the end.
-pub struct Page<'a> {
+struct Page<'a> {
     font: &'a ScreenFont,
     output: &'a mut Vec<ScreenSprite>,
     text: Vec<ScreenSprite>,
 }
 
 impl<'a> Page<'a> {
-    pub const fn new(
+    const fn new(
         font: &'a ScreenFont,
         output: &'a mut Vec<ScreenSprite>,
     ) -> Self {
@@ -105,7 +109,7 @@ impl<'a> Page<'a> {
     }
 
     /// Draws `picture` and returns whether there was one.
-    pub fn picture(
+    fn picture(
         &mut self,
         picture: Option<ScreenPicture>,
         origin: [f32; 2],
@@ -113,15 +117,11 @@ impl<'a> Page<'a> {
         append_picture(picture, origin, self.output)
     }
 
-    pub const fn output(&mut self) -> &mut Vec<ScreenSprite> {
-        self.output
-    }
-
-    pub fn text(&mut self, text: &str, position: [f32; 2]) {
+    fn text(&mut self, text: &str, position: [f32; 2]) {
         self.text.extend(self.font.layout(text, position));
     }
 
-    pub fn finish(self) {
+    fn finish(self) {
         self.output.extend(self.text);
     }
 }
@@ -132,12 +132,12 @@ fn picture(pictures: &ScreenPictures, name: &str) -> Option<ScreenPicture> {
 
 /// Whether `point` is on the row from `top` down `height`, wherever it is
 /// across the screen.
-pub fn row_hit(point: [f32; 2], top: f32, height: f32) -> bool {
+fn row_hit(point: [f32; 2], top: f32, height: f32) -> bool {
     point[1] >= top && point[1] < top + height
 }
 
 /// Draws `picture` at `origin` and returns whether there was one.
-pub fn append_picture(
+fn append_picture(
     picture: Option<ScreenPicture>,
     origin: [f32; 2],
     output: &mut Vec<ScreenSprite>,
