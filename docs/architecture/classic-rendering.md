@@ -535,14 +535,13 @@ that carries both looks of one pair on different parts.
   during the second, switches without effect and manual doors. Building every Freedoom 0.13 map headlessly found 880
   switch surfaces, each a single-quad batch of a switch texture whose other texture is shown when its line is reported
   exchanged.
-    * Exclusions: the switch sound.
 * **Partial**: Boom's `SWITCHES` lump.
   * Evidence: resource tests for decoding and malformed lumps; scene tests
     for pairs without the classic naming and for the lump replacing the
     classic list only under Boom rules. Building the 32 maps of Ancient
     Aliens v1.2 headlessly with its lump found 505 switch surfaces, against
     23 with the classic list.
-    * Exclusions: as for classic switches. Most of those surfaces belong to Boom specials that do not run, so pressing
+    * Exclusions: Most of those surfaces belong to Boom specials that do not run, so pressing
     them changes nothing yet.
 
 ## Horizontal wall scrolling

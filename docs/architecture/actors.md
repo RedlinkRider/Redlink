@@ -1,8 +1,8 @@
 # Actor architecture
 
 This document describes how Redlink defines actors and how they behave: the monsters, barrels, missiles, effects and the
-player's weapon. Terms follow the [glossary](../glossary.md). Sounds are missing everywhere, since Redlink has no audio
-yet.
+player's weapon. Terms follow the [glossary](../glossary.md). Sounds are checked in [Audio
+parity](../audio-parity.md).
 
 ## Module ownership
 
@@ -136,8 +136,8 @@ thing appearance table, each picture marked bright as its spawn state is in the 
 torches, power-ups and the blinking key frames glow in dark rooms.
 
 On entering a state, the actor runs the state's action function; one that changes state runs the new state's action
-function at once. Every action function of these classes that acts on the world is implemented. The ones that only play
-a sound, such as `Pain`, `Scream`, `XScream`, `Metal`, `Hoof` and `BabyMetal`, do nothing yet.
+function at once. Every action function of these classes that acts on the world is implemented. `Pain`, `Scream`
+and `XScream` only play a sound; `Metal`, `Hoof` and `BabyMetal` play a footstep and then chase.
 
 ## Barrels
 

@@ -359,7 +359,7 @@ The player collects any of the six classic card and skull things within pickup r
 each axis) and the key is at most 8 units below and 56 above the feet, whichever sector it lies in. Classic locked doors
 accept either key of the requested colour. The inventory survives teleportation. Keys are taken away on leaving a level,
 as in `G_PlayerFinishLevel`. Keys not spawned at the current skill cannot be collected. The game shows the pickup
-message, the gold tint and the keys on the status bar; the pickup sound is missing.
+message, the gold tint and the keys on the status bar; the pickup sound plays.
 
 ## Compatibility status
 
@@ -463,7 +463,6 @@ frame's mirror, with the name beneath.
 
 ## Remaining gaps
 
-* Sounds.
 * Boom's and MBF's numbered specials, and the generalized families other than doors, with generalized crossing and shot
   triggers.
 * Boom friction and pushers.

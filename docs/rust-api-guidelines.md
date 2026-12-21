@@ -113,8 +113,8 @@ dependency, performance or compatibility rules.
 
 ## Verify the public interface
 
-The five crate roots deny missing documentation, missing `Debug` implementations
-and broken or private rustdoc links. `cargo xtask check` builds the five public
+The roots of the five crates and of `redlink-audio` deny missing documentation,
+missing `Debug` implementations and broken or private rustdoc links. `cargo xtask check` builds the five public
 manuals for the host and runs the workspace doctests. A passing build cannot
 establish that a contract is accurate or that examples cover every operation.
 Review those questions explicitly, including target-specific paths.

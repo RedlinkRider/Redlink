@@ -95,8 +95,8 @@ Specials 125 and 126 explicitly refuse players and are for monsters.
 
 All 139 classic numbers run, from the player and, where the original allows
 it, from monsters. Hitscan attacks activate 24, 46 and 47. Exits lead through
-the intermission to the next map. Sounds are missing, since Redlink has no
-audio yet.
+the intermission to the next map. Switches and movers play their sounds; see
+[Audio parity](audio-parity.md) for what is checked.
 
 No deviation that would be a defect is known. A few small differences are
 deliberate, such as an open-and-stay door that restarts instead of getting a
