@@ -1,5 +1,4 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
-use super::super::ActorId;
+use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody, SkillLevel};
 use redlink_definitions::actors::ActorClass;
 
 const ZOMBIEMAN: u16 = 3004;
@@ -20,7 +19,7 @@ fn corpse_room(skill: SkillLevel) -> (RuntimeLevel, ActorId) {
     ];
     let mut level =
         RuntimeLevel::test_level(&[(0., 128.)], &lines, point(-300., 0.));
-    level.skill = skill;
+    level.set_test_skill(skill);
     let id = level.add_test_monster(point(0., 0.), ZOMBIEMAN);
     level.damage_actor(id, 20, None);
     (level, id)
@@ -89,7 +88,7 @@ fn a_rising_corpse_leaves_teleport_fog_where_it_lay_and_where_it_rises() {
 #[test]
 fn fast_monsters_stay_dead_below_nightmare_without_respawn() {
     let (mut level, corpse) = corpse_room(SkillLevel::Hard);
-    level.fast = true;
+    level.set_test_monster_options(true, false);
     assert_eq!(wait_for_rise(&mut level, None), None);
     assert!(level.actor(corpse).is_some());
 }
@@ -97,7 +96,7 @@ fn fast_monsters_stay_dead_below_nightmare_without_respawn() {
 #[test]
 fn respawn_brings_corpses_back_below_nightmare() {
     let (mut level, corpse) = corpse_room(SkillLevel::Easy);
-    level.respawn = true;
+    level.set_test_monster_options(false, true);
     assert!(wait_for_rise(&mut level, None).unwrap() > 12 * 35);
     assert!(level.actor(corpse).is_none());
 }

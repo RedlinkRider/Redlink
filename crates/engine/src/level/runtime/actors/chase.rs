@@ -1,9 +1,9 @@
 //! The classic `Chase` action function and monster walking.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::{ActorId, RuntimeActor};
 use crate::level::{
-    MAX_STEP_HEIGHT, PLAYER_RADIUS, overlapping_solid_thing, query_position,
+    ActorId, MAX_STEP_HEIGHT, MapPoint, MoveDirection, PLAYER_RADIUS,
+    RuntimeActor, RuntimeLevel, SightBody, overlapping_solid_thing,
+    query_position,
 };
 use crate::specials::{Activation, LineAction, Trigger};
 use redlink_definitions::actors::ActorClass;
@@ -15,61 +15,10 @@ const BLOCKING: u32 = 0x0001;
 pub(super) const BLOCK_MONSTERS: u32 = 0x0002;
 /// Line flag that hides a line on the automap; monsters do not use it.
 const SECRET: u32 = 0x0020;
-/// Per-axis step of a diagonal move, from the classic tables (47000/65536).
-const DIAGONAL: f64 = 47_000.0 / 65_536.0;
 /// Distance along an axis within which `Chase` does not walk along it.
 const AXIS_DEAD_ZONE: f64 = 10.0;
 /// How far a floating monster rises or sinks per tic. Source: `FLOATSPEED`.
 pub(super) const FLOAT_SPEED: f64 = 4.0;
-
-/// One of the eight directions a monster walks in. Source: `movedir`.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum MoveDirection {
-    East,
-    NorthEast,
-    North,
-    NorthWest,
-    West,
-    SouthWest,
-    South,
-    SouthEast,
-}
-
-impl MoveDirection {
-    const fn from_index(index: u8) -> Self {
-        match index % 8 {
-            0 => Self::East,
-            1 => Self::NorthEast,
-            2 => Self::North,
-            3 => Self::NorthWest,
-            4 => Self::West,
-            5 => Self::SouthWest,
-            6 => Self::South,
-            _ => Self::SouthEast,
-        }
-    }
-
-    const fn index(self) -> u8 {
-        self as u8
-    }
-
-    const fn opposite(self) -> Self {
-        Self::from_index(self.index() + 4)
-    }
-
-    pub(super) const fn step(self) -> (f64, f64) {
-        match self {
-            Self::East => (1.0, 0.0),
-            Self::NorthEast => (DIAGONAL, DIAGONAL),
-            Self::North => (0.0, 1.0),
-            Self::NorthWest => (-DIAGONAL, DIAGONAL),
-            Self::West => (-1.0, 0.0),
-            Self::SouthWest => (-DIAGONAL, -DIAGONAL),
-            Self::South => (0.0, -1.0),
-            Self::SouthEast => (DIAGONAL, -DIAGONAL),
-        }
-    }
-}
 
 impl RuntimeLevel {
     /// `Chase`: counts down the reaction time and threshold, turns toward the move
@@ -79,7 +28,7 @@ impl RuntimeLevel {
     pub(super) fn chase(&mut self, id: ActorId, player: Option<SightBody>) {
         let fast = self.fast_monsters();
         let target = self.target_body(id, player);
-        let Some(actor) = self.actors.get_mut(id) else { return };
+        let Some(actor) = self.actor_mut(id) else { return };
         actor.reaction_time = actor.reaction_time.saturating_sub(1);
         actor.threshold = match target {
             Some(_) => actor.threshold.saturating_sub(1),
@@ -103,18 +52,17 @@ impl RuntimeLevel {
         if self.chase_attack(id, target, player) {
             return;
         }
-        let Some(actor) = self.actors.get_mut(id) else { return };
+        let Some(actor) = self.actor_mut(id) else { return };
         actor.move_count = actor.move_count.saturating_sub(1);
         if actor.move_count < 0 || !self.move_actor(id, player) {
             self.new_chase_direction(id, target.position, player);
         }
         let sound = self
-            .actors
-            .get(id)
+            .actor(id)
             .and_then(|actor| actor.state)
             .and_then(|state| state.definition().class.active_sound());
         if sound.is_some()
-            && (self.level_tics as u64)
+            && (self.level_tics() as u64)
                 .wrapping_mul(0x9E37_79B9)
                 .wrapping_add(id.sound_origin_key())
                 .to_le_bytes()[3]
@@ -133,7 +81,7 @@ impl RuntimeLevel {
         target: SightBody,
         player: Option<SightBody>,
     ) -> bool {
-        let Some(actor) = self.actors.get(id) else { return false };
+        let Some(actor) = self.actor(id) else { return false };
         let Some(states) = actor.state.map(|state| &state.definition().states)
         else {
             return false;
@@ -149,7 +97,7 @@ impl RuntimeLevel {
             return false;
         }
         self.enter_label(id, StateLabel::Missile, player);
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.just_attacked = true;
         }
         true
@@ -164,11 +112,11 @@ impl RuntimeLevel {
         target: MapPoint,
         player: Option<SightBody>,
     ) {
-        let Some(actor) = self.actors.get(id) else { return };
+        let Some(actor) = self.actor(id) else { return };
         let old = actor.move_direction;
         let turnaround = old.map(MoveDirection::opposite);
-        let dx = target.x - actor.position.x;
-        let dy = target.y - actor.position.y;
+        let dx = target.x - actor.position().x;
+        let dy = target.y - actor.position().y;
         let east_west =
             if dx > 0.0 { MoveDirection::East } else { MoveDirection::West };
         let north_south =
@@ -183,7 +131,7 @@ impl RuntimeLevel {
                 return;
             }
         }
-        if self.random.byte() > 200 || dy.abs() > dx.abs() {
+        if self.random_mut().byte() > 200 || dy.abs() > dx.abs() {
             std::mem::swap(&mut along_x, &mut along_y);
         }
         for direction in [along_x, along_y].into_iter().flatten() {
@@ -206,7 +154,7 @@ impl RuntimeLevel {
         {
             return;
         }
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.move_direction = None;
         }
     }
@@ -219,7 +167,7 @@ impl RuntimeLevel {
         turnaround: Option<MoveDirection>,
         player: Option<SightBody>,
     ) -> bool {
-        let clockwise = self.random.byte() & 1 == 0;
+        let clockwise = self.random_mut().byte() & 1 == 0;
         (0..8).any(|index| {
             let direction = MoveDirection::from_index(if clockwise {
                 7 - index
@@ -239,14 +187,14 @@ impl RuntimeLevel {
         direction: MoveDirection,
         player: Option<SightBody>,
     ) -> bool {
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.move_direction = Some(direction);
         }
         if !self.move_actor(id, player) {
             return false;
         }
-        let count = self.random.byte() & 15;
-        if let Some(actor) = self.actors.get_mut(id) {
+        let count = self.random_mut().byte() & 15;
+        if let Some(actor) = self.actor_mut(id) {
             actor.move_count = i16::from(count);
         }
         true
@@ -259,7 +207,7 @@ impl RuntimeLevel {
     /// counts as a successful move; the doors among them are queued for the
     /// sector movers to open.
     fn move_actor(&mut self, id: ActorId, player: Option<SightBody>) -> bool {
-        let Some(actor) = self.actors.get(id) else { return false };
+        let Some(actor) = self.actor(id) else { return false };
         let (Some(direction), Some(state)) =
             (actor.move_direction, actor.state)
         else {
@@ -269,10 +217,10 @@ impl RuntimeLevel {
         let speed = f64::from(definition.speed);
         let (step_x, step_y) = direction.step();
         let destination = MapPoint {
-            x: actor.position.x + speed * step_x,
-            y: actor.position.y + speed * step_y,
+            x: actor.position().x + speed * step_x,
+            y: actor.position().y + speed * step_y,
         };
-        let from = actor.position;
+        let from = actor.position();
         match self.try_move(actor, destination, definition.flags, player) {
             Ok(floor_z) => {
                 let feet_z =
@@ -296,7 +244,7 @@ impl RuntimeLevel {
     ) -> bool {
         let moved = self.set_actor_pose(id, to, feet_z);
         if moved {
-            if let Some(actor) = self.actors.get_mut(id) {
+            if let Some(actor) = self.actor_mut(id) {
                 actor.in_float = false;
             }
             self.cross_special_lines(id, from, player);
@@ -315,15 +263,15 @@ impl RuntimeLevel {
         floats: bool,
     ) -> bool {
         if floats && let Some(floor_z) = blocked.float_floor {
-            let Some(actor) = self.actors.get(id) else { return false };
-            let (position, feet_z) = (actor.position, actor.feet_z);
+            let Some(actor) = self.actor(id) else { return false };
+            let (position, feet_z) = (actor.position(), actor.feet_z);
             let feet_z = if feet_z < floor_z {
                 feet_z + FLOAT_SPEED
             } else {
                 feet_z - FLOAT_SPEED
             };
             self.set_actor_pose(id, position, feet_z);
-            if let Some(actor) = self.actors.get_mut(id) {
+            if let Some(actor) = self.actor_mut(id) {
                 actor.in_float = true;
             }
             return true;
@@ -331,7 +279,7 @@ impl RuntimeLevel {
         if blocked.lines.is_empty() {
             return false;
         }
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.move_direction = None;
         }
         let doors: Vec<_> = blocked
@@ -339,7 +287,7 @@ impl RuntimeLevel {
             .into_iter()
             .filter(|&line| self.monster_opens_door(line))
             .collect();
-        self.events.monster_line_uses.extend(doors);
+        self.queue_monster_line_uses(doors);
         true
     }
 
@@ -394,7 +342,7 @@ impl RuntimeLevel {
                 self,
                 destination,
                 actor.feet_z,
-                actor.radius,
+                actor.radius(),
                 actor.height,
                 false,
             )
@@ -457,7 +405,7 @@ pub(super) fn overlaps_player(
     destination: MapPoint,
     player: SightBody,
 ) -> bool {
-    let reach = actor.radius + PLAYER_RADIUS;
+    let reach = actor.radius() + PLAYER_RADIUS;
     actor.feet_z < player.feet_z + player.height
         && player.feet_z < actor.feet_z + actor.height
         && (destination.x - player.position.x).abs() < reach

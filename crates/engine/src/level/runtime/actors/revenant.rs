@@ -1,9 +1,9 @@
 //! The revenant's homing missile.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::actions::approx_distance;
 use super::attack::angle_between;
-use super::{ActorId, whole_degrees};
+use super::whole_degrees;
+use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::ActorClass;
 
 /// Extra height the revenant fires its missile from. Source: `16*FRACUNIT`
@@ -27,7 +27,7 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let Some((target, _)) = self.face_target(id, player) else { return };
-        let seeks = self.actors.get(id).and_then(|actor| actor.target);
+        let seeks = self.actor(id).and_then(|actor| actor.target);
         let class = ActorClass::RevenantTracer;
         let Some(missile) = self.spawn_raised_missile(
             id,
@@ -38,11 +38,13 @@ impl RuntimeLevel {
         ) else {
             return;
         };
-        let Some(tracer) = self.actors.get_mut(missile) else { return };
+        let Some(tracer) = self.actor_mut(missile) else { return };
         tracer.target = seeks;
         let [dx, dy, _] = tracer.momentum;
-        let ahead =
-            MapPoint { x: tracer.position.x + dx, y: tracer.position.y + dy };
+        let ahead = MapPoint {
+            x: tracer.position().x + dx,
+            y: tracer.position().y + dy,
+        };
         let feet_z = tracer.feet_z;
         self.set_actor_pose(missile, ahead, feet_z);
     }
@@ -51,11 +53,11 @@ impl RuntimeLevel {
     /// the live target: up to 16.875 degrees sideways, and 1/8 unit per tic
     /// up or down toward 40 units above the target's feet.
     pub(super) fn tracer(&mut self, id: ActorId, player: Option<SightBody>) {
-        if !self.level_tics.is_multiple_of(TRACER_INTERVAL) {
+        if !self.level_tics().is_multiple_of(TRACER_INTERVAL) {
             return;
         }
-        let Some(tracer) = self.actors.get(id) else { return };
-        let (position, feet_z) = (tracer.position, tracer.feet_z);
+        let Some(tracer) = self.actor(id) else { return };
+        let (position, feet_z) = (tracer.position(), tracer.feet_z);
         let [dx, dy, dz] = tracer.momentum;
         let speed = tracer
             .state
@@ -76,7 +78,7 @@ impl RuntimeLevel {
         let flight_tics = (distance / speed).trunc().max(1.0);
         let slope = (target.feet_z + TRACER_AIM_HEIGHT - feet_z) / flight_tics;
         let climb = if slope < dz { -TRACER_CLIMB } else { TRACER_CLIMB };
-        if let Some(tracer) = self.actors.get_mut(id) {
+        if let Some(tracer) = self.actor_mut(id) {
             tracer.momentum = [speed * cos, speed * sin, dz + climb];
             tracer.angle_degrees = whole_degrees(heading);
         }

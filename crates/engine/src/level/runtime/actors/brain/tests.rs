@@ -1,7 +1,7 @@
-use super::super::super::{
-    MapPoint, RuntimeLevel, SightBody, SkillLevel, SoundOrigin,
+use crate::level::{
+    ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody, SkillLevel,
+    SoundOrigin,
 };
-use super::super::{ActorId, ActorTarget};
 use redlink_definitions::actors::{
     ActionFunction, ActorClass, BossDeathEffect, StateLabel,
 };
@@ -102,7 +102,7 @@ fn an_explosion_starts_the_next_one_beside_it() {
                 state.definition().class == ActorClass::BrainExplosion
             })
         })
-        .map(|actor| actor.position)
+        .map(|actor| actor.position())
         .collect();
     let &[position] = spawned.as_slice() else { panic!() };
     assert!((position.x).abs() < 8.0 && position.y.abs() < 1e-9);
@@ -167,7 +167,7 @@ fn each_spit_aims_a_spawn_shot_at_the_next_boss_target() {
 #[test]
 fn easy_skill_fires_every_other_spit() {
     let (mut level, eye, _) = spit_room();
-    level.skill = SkillLevel::Easy;
+    level.set_test_skill(SkillLevel::Easy);
     level.brain_awake();
     level.brain_spit(eye, None);
     level.brain_spit(eye, None);
@@ -180,7 +180,7 @@ fn spawn_fly_invalidates_the_shot_before_its_slot_is_reused() {
     level.brain_awake();
     level.brain_spit(eye, None);
     let shot = shots(&level)[0];
-    level.actors.get_mut(shot).unwrap().reaction_time = 1;
+    level.actor_mut(shot).unwrap().reaction_time = 1;
     level.call_action(shot, ActionFunction::SpawnFly, None);
 
     assert!(level.actor(shot).is_none());
@@ -193,7 +193,7 @@ fn spawn_fly_invalidates_the_shot_before_its_slot_is_reused() {
     assert_ne!(fog_id, shot);
 
     // A second call would decrement the fog's countdown if lookup used only the slot.
-    level.actors.get_mut(fog_id).unwrap().reaction_time = 2;
+    level.actor_mut(fog_id).unwrap().reaction_time = 2;
     level.call_action(shot, ActionFunction::SpawnFly, None);
     assert_eq!(level.actor(fog_id).unwrap().reaction_time, 2);
 }
@@ -241,7 +241,7 @@ fn a_spawned_monster_adds_a_kill_beyond_the_map_total() {
                 state.definition().class == ActorClass::DoomImp
             })
         })
-        .map(|actor| actor.id)
+        .map(|actor| actor.id())
         .unwrap();
     assert_eq!(level.kill_totals(), (0, 0));
     level.damage_actor(imp, 60, player());
@@ -297,7 +297,7 @@ fn a_spawn_cube_travels_with_its_own_sound_and_its_fog_plays_teleport() {
     let shot = shots(&level)[0];
     let cube = level.actor(shot).unwrap().position();
     let target = level.actor(first).unwrap().position();
-    level.actors.get_mut(shot).unwrap().reaction_time = 2;
+    level.actor_mut(shot).unwrap().reaction_time = 2;
     _ = level.take_sound_events().count();
 
     level.call_action(shot, ActionFunction::SpawnSound, None);
@@ -307,7 +307,7 @@ fn a_spawn_cube_travels_with_its_own_sound_and_its_fog_plays_teleport() {
     assert_eq!(travel[0].origin, SoundOrigin::Actor(shot));
     assert_eq!(travel[0].position, Some(cube));
 
-    level.actors.get_mut(shot).unwrap().reaction_time = 1;
+    level.actor_mut(shot).unwrap().reaction_time = 1;
     level.call_action(shot, ActionFunction::SpawnFly, None);
     let arrival: Vec<_> = level.take_sound_events().collect();
     assert!(

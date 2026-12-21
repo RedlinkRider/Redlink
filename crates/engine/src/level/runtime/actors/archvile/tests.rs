@@ -1,6 +1,7 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody, SoundOrigin};
-use super::super::{ActorId, ActorTarget};
-use crate::level::{ActorTracePoint, trace_actors};
+use crate::level::{
+    ActorId, ActorTarget, ActorTracePoint, MapPoint, RuntimeLevel, SightBody,
+    SoundOrigin, trace_actors,
+};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const ARCHVILE: u16 = 64;
@@ -27,7 +28,7 @@ fn room(target: ActorTarget) -> (RuntimeLevel, ActorId) {
     let mut level =
         RuntimeLevel::test_level(&[(0., 128.)], &lines, point(0., 0.));
     let vile = level.add_test_monster(point(0., 0.), ARCHVILE);
-    level.actors.get_mut(vile).unwrap().target = Some(target);
+    level.actor_mut(vile).unwrap().target = Some(target);
     (level, vile)
 }
 
@@ -114,8 +115,7 @@ fn the_attack_launches_monsters_by_their_mass() {
     let (mut level, _) = room(ActorTarget::Player);
     let baron = level.add_test_monster(point(300., 0.), BARON);
     let vile = level.add_test_monster(point(0., 100.), ARCHVILE);
-    level.actors.get_mut(vile).unwrap().target =
-        Some(ActorTarget::Actor(baron));
+    level.actor_mut(vile).unwrap().target = Some(ActorTarget::Actor(baron));
     level.vile_target(vile, None);
     level.vile_attack(vile, None);
     let baron = level.actor(baron).unwrap();
@@ -126,7 +126,7 @@ fn the_attack_launches_monsters_by_their_mass() {
 #[test]
 fn an_archvile_wakes_and_burns_the_player_in_sight() {
     let (mut level, vile) = room(ActorTarget::Player);
-    level.actors.get_mut(vile).unwrap().target = None;
+    level.actor_mut(vile).unwrap().target = None;
     let mut hits = Vec::new();
     for _ in 0..1050 {
         level.step_actors(Some(player()));
@@ -157,7 +157,7 @@ fn corpse(
 #[test]
 fn a_moving_archvile_raises_a_corpse_in_its_stride_and_heals() {
     let (mut level, vile) = room(ActorTarget::Player);
-    level.actors.get_mut(vile).unwrap().target = None;
+    level.actor_mut(vile).unwrap().target = None;
     let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
     assert_eq!(label(&level, dead), StateLabel::Death);
     level.vile_chase(vile, None);
@@ -184,13 +184,13 @@ fn every_monster_the_original_raises_stands_up_and_chases() {
         (66, 300, 20.),
     ] {
         let (mut level, vile) = room(ActorTarget::Player);
-        level.actors.get_mut(vile).unwrap().target = None;
+        level.actor_mut(vile).unwrap().target = None;
         // Within reach of the stride but clear of the arch-vile itself.
         let at = point(radius + 25., 0.);
         let dead = corpse(&mut level, type_id, at, health);
         level.vile_chase(vile, None);
         assert_eq!(label(&level, dead), StateLabel::Raise, "{type_id}");
-        level.actors.remove(vile);
+        level.remove_actor(vile);
         for _ in 0..60 {
             level.step_actors(None);
         }
@@ -205,7 +205,7 @@ fn every_monster_the_original_raises_stands_up_and_chases() {
 #[test]
 fn only_corpses_of_classes_that_rise_and_lie_in_reach_are_raised() {
     let (mut level, vile) = room(ActorTarget::Player);
-    level.actors.get_mut(vile).unwrap().target = None;
+    level.actor_mut(vile).unwrap().target = None;
     let cyberdemon = corpse(&mut level, CYBERDEMON, point(50., 0.), 4000);
     let far = corpse(&mut level, ZOMBIEMAN, point(200., 0.), 20);
     level.vile_chase(vile, None);
@@ -218,7 +218,7 @@ fn only_corpses_of_classes_that_rise_and_lie_in_reach_are_raised() {
 fn raised_gibs(ghost_monsters: bool) -> (RuntimeLevel, ActorId) {
     let (mut level, vile) = room(ActorTarget::Player);
     level.set_ghost_monsters(ghost_monsters);
-    level.actors.get_mut(vile).unwrap().target = None;
+    level.actor_mut(vile).unwrap().target = None;
     let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
     let sector = level.sector_id(0).unwrap();
     level.sector_mut(sector).unwrap().ceiling_height = 10.;
@@ -263,7 +263,7 @@ fn without_ghost_monsters_crushed_corpses_rise_whole() {
 #[test]
 fn a_raised_zombieman_stands_up_and_is_alive_again() {
     let (mut level, vile) = room(ActorTarget::Player);
-    level.actors.get_mut(vile).unwrap().target = None;
+    level.actor_mut(vile).unwrap().target = None;
     let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
     level.vile_chase(vile, None);
     for _ in 0..40 {
@@ -282,7 +282,7 @@ fn a_corpse_raised_whole_is_found_in_every_block_its_box_reaches() {
     level.set_ghost_monsters(false);
     // A block edge at x = 60, inside the risen zombieman's box.
     level.set_test_blockmap_origin(point(-68., 0.));
-    level.actors.get_mut(vile).unwrap().target = None;
+    level.actor_mut(vile).unwrap().target = None;
     let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
     let sector = level.sector_id(0).unwrap();
     level.sector_mut(sector).unwrap().ceiling_height = 10.;
@@ -299,7 +299,7 @@ fn a_corpse_raised_whole_is_found_in_every_block_its_box_reaches() {
 #[test]
 fn a_raised_corpse_plays_the_resurrection_sound_at_its_position() {
     let (mut level, vile) = room(ActorTarget::Player);
-    level.actors.get_mut(vile).unwrap().target = None;
+    level.actor_mut(vile).unwrap().target = None;
     let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
     let _ = level.take_sound_events().count();
     level.vile_chase(vile, None);

@@ -1,5 +1,5 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::FatVolley;
+use crate::level::{MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const MANCUBUS: u16 = 67;

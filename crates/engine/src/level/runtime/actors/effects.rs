@@ -1,8 +1,10 @@
 //! Bullet puffs and blood.
 
-use super::super::{MapPoint, RuntimeLevel};
 use super::attack::{ShotPath, ShotStop, WallHit};
-use super::{ActorId, ActorState, RuntimeActor, RuntimeActorSpawn};
+use crate::level::{
+    ActorId, ActorState, MapPoint, RuntimeActor, RuntimeActorSpawn,
+    RuntimeLevel,
+};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// How far before the wall a bullet puff appears. Source: `4*FRACUNIT` in
@@ -51,7 +53,7 @@ impl RuntimeLevel {
         }
         let puff = ActorClass::BulletPuff;
         let id = self.spawn_effect(puff, position, z, index, PUFF_RISE);
-        if let Some(puff) = id.and_then(|id| self.actors.get_mut(id)) {
+        if let Some(puff) = id.and_then(|id| self.actor_mut(id)) {
             puff.shot_sector = wall.sector;
         }
     }
@@ -99,9 +101,9 @@ impl RuntimeLevel {
     pub(crate) fn spawn_crush_blood(&mut self, position: MapPoint, z: f64) {
         let blood =
             self.spawn_rising(ActorClass::Blood, position, z, 0, 0.0, 0);
-        let mut speed = || self.random.difference() / 16.0;
+        let mut speed = || self.random_mut().difference() / 16.0;
         let momentum = [speed(), speed(), 0.0];
-        if let Some(blood) = blood.and_then(|id| self.actors.get_mut(id)) {
+        if let Some(blood) = blood.and_then(|id| self.actor_mut(id)) {
             blood.momentum = momentum;
         }
     }
@@ -131,7 +133,7 @@ impl RuntimeLevel {
         index: u8,
         rise: f64,
     ) -> Option<ActorId> {
-        let feet_z = z + self.random.difference() / 64.0;
+        let feet_z = z + self.random_mut().difference() / 64.0;
         self.spawn_rising(class, position, feet_z, index, rise, 3)
     }
 
@@ -151,11 +153,11 @@ impl RuntimeLevel {
         let mut state =
             ActorState::enter(definition, StateLabel::Spawn, index)?;
         let spawn = RuntimeActorSpawn::of(definition, position, feet_z, false);
-        let id = self.actors.spawn(spawn, false, None, None, 0).ok()?;
+        let id = self.add_actor(spawn, false, None, 0).ok()?;
         if shorten != 0 {
-            state.shorten_tics(self.random.byte() & shorten);
+            state.shorten_tics(self.random_mut().byte() & shorten);
         }
-        if let Some(effect) = self.actors.get_mut(id) {
+        if let Some(effect) = self.actor_mut(id) {
             effect.state = Some(state);
             effect.momentum = [0.0, 0.0, rise];
         }

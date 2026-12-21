@@ -2,8 +2,9 @@
 //! blockmap blocks each actor is linked to.
 
 use super::blocklinks;
-use super::chase::MoveDirection;
-use super::{ActorId, ActorSpawnError, RuntimeActor, RuntimeActorSpawn};
+use super::{
+    ActorId, ActorSpawnError, MoveDirection, RuntimeActor, RuntimeActorSpawn,
+};
 use crate::level::MapPoint;
 
 /// Live actors, each linked to every blockmap block its box touches, as

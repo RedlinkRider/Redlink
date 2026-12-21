@@ -1,6 +1,4 @@
-use crate::level::runtime::{
-    ActorId, ActorTarget, MapPoint, RuntimeLevel, RuntimeSectorId, SightBody,
-};
+use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::StateLabel;
 
 const TWO_SIDED: u32 = 0x0004;
@@ -38,7 +36,7 @@ fn row(flags: [u32; 3], closed: bool) -> RuntimeLevel {
 fn heard(level: &RuntimeLevel) -> Vec<bool> {
     (0..4)
         .map(|index| {
-            level.sector(RuntimeSectorId(index)).unwrap().sound_target
+            level.sector(level.sector_id(index).unwrap()).unwrap().sound_target
                 == Some(ActorTarget::Player)
         })
         .collect()
@@ -73,7 +71,7 @@ fn monster_facing_away(ambush: bool) -> (RuntimeLevel, ActorId) {
     let mut level =
         RuntimeLevel::test_level(&[(0., 128.)], &lines, point(-300., 0.));
     let id = level.add_test_monster(point(0., 0.), ZOMBIEMAN);
-    level.actors.get_mut(id).unwrap().ambush = ambush;
+    level.actor_mut(id).unwrap().ambush = ambush;
     (level, id)
 }
 

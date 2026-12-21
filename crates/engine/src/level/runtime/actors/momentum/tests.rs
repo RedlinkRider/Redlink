@@ -1,5 +1,6 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::super::{ActorId, ActorTarget, PlayerHit};
+use crate::level::{
+    ActorId, ActorTarget, MapPoint, PlayerHit, RuntimeLevel, SightBody,
+};
 
 const ZOMBIEMAN: u16 = 3004;
 const CACODEMON: u16 = 3005;
@@ -31,7 +32,7 @@ fn attacker() -> SightBody {
 }
 
 fn momentum(level: &RuntimeLevel, id: ActorId) -> [f64; 3] {
-    level.actors.get(id).unwrap().momentum
+    level.actor(id).unwrap().momentum
 }
 
 #[test]
@@ -110,7 +111,7 @@ fn small_killing_hits_from_far_below_may_throw_the_actor_forward() {
         let (mut level, id) = room(point(0., 0.), false);
         assert!(level.set_actor_pose(id, point(0., 0.), 100.));
         for _ in 0..draws {
-            level.random.byte();
+            level.random_mut().byte();
         }
         // 30 damage against a mass of 100: 3.75, or 15 thrown forward.
         level.damage_actor(id, 30, Some(attacker()));
@@ -169,7 +170,7 @@ fn floating_monsters_rise_or_sink_toward_a_close_target() {
         let (mut level, _) = room(point(400., 400.), false);
         let id = level.add_test_monster(point(0., 0.), CACODEMON);
         assert!(level.set_actor_pose(id, point(0., 0.), 100.));
-        level.actors.get_mut(id).unwrap().target = Some(ActorTarget::Player);
+        level.actor_mut(id).unwrap().target = Some(ActorTarget::Player);
         level.move_vertically(id, Some(target));
         level.actor(id).unwrap().feet_z()
     };

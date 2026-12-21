@@ -1,5 +1,5 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody, TWO_SIDED};
-use super::super::ActorId;
+use crate::level::TWO_SIDED;
+use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::ActorClass;
 
 const ZOMBIEMAN: u16 = 3004;
@@ -37,7 +37,7 @@ fn room(special: i32) -> (RuntimeLevel, ActorId) {
 
 /// Pushes the actor `east` units per tic and steps every actor once.
 fn slide(level: &mut RuntimeLevel, id: ActorId, east: f64) {
-    level.actors.get_mut(id).unwrap().momentum = [east, 0.0, 0.0];
+    level.actor_mut(id).unwrap().momentum = [east, 0.0, 0.0];
     level.step_actors(None);
 }
 
@@ -90,7 +90,7 @@ fn only_shootable_actors_at_the_destination_block_a_monster_teleport() {
 #[test]
 fn the_player_at_the_destination_blocks_a_monster_teleport() {
     let (mut level, id) = room(39);
-    level.actors.get_mut(id).unwrap().momentum = [30.0, 0.0, 0.0];
+    level.actor_mut(id).unwrap().momentum = [30.0, 0.0, 0.0];
     let player =
         SightBody { position: point(-300., 320.), feet_z: 0., height: 56. };
     level.step_actors(Some(player));

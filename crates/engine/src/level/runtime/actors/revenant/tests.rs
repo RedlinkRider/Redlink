@@ -1,5 +1,6 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody, SoundOrigin};
-use super::super::{ActorId, ActorTarget};
+use crate::level::{
+    ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody, SoundOrigin,
+};
 use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::ActionFunction;
 use redlink_definitions::actors::ActorClass;
@@ -26,7 +27,7 @@ fn fired_tracer() -> (RuntimeLevel, ActorId) {
     let mut level =
         RuntimeLevel::test_level(&[(0., 128.)], &lines, point(0., 0.));
     let revenant = level.add_test_monster(point(0., 0.), REVENANT);
-    level.actors.get_mut(revenant).unwrap().target = Some(ActorTarget::Player);
+    level.actor_mut(revenant).unwrap().target = Some(ActorTarget::Player);
     level.skel_missile(revenant, Some(player_at(400., 0.)));
     let tracer = count(&level, ActorClass::RevenantTracer).pop().unwrap();
     (level, tracer)
@@ -61,7 +62,7 @@ fn revenant_swing_requires_target_and_punch_sound_requires_melee_range() {
     level.call_action(revenant, ActionFunction::SkelWhoosh, None);
     assert!(level.take_sound_events().next().is_none());
 
-    level.actors.get_mut(revenant).unwrap().target = Some(ActorTarget::Player);
+    level.actor_mut(revenant).unwrap().target = Some(ActorTarget::Player);
     level.call_action(
         revenant,
         ActionFunction::SkelWhoosh,
@@ -111,12 +112,12 @@ fn tracers_turn_and_climb_toward_their_target_every_fourth_tic() {
     let (mut level, tracer) = fired_tracer();
     let player = Some(player_at(0., 400.));
     let momentum = |level: &RuntimeLevel| level.actor(tracer).unwrap().momentum;
-    level.level_tics = 1;
+    level.set_level_tics(1);
     level.tracer(tracer, player);
     assert_eq!(momentum(&level)[1], 0.);
     assert!(count(&level, ActorClass::BulletPuff).is_empty());
 
-    level.level_tics = 4;
+    level.set_level_tics(4);
     level.tracer(tracer, player);
     let [dx, dy, dz] = momentum(&level);
     assert!((dy.atan2(dx).to_degrees() - 16.875).abs() < 1e-9);

@@ -1,8 +1,9 @@
 //! Classic damage to actors: pain, waking up and death.
 
-use super::super::{RuntimeLevel, SightBody};
 use super::brain::is_class;
-use super::{ActorId, ActorTarget, RuntimeActorSpawn};
+use crate::level::{
+    ActorId, ActorTarget, RuntimeActorSpawn, RuntimeLevel, SightBody,
+};
 use crate::things::doom_pickup_kind;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
@@ -40,7 +41,7 @@ impl RuntimeLevel {
                     })
             })
             .count();
-        (self.kills, u32::try_from(total).unwrap_or(u32::MAX))
+        (self.kills(), u32::try_from(total).unwrap_or(u32::MAX))
     }
 
     /// Classic `P_DamageMobj` against an actor by the player's attack: takes
@@ -91,10 +92,10 @@ impl RuntimeLevel {
         source: Option<DamageSource>,
         player: Option<SightBody>,
     ) -> Option<u16> {
-        if !self.actors.get(id)?.is_shootable() {
+        if !self.actor(id)?.is_shootable() {
             return Some(0);
         }
-        if let Some(actor) = self.actors.get_mut(id)
+        if let Some(actor) = self.actor_mut(id)
             && actor.skull_fly
         {
             actor.momentum = [0.0; 3];
@@ -102,7 +103,7 @@ impl RuntimeLevel {
         if let Some(source) = source.filter(|source| source.thrusts) {
             self.thrust_actor(id, amount, source.inflictor);
         }
-        let actor = self.actors.get_mut(id)?;
+        let actor = self.actor_mut(id)?;
         let previous = actor.health;
         actor.health = previous.saturating_sub(amount);
         let lost = previous - actor.health;
@@ -116,8 +117,9 @@ impl RuntimeLevel {
         }
         let pain_chance =
             actor.state.map_or(0, |state| state.definition().pain_chance);
-        if u16::from(self.random.byte()) < pain_chance && !actor.skull_fly {
-            if let Some(actor) = self.actors.get_mut(id) {
+        let charging = actor.skull_fly;
+        if u16::from(self.random_mut().byte()) < pain_chance && !charging {
+            if let Some(actor) = self.actor_mut(id) {
                 actor.just_hit = true;
             }
             self.enter_label(id, StateLabel::Pain, player);
@@ -126,7 +128,7 @@ impl RuntimeLevel {
             .and_then(|source| source.attacker)
             .filter(|&attacker| attacker != ActorTarget::Actor(id))
             .filter(|&attacker| !self.is_archvile_target(attacker));
-        let actor = self.actors.get_mut(id)?;
+        let actor = self.actor_mut(id)?;
         actor.reaction_time = 0;
         if let Some(attacker) = attacker
             && (actor.threshold == 0 || is_class(actor, ActorClass::Archvile))
@@ -147,7 +149,7 @@ impl RuntimeLevel {
     /// Source: `source->type != MT_VILE` in `P_DamageMobj`.
     fn is_archvile_target(&self, target: ActorTarget) -> bool {
         matches!(target, ActorTarget::Actor(id)
-        if self.actors.get(id).is_some_and(|actor| {
+        if self.actor(id).is_some_and(|actor| {
             is_class(actor, ActorClass::Archvile)
         }))
     }
@@ -164,7 +166,7 @@ impl RuntimeLevel {
         overkill: bool,
         player: Option<SightBody>,
     ) {
-        let Some(actor) = self.actors.get_mut(id) else { return };
+        let Some(actor) = self.actor_mut(id) else { return };
         actor.height /= 4.0;
         actor.skull_fly = false;
         let Some(definition) = actor.state.map(|state| state.definition())
@@ -173,7 +175,7 @@ impl RuntimeLevel {
             return;
         };
         if definition.flags.count_kill {
-            self.kills = self.kills.saturating_add(1);
+            self.count_kill();
         }
         let label = if overkill && definition.states.xdeath.is_some() {
             StateLabel::XDeath
@@ -181,9 +183,9 @@ impl RuntimeLevel {
             StateLabel::Death
         };
         self.enter_label(id, label, player);
-        let shorten = self.random.byte() & 3;
+        let shorten = self.random_mut().byte() & 3;
         if let Some(state) =
-            self.actors.get_mut(id).and_then(|actor| actor.state.as_mut())
+            self.actor_mut(id).and_then(|actor| actor.state.as_mut())
         {
             state.shorten_tics(shorten);
         }
@@ -198,7 +200,7 @@ impl RuntimeLevel {
         if doom_pickup_kind(item).is_none() {
             return;
         }
-        let Some(position) = self.actors.get(id).map(|actor| actor.position)
+        let Some(position) = self.actor(id).map(|actor| actor.position())
         else {
             return;
         };
@@ -215,11 +217,10 @@ impl RuntimeLevel {
             health: 0,
             solid: false,
         };
-        let Ok(drop) = self.actors.spawn(spawn, true, None, Some(item), 0)
-        else {
+        let Ok(drop) = self.add_actor(spawn, true, Some(item), 0) else {
             return;
         };
-        if let Some(actor) = self.actors.get_mut(drop) {
+        if let Some(actor) = self.actor_mut(drop) {
             actor.dropped = true;
         }
     }

@@ -1,7 +1,5 @@
 use super::approx_distance;
-use crate::level::runtime::{
-    ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody,
-};
+use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::StateLabel;
 use redlink_definitions::actors::{ActionFunction, ActorClass};
@@ -141,7 +139,7 @@ fn monster_room(
 ) -> (RuntimeLevel, ActorId) {
     let mut level = open_room();
     let id = level.add_test_monster(MapPoint { x: 0.0, y: 0.0 }, type_id);
-    level.actors.get_mut(id).unwrap().target = target;
+    level.actor_mut(id).unwrap().target = target;
     (level, id)
 }
 

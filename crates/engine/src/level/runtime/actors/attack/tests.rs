@@ -1,6 +1,5 @@
-use super::super::ActorTarget;
-use super::{SightBody, hold_fire_chance};
-use crate::level::runtime::{ActorId, MapPoint, RuntimeLevel};
+use super::hold_fire_chance;
+use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const ZOMBIEMAN: u16 = 3004;
@@ -274,8 +273,8 @@ fn monster_bullets_queue_the_special_lines_they_reach_for_gun_activation() {
     const SHOOT_OPEN_DOOR: i32 = 46;
     let (mut level, id) = room(ZOMBIEMAN, true);
     level.set_test_line_special(WALL, SHOOT_OPEN_DOOR);
-    level.actors.get_mut(id).unwrap().target =
-        Some(super::super::ActorTarget::Player);
+    level.actor_mut(id).unwrap().target =
+        Some(crate::level::ActorTarget::Player);
     for _ in 0..10 {
         level.pos_attack(id, Some(player_at(300.)), "DSPISTOL");
     }
@@ -290,15 +289,15 @@ fn monsters_aim_up_to_45_degrees_off_against_a_shadow() {
         (0..16)
             .map(|draws| {
                 let (mut level, id) = room(ZOMBIEMAN, false);
-                level.player_shadow = player_shadow;
+                level.set_player_shadow(player_shadow);
                 let target = target.map_or(ActorTarget::Player, |type_id| {
                     let other =
                         level.add_test_monster(point(200., 0.), type_id);
                     ActorTarget::Actor(other)
                 });
-                level.actors.get_mut(id).unwrap().target = Some(target);
+                level.actor_mut(id).unwrap().target = Some(target);
                 for _ in 0..draws {
-                    level.random.byte();
+                    level.random_mut().byte();
                 }
                 let (_, angle) =
                     level.face_target(id, Some(player_at(200.))).unwrap();

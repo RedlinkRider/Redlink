@@ -1,0 +1,135 @@
+//! What happens during a tic that others act on: hits, lines and boss
+//! deaths are queued here and taken once a tic.
+
+use super::{MapPoint, RuntimeLevel, SightBody, SoundEvent};
+use crate::level::LineCrossing;
+use redlink_definitions::actors::BossDeathEffect;
+
+/// What happened during one world tic that others act on: the sector movers,
+/// the player and gun activation. Each list is taken once a tic.
+#[derive(Clone, Debug, Default)]
+pub(super) struct TicEvents {
+    pub(super) sounds: [Option<SoundEvent>; 32],
+    /// Lines monsters used, for the sector movers to act on.
+    monster_line_uses: Vec<usize>,
+    /// Walk-over lines actors crossed, for the sector movers.
+    monster_line_crossings: Vec<LineCrossing>,
+    /// Monster hits on the player, in attack order.
+    player_hits: Vec<PlayerHit>,
+    /// Lines the player's attacks hit, for gun activation.
+    shot_lines: Vec<usize>,
+    /// Lines monsters' attacks hit, for gun activation.
+    monster_shot_lines: Vec<usize>,
+    /// Boss death effects due, for the sector movers.
+    boss_death_effects: Vec<BossDeathEffect>,
+}
+
+impl TicEvents {
+    pub(super) fn clear(&mut self) {
+        self.sounds.fill(None);
+        self.monster_line_uses.clear();
+        self.monster_line_crossings.clear();
+        self.player_hits.clear();
+        self.shot_lines.clear();
+        self.monster_shot_lines.clear();
+        self.boss_death_effects.clear();
+    }
+}
+
+/// A monster attack's hit on the player, for the sector movers to apply.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct PlayerHit {
+    pub(crate) damage: u16,
+    /// Upward momentum the hit sets, in map units per tic, if any.
+    pub(crate) rise: Option<f64>,
+    /// What dealt the damage: the attacker, or its missile. Source:
+    /// `inflictor`.
+    pub(crate) inflictor: SightBody,
+    /// Where the monster that attacked stood. Source: `source`.
+    pub(crate) attacker: MapPoint,
+}
+
+impl RuntimeLevel {
+    /// Queues lines a monster used, for the sector movers.
+    pub(crate) fn queue_monster_line_uses(&mut self, lines: Vec<usize>) {
+        self.events.monster_line_uses.extend(lines);
+    }
+
+    /// Queues a walk-over line an actor crossed, for the sector movers.
+    pub(crate) fn queue_monster_line_crossing(
+        &mut self,
+        crossing: LineCrossing,
+    ) {
+        self.events.monster_line_crossings.push(crossing);
+    }
+
+    /// Queues lines the player's attack hit, for gun activation.
+    pub(crate) fn queue_shot_lines(&mut self, lines: Vec<usize>) {
+        self.events.shot_lines.extend(lines);
+    }
+
+    /// Queues lines a monster's attack hit, for gun activation.
+    pub(crate) fn queue_monster_shot_lines(&mut self, lines: Vec<usize>) {
+        self.events.monster_shot_lines.extend(lines);
+    }
+
+    /// Queues a boss death effect, for the sector movers.
+    pub(crate) fn queue_boss_death_effect(&mut self, effect: BossDeathEffect) {
+        self.events.boss_death_effects.push(effect);
+    }
+
+    /// Queues `damage` to the player from `inflictor`, sent by a monster
+    /// standing at `attacker`. `rise` is the upward momentum it sets, if any.
+    pub(crate) fn queue_player_hit(
+        &mut self,
+        damage: u16,
+        rise: Option<f64>,
+        inflictor: SightBody,
+        attacker: MapPoint,
+    ) {
+        self.events.player_hits.push(PlayerHit {
+            damage,
+            rise,
+            inflictor,
+            attacker,
+        });
+    }
+
+    /// Takes the monster hits on the player since the last call, in attack
+    /// order, halved on the easiest skill. Source: `P_DamageMobj`.
+    pub(crate) fn take_player_hits(&mut self) -> Vec<PlayerHit> {
+        let mut hits = std::mem::take(&mut self.events.player_hits);
+        for hit in &mut hits {
+            hit.damage = self.player_damage(hit.damage);
+        }
+        hits
+    }
+
+    /// Takes the lines monsters used since the last call, in use order.
+    pub(crate) fn take_monster_line_uses(&mut self) -> Vec<usize> {
+        std::mem::take(&mut self.events.monster_line_uses)
+    }
+
+    /// Takes the walk-over lines actors crossed since the last call, in
+    /// crossing order.
+    pub(crate) fn take_monster_line_crossings(&mut self) -> Vec<LineCrossing> {
+        std::mem::take(&mut self.events.monster_line_crossings)
+    }
+
+    /// Takes the lines the player's attacks hit since the last call, for gun
+    /// activation, in hit order.
+    pub(crate) fn take_shot_lines(&mut self) -> Vec<usize> {
+        std::mem::take(&mut self.events.shot_lines)
+    }
+
+    /// Takes the lines monsters' attacks hit since the last call, for gun
+    /// activation, in hit order.
+    pub(crate) fn take_monster_shot_lines(&mut self) -> Vec<usize> {
+        std::mem::take(&mut self.events.monster_shot_lines)
+    }
+
+    /// Takes the boss death effects due since the last call.
+    pub(crate) fn take_boss_death_effects(&mut self) -> Vec<BossDeathEffect> {
+        std::mem::take(&mut self.events.boss_death_effects)
+    }
+}

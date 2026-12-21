@@ -1,8 +1,9 @@
 //! The pain elemental, which spits lost souls.
 
-use super::super::{RuntimeLevel, SightBody, SkillLevel};
-use super::{
-    ActorId, ActorState, ActorTarget, RuntimeActorSpawn, whole_degrees,
+use super::whole_degrees;
+use crate::level::{
+    ActorId, ActorState, ActorTarget, RuntimeActorSpawn, RuntimeLevel,
+    SightBody, SkillLevel,
 };
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
@@ -25,7 +26,7 @@ impl RuntimeLevel {
 
     /// `PainDie`: falls and spits lost souls to the left, back and right.
     pub(super) fn pain_die(&mut self, id: ActorId, player: Option<SightBody>) {
-        let Some(actor) = self.actors.get_mut(id) else { return };
+        let Some(actor) = self.actor_mut(id) else { return };
         actor.solid = false;
         let facing = f64::from(actor.angle_degrees);
         for turn in [90.0, 180.0, 270.0] {
@@ -44,7 +45,7 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let soul = ActorClass::LostSoul.definition();
-        let Some(spitter) = self.actors.get(id) else { return };
+        let Some(spitter) = self.actor(id) else { return };
         let Some(spitter_radius) =
             spitter.state.map(|state| state.definition().radius)
         else {
@@ -61,7 +62,7 @@ impl RuntimeLevel {
             + 3.0
                 * f64::from(u16::from(spitter_radius) + u16::from(soul.radius))
                 / 2.0;
-        let position = spitter.position.ahead(angle, prestep);
+        let position = spitter.position().ahead(angle, prestep);
         let spawn = RuntimeActorSpawn::of(
             soul,
             position,
@@ -70,17 +71,13 @@ impl RuntimeLevel {
         );
         let target = spitter.target;
         let angle_degrees = whole_degrees(angle);
-        let Ok(soul_id) = self.actors.spawn(
-            spawn,
-            false,
-            None,
-            soul.editor_number,
-            angle_degrees,
-        ) else {
+        let Ok(soul_id) =
+            self.add_actor(spawn, false, soul.editor_number, angle_degrees)
+        else {
             return;
         };
         self.wake_lost_soul(soul_id, target);
-        let blocked = self.actors.get(soul_id).is_none_or(|actor| {
+        let blocked = self.actor(soul_id).is_none_or(|actor| {
             self.try_move(actor, position, soul.flags, player).is_err()
         });
         if blocked {
@@ -93,8 +90,7 @@ impl RuntimeLevel {
     /// The lost souls in the level, which a pain elemental counts before it
     /// spits another.
     fn lost_soul_count(&self) -> usize {
-        self.actors
-            .iter()
+        self.actors()
             .filter(|actor| {
                 actor.state.is_some_and(|state| {
                     state.definition().class == ActorClass::LostSoul
@@ -107,9 +103,9 @@ impl RuntimeLevel {
     /// `target` at once on Nightmare.
     fn wake_lost_soul(&mut self, id: ActorId, target: Option<ActorTarget>) {
         let soul = ActorClass::LostSoul.definition();
-        let nightmare = self.skill == SkillLevel::Nightmare;
+        let nightmare = self.skill() == SkillLevel::Nightmare;
         let fast = self.fast_monsters();
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.state = ActorState::enter(soul, StateLabel::Spawn, 0)
                 .map(|state| state.with_fast_monsters(fast));
             actor.reaction_time =

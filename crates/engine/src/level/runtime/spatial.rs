@@ -149,7 +149,7 @@ impl RuntimeLevel {
 
 /// The smallest box around a sector's lines. Source: `blockbox`.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct SectorBox {
+pub(crate) struct SectorBox {
     min: MapPoint,
     max: MapPoint,
 }
@@ -174,7 +174,7 @@ impl SectorBox {
     }
 
     /// Whether a body of `radius` at `position` reaches into the box.
-    pub(super) fn is_near(&self, position: MapPoint, radius: f64) -> bool {
+    pub(crate) fn is_near(&self, position: MapPoint, radius: f64) -> bool {
         position.x + radius >= self.min.x
             && position.x - radius <= self.max.x
             && position.y + radius >= self.min.y

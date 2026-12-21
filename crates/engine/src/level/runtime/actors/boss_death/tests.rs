@@ -1,5 +1,4 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::super::ActorId;
+use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::{BossDeathEffect, boss_death_specials};
 
 const BARON: u16 = 3003;
@@ -23,7 +22,7 @@ fn boss_room(
     ];
     let mut level =
         RuntimeLevel::test_level(&[(0., 128.)], &lines, point(-300., 0.));
-    level.boss_deaths = boss_death_specials(map);
+    level.set_test_boss_deaths(boss_death_specials(map));
     let ids = monsters
         .iter()
         .map(|&(at, type_id)| level.add_test_monster(at, type_id))

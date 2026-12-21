@@ -1,9 +1,10 @@
 //! Actors crossing special lines: teleporters, and the walk-over specials
 //! the sector movers start.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody, SoundOrigin};
-use super::{ActorId, RuntimeActor, spawn_angle_degrees};
-use crate::level::{PLAYER_RADIUS, line_trace};
+use crate::level::{
+    ActorId, MapPoint, PLAYER_RADIUS, RuntimeLevel, SightBody, SoundOrigin,
+    line_trace, spawn_angle_degrees,
+};
 use crate::specials::{LineAction, LineActivator};
 use redlink_definitions::actors::ActorClass;
 
@@ -26,7 +27,7 @@ impl RuntimeLevel {
         from: MapPoint,
         player: Option<SightBody>,
     ) -> bool {
-        let Some(to) = self.actors.get(id).map(|actor| actor.position) else {
+        let Some(to) = self.actor(id).map(|actor| actor.position()) else {
             return false;
         };
         let crossings: Vec<_> = line_trace::crossings(self, from, to).collect();
@@ -38,7 +39,7 @@ impl RuntimeLevel {
                 continue;
             };
             if line.special.action != LineAction::Teleport {
-                self.events.monster_line_crossings.push(crossing);
+                self.queue_monster_line_crossing(crossing);
                 continue;
             }
             let tag = line.tag;
@@ -65,18 +66,19 @@ impl RuntimeLevel {
         let Some(destination) = self.teleport_destination(tag) else {
             return false;
         };
-        let Some(&RuntimeActor {
-            radius, position: from, feet_z: from_z, ..
-        }) = self.actors.get(id)
-        else {
-            return false;
-        };
+        let Some(actor) = self.actor(id) else { return false };
+        let (radius, from, from_z) =
+            (actor.radius(), actor.position(), actor.feet_z);
         let position = destination.position;
         let blocked = !self.monster_stomps(id, position, radius, player)
             && self.actors().any(|other| {
-                other.id != id
+                other.id() != id
                     && other.is_shootable()
-                    && overlaps(other.position, other.radius + radius, position)
+                    && overlaps(
+                        other.position(),
+                        other.radius() + radius,
+                        position,
+                    )
             })
             || player.is_some_and(|player| {
                 overlaps(player.position, PLAYER_RADIUS + radius, position)
@@ -90,7 +92,7 @@ impl RuntimeLevel {
             return false;
         }
         let angle_degrees = spawn_angle_degrees(destination.angle_degrees);
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.previous_pose = (position, floor);
             actor.angle_degrees = angle_degrees;
             actor.momentum = [0.0; 3];
@@ -115,17 +117,22 @@ impl RuntimeLevel {
     ) -> bool {
         // QUIRK: monsters telefrag only on MAP30, as in `PIT_StompThing`.
         // Switched by `monsters_telefrag_on_map30`.
-        if !(self.map30 && self.profile.flags.monsters_telefrag_on_map30) {
+        if !(self.is_map30() && self.profile().flags.monsters_telefrag_on_map30)
+        {
             return false;
         }
         let victims: Vec<_> = self
             .actors()
             .filter(|other| {
-                other.id != id
+                other.id() != id
                     && other.is_shootable()
-                    && overlaps(other.position, other.radius + radius, position)
+                    && overlaps(
+                        other.position(),
+                        other.radius() + radius,
+                        position,
+                    )
             })
-            .map(|other| other.id)
+            .map(|other| other.id())
             .collect();
         for victim in victims {
             self.damage_by_actor(victim, TELEFRAG_DAMAGE, id, player);
@@ -146,12 +153,12 @@ impl RuntimeLevel {
             .filter(|other| {
                 other.is_shootable()
                     && overlaps(
-                        other.position,
-                        other.radius + PLAYER_RADIUS,
+                        other.position(),
+                        other.radius() + PLAYER_RADIUS,
                         position,
                     )
             })
-            .map(|other| other.id)
+            .map(|other| other.id())
             .collect();
         for id in victims {
             self.damage_by(id, TELEFRAG_DAMAGE, None, None);

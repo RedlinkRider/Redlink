@@ -1,5 +1,4 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::super::{ActorId, ActorTarget};
+use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const PAIN_ELEMENTAL: u16 = 71;
@@ -24,7 +23,7 @@ fn room(wall: bool) -> (RuntimeLevel, ActorId) {
     let mut level =
         RuntimeLevel::test_level(&[(0., 128.)], &lines, point(0., 0.));
     let id = level.add_test_monster(point(0., 0.), PAIN_ELEMENTAL);
-    if let Some(actor) = level.actors.get_mut(id) {
+    if let Some(actor) = level.actor_mut(id) {
         actor.target = Some(ActorTarget::Player);
     }
     (level, id)
@@ -42,7 +41,7 @@ fn lost_souls(level: &RuntimeLevel) -> Vec<(MapPoint, bool, bool)> {
                 state.definition().class == ActorClass::LostSoul
             })
         })
-        .map(|soul| (soul.position, soul.skull_fly, soul.is_alive()))
+        .map(|soul| (soul.position(), soul.skull_fly, soul.is_alive()))
         .collect()
 }
 

@@ -27,6 +27,8 @@ pub use position::{
 pub(crate) use position::{
     box_segment_contact, overlapping_solid_thing, sector_position,
 };
+#[cfg(test)]
+pub(crate) use runtime::TWO_SIDED;
 pub use runtime::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
     MapPoint, PlayerStart, RuntimeActor, RuntimeActorSpawn, RuntimeLevel,
@@ -35,5 +37,6 @@ pub use runtime::{
     SoundEvent, SoundOrigin,
 };
 pub(crate) use runtime::{
-    CORPSE_SLIDE_SPEED, LineCandidates, Opening, StateTic,
+    CORPSE_SLIDE_SPEED, LineCandidates, MoveDirection, Opening, PlayerHit,
+    StateTic, spawn_angle_degrees,
 };

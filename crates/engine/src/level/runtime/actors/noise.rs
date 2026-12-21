@@ -1,8 +1,6 @@
 //! Classic noise alert: monsters that hear the player's attacks wake up.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::ActorId;
-use super::ActorTarget;
+use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
 
 impl RuntimeLevel {
     /// Classic `P_NoiseAlert`: makes the player the sound target of every
@@ -10,8 +8,8 @@ impl RuntimeLevel {
     /// an opening, but no more than one line that blocks sound.
     pub(crate) fn noise_alert(&mut self, origin: MapPoint) {
         let Ok(start) = self.point_sector(origin) else { return };
-        let mut neighbors = vec![Vec::new(); self.sectors.len()];
-        for line in &self.lines {
+        let mut neighbors = vec![Vec::new(); self.sectors().len()];
+        for line in self.lines() {
             let (Some(front), Some(back)) = (line.front, line.back) else {
                 continue;
             };
@@ -24,14 +22,14 @@ impl RuntimeLevel {
                 continue;
             }
             for (from, to) in [(front, back), (back, front)] {
-                if let Some(list) = neighbors.get_mut(from.0) {
-                    list.push((to.0, line.blocks_sound()));
+                if let Some(list) = neighbors.get_mut(from.index()) {
+                    list.push((to.index(), line.blocks_sound()));
                 }
             }
         }
         // Fewest sound-blocking lines crossed to reach each sector.
         let mut blocks_crossed: Vec<Option<u8>> = vec![None; neighbors.len()];
-        let mut pending = vec![(start.0, 0)];
+        let mut pending = vec![(start.index(), 0)];
         while let Some((sector, blocks)) = pending.pop() {
             let Some(crossed) = blocks_crossed.get_mut(sector) else {
                 continue;
@@ -49,7 +47,7 @@ impl RuntimeLevel {
                 }
             }
         }
-        for (sector, crossed) in self.sectors.iter_mut().zip(blocks_crossed) {
+        for (sector, crossed) in self.sectors_mut().zip(blocks_crossed) {
             if crossed.is_some() {
                 sector.sound_target = Some(ActorTarget::Player);
             }
@@ -63,10 +61,10 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) -> bool {
-        let (Some(player), Some(actor)) = (player, self.actors.get(id)) else {
+        let (Some(player), Some(actor)) = (player, self.actor(id)) else {
             return false;
         };
-        let heard = self.sector_at(actor.position).is_some_and(|sector| {
+        let heard = self.sector_at(actor.position()).is_some_and(|sector| {
             sector.sound_target == Some(ActorTarget::Player)
         });
         if !heard
@@ -74,7 +72,7 @@ impl RuntimeLevel {
         {
             return false;
         }
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.target = Some(ActorTarget::Player);
         }
         true

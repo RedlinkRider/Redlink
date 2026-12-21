@@ -1,8 +1,9 @@
 //! Corpses and dropped items crushed by moving sectors.
 
-use super::super::{RuntimeLevel, RuntimeSectorId};
-use super::RuntimeActor;
-use crate::level::{PositionCheck, PositionQueryInput, query_position};
+use crate::level::{
+    PositionCheck, PositionQueryInput, RuntimeActor, RuntimeLevel,
+    RuntimeSectorId, query_position,
+};
 use redlink_definitions::actors::StateLabel;
 
 impl RuntimeLevel {
@@ -17,14 +18,14 @@ impl RuntimeLevel {
                         .state
                         .is_none_or(|state| state.label() != StateLabel::Crush)
             })
-            .map(|actor| (actor.id, actor.dropped))
+            .map(|actor| (actor.id(), actor.dropped))
             .collect();
         for (id, dropped) in crushed {
             if dropped {
-                self.actors.remove(id);
+                self.remove_actor(id);
                 continue;
             }
-            let Some(actor) = self.actors.get_mut(id) else { continue };
+            let Some(actor) = self.actor_mut(id) else { continue };
             let Some(gibs) = actor
                 .state
                 .and_then(|state| state.enter_label(StateLabel::Crush))
@@ -32,9 +33,8 @@ impl RuntimeLevel {
                 continue;
             };
             actor.state = Some(gibs);
-            actor.radius = 0.0;
-            actor.height = 0.0;
             actor.solid = false;
+            self.flatten_actor(id);
         }
     }
 
@@ -59,15 +59,15 @@ impl RuntimeLevel {
         sector: RuntimeSectorId,
         chosen: impl Fn(&RuntimeActor) -> bool,
     ) -> impl Iterator<Item = (&RuntimeActor, PositionCheck)> {
-        let bounds = self.sector_boxes.get(sector.0).copied().flatten();
+        let bounds = self.sector_box(sector);
         self.actors()
             .filter(move |actor| {
                 bounds.is_some_and(|bounds| {
-                    bounds.is_near(actor.position, actor.radius)
+                    bounds.is_near(actor.position(), actor.radius())
                 }) && chosen(actor)
             })
             .filter_map(move |actor| {
-                let body = actor.body_at(actor.position);
+                let body = actor.body_at(actor.position());
                 Some((actor, self.opening_in(sector, body)?))
             })
     }

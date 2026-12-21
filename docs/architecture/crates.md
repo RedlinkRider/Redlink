@@ -190,8 +190,11 @@ ID represents.
   grids](../../crates/engine/src/level/runtime/grid.rs) that return [line
   candidates](../../crates/engine/src/level/runtime/line_candidates.rs), the [node
   tree](../../crates/engine/src/level/runtime/bsp.rs), and
-  [actors](../../crates/engine/src/level/runtime/actors/mod.rs) with their
-  [storage](../../crates/engine/src/level/runtime/actors/arena.rs).
+  [actor records](../../crates/engine/src/level/runtime/actor/mod.rs) with their
+  [storage](../../crates/engine/src/level/runtime/actor/arena.rs).
+- The [actor rules](../../crates/engine/src/level/runtime/actors/mod.rs) move actors, run their states and deal damage.
+  They change the level through its operations, not its fields, and leave hits, crossed lines and boss deaths in the
+  tic's [events](../../crates/engine/src/level/runtime/events.rs) for the movers and the player.
 - The [position queries](../../crates/engine/src/level/position.rs) say whether a player or monster fits somewhere, and
   the [actor traces](../../crates/engine/src/level/actor_trace.rs) which body a shot or missile meets.
 - The [specials](../../crates/engine/src/specials/mod.rs) say what a line or sector number means, and the

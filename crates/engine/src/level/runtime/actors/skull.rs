@@ -1,10 +1,10 @@
 //! The lost soul's charge.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::ActorId;
 use super::actions::approx_distance;
 use super::momentum::next_move_step;
-use crate::level::query_position;
+use crate::level::{
+    ActorId, MapPoint, RuntimeLevel, SightBody, query_position,
+};
 use redlink_definitions::actors::StateLabel;
 
 /// Charge speed in map units per tic. Source: `SKULLSPEED`.
@@ -30,11 +30,11 @@ impl RuntimeLevel {
             return;
         };
         self.monster_sound(id, "DSSKLATK");
-        let Some(actor) = self.actors.get_mut(id) else { return };
+        let Some(actor) = self.actor_mut(id) else { return };
         let (sin, cos) = angle.to_radians().sin_cos();
         let distance = approx_distance(
-            target.position.x - actor.position.x,
-            target.position.y - actor.position.y,
+            target.position.x - actor.position().x,
+            target.position.y - actor.position().y,
         );
         let tics = (distance / SKULL_SPEED).floor().max(1.0);
         let rise = (target.feet_z + target.height / 2.0 - actor.feet_z) / tics;
@@ -46,20 +46,20 @@ impl RuntimeLevel {
     /// speed, rams the first body it meets and stops at walls, ending the
     /// charge on the next tic; the floor bounces it.
     pub(super) fn fly_skull(&mut self, id: ActorId, player: Option<SightBody>) {
-        let Some(actor) = self.actors.get(id) else { return };
+        let Some(actor) = self.actor(id) else { return };
         let [mut dx, mut dy, _] = actor.momentum;
         if dx == 0.0 && dy == 0.0 {
             self.end_charge(id, player);
             return;
         }
-        let positive_only = self.profile.flags.positive_moves_split_only;
+        let positive_only = self.profile().flags.positive_moves_split_only;
         while dx != 0.0 || dy != 0.0 {
             let (step_x, step_y) =
                 next_move_step(&mut dx, &mut dy, positive_only);
             match self.skull_step(id, [step_x, step_y], player) {
                 Contact::Nothing => {}
                 Contact::Wall => {
-                    if let Some(actor) = self.actors.get_mut(id) {
+                    if let Some(actor) = self.actor_mut(id) {
                         actor.momentum[0] = 0.0;
                         actor.momentum[1] = 0.0;
                     }
@@ -84,9 +84,9 @@ impl RuntimeLevel {
         [dx, dy]: [f64; 2],
         player: Option<SightBody>,
     ) -> Contact {
-        let Some(actor) = self.actors.get(id) else { return Contact::Wall };
+        let Some(actor) = self.actor(id) else { return Contact::Wall };
         let destination =
-            MapPoint { x: actor.position.x + dx, y: actor.position.y + dy };
+            MapPoint { x: actor.position().x + dx, y: actor.position().y + dy };
         let blocking_actor = query_position(self, actor.body_at(destination))
             .and_then(|query| query.blocking_actor);
         if let Some(victim) = blocking_actor {
@@ -101,7 +101,7 @@ impl RuntimeLevel {
         else {
             return Contact::Wall;
         };
-        let from = actor.position;
+        let from = actor.position();
         let feet_z = actor.feet_z;
         if self.try_move(actor, destination, flags, player).is_err() {
             return Contact::Wall;
@@ -120,11 +120,10 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let multiplier = self
-            .actors
-            .get(id)
+            .actor(id)
             .and_then(|actor| actor.state)
             .map_or(0, |state| u16::from(state.definition().damage));
-        let damage = self.random.one_to_eight() * multiplier;
+        let damage = self.random_mut().one_to_eight() * multiplier;
         match victim {
             Some(victim) => self.damage_by_actor(victim, damage, id, player),
             None => self.hit_player(id, damage),
@@ -134,7 +133,7 @@ impl RuntimeLevel {
 
     /// Stops the charge and returns to the `Spawn` state.
     fn end_charge(&mut self, id: ActorId, player: Option<SightBody>) {
-        let Some(actor) = self.actors.get_mut(id) else { return };
+        let Some(actor) = self.actor_mut(id) else { return };
         actor.skull_fly = false;
         actor.momentum = [0.0; 3];
         self.enter_label(id, StateLabel::Spawn, player);
@@ -143,8 +142,8 @@ impl RuntimeLevel {
     /// Classic `P_ZMovement` for a charging lost soul: the floor bounces it
     /// and the ceiling stops its rise.
     fn skull_fall(&mut self, id: ActorId) {
-        let Some(actor) = self.actors.get(id) else { return };
-        let Some(query) = query_position(self, actor.body_at(actor.position))
+        let Some(actor) = self.actor(id) else { return };
+        let Some(query) = query_position(self, actor.body_at(actor.position()))
         else {
             return;
         };
@@ -160,9 +159,9 @@ impl RuntimeLevel {
             feet_z = (ceiling - actor.height).max(floor);
             rise = -rise.min(0.0);
         }
-        let position = actor.position;
+        let position = actor.position();
         self.set_actor_pose(id, position, feet_z);
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.momentum[2] = rise;
         }
     }

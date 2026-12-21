@@ -1,11 +1,9 @@
 //! The boss brain's death: the explosions that fill its room and the exit
 //! that ends the level.
 
-use super::super::{
-    MapPoint, RuntimeLevel, SightBody, SkillLevel, SoundOrigin,
-};
-use super::{
-    ActorId, ActorState, ActorTarget, RuntimeActor, RuntimeActorSpawn,
+use crate::level::{
+    ActorId, ActorState, ActorTarget, MapPoint, RuntimeActor,
+    RuntimeActorSpawn, RuntimeLevel, SightBody, SkillLevel, SoundOrigin,
 };
 use redlink_definitions::actors::{ActorClass, BossDeathEffect, StateLabel};
 
@@ -31,8 +29,7 @@ const EXPLOSION_RISE_DIVISOR: f64 = 128.0;
 impl RuntimeLevel {
     /// `BrainScream`: fills the room in front of the brain with explosions.
     pub(super) fn brain_scream(&mut self, id: ActorId) {
-        let Some(brain) = self.actors.get(id).map(|actor| actor.position)
-        else {
+        let Some(brain) = self.actor(id).map(|actor| actor.position()) else {
             return;
         };
         self.emit_centered_sound(redlink_definitions::SoundEffect::Monster(
@@ -49,24 +46,25 @@ impl RuntimeLevel {
     /// `BrainExplode`: starts the next explosion beside the one that calls
     /// it, so the explosions go on until the level ends.
     pub(super) fn brain_explode(&mut self, id: ActorId) {
-        let Some(position) = self.actors.get(id).map(|actor| actor.position)
+        let Some(position) = self.actor(id).map(|actor| actor.position())
         else {
             return;
         };
-        let x = position.x + self.random.difference() / EXPLOSION_SPREAD;
+        let x = position.x + self.random_mut().difference() / EXPLOSION_SPREAD;
         self.spawn_brain_explosion(MapPoint { x, y: position.y });
     }
 
     /// `BrainAwake`: collects the boss targets, in actor order, for the spit
     /// cycle.
     pub(super) fn brain_awake(&mut self) {
-        self.brain.targets = self
-            .actors
-            .iter()
+        let targets = self
+            .actors()
             .filter(|actor| is_class(actor, ActorClass::BossTarget))
             .map(RuntimeActor::id)
             .collect();
-        self.brain.next = 0;
+        let brain = self.boss_brain_mut();
+        brain.targets = targets;
+        brain.next = 0;
         self.emit_centered_sound(redlink_definitions::SoundEffect::Monster(
             "DSBOSSIT",
         ));
@@ -79,19 +77,20 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) {
-        self.brain.spit_toggle = !self.brain.spit_toggle;
-        let easy = matches!(self.skill, SkillLevel::Baby | SkillLevel::Easy);
-        let count = self.brain.targets.len();
-        if count == 0 || easy && !self.brain.spit_toggle {
+        let easy = matches!(self.skill(), SkillLevel::Baby | SkillLevel::Easy);
+        let brain = self.boss_brain_mut();
+        brain.spit_toggle = !brain.spit_toggle;
+        let count = brain.targets.len();
+        if count == 0 || easy && !brain.spit_toggle {
             return;
         }
-        let Some(&target_id) = self.brain.targets.get(self.brain.next) else {
+        let Some(&target_id) = brain.targets.get(brain.next) else {
             return;
         };
-        self.brain.next = (self.brain.next + 1) % count;
+        brain.next = (brain.next + 1) % count;
         let (Some(eye), Some(target)) = (
-            self.actors.get(id).map(RuntimeActor::position),
-            self.actors.get(target_id).map(RuntimeActor::sight_body),
+            self.actor(id).map(RuntimeActor::position),
+            self.actor(target_id).map(RuntimeActor::sight_body),
         ) else {
             return;
         };
@@ -103,7 +102,7 @@ impl RuntimeLevel {
         self.emit_centered_sound(redlink_definitions::SoundEffect::Monster(
             "DSBOSPIT",
         ));
-        let Some(actor) = self.actors.get_mut(shot) else { return };
+        let Some(actor) = self.actor_mut(shot) else { return };
         let frames = (target.position.y - eye.y) / actor.momentum[1];
         let tics = (frames.trunc() / SHOT_FRAME_TICS).trunc();
         actor.target = Some(ActorTarget::Actor(target_id));
@@ -114,17 +113,15 @@ impl RuntimeLevel {
     /// spawning teleport fog, with its sound, and a random monster at its
     /// target.
     pub(super) fn spawn_fly(&mut self, id: ActorId, player: Option<SightBody>) {
-        let Some(shot) = self.actors.get_mut(id) else { return };
+        let Some(shot) = self.actor_mut(id) else { return };
         shot.reaction_time = shot.reaction_time.saturating_sub(1);
         if shot.reaction_time != 0 {
             return;
         }
         let Some(ActorTarget::Actor(target)) = shot.target else { return };
-        _ = self.actors.remove(id);
-        let Some((position, feet_z)) = self
-            .actors
-            .get(target)
-            .map(|actor| (actor.position(), actor.feet_z()))
+        _ = self.remove_actor(id);
+        let Some((position, feet_z)) =
+            self.actor(target).map(|actor| (actor.position(), actor.feet_z()))
         else {
             return;
         };
@@ -142,7 +139,7 @@ impl RuntimeLevel {
             redlink_definitions::SoundEffect::Teleport,
             position,
         );
-        let class = spawned_monster(self.random.byte());
+        let class = spawned_monster(self.random_mut().byte());
         self.spawn_monster_at(class, position, feet_z, player);
     }
 
@@ -161,7 +158,7 @@ impl RuntimeLevel {
         self.monster_stomps(id, position, spawn.radius, player);
         let state = ActorState::enter(definition, StateLabel::Spawn, 0)
             .map(|state| state.with_fast_monsters(self.fast_monsters()));
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.state = state;
             actor.reaction_time = definition.reaction_time;
         }
@@ -172,12 +169,13 @@ impl RuntimeLevel {
 
     /// `BrainDie`: ends the level.
     pub(super) fn brain_die(&mut self) {
-        self.events.boss_death_effects.push(BossDeathEffect::ExitLevel);
+        self.queue_boss_death_effect(BossDeathEffect::ExitLevel);
     }
 
     fn spawn_brain_explosion(&mut self, position: MapPoint) {
-        let feet_z = EXPLOSION_HEIGHT + 2.0 * f64::from(self.random.byte());
-        let rise = f64::from(self.random.byte()) / EXPLOSION_RISE_DIVISOR;
+        let feet_z =
+            EXPLOSION_HEIGHT + 2.0 * f64::from(self.random_mut().byte());
+        let rise = f64::from(self.random_mut().byte()) / EXPLOSION_RISE_DIVISOR;
         self.spawn_rising(
             ActorClass::BrainExplosion,
             position,

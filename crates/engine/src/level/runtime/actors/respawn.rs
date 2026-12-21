@@ -1,10 +1,10 @@
 //! Nightmare respawn for monster corpses.
 
-use super::super::MapPoint;
-use super::super::{RuntimeLevel, SightBody, SkillLevel};
 use super::chase::{BLOCK_MONSTERS, overlaps_player};
-use super::{ActorId, RuntimeActor};
-use crate::level::{PositionQueryInput, query_position};
+use crate::level::{
+    ActorId, MapPoint, PositionQueryInput, RuntimeActor, RuntimeLevel,
+    SightBody, SkillLevel, query_position,
+};
 
 /// Tics a corpse lies before it may rise. Source: `12*TICRATE` in
 /// `P_MobjThinker`.
@@ -25,10 +25,10 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) {
-        if !self.respawn && self.skill != SkillLevel::Nightmare {
+        if !self.options().respawn && self.skill() != SkillLevel::Nightmare {
             return;
         }
-        let Some(corpse) = self.actors.get_mut(id) else { return };
+        let Some(corpse) = self.actor_mut(id) else { return };
         let counted = corpse
             .state
             .is_some_and(|state| state.definition().flags.count_kill);
@@ -37,8 +37,8 @@ impl RuntimeLevel {
         }
         corpse.move_count = corpse.move_count.saturating_add(1);
         if corpse.move_count < RESPAWN_DELAY_TICS
-            || !self.level_tics.is_multiple_of(RESPAWN_CHECK_TICS)
-            || self.random.byte() > RESPAWN_CHANCE
+            || !self.level_tics().is_multiple_of(RESPAWN_CHECK_TICS)
+            || self.random_mut().byte() > RESPAWN_CHANCE
         {
             return;
         }
@@ -64,7 +64,8 @@ impl RuntimeLevel {
             self.line(index)
                 .is_some_and(|line| line.flags & BLOCK_MONSTERS != 0)
         });
-        let at_spot = RuntimeActor { feet_z, ..body };
+        let mut at_spot = body;
+        at_spot.feet_z = feet_z;
         query.fits()
             && !blocked_by_line
             && !player.is_some_and(|player| {
@@ -76,7 +77,7 @@ impl RuntimeLevel {
     /// at its map spot, unless the spot is blocked, with teleport fog on
     /// the floor at both.
     fn respawn_monster(&mut self, id: ActorId, player: Option<SightBody>) {
-        let Some(corpse) = self.actors.get(id).copied() else { return };
+        let Some(corpse) = self.actor(id).copied() else { return };
         let Some(thing) =
             corpse.map_thing.and_then(|thing| self.thing(thing)).copied()
         else {
@@ -97,13 +98,13 @@ impl RuntimeLevel {
             return;
         }
         let corpse_floor = self
-            .sector_at(corpse.position)
+            .sector_at(corpse.position())
             .map_or(corpse.feet_z, |sector| sector.floor_height);
-        self.spawn_teleport_fog(corpse.position, corpse_floor);
+        self.spawn_teleport_fog(corpse.position(), corpse_floor);
         self.spawn_teleport_fog(thing.position, floor_height);
-        self.actors.remove(id);
+        self.remove_actor(id);
         if let Ok(monster) = self.spawn_map_monster(&thing, definition)
-            && let Some(monster) = self.actors.get_mut(monster)
+            && let Some(monster) = self.actor_mut(monster)
         {
             monster.reaction_time = RESPAWN_REACTION_TICS;
         }

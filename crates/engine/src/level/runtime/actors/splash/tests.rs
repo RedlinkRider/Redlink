@@ -1,6 +1,5 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::super::{ActorId, ActorTarget};
 use super::splash_damage;
+use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::ActorClass;
 
 const CYBERDEMON: u16 = 16;
@@ -25,7 +24,7 @@ fn room() -> (RuntimeLevel, ActorId) {
     let mut level =
         RuntimeLevel::test_level(&[(0., 256.)], &lines, point(-400., 0.));
     let id = level.add_test_monster(point(0., 0.), CYBERDEMON);
-    level.actors.get_mut(id).unwrap().target = Some(ActorTarget::Player);
+    level.actor_mut(id).unwrap().target = Some(ActorTarget::Player);
     (level, id)
 }
 

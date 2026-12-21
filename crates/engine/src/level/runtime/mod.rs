@@ -1,22 +1,23 @@
 //! Engine-owned gameplay topology converted from a decoded map.
 
-use super::line_trace::LineCrossing;
 use super::load::LevelOptions;
 use crate::compat::CompatibilityProfile;
 use crate::random::GameplayRandom;
 use crate::specials::{KeyColor, KeyItem, LineSpecial, SectorSpecial};
 use crate::things::{DoomThingKind, doom_thing_appearance};
 use redlink_definitions::actors::{
-    ActorClass, BossDeathEffect, BossDeathSpecial, WeaponType, doom_actor,
+    ActorClass, BossDeathSpecial, WeaponType, doom_actor,
 };
 use redlink_definitions::{GameMission, LumpName, MapFormat, MapNodeChild};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use thiserror::Error;
 
+mod actor;
 mod actors;
 mod blockmap;
 mod bsp;
+mod events;
 mod grid;
 mod line_candidates;
 mod map_data;
@@ -30,15 +31,18 @@ use bsp::validate_bsp;
 use grid::{LineGrid, ThingGrid};
 use spatial::SectorBox;
 
-use actors::ActorArena;
-pub use actors::{
+use actor::ActorArena;
+pub use actor::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, RuntimeActor,
     RuntimeActorSpawn,
 };
-pub(crate) use actors::{CORPSE_SLIDE_SPEED, StateTic};
+pub(crate) use actor::{MoveDirection, StateTic, spawn_angle_degrees};
+pub(crate) use actors::CORPSE_SLIDE_SPEED;
+pub(crate) use events::PlayerHit;
+use events::TicEvents;
 pub use sight::SightBody;
 
-const TWO_SIDED: u32 = 0x0004;
+pub(crate) const TWO_SIDED: u32 = 0x0004;
 const SOUND_BLOCK: u32 = 0x0040;
 const DOOM_THING_AMBUSH: u32 = 0x0008;
 const DOOM_THING_SKILL_FLAGS: u32 = 0x0007;
@@ -478,48 +482,17 @@ pub struct RuntimeLevel {
     brain: BossBrain,
 }
 
-/// What happened during one world tic that others act on: the sector movers,
-/// the player and gun activation. Each list is taken once a tic.
-#[derive(Clone, Debug, Default)]
-struct TicEvents {
-    sounds: [Option<SoundEvent>; 32],
-    /// Lines monsters used, for the sector movers to act on.
-    monster_line_uses: Vec<usize>,
-    /// Walk-over lines actors crossed, for the sector movers.
-    monster_line_crossings: Vec<LineCrossing>,
-    /// Monster hits on the player, in attack order.
-    player_hits: Vec<actors::PlayerHit>,
-    /// Lines the player's attacks hit, for gun activation.
-    shot_lines: Vec<usize>,
-    /// Lines monsters' attacks hit, for gun activation.
-    monster_shot_lines: Vec<usize>,
-    /// Boss death effects due, for the sector movers.
-    boss_death_effects: Vec<BossDeathEffect>,
-}
-
-impl TicEvents {
-    fn clear(&mut self) {
-        self.sounds.fill(None);
-        self.monster_line_uses.clear();
-        self.monster_line_crossings.clear();
-        self.player_hits.clear();
-        self.shot_lines.clear();
-        self.monster_shot_lines.clear();
-        self.boss_death_effects.clear();
-    }
-}
-
 /// The boss brain's spit cycle.
 #[derive(Clone, Debug, Default)]
-struct BossBrain {
+pub(crate) struct BossBrain {
     /// The boss targets the spits cycle through. Source: `braintargets`.
-    targets: Vec<ActorId>,
+    pub(crate) targets: Vec<ActorId>,
     /// Index of the boss target the next spit aims at. Source:
     /// `braintargeton`.
-    next: usize,
+    pub(crate) next: usize,
     /// Toggled by each spit; on Easy skill only every other spit fires.
     /// Source: `easy`.
-    spit_toggle: bool,
+    pub(crate) spit_toggle: bool,
 }
 
 /// Failure while converting validated resource data into gameplay topology.
@@ -717,8 +690,9 @@ impl RuntimeLevel {
         }
     }
 
-    fn fast_monsters(&self) -> bool {
-        self.fast || self.skill == SkillLevel::Nightmare
+    /// Whether monsters move and shoot fast. Source: `-fast` and Nightmare.
+    pub(crate) const fn fast_monsters(&self) -> bool {
+        self.fast || matches!(self.skill, SkillLevel::Nightmare)
     }
 
     /// Whether arch-viles raise crushed corpses as ghost monsters.
@@ -761,6 +735,64 @@ impl RuntimeLevel {
     /// Sets the game this map belongs to.
     pub(crate) const fn set_mission(&mut self, mission: GameMission) {
         self.mission = mission;
+    }
+
+    /// Sets where the player faces, in degrees.
+    pub(crate) const fn set_player_angle_degrees(&mut self, degrees: f64) {
+        self.player_angle_degrees = degrees;
+    }
+
+    /// Sets whether the player is invisible.
+    pub(crate) const fn set_player_shadow(&mut self, shadow: bool) {
+        self.player_shadow = shadow;
+    }
+
+    /// How many gameplay random numbers the level has drawn, across new games.
+    /// Developer tools compare it to see that a change draws the same numbers.
+    /// See the [example](crate::LevelOptions).
+    #[must_use]
+    pub const fn random_draws(&self) -> u64 {
+        self.random.draws()
+    }
+
+    /// The level's gameplay random stream.
+    pub(crate) const fn random_mut(&mut self) -> &mut GameplayRandom {
+        &mut self.random
+    }
+
+    /// Where the player faces, in degrees.
+    pub(crate) const fn player_angle_degrees(&self) -> f64 {
+        self.player_angle_degrees
+    }
+
+    /// Whether the player is invisible, which spoils monsters' aim.
+    pub(crate) const fn player_shadow(&self) -> bool {
+        self.player_shadow
+    }
+
+    /// Whether this is MAP30, where monsters telefrag.
+    pub(crate) const fn is_map30(&self) -> bool {
+        self.map30
+    }
+
+    /// This map's boss death specials.
+    pub(crate) const fn boss_deaths(&self) -> &'static [BossDeathSpecial] {
+        self.boss_deaths
+    }
+
+    /// The boss brain's spit cycle.
+    pub(crate) const fn boss_brain_mut(&mut self) -> &mut BossBrain {
+        &mut self.brain
+    }
+
+    /// Counted monsters killed this level.
+    pub(crate) const fn kills(&self) -> u32 {
+        self.kills
+    }
+
+    /// Counts a killed monster.
+    pub(crate) const fn count_kill(&mut self) {
+        self.kills = self.kills.saturating_add(1);
     }
 
     /// World tics since the level began. Source: `leveltime`.
@@ -1057,6 +1089,21 @@ impl RuntimeLevel {
         self.sector(line.front?).zip(self.sector(line.back?))
     }
 
+    /// Every sector in map order, to change.
+    pub(crate) fn sectors_mut(
+        &mut self,
+    ) -> impl ExactSizeIterator<Item = &mut RuntimeSector> {
+        self.sectors.iter_mut()
+    }
+
+    /// The box around `sector`'s lines, or `None` for a sector with none.
+    pub(crate) fn sector_box(
+        &self,
+        sector: RuntimeSectorId,
+    ) -> Option<SectorBox> {
+        self.sector_boxes.get(sector.index()).copied().flatten()
+    }
+
     pub(crate) fn sector_mut(
         &mut self,
         id: RuntimeSectorId,
@@ -1153,11 +1200,7 @@ impl RuntimeLevel {
         &self,
         sector: RuntimeSectorId,
     ) -> Option<MapPoint> {
-        self.sector_boxes
-            .get(sector.index())
-            .copied()
-            .flatten()
-            .map(SectorBox::center)
+        self.sector_box(sector).map(SectorBox::center)
     }
 
     /// Plays a sound at `position` with no origin.
@@ -1198,7 +1241,8 @@ impl RuntimeLevel {
         }
     }
 
-    fn emit_sound(&mut self, event: SoundEvent) {
+    /// Queues `event`, or drops it when the queue is full.
+    pub(crate) fn emit_sound(&mut self, event: SoundEvent) {
         if let Some(slot) =
             self.events.sounds.iter_mut().find(|slot| slot.is_none())
         {

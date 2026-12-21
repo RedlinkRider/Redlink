@@ -1,9 +1,7 @@
 //! Splash damage around explosions.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::ActorId;
 use super::damage::DamageSource;
-use crate::level::PLAYER_RADIUS;
+use crate::level::{ActorId, MapPoint, PLAYER_RADIUS, RuntimeLevel, SightBody};
 use redlink_definitions::actors::ActorClass;
 
 /// Damage at the center of an explosion. Source: `A_Explode`.
@@ -27,12 +25,11 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let full = damage;
-        let Some(bomb) = self.actors.get(id) else { return };
+        let Some(bomb) = self.actor(id) else { return };
         let spot = bomb.sight_body();
         let shooter = bomb.shooter.or(bomb.target);
         let victims: Vec<_> = self
-            .actors
-            .iter()
+            .actors()
             .filter(|actor| actor.id() != id && actor.is_shootable())
             .filter(|actor| {
                 let class = actor.state.map(|state| state.definition().class);
@@ -45,8 +42,8 @@ impl RuntimeLevel {
                 let damage = splash_damage(
                     full,
                     spot.position,
-                    actor.position,
-                    actor.radius,
+                    actor.position(),
+                    actor.radius(),
                 )?;
                 self.check_sight(actor.sight_body(), spot)
                     .then_some((actor.id(), damage))
@@ -67,7 +64,7 @@ impl RuntimeLevel {
             let attacker = self
                 .shooter_position(shooter, Some(player))
                 .unwrap_or(spot.position);
-            self.queue_player_hit(damage, spot, attacker);
+            self.queue_player_hit(damage, None, spot, attacker);
         }
     }
 }

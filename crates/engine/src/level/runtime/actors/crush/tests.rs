@@ -1,5 +1,4 @@
-use super::super::super::{MapPoint, RuntimeLevel};
-use super::super::ActorId;
+use crate::level::{ActorId, MapPoint, RuntimeLevel};
 use redlink_definitions::actors::StateLabel;
 
 const ZOMBIEMAN: u16 = 3004;

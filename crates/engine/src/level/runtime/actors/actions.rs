@@ -1,10 +1,10 @@
 //! Classic action functions that actor states run on entry.
 
-use super::super::{
-    MapPoint, RuntimeLevel, SightBody, SoundEvent, SoundOrigin,
-};
 use super::fatso::FatVolley;
-use super::{ActorId, ActorState, ActorTarget};
+use crate::level::{
+    ActorId, ActorState, ActorTarget, MapPoint, RuntimeLevel, SightBody,
+    SoundEvent, SoundOrigin,
+};
 use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
 
 /// Distance within which a monster notices a player behind it, in map units.
@@ -135,7 +135,7 @@ impl RuntimeLevel {
             ActionFunction::Explode => self.explode(id, player),
             ActionFunction::BfgSpray => self.bfg_spray(id, player),
             ActionFunction::Fall => {
-                if let Some(actor) = self.actors.get_mut(id) {
+                if let Some(actor) = self.actor_mut(id) {
                     actor.solid = false;
                 }
             }
@@ -150,10 +150,8 @@ impl RuntimeLevel {
         label: StateLabel,
         player: Option<SightBody>,
     ) {
-        let state = self
-            .actors
-            .get(id)
-            .and_then(|actor| actor.state?.enter_label(label));
+        let state =
+            self.actor(id).and_then(|actor| actor.state?.enter_label(label));
         if let Some(state) = state {
             self.enter_state(id, state, player);
         }
@@ -167,7 +165,7 @@ impl RuntimeLevel {
         state: ActorState,
         player: Option<SightBody>,
     ) {
-        let Some(actor) = self.actors.get_mut(id) else { return };
+        let Some(actor) = self.actor_mut(id) else { return };
         actor.state = Some(state);
         self.run_entered_state(id, state, player);
     }
@@ -184,13 +182,13 @@ impl RuntimeLevel {
         if let Some(action) = state.action() {
             self.call_action(id, action, player);
         }
-        let current = self.actors.get(id).and_then(|actor| actor.state);
+        let current = self.actor(id).and_then(|actor| actor.state);
         if state.tics() != 0 || current != Some(state) {
             return;
         }
         match state.following() {
             Some(next) => self.enter_state(id, next, player),
-            None => _ = self.actors.remove(id),
+            None => _ = self.remove_actor(id),
         }
     }
 
@@ -226,8 +224,7 @@ impl RuntimeLevel {
         fixed: fn(ActorClass) -> Option<redlink_definitions::SoundEffect>,
     ) {
         let Some(class) = self
-            .actors
-            .get(id)
+            .actor(id)
             .and_then(|actor| actor.state())
             .map(|state| state.definition().class)
         else {
@@ -236,7 +233,7 @@ impl RuntimeLevel {
         let effect = match variants(class) {
             [] => fixed(class),
             lumps => {
-                let index = usize::from(self.random.byte()) % lumps.len();
+                let index = usize::from(self.random_mut().byte()) % lumps.len();
                 lumps
                     .get(index)
                     .copied()
@@ -256,7 +253,7 @@ impl RuntimeLevel {
         id: ActorId,
         select: impl FnOnce(ActorClass) -> Option<redlink_definitions::SoundEffect>,
     ) {
-        let Some(actor) = self.actors.get(id) else { return };
+        let Some(actor) = self.actor(id) else { return };
         let Some(effect) =
             actor.state().and_then(|state| select(state.definition().class))
         else {
@@ -279,16 +276,16 @@ impl RuntimeLevel {
         player: Option<SightBody>,
         all_around: bool,
     ) -> bool {
-        let (Some(player), Some(actor)) = (player, self.actors.get(id)) else {
+        let (Some(player), Some(actor)) = (player, self.actor(id)) else {
             return false;
         };
         if !all_around
-            && !notices(actor.position, actor.angle_degrees, player.position)
+            && !notices(actor.position(), actor.angle_degrees, player.position)
             || !self.check_sight(actor.sight_body(), player)
         {
             return false;
         }
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.target = Some(ActorTarget::Player);
         }
         true

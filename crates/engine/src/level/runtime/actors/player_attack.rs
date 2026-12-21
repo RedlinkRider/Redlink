@@ -1,16 +1,13 @@
 //! The player's hitscan attacks, autoaim and BFG spray.
 
-use super::super::{RuntimeLevel, SightBody};
 use super::actions::MELEE_RANGE;
 use super::attack::{
     MAX_AIM_SLOPE, MISSILE_RANGE, SHOT_ABOVE_MIDDLE, ShotPath, angle_between,
 };
-use super::{ActorId, ActorTarget, RuntimeActor};
 use crate::level::{
-    ActorTracePoint, line_trace, segment_box_fractions,
-    segment_diagonal_fraction,
+    ActorId, ActorTarget, ActorTracePoint, RuntimeActor, RuntimeLevel,
+    SightBody, line_trace, segment_box_fractions, segment_diagonal_fraction,
 };
-use crate::random::GameplayRandom;
 use redlink_definitions::actors::ActorClass;
 
 /// Reach of the player's autoaim. Source: `16*64*FRACUNIT` in
@@ -63,10 +60,10 @@ impl RuntimeLevel {
         let start = player_shot_start(player);
         let slope = self.bullet_slope(start, angle_degrees, view_slope);
         for _ in 0..count {
-            let damage = 5 * (u16::from(self.random.byte() % 3) + 1);
+            let damage = 5 * (u16::from(self.random_mut().byte() % 3) + 1);
             let mut angle = angle_degrees;
             if !accurate {
-                angle += self.random.difference() * SPREAD_STEP_DEGREES;
+                angle += self.random_mut().difference() * SPREAD_STEP_DEGREES;
             }
             let path = ShotPath::new(start, angle, slope, MISSILE_RANGE);
             self.player_line_attack(player, path, damage, 0, true);
@@ -83,9 +80,10 @@ impl RuntimeLevel {
         let start = player_shot_start(player);
         let slope = self.bullet_slope(start, angle_degrees, view_slope);
         for _ in 0..SUPER_SHOTGUN_PELLETS {
-            let damage = 5 * (u16::from(self.random.byte() % 3) + 1);
-            let turn = self.random.difference() * 2.0 * SPREAD_STEP_DEGREES;
-            let tilt = self.random.difference() * SUPER_SHOTGUN_TILT_STEP;
+            let damage = 5 * (u16::from(self.random_mut().byte() % 3) + 1);
+            let turn =
+                self.random_mut().difference() * 2.0 * SPREAD_STEP_DEGREES;
+            let tilt = self.random_mut().difference() * SUPER_SHOTGUN_TILT_STEP;
             let path = ShotPath::new(
                 start,
                 angle_degrees + turn,
@@ -106,18 +104,18 @@ impl RuntimeLevel {
         angle_degrees: f64,
         berserk: bool,
     ) -> Option<f64> {
-        let mut damage = 2 * (u16::from(self.random.byte() % 10) + 1);
+        let mut damage = 2 * (u16::from(self.random_mut().byte() % 10) + 1);
         if berserk {
             damage *= BERSERK_MULTIPLIER;
         }
-        let angle =
-            angle_degrees + self.random.difference() * SPREAD_STEP_DEGREES;
+        let angle = angle_degrees
+            + self.random_mut().difference() * SPREAD_STEP_DEGREES;
         let start = player_shot_start(player);
         let aim = self.aim_line(start, angle, MELEE_RANGE);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
         let path = ShotPath::new(start, angle, slope, MELEE_RANGE);
         self.player_line_attack(player, path, damage, PUNCH_PUFF_INDEX, true);
-        let target = self.actors.get(aim?.0)?.position;
+        let target = self.actor(aim?.0)?.position();
         Some(angle_between(player.position, target))
     }
 
@@ -129,42 +127,17 @@ impl RuntimeLevel {
         player: SightBody,
         angle_degrees: f64,
     ) -> Option<f64> {
-        let damage = 2 * (u16::from(self.random.byte() % 10) + 1);
-        let angle =
-            angle_degrees + self.random.difference() * SPREAD_STEP_DEGREES;
+        let damage = 2 * (u16::from(self.random_mut().byte() % 10) + 1);
+        let angle = angle_degrees
+            + self.random_mut().difference() * SPREAD_STEP_DEGREES;
         let start = player_shot_start(player);
         let aim = self.aim_line(start, angle, SAW_RANGE);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
         let path = ShotPath::new(start, angle, slope, SAW_RANGE);
         self.player_line_attack(player, path, damage, 0, false);
-        let target = self.actors.get(aim?.0)?.position;
+        let target = self.actor(aim?.0)?.position();
         let toward = angle_between(player.position, target);
         Some(saw_turn(angle_degrees, toward))
-    }
-
-    /// How many gameplay random numbers the level has drawn, across new games.
-    /// Developer tools compare it to see that a change draws the same numbers.
-    /// See the [example](crate::LevelOptions).
-    #[must_use]
-    pub const fn random_draws(&self) -> u64 {
-        self.random.draws()
-    }
-
-    /// The level's gameplay random stream.
-    pub(crate) const fn random_mut(&mut self) -> &mut GameplayRandom {
-        &mut self.random
-    }
-
-    /// Takes the lines the player's attacks hit since the last call, for gun
-    /// activation, in hit order.
-    pub(crate) fn take_shot_lines(&mut self) -> Vec<usize> {
-        std::mem::take(&mut self.events.shot_lines)
-    }
-
-    /// Takes the lines monsters' attacks hit since the last call, for gun
-    /// activation, in hit order.
-    pub(crate) fn take_monster_shot_lines(&mut self) -> Vec<usize> {
-        std::mem::take(&mut self.events.monster_shot_lines)
     }
 
     /// The special lines a bullet's path crosses up to `reach`, the fraction
@@ -221,7 +194,7 @@ impl RuntimeLevel {
     /// spread over a quarter turn centered on the ball's flight. Each
     /// autoaimed actor takes 15 to 120 damage and shows a BFG burst.
     pub(super) fn bfg_spray(&mut self, id: ActorId, player: Option<SightBody>) {
-        let (Some(ball), Some(player)) = (self.actors.get(id), player) else {
+        let (Some(ball), Some(player)) = (self.actor(id), player) else {
             return;
         };
         if ball.shooter != Some(ActorTarget::Player) {
@@ -236,12 +209,13 @@ impl RuntimeLevel {
             else {
                 continue;
             };
-            let Some(actor) = self.actors.get(target) else { continue };
+            let Some(actor) = self.actor(target) else { continue };
             let (position, z) =
-                (actor.position, actor.feet_z + actor.height / 4.0);
+                (actor.position(), actor.feet_z + actor.height / 4.0);
             self.spawn_rising(ActorClass::BfgExtra, position, z, 0, 0.0, 0);
-            let damage =
-                (0..BFG_SPRAY_ROLLS).map(|_| self.random.one_to_eight()).sum();
+            let damage = (0..BFG_SPRAY_ROLLS)
+                .map(|_| self.random_mut().one_to_eight())
+                .sum();
             self.damage_actor(target, damage, Some(player));
         }
     }
@@ -261,19 +235,19 @@ impl RuntimeLevel {
             .shot_actors(&blocks, start.position, end)
             .filter(|actor| actor.is_shootable())
             .filter_map(|actor| {
-                let enter = if self.profile.flags.hitscan_thing_diagonal {
+                let enter = if self.profile().flags.hitscan_thing_diagonal {
                     segment_diagonal_fraction(
                         start.position,
                         end,
-                        actor.position,
-                        actor.radius,
+                        actor.position(),
+                        actor.radius(),
                     )
                 } else {
                     segment_box_fractions(
                         start.position,
                         end,
-                        actor.position,
-                        actor.radius,
+                        actor.position(),
+                        actor.radius(),
                     )
                     .map(|(enter, _)| enter)
                 }?;
@@ -281,7 +255,7 @@ impl RuntimeLevel {
             })
             .collect();
         candidates.sort_unstable_by(|a, b| {
-            a.0.total_cmp(&b.0).then(a.1.id.cmp(&b.1.id))
+            a.0.total_cmp(&b.0).then(a.1.id().cmp(&b.1.id()))
         });
         for (fraction, actor) in candidates {
             let distance = fraction * range;
@@ -301,7 +275,7 @@ impl RuntimeLevel {
             let slope = (actor_bottom.max(bottom) + actor_top.min(top))
                 / 2.0
                 / distance;
-            return Some((actor.id, slope));
+            return Some((actor.id(), slope));
         }
         None
     }
@@ -324,7 +298,7 @@ impl RuntimeLevel {
         let hit = self.first_shootable(path, None, wall);
         let reach = hit.map_or(wall, |hit| hit.fraction);
         let lines = self.shot_special_lines(path, reach);
-        self.events.shot_lines.extend(lines);
+        self.queue_shot_lines(lines);
         if let Some(hit) = hit {
             self.spawn_hit_effect(
                 hit.actor,

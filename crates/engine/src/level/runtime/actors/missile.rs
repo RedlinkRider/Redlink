@@ -1,19 +1,15 @@
 //! Missiles: spawning, flight and explosion.
 
-use super::super::{
-    MapPoint, RuntimeLevel, RuntimeSectorId, SightBody, SoundOrigin,
-};
 use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::damage::DamageSource;
 use super::momentum::next_move_step;
 use super::player_attack::player_shot_start;
-use super::{
-    ActorId, ActorState, ActorTarget, RuntimeActor, RuntimeActorSpawn,
-    whole_degrees,
-};
+use super::whole_degrees;
 use crate::level::{
-    PositionQueryInput, overlapping_solid_thing, query_position,
+    ActorId, ActorState, ActorTarget, MapPoint, PositionQueryInput,
+    RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeSectorId, SightBody,
+    SoundOrigin, overlapping_solid_thing, query_position,
 };
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
@@ -54,13 +50,13 @@ impl RuntimeLevel {
         player: Option<SightBody>,
         raise: f64,
     ) -> Option<ActorId> {
-        let source = self.actors.get(shooter)?;
+        let source = self.actor(shooter)?;
         let source_z = source.feet_z + raise;
-        let angle = angle_between(source.position, target.position);
+        let angle = angle_between(source.position(), target.position);
         let speed = self.missile_speed(class);
         let distance = approx_distance(
-            target.position.x - source.position.x,
-            target.position.y - source.position.y,
+            target.position.x - source.position().x,
+            target.position.y - source.position().y,
         );
         let flight_tics = (distance / speed).trunc().max(1.0);
         let (sin, cos) = angle.to_radians().sin_cos();
@@ -71,7 +67,7 @@ impl RuntimeLevel {
         ];
         let launch = MissileLaunch {
             shooter: ActorTarget::Actor(shooter),
-            position: source.position,
+            position: source.position(),
             feet_z: source_z,
             angle,
             momentum,
@@ -137,10 +133,9 @@ impl RuntimeLevel {
             false,
         );
         let angle_degrees = whole_degrees(launch.angle);
-        let id =
-            self.actors.spawn(spawn, false, None, None, angle_degrees).ok()?;
-        state.shorten_tics(self.random.byte() & 3);
-        if let Some(missile) = self.actors.get_mut(id) {
+        let id = self.add_actor(spawn, false, None, angle_degrees).ok()?;
+        state.shorten_tics(self.random_mut().byte() & 3);
+        if let Some(missile) = self.actor_mut(id) {
             missile.state = Some(state);
             missile.momentum = momentum;
             missile.shooter = Some(launch.shooter);
@@ -151,13 +146,12 @@ impl RuntimeLevel {
                 self.explode_missile(id, player);
             }
             Impact::Sky => {
-                self.actors.remove(id);
+                self.remove_actor(id);
                 return None;
             }
         }
         if let Some(effect) = class.sight_sound()
-            && let Some(position) =
-                self.actors.get(id).map(|actor| actor.position)
+            && let Some(position) = self.actor(id).map(|actor| actor.position())
         {
             self.emit_positioned_sound(
                 SoundOrigin::Actor(id),
@@ -176,12 +170,11 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) -> bool {
-        let Some(momentum) = self.actors.get(id).map(|actor| actor.momentum)
-        else {
+        let Some(momentum) = self.actor(id).map(|actor| actor.momentum) else {
             return false;
         };
         let [mut dx, mut dy, dz] = momentum;
-        let positive_only = self.profile.flags.positive_moves_split_only;
+        let positive_only = self.profile().flags.positive_moves_split_only;
         let mut impact = Impact::Nothing;
         while matches!(impact, Impact::Nothing) && (dx != 0.0 || dy != 0.0) {
             let step = next_move_step(&mut dx, &mut dy, positive_only);
@@ -193,9 +186,9 @@ impl RuntimeLevel {
         match impact {
             Impact::Nothing => {}
             Impact::Explode => self.explode_missile(id, player),
-            Impact::Sky => _ = self.actors.remove(id),
+            Impact::Sky => _ = self.remove_actor(id),
         }
-        self.actors.get(id).is_some()
+        self.actor(id).is_some()
     }
 
     /// Classic `P_TryMove` for a missile: it stops at one-sided lines, at
@@ -209,9 +202,11 @@ impl RuntimeLevel {
         [dx, dy]: [f64; 2],
         player: Option<SightBody>,
     ) -> Impact {
-        let Some(missile) = self.actors.get(id) else { return Impact::Sky };
-        let destination =
-            MapPoint { x: missile.position.x + dx, y: missile.position.y + dy };
+        let Some(missile) = self.actor(id) else { return Impact::Sky };
+        let destination = MapPoint {
+            x: missile.position().x + dx,
+            y: missile.position().y + dy,
+        };
         let feet_z = missile.feet_z;
         if missile.state.is_some_and(|state| state.definition().flags.no_clip) {
             self.set_actor_pose(id, destination, feet_z);
@@ -241,7 +236,7 @@ impl RuntimeLevel {
             self,
             destination,
             feet_z,
-            missile.radius,
+            missile.radius(),
             missile.height,
             true,
         )
@@ -256,16 +251,16 @@ impl RuntimeLevel {
     /// Queues the hit of missile `id` on the player: 1 to 8 times its
     /// damage.
     fn missile_hits_player(&mut self, id: ActorId, player: SightBody) {
-        let Some(missile) = self.actors.get(id) else { return };
+        let Some(missile) = self.actor(id) else { return };
         let multiplier = missile
             .state
             .map_or(0, |state| u16::from(state.definition().damage));
-        let damage = self.random.one_to_eight() * multiplier;
         let inflictor = missile.sight_body();
         let attacker = self
             .shooter_position(missile.shooter, Some(player))
-            .unwrap_or(missile.position);
-        self.queue_player_hit(damage, inflictor, attacker);
+            .unwrap_or(missile.position());
+        let damage = self.random_mut().one_to_eight() * multiplier;
+        self.queue_player_hit(damage, None, inflictor, attacker);
     }
 
     /// Classic `PIT_CheckThing` for a missile that hit actor `victim`: a
@@ -277,18 +272,18 @@ impl RuntimeLevel {
         victim: ActorId,
         player: Option<SightBody>,
     ) {
-        let Some(missile) = self.actors.get(id) else { return };
+        let Some(missile) = self.actor(id) else { return };
         let class = |actor: &RuntimeActor| {
             actor.state.map(|state| state.definition().class.species())
         };
         let shooter = missile.shooter;
         let shooter_class = match shooter {
             Some(ActorTarget::Actor(shooter)) => {
-                self.actors.get(shooter).and_then(&class)
+                self.actor(shooter).and_then(&class)
             }
             _ => None,
         };
-        let Some(target) = self.actors.get(victim) else { return };
+        let Some(target) = self.actor(victim) else { return };
         if !target.is_shootable()
             || shooter_class.is_some() && shooter_class == class(target)
         {
@@ -298,7 +293,7 @@ impl RuntimeLevel {
             .state
             .map_or(0, |state| u16::from(state.definition().damage));
         let inflictor = missile.sight_body();
-        let damage = self.random.one_to_eight() * multiplier;
+        let damage = self.random_mut().one_to_eight() * multiplier;
         let source = shooter.map(|attacker| DamageSource {
             attacker: Some(attacker),
             inflictor,
@@ -311,11 +306,11 @@ impl RuntimeLevel {
     /// floor or ceiling, and vanishes into a sky ceiling. A no-clip one,
     /// the boss brain's spawn shot, stops rising or falling there instead.
     fn missile_fall(&mut self, id: ActorId, dz: f64) -> Impact {
-        let Some(missile) = self.actors.get(id) else { return Impact::Sky };
+        let Some(missile) = self.actor(id) else { return Impact::Sky };
         let no_clip =
             missile.state.is_some_and(|state| state.definition().flags.no_clip);
         let Some(sector) = self
-            .point_sector(missile.position)
+            .point_sector(missile.position())
             .ok()
             .and_then(|sector| Some((sector, self.sector(sector)?)))
         else {
@@ -323,7 +318,7 @@ impl RuntimeLevel {
         };
         let (sector_id, sector) = sector;
         let feet_z = missile.feet_z + dz;
-        let (position, height) = (missile.position, missile.height);
+        let (position, height) = (missile.position(), missile.height);
         let floor = sector.floor_height;
         let ceiling = sector.ceiling_height;
         if feet_z <= floor {
@@ -353,7 +348,7 @@ impl RuntimeLevel {
 
     /// Zeroes the vertical momentum of `id` when `toward` holds for it.
     fn stop_vertical(&mut self, id: ActorId, toward: impl Fn(f64) -> bool) {
-        if let Some(actor) = self.actors.get_mut(id)
+        if let Some(actor) = self.actor_mut(id)
             && toward(actor.momentum[2])
         {
             actor.momentum[2] = 0.0;
@@ -364,10 +359,10 @@ impl RuntimeLevel {
     /// state, shortened by up to 3 tics. `player` is the live player's
     /// body.
     fn explode_missile(&mut self, id: ActorId, player: Option<SightBody>) {
-        let sound = self.actors.get(id).and_then(|missile| {
+        let sound = self.actor(id).and_then(|missile| {
             Some((
                 missile.state?.definition().class.death_sound()?,
-                missile.position,
+                missile.position(),
             ))
         });
         if let Some((effect, position)) = sound {
@@ -377,17 +372,17 @@ impl RuntimeLevel {
                 position,
             );
         }
-        let Some(missile) = self.actors.get_mut(id) else { return };
+        let Some(missile) = self.actor_mut(id) else { return };
         missile.momentum = [0.0; 3];
         let state = missile.state.and_then(|state| {
             ActorState::enter(state.definition(), StateLabel::Death, 0)
         });
         let Some(mut state) = state else {
-            self.actors.remove(id);
+            self.remove_actor(id);
             return;
         };
-        state.shorten_tics(self.random.byte() & 3);
-        if let Some(missile) = self.actors.get_mut(id) {
+        state.shorten_tics(self.random_mut().byte() & 3);
+        if let Some(missile) = self.actor_mut(id) {
             missile.state = Some(state);
         }
         if let Some(action) = state.action() {
@@ -448,7 +443,7 @@ impl RuntimeLevel {
     ) -> Option<MapPoint> {
         match shooter? {
             ActorTarget::Player => player.map(|player| player.position),
-            ActorTarget::Actor(id) => self.actors.get(id).map(|a| a.position),
+            ActorTarget::Actor(id) => self.actor(id).map(|a| a.position()),
         }
     }
 

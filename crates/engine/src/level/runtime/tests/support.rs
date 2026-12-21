@@ -3,9 +3,10 @@ use redlink_resources::MapNodeChild;
 use super::super::grid::build_thing_grid;
 use super::super::parts::{LevelParts, RuntimeSubsectors};
 use super::super::{
-    CompatibilityProfile, KeyPickup, LineSpecial, MapPoint, PlayerStart,
-    RuntimeLevel, RuntimeLine, RuntimeNode, RuntimeSector, RuntimeSectorId,
-    RuntimeThing, RuntimeThingId, TeleportDestination,
+    BossDeathSpecial, CompatibilityProfile, KeyPickup, LineSpecial, MapPoint,
+    PlayerStart, RuntimeLevel, RuntimeLine, RuntimeNode, RuntimeSector,
+    RuntimeSectorId, RuntimeThing, RuntimeThingId, SkillLevel,
+    TeleportDestination,
 };
 use crate::specials::{decode_line_special, decode_sector_special};
 
@@ -162,6 +163,29 @@ impl RuntimeLevel {
 
     pub(crate) fn set_test_map30(&mut self) {
         self.map30 = true;
+    }
+
+    /// Changes the skill of a running level.
+    pub(crate) fn set_test_skill(&mut self, skill: SkillLevel) {
+        self.skill = skill;
+    }
+
+    /// Sets whether monsters are fast and whether they respawn.
+    pub(crate) fn set_test_monster_options(
+        &mut self,
+        fast: bool,
+        respawn: bool,
+    ) {
+        self.fast = fast;
+        self.respawn = respawn;
+    }
+
+    /// Sets this map's boss death specials.
+    pub(crate) fn set_test_boss_deaths(
+        &mut self,
+        specials: &'static [BossDeathSpecial],
+    ) {
+        self.boss_deaths = specials;
     }
 
     /// Replaces the profile and retranslates every line special.

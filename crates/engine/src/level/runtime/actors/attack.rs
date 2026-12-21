@@ -1,12 +1,12 @@
 //! Classic monster attack decisions and hitscan attacks.
 
-use super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
 use super::actions::{MELEE_RANGE, approx_distance};
 use super::damage::DamageSource;
-use super::{ActorId, ActorTarget, RuntimeActor, whole_degrees};
+use super::whole_degrees;
 use crate::level::{
-    ActorTraceHit, ActorTracePoint, PLAYER_RADIUS, hitscan_actors,
-    hitscan_thing_fraction, line_trace,
+    ActorId, ActorTarget, ActorTraceHit, ActorTracePoint, MapPoint,
+    PLAYER_RADIUS, RuntimeActor, RuntimeLevel, RuntimeSectorId, SightBody,
+    hitscan_actors, hitscan_thing_fraction, line_trace,
 };
 use redlink_definitions::actors::{ActorClass, ActorDefinition, StateLabel};
 
@@ -23,14 +23,6 @@ const SPREAD_STEP_DEGREES: f64 = 360.0 / 4096.0;
 const SHADOW_AIM_STEP_DEGREES: f64 = 360.0 / 2048.0;
 
 impl RuntimeActor {
-    pub(super) const fn sight_body(&self) -> SightBody {
-        SightBody {
-            position: self.position,
-            feet_z: self.feet_z,
-            height: self.height,
-        }
-    }
-
     const fn shot_z(&self) -> f64 {
         self.feet_z + self.height / 2.0 + SHOT_ABOVE_MIDDLE
     }
@@ -45,8 +37,8 @@ impl RuntimeLevel {
         target: SightBody,
     ) -> bool {
         let distance = approx_distance(
-            target.position.x - actor.position.x,
-            target.position.y - actor.position.y,
+            target.position.x - actor.position().x,
+            target.position.y - actor.position().y,
         );
         distance < MELEE_RANGE - 20.0 + self.target_radius(actor)
             && self.check_sight(actor.sight_body(), target)
@@ -59,12 +51,11 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) -> Option<SightBody> {
-        match self.actors.get(id)?.target? {
+        match self.actor(id)?.target? {
             ActorTarget::Player => player,
             ActorTarget::Actor(other) => self
-                .actors
-                .get(other)
-                .filter(|other| other.id != id && other.is_shootable())
+                .actor(other)
+                .filter(|other| other.id() != id && other.is_shootable())
                 .map(RuntimeActor::sight_body),
         }
     }
@@ -73,10 +64,9 @@ impl RuntimeLevel {
     /// while invisible.
     fn target_is_shadow(&self, actor: &RuntimeActor) -> bool {
         match actor.target {
-            Some(ActorTarget::Player) => self.player_shadow,
+            Some(ActorTarget::Player) => self.player_shadow(),
             Some(ActorTarget::Actor(other)) => self
-                .actors
-                .get(other)
+                .actor(other)
                 .and_then(|other| other.state)
                 .is_some_and(|state| state.definition().flags.shadow),
             None => false,
@@ -87,7 +77,7 @@ impl RuntimeLevel {
     fn target_radius(&self, actor: &RuntimeActor) -> f64 {
         match actor.target {
             Some(ActorTarget::Actor(other)) => {
-                self.actors.get(other).map_or(0.0, |other| other.radius)
+                self.actor(other).map_or(0.0, |other| other.radius())
             }
             _ => PLAYER_RADIUS,
         }
@@ -101,7 +91,7 @@ impl RuntimeLevel {
         id: ActorId,
         target: SightBody,
     ) -> bool {
-        let Some(actor) = self.actors.get(id) else { return false };
+        let Some(actor) = self.actor(id) else { return false };
         let Some(definition) = actor.state.map(|state| state.definition())
         else {
             return false;
@@ -110,7 +100,7 @@ impl RuntimeLevel {
             return false;
         }
         if actor.just_hit {
-            if let Some(actor) = self.actors.get_mut(id) {
+            if let Some(actor) = self.actor_mut(id) {
                 actor.just_hit = false;
             }
             return true;
@@ -119,11 +109,11 @@ impl RuntimeLevel {
             return false;
         }
         let distance = approx_distance(
-            target.position.x - actor.position.x,
-            target.position.y - actor.position.y,
+            target.position.x - actor.position().x,
+            target.position.y - actor.position().y,
         );
         hold_fire_chance(distance, definition)
-            .is_some_and(|hold| f64::from(self.random.byte()) >= hold)
+            .is_some_and(|hold| f64::from(self.random_mut().byte()) >= hold)
     }
 
     /// `FaceTarget`: turns the actor toward its target, off by up to 45
@@ -135,14 +125,14 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) -> Option<(SightBody, f64)> {
         let target = self.target_body(id, player)?;
-        let actor = self.actors.get(id)?;
-        let mut angle = angle_between(actor.position, target.position);
+        let actor = self.actor(id)?;
+        let mut angle = angle_between(actor.position(), target.position);
         if self.target_is_shadow(actor) {
             angle = (angle
-                + self.random.difference() * SHADOW_AIM_STEP_DEGREES)
+                + self.random_mut().difference() * SHADOW_AIM_STEP_DEGREES)
                 .rem_euclid(360.0);
         }
-        let actor = self.actors.get_mut(id)?;
+        let actor = self.actor_mut(id)?;
         actor.angle_degrees = whole_degrees(angle);
         Some((target, angle))
     }
@@ -213,12 +203,13 @@ impl RuntimeLevel {
         keep_firing: u8,
     ) {
         let target = self.face_target(id, player);
-        if self.random.byte() < keep_firing {
+        if self.random_mut().byte() < keep_firing {
             return;
         }
-        let sees = target.zip(self.actors.get(id)).is_some_and(
-            |((target, _), actor)| self.check_sight(actor.sight_body(), target),
-        );
+        let sees =
+            target.zip(self.actor(id)).is_some_and(|((target, _), actor)| {
+                self.check_sight(actor.sight_body(), target)
+            });
         if !sees {
             self.enter_label(id, StateLabel::See, player);
         }
@@ -260,16 +251,15 @@ impl RuntimeLevel {
     ) {
         let Some((target, _)) = self.face_target(id, player) else { return };
         let in_melee_range = self
-            .actors
-            .get(id)
+            .actor(id)
             .is_some_and(|actor| self.in_melee_range(actor, target));
         if in_melee_range {
             if let Some(effect) = melee_sound {
                 self.actor_sound(id, |_| Some(effect));
             }
-            let roll = u16::from(self.random.byte() % melee.sides);
+            let roll = u16::from(self.random_mut().byte() % melee.sides);
             let damage = (roll + 1) * melee.multiplier;
-            match self.actors.get(id).and_then(|actor| actor.target) {
+            match self.actor(id).and_then(|actor| actor.target) {
                 Some(ActorTarget::Actor(victim)) => {
                     self.damage_by_actor(victim, damage, id, player);
                 }
@@ -290,7 +280,7 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let Some(inflictor) =
-            self.actors.get(attacker).map(RuntimeActor::sight_body)
+            self.actor(attacker).map(RuntimeActor::sight_body)
         else {
             return;
         };
@@ -304,10 +294,10 @@ impl RuntimeLevel {
 
     /// Queues `damage` to the player from actor `id`.
     pub(super) fn hit_player(&mut self, id: ActorId, damage: u16) {
-        if let Some(actor) = self.actors.get(id) {
+        if let Some(actor) = self.actor(id) {
             let inflictor = actor.sight_body();
-            let attacker = actor.position;
-            self.queue_player_hit(damage, inflictor, attacker);
+            let attacker = actor.position();
+            self.queue_player_hit(damage, None, inflictor, attacker);
         }
     }
 
@@ -348,28 +338,28 @@ impl RuntimeLevel {
     }
 
     fn bullet_spread(&mut self) -> f64 {
-        self.random.difference() * SPREAD_STEP_DEGREES
+        self.random_mut().difference() * SPREAD_STEP_DEGREES
     }
 
     fn bullet_damage(&mut self) -> u16 {
-        (u16::from(self.random.byte() % 5) + 1) * 3
+        (u16::from(self.random_mut().byte() % 5) + 1) * 3
     }
 
     /// Classic `P_AimLineAttack` at the target: the middle of the part of
     /// it visible within the steepest aim, as height change per map unit.
     /// Zero when no part is visible.
     fn aim_slope(&self, id: ActorId, target: SightBody) -> f64 {
-        let Some(actor) = self.actors.get(id) else { return 0.0 };
+        let Some(actor) = self.actor(id) else { return 0.0 };
         let z = actor.shot_z();
-        let distance = (target.position.x - actor.position.x)
-            .hypot(target.position.y - actor.position.y);
+        let distance = (target.position.x - actor.position().x)
+            .hypot(target.position.y - actor.position().y);
         let limit = MAX_AIM_SLOPE * distance;
         let bottom = (target.feet_z - z).max(-limit);
         let top = (target.feet_z + target.height - z).min(limit);
         if distance <= 0.0 || top <= bottom {
             return 0.0;
         }
-        self.slope_window(actor.position, z, target.position, (bottom, top))
+        self.slope_window(actor.position(), z, target.position, (bottom, top))
             .map_or(0.0, |(bottom, top)| (bottom + top) / 2.0 / distance)
     }
 
@@ -386,9 +376,9 @@ impl RuntimeLevel {
         damage: u16,
         player: Option<SightBody>,
     ) {
-        let Some(actor) = self.actors.get(id) else { return };
+        let Some(actor) = self.actor(id) else { return };
         let start =
-            ActorTracePoint { position: actor.position, z: actor.shot_z() };
+            ActorTracePoint { position: actor.position(), z: actor.shot_z() };
         let path = ShotPath::new(start, angle_degrees, slope, MISSILE_RANGE);
         let ShotPath { start, end } = path;
         let wall = self.bullet_wall_hit(path);
@@ -407,7 +397,7 @@ impl RuntimeLevel {
                     },
                     PLAYER_RADIUS,
                     player.height,
-                    self.profile.flags.hitscan_thing_diagonal,
+                    self.profile().flags.hitscan_thing_diagonal,
                 )
             })
             .filter(|&player| player <= reach);
@@ -419,7 +409,7 @@ impl RuntimeLevel {
             .flatten()
             .fold(reach, f64::min);
         let lines = self.shot_special_lines(path, stop);
-        self.events.monster_shot_lines.extend(lines);
+        self.queue_monster_shot_lines(lines);
         match (body, player) {
             (Some((body, victim)), player)
                 if player.is_none_or(|player| body < player) =>
@@ -464,7 +454,7 @@ impl RuntimeLevel {
         let ShotPath { start, end } = path;
         // QUIRK: with the flag on, a bullet passes floors and ceilings, as in
         // `PTR_ShootTraverse`. Switched by `shots_pass_through_planes`.
-        let stops_at_planes = !self.profile.flags.shots_pass_through_planes;
+        let stops_at_planes = !self.profile().flags.shots_pass_through_planes;
         let plane_hit = |sector: Option<RuntimeSectorId>, fraction| {
             let sector = sector.filter(|_| stops_at_planes)?;
             self.plane_hit(path, sector, fraction)

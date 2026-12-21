@@ -1,12 +1,13 @@
 //! Classic momentum of actors that are not missiles: thrust from damage,
 //! sliding with friction, and gravity.
 
-use super::super::{RuntimeLevel, SightBody};
 use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::chase::FLOAT_SPEED;
-use super::{ActorId, PlayerHit, RuntimeActor};
-use crate::level::query_position;
+use crate::level::{
+    ActorId, MapPoint, PlayerHit, RuntimeActor, RuntimeLevel, SightBody,
+    query_position,
+};
 use redlink_definitions::actors::ActorFlags;
 
 /// Fall per tic gravity adds. Source: `GRAVITY`.
@@ -38,7 +39,7 @@ impl RuntimeLevel {
         amount: u16,
         attacker: SightBody,
     ) {
-        let Some(actor) = self.actors.get(id) else { return };
+        let Some(actor) = self.actor(id) else { return };
         let Some(state) = actor.state else { return };
         let mass = state.definition().mass;
         let push = self.thrust(
@@ -48,7 +49,7 @@ impl RuntimeLevel {
             amount,
             attacker,
         );
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.momentum[0] += push[0];
             actor.momentum[1] += push[1];
         }
@@ -83,7 +84,7 @@ impl RuntimeLevel {
         let falls_forward = amount < 40
             && amount > health
             && target.feet_z - inflictor.feet_z > FALL_FORWARD_HEIGHT;
-        if falls_forward && self.random.byte() & 1 != 0 {
+        if falls_forward && self.random_mut().byte() & 1 != 0 {
             angle += 180.0;
             thrust *= 4.0;
         }
@@ -101,7 +102,7 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) {
-        let Some(actor) = self.actors.get_mut(id) else { return };
+        let Some(actor) = self.actor_mut(id) else { return };
         let Some(state) = actor.state else { return };
         let [x, y, _] = &mut actor.momentum;
         *x = x.clamp(-MAX_MOVE, MAX_MOVE);
@@ -112,8 +113,7 @@ impl RuntimeLevel {
         let Some(floor) = self.step_by_momentum(id, flags, player) else {
             return;
         };
-        let Some(actor) =
-            self.actors.get(id).filter(|actor| actor.feet_z <= floor)
+        let Some(actor) = self.actor(id).filter(|actor| actor.feet_z <= floor)
         else {
             return;
         };
@@ -121,15 +121,15 @@ impl RuntimeLevel {
         // QUIRK: a corpse half off a step slides on without friction, as in
         // `P_XYMovement`. Switched by `corpses_slide_off_steps`.
         let sliding_off_step = corpse
-            && self.profile.flags.corpses_slide_off_steps
+            && self.profile().flags.corpses_slide_off_steps
             && (x.abs() > CORPSE_SLIDE_SPEED || y.abs() > CORPSE_SLIDE_SPEED)
             && self
-                .sector_at(actor.position)
+                .sector_at(actor.position())
                 .is_some_and(|sector| sector.floor_height != floor);
         if sliding_off_step {
             return;
         }
-        let Some(actor) = self.actors.get_mut(id) else { return };
+        let Some(actor) = self.actor_mut(id) else { return };
         if x.abs() < STOP_SPEED && y.abs() < STOP_SPEED {
             actor.momentum[0] = 0.0;
             actor.momentum[1] = 0.0;
@@ -149,21 +149,21 @@ impl RuntimeLevel {
         flags: ActorFlags,
         player: Option<SightBody>,
     ) -> Option<f64> {
-        let [mut dx, mut dy, _] = self.actors.get(id)?.momentum;
+        let [mut dx, mut dy, _] = self.actor(id)?.momentum;
         let mut floor = None;
-        let positive_only = self.profile.flags.positive_moves_split_only;
+        let positive_only = self.profile().flags.positive_moves_split_only;
         while dx != 0.0 || dy != 0.0 {
             let (step_x, step_y) =
                 next_move_step(&mut dx, &mut dy, positive_only);
-            let actor = self.actors.get(id)?;
-            let destination = super::super::MapPoint {
-                x: actor.position.x + step_x,
-                y: actor.position.y + step_y,
+            let actor = self.actor(id)?;
+            let destination = MapPoint {
+                x: actor.position().x + step_x,
+                y: actor.position().y + step_y,
             };
-            let (from, feet_z) = (actor.position, actor.feet_z);
+            let (from, feet_z) = (actor.position(), actor.feet_z);
             let Ok(floor_z) = self.try_move(actor, destination, flags, player)
             else {
-                if let Some(actor) = self.actors.get_mut(id) {
+                if let Some(actor) = self.actor_mut(id) {
                     actor.momentum[0] = 0.0;
                     actor.momentum[1] = 0.0;
                 }
@@ -188,8 +188,8 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) {
-        let Some(actor) = self.actors.get(id) else { return };
-        let Some(query) = query_position(self, actor.body_at(actor.position))
+        let Some(actor) = self.actor(id) else { return };
+        let Some(query) = query_position(self, actor.body_at(actor.position()))
         else {
             return;
         };
@@ -215,9 +215,9 @@ impl RuntimeLevel {
             rise = rise.min(0.0);
             feet_z = (ceiling - actor.height).max(floor);
         }
-        let position = actor.position;
+        let position = actor.position();
         self.set_actor_pose(id, position, feet_z);
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.momentum[2] = rise;
             actor.grounded |= feet_z == floor && rise == 0.0;
         }
@@ -232,7 +232,7 @@ impl RuntimeLevel {
         actor: &RuntimeActor,
         flags: ActorFlags,
     ) -> Option<(f64, f64)> {
-        let lookup = || self.point_sector(actor.position).ok();
+        let lookup = || self.point_sector(actor.position()).ok();
         let sector = flags
             .no_blockmap
             .then(|| actor.shot_sector.or_else(lookup))
@@ -251,12 +251,12 @@ impl RuntimeLevel {
         feet_z: f64,
         player: Option<SightBody>,
     ) -> f64 {
-        let Some(target) = self.target_body(actor.id, player) else {
+        let Some(target) = self.target_body(actor.id(), player) else {
             return 0.0;
         };
         let distance = approx_distance(
-            actor.position.x - target.position.x,
-            actor.position.y - target.position.y,
+            actor.position().x - target.position.x,
+            actor.position().y - target.position.y,
         );
         let delta = target.feet_z + actor.height / 2.0 - feet_z;
         if delta < 0.0 && distance < -delta * 3.0 {

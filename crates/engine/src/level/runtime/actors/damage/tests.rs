@@ -1,6 +1,4 @@
-use crate::level::runtime::{
-    ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody,
-};
+use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const ZOMBIEMAN: u16 = 3004;
@@ -51,12 +49,11 @@ fn pain_follows_some_hits_by_the_pain_chance_and_marks_the_monster() {
     let (mut level, id) = room();
     let mut pains = 0;
     for _ in 0..19 {
-        level.actors.get_mut(id).unwrap().state =
-            super::super::ActorState::enter(
-                level.actor(id).unwrap().state().unwrap().definition(),
-                StateLabel::See,
-                0,
-            );
+        level.actor_mut(id).unwrap().state = crate::level::ActorState::enter(
+            level.actor(id).unwrap().state().unwrap().definition(),
+            StateLabel::See,
+            0,
+        );
         level.damage_actor(id, 1, None);
         if label(&level, id) == StateLabel::Pain {
             pains += 1;
@@ -70,7 +67,7 @@ fn pain_follows_some_hits_by_the_pain_chance_and_marks_the_monster() {
 #[test]
 fn a_hurt_monster_fires_at_its_next_missile_check_despite_reaction_time() {
     let (mut level, id) = room();
-    let actor = level.actors.get_mut(id).unwrap();
+    let actor = level.actor_mut(id).unwrap();
     actor.just_hit = true;
     actor.reaction_time = 8;
     assert!(level.decides_missile_attack(id, player()));
@@ -144,7 +141,7 @@ fn a_monster_hurt_by_another_targets_it_and_wakes() {
     let imp = level.add_test_monster(point(200., 0.), IMP);
     level.damage_by_actor(zombieman, 1, imp, None);
     assert_eq!(target(&level, zombieman), Some(ActorTarget::Actor(imp)));
-    assert_eq!(level.actors.get(zombieman).unwrap().threshold, 100);
+    assert_eq!(level.actor(zombieman).unwrap().threshold, 100);
     assert!(matches!(
         label(&level, zombieman),
         StateLabel::See | StateLabel::Pain
@@ -158,7 +155,7 @@ fn the_threshold_keeps_the_target_until_it_runs_out() {
     level.damage_by_actor(zombieman, 1, imp, None);
     level.damage_actor(zombieman, 1, Some(player()));
     assert_eq!(target(&level, zombieman), Some(ActorTarget::Actor(imp)));
-    level.actors.get_mut(zombieman).unwrap().threshold = 0;
+    level.actor_mut(zombieman).unwrap().threshold = 0;
     level.damage_actor(zombieman, 1, Some(player()));
     assert_eq!(target(&level, zombieman), Some(ActorTarget::Player));
 }
@@ -188,7 +185,7 @@ fn hurting_itself_does_not_retarget_a_monster() {
     let (mut level, zombieman) = room();
     level.damage_by_actor(zombieman, 1, zombieman, None);
     assert_eq!(target(&level, zombieman), None);
-    assert_eq!(level.actors.get(zombieman).unwrap().threshold, 0);
+    assert_eq!(level.actor(zombieman).unwrap().threshold, 0);
 }
 
 #[test]
@@ -197,10 +194,10 @@ fn chase_counts_the_threshold_down_and_clears_it_when_the_target_dies() {
     let imp = level.add_test_monster(point(200., 0.), IMP);
     level.damage_by_actor(zombieman, 1, imp, None);
     level.chase(zombieman, None);
-    assert_eq!(level.actors.get(zombieman).unwrap().threshold, 99);
+    assert_eq!(level.actor(zombieman).unwrap().threshold, 99);
     level.damage_actor(imp, 1000, None);
     level.chase(zombieman, None);
-    assert_eq!(level.actors.get(zombieman).unwrap().threshold, 0);
+    assert_eq!(level.actor(zombieman).unwrap().threshold, 0);
     assert_eq!(label(&level, zombieman), StateLabel::Spawn);
 }
 
@@ -209,7 +206,7 @@ fn monster_bullets_hurt_the_monster_in_their_way() {
     let (mut level, zombieman) = room();
     let imp = level.add_test_monster(point(150., 0.), IMP);
     let player = SightBody { position: point(300., 0.), ..player() };
-    level.actors.get_mut(zombieman).unwrap().target = Some(ActorTarget::Player);
+    level.actor_mut(zombieman).unwrap().target = Some(ActorTarget::Player);
     for _ in 0..20 {
         level.pos_attack(zombieman, Some(player), "DSPISTOL");
     }

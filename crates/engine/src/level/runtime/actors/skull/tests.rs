@@ -1,5 +1,4 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::super::ActorId;
+use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::StateLabel;
 
 const LOST_SOUL: u16 = 3006;

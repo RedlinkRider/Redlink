@@ -1,10 +1,9 @@
 //! The arch-vile's fire attack.
 
-use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::momentum::PLAYER_MASS;
-use super::{
-    ActorId, ActorState, ActorTarget, PlayerHit, RuntimeActor,
-    RuntimeActorSpawn,
+use crate::level::{
+    ActorId, ActorState, ActorTarget, MapPoint, RuntimeActor,
+    RuntimeActorSpawn, RuntimeLevel, SightBody,
 };
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
@@ -41,17 +40,16 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) -> Option<ActorId> {
-        let vile = self.actors.get(id)?;
+        let vile = self.actor(id)?;
         let (step_x, step_y) = vile.move_direction?.step();
         let stride =
             vile.state.map_or(0.0, |state| f64::from(state.definition().speed));
         let front = MapPoint {
-            x: vile.position.x + step_x * stride,
-            y: vile.position.y + step_y * stride,
+            x: vile.position().x + step_x * stride,
+            y: vile.position().y + step_y * stride,
         };
-        let vile_radius = vile.radius;
-        self.actors
-            .iter()
+        let vile_radius = vile.radius();
+        self.actors()
             .find(|corpse| {
                 corpse.id() != id
                     && self.is_raisable_corpse(corpse, front, vile_radius)
@@ -74,8 +72,8 @@ impl RuntimeLevel {
         definition.states.raise.is_some()
             && !corpse.is_alive()
             && state.tics() == -1
-            && (front.x - corpse.position.x).abs() <= reach
-            && (front.y - corpse.position.y).abs() <= reach
+            && (front.x - corpse.position().x).abs() <= reach
+            && (front.y - corpse.position().y).abs() <= reach
     }
 
     /// Whether `corpse` fits at its spot with its raised size.
@@ -87,8 +85,8 @@ impl RuntimeLevel {
         let Some((radius, height)) = self.raised_size(corpse) else {
             return false;
         };
-        let living = RuntimeActor { radius, height, ..*corpse };
-        self.spot_is_clear(living, corpse.position, corpse.feet_z, player)
+        let living = corpse.resized(radius, height);
+        self.spot_is_clear(living, corpse.position(), corpse.feet_z, player)
     }
 
     /// The radius and height `corpse` rises with. The original only undoes
@@ -98,8 +96,8 @@ impl RuntimeLevel {
         let definition = corpse.state?.definition();
         // QUIRK: as in `A_VileChase`. Switched by the level's ghost monsters
         // setting.
-        Some(if self.ghost_monsters {
-            (corpse.radius, corpse.height * 4.0)
+        Some(if self.ghost_monsters() {
+            (corpse.radius(), corpse.height * 4.0)
         } else {
             (f64::from(definition.radius), f64::from(definition.height))
         })
@@ -109,19 +107,16 @@ impl RuntimeLevel {
     /// states, as classic `A_VileChase` does.
     fn raise(&mut self, corpse: ActorId, player: Option<SightBody>) {
         let Some((state, (radius, height))) = self
-            .actors
-            .get(corpse)
+            .actor(corpse)
             .and_then(|actor| actor.state.zip(self.raised_size(actor)))
         else {
             return;
         };
-        let Some(actor) = self.actors.get_mut(corpse) else { return };
+        let Some(actor) = self.actor_mut(corpse) else { return };
         actor.health = state.definition().health;
-        actor.radius = radius;
-        actor.height = height;
         actor.solid = true;
         actor.target = None;
-        self.actors.relink(corpse);
+        self.resize_actor(corpse, radius, height);
         self.monster_sound(corpse, "DSSLOP");
         self.enter_label(corpse, StateLabel::Raise, player);
     }
@@ -134,7 +129,7 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let Some((target, _)) = self.face_target(id, player) else { return };
-        let victim = self.actors.get(id).and_then(|vile| vile.target);
+        let victim = self.actor(id).and_then(|vile| vile.target);
         let definition = ActorClass::ArchvileFire.definition();
         let Some(state) = ActorState::enter(definition, StateLabel::Spawn, 0)
         else {
@@ -146,15 +141,15 @@ impl RuntimeLevel {
             target.feet_z,
             false,
         );
-        let Ok(fire) = self.actors.spawn(spawn, false, None, None, 0) else {
+        let Ok(fire) = self.add_actor(spawn, false, None, 0) else {
             return;
         };
-        if let Some(actor) = self.actors.get_mut(fire) {
+        if let Some(actor) = self.actor_mut(fire) {
             actor.state = Some(state);
             actor.shooter = Some(ActorTarget::Actor(id));
             actor.target = victim;
         }
-        if let Some(vile) = self.actors.get_mut(id) {
+        if let Some(vile) = self.actor_mut(id) {
             vile.fire = Some(fire);
         }
         self.fire(fire, player);
@@ -164,9 +159,9 @@ impl RuntimeLevel {
     /// it sees its victim, the fire burns 24 units in front of where the
     /// victim faces, at its feet.
     pub(super) fn fire(&mut self, id: ActorId, player: Option<SightBody>) {
-        let Some(fire) = self.actors.get(id) else { return };
+        let Some(fire) = self.actor(id) else { return };
         let Some(ActorTarget::Actor(vile)) = fire.shooter else { return };
-        let Some(vile) = self.actors.get(vile) else {
+        let Some(vile) = self.actor(vile) else {
             return;
         };
         let Some(victim) = self.target_body(id, player) else { return };
@@ -175,10 +170,9 @@ impl RuntimeLevel {
         }
         let facing = match fire.target {
             Some(ActorTarget::Actor(other)) => self
-                .actors
-                .get(other)
+                .actor(other)
                 .map_or(0.0, |other| f64::from(other.angle_degrees)),
-            _ => self.player_angle_degrees,
+            _ => self.player_angle_degrees(),
         };
         let ahead = victim.position.ahead(facing, FIRE_DISTANCE);
         self.set_actor_pose(id, ahead, victim.feet_z);
@@ -195,34 +189,34 @@ impl RuntimeLevel {
         let Some((target, angle)) = self.face_target(id, player) else {
             return;
         };
-        let Some(vile) = self.actors.get(id) else { return };
+        let Some(vile) = self.actor(id) else { return };
         if !self.check_sight(vile.sight_body(), target) {
             return;
         }
         let (victim, fire, inflictor, attacker) =
-            (vile.target, vile.fire, vile.sight_body(), vile.position);
+            (vile.target, vile.fire, vile.sight_body(), vile.position());
         self.actor_sound(id, |_| {
             Some(redlink_definitions::SoundEffect::Explosion)
         });
         if let Some(ActorTarget::Actor(victim)) = victim {
             self.damage_by_actor(victim, VILE_DAMAGE, id, player);
-            if let Some(actor) = self.actors.get_mut(victim) {
+            if let Some(actor) = self.actor_mut(victim) {
                 let mass = actor
                     .state
                     .map_or(PLAYER_MASS, |state| state.definition().mass);
                 actor.momentum[2] = VILE_LAUNCH / f64::from(mass.max(1));
             }
         } else {
-            self.events.player_hits.push(PlayerHit {
-                damage: VILE_DAMAGE,
-                rise: Some(VILE_LAUNCH / f64::from(PLAYER_MASS)),
+            self.queue_player_hit(
+                VILE_DAMAGE,
+                Some(VILE_LAUNCH / f64::from(PLAYER_MASS)),
                 inflictor,
                 attacker,
-            });
+            );
         }
         let Some((fire, feet_z)) = fire
-            .and_then(|fire| self.actors.get(fire))
-            .map(|fire| (fire.id, fire.feet_z))
+            .and_then(|fire| self.actor(fire))
+            .map(|fire| (fire.id(), fire.feet_z))
         else {
             return;
         };

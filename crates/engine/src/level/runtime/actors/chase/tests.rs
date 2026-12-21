@@ -1,7 +1,6 @@
-use super::{BLOCK_MONSTERS, MoveDirection, turn_toward};
-use crate::level::runtime::{
-    ActorId, MapPoint, RuntimeLevel, SightBody, TWO_SIDED,
-};
+use super::{BLOCK_MONSTERS, turn_toward};
+use crate::level::TWO_SIDED;
+use crate::level::{ActorId, MapPoint, MoveDirection, RuntimeLevel, SightBody};
 use redlink_definitions::actors::StateLabel;
 
 const ZOMBIEMAN: u16 = 3004;

@@ -1,4 +1,4 @@
-use crate::level::runtime::{ActorId, MapPoint, RuntimeLevel, SightBody};
+use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::ActorClass;
 
 const ZOMBIEMAN: u16 = 3004;
@@ -55,7 +55,9 @@ fn a_wall_in_front_of_the_thing_diagonal_stops_hitscan_and_autoaim() {
         crate::level::ActorTracePoint { position: point(0., 0.), z: 36. };
     for diagonal in [false, true] {
         let (mut level, id) = room(point(144., 0.), true);
-        level.profile.flags.hitscan_thing_diagonal = diagonal;
+        let mut flags = level.profile().flags;
+        flags.hitscan_thing_diagonal = diagonal;
+        level.set_compatibility_flags(flags);
         assert_eq!(level.autoaim(start, 0.).is_none(), diagonal);
         level.fire_player_bullets(player(), (0., 0.0), 1, true);
         assert_eq!(health_lost(&level, id) == 0, diagonal);
@@ -106,7 +108,7 @@ fn bullets_queue_the_special_lines_they_reach_for_gun_activation() {
 #[test]
 fn a_close_shotgun_blast_lands_all_seven_pellets() {
     let (mut level, id) = room(point(40., 0.), false);
-    level.actors.get_mut(id).unwrap().health = 1000;
+    level.actor_mut(id).unwrap().health = 1000;
     level.fire_player_bullets(player(), (0., 0.0), 7, false);
     let lost = 1000 - level.actor(id).unwrap().health();
     assert!((35..=105).contains(&lost) && lost % 5 == 0, "{lost}");
@@ -156,13 +158,13 @@ fn player_missiles_autoaim_up_at_a_monster() {
     let ball = level
         .fire_player_missile(player(), (0., 0.0), ActorClass::PlasmaBall)
         .unwrap();
-    assert!(level.actors.get(ball).unwrap().momentum[2] > 0.0);
+    assert!(level.actor(ball).unwrap().momentum[2] > 0.0);
 }
 
 #[test]
 fn the_bfg_spray_hurts_monsters_ahead_of_the_player_with_bursts() {
     let (mut level, id) = room(point(300., 150.), false);
-    level.actors.get_mut(id).unwrap().health = 1000;
+    level.actor_mut(id).unwrap().health = 1000;
     level.fire_player_missile(player(), (0., 0.0), ActorClass::BfgBall);
     run(&mut level, player(), 50);
     let lost = 1000 - level.actor(id).unwrap().health();
@@ -181,7 +183,7 @@ fn the_bfg_spray_misses_monsters_behind_the_ball() {
 #[test]
 fn a_close_super_shotgun_blast_lands_all_twenty_pellets() {
     let (mut level, id) = room(point(40., 0.), false);
-    level.actors.get_mut(id).unwrap().health = 1000;
+    level.actor_mut(id).unwrap().health = 1000;
     level.fire_super_shotgun(player(), (0., 0.0));
     let lost = 1000 - level.actor(id).unwrap().health();
     assert!((100..=300).contains(&lost) && lost % 5 == 0, "{lost}");
@@ -202,7 +204,7 @@ fn the_chainsaw_cuts_only_within_65_units_and_pulls_toward_its_victim() {
 #[test]
 fn the_chainsaw_pushes_nothing_but_a_punch_does() {
     let (mut level, id) = room(point(60., 0.), false);
-    level.actors.get_mut(id).unwrap().health = 1000;
+    level.actor_mut(id).unwrap().health = 1000;
     level.player_saw(player(), 0.);
     assert_eq!(level.actor(id).unwrap().momentum, [0.0; 3]);
     level.player_punch(player(), 0., false);
@@ -233,7 +235,7 @@ fn a_punch_reaches_64_units_and_turns_the_player_to_face_its_victim() {
 #[test]
 fn berserk_makes_a_punch_ten_times_as_hard() {
     let (mut level, id) = room(point(60., 0.), false);
-    level.actors.get_mut(id).unwrap().health = 1000;
+    level.actor_mut(id).unwrap().health = 1000;
     level.player_punch(player(), 0., true);
     let lost = 1000 - level.actor(id).unwrap().health();
     assert!((20..=200).contains(&lost) && lost % 20 == 0, "{lost}");

@@ -1,7 +1,7 @@
 //! The mancubus's volleys of two fat shots.
 
-use super::super::{RuntimeLevel, SightBody};
-use super::{ActorId, whole_degrees};
+use super::whole_degrees;
+use crate::level::{ActorId, RuntimeLevel, SightBody};
 use redlink_definitions::actors::ActorClass;
 
 /// Turn between the shots of a volley. Source: `FATSPREAD`.
@@ -34,15 +34,14 @@ impl RuntimeLevel {
             FatVolley::Second => (-1.0, [0.0, -2.0]),
             FatVolley::Third => (0.0, [-0.5, 0.5]),
         };
-        if let Some(actor) = self.actors.get_mut(id) {
+        if let Some(actor) = self.actor_mut(id) {
             actor.angle_degrees =
                 turned(actor.angle_degrees, turn * FAT_SPREAD_DEGREES);
         }
         for spread in spreads {
             let shot =
                 self.spawn_missile(id, ActorClass::FatShot, target, player);
-            if let Some(shot) = shot.and_then(|shot| self.actors.get_mut(shot))
-            {
+            if let Some(shot) = shot.and_then(|shot| self.actor_mut(shot)) {
                 let turn = spread * FAT_SPREAD_DEGREES;
                 let (sin, cos) = turn.to_radians().sin_cos();
                 let [x, y, _] = shot.momentum;

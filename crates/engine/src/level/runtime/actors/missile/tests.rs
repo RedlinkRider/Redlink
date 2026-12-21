@@ -1,5 +1,4 @@
-use super::super::super::{MapPoint, RuntimeLevel, SightBody};
-use super::super::ActorId;
+use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const IMP: u16 = 3001;
@@ -164,7 +163,7 @@ fn fireballs_explode_on_walls_and_floors_and_then_vanish() {
 
 #[test]
 fn fireballs_use_fast_speed_on_nightmare_or_with_fast_monsters() {
-    use super::super::super::SkillLevel;
+    use crate::level::SkillLevel;
 
     for (skill, fast, respawn, speed) in [
         (SkillLevel::Medium, false, false, 10.),
@@ -173,9 +172,8 @@ fn fireballs_use_fast_speed_on_nightmare_or_with_fast_monsters() {
         (SkillLevel::Nightmare, false, false, 20.),
     ] {
         let (mut level, imp) = room(false);
-        level.skill = skill;
-        level.fast = fast;
-        level.respawn = respawn;
+        level.set_test_skill(skill);
+        level.set_test_monster_options(fast, respawn);
         level.spawn_missile(
             imp,
             ActorClass::DoomImpBall,
@@ -192,7 +190,9 @@ fn fireballs_use_fast_speed_on_nightmare_or_with_fast_monsters() {
 /// `x = 128` within three tics.
 fn crosses_wall(x: f64, speed: f64, positive_only: bool) -> bool {
     let (mut level, imp) = room(true);
-    level.profile.flags.positive_moves_split_only = positive_only;
+    let mut flags = level.profile().flags;
+    flags.positive_moves_split_only = positive_only;
+    level.set_compatibility_flags(flags);
     level.spawn_missile(
         imp,
         ActorClass::DoomImpBall,
@@ -202,7 +202,7 @@ fn crosses_wall(x: f64, speed: f64, positive_only: bool) -> bool {
     let fireball = missiles(&level)[0];
     let feet_z = level.actor(fireball).unwrap().feet_z;
     assert!(level.set_actor_pose(fireball, point(x, 0.), feet_z));
-    level.actors.get_mut(fireball).unwrap().momentum = [speed, 0., 0.];
+    level.actor_mut(fireball).unwrap().momentum = [speed, 0., 0.];
     for _ in 0..3 {
         level.step_actors(None);
     }
@@ -250,7 +250,7 @@ fn a_rocket_with_no_target_flies_where_the_player_looks() {
             .fire_player_missile(player, (180., slope), ActorClass::Rocket)
             .unwrap();
         // Rockets fly 20 a tic.
-        let rise = level.actors.get(rocket).unwrap().momentum[2];
+        let rise = level.actor(rocket).unwrap().momentum[2];
         assert!((rise - 20.0 * slope).abs() < 1e-9, "{slope}: {rise}");
     }
 }

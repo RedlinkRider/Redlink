@@ -1,6 +1,5 @@
-use super::super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
 use super::super::attack::ShotPath;
-use super::super::{ActorId, RuntimeActor};
+use crate::level::{ActorId, MapPoint, RuntimeActor, RuntimeLevel, SightBody};
 use redlink_definitions::actors::ActorClass;
 
 const ZOMBIEMAN: u16 = 3004;
@@ -159,14 +158,16 @@ fn a_wall_puff_keeps_the_floor_of_the_sector_its_shot_came_through() {
     let wall = level
         .bullet_wall_hit(ShotPath { start: shot(0.), end: shot(100.) })
         .unwrap();
-    assert_eq!(wall.sector, Some(RuntimeSectorId(0)));
+    assert_eq!(wall.sector, level.sector_id(0));
 
     // Lookups in a test level always find sector 0, so raise its floor and
     // let the shot come through the lower sector 1, as a lookup finds the
     // far side of a wall that a shot grazes.
-    level.sectors[0].floor_height = 24.;
-    level.sectors[1].floor_height = 0.;
-    let wall = super::WallHit { sector: Some(RuntimeSectorId(1)), ..wall };
+    for (index, floor_height) in [(0, 24.), (1, 0.)] {
+        let sector = level.sector_id(index).unwrap();
+        level.sector_mut(sector).unwrap().floor_height = floor_height;
+    }
+    let wall = super::WallHit { sector: level.sector_id(1), ..wall };
     level.spawn_wall_puff(
         ShotPath { start: shot(0.), end: shot(100.) },
         wall,
@@ -183,7 +184,9 @@ fn a_shot_into_the_floor_puffs_there_unless_shots_pass_through_planes() {
     // well before the wall at x = 128.
     for (through, x) in [(false, 68.), (true, 124.)] {
         let (mut level, _) = room(point(-300., 0.), true);
-        level.profile.flags.shots_pass_through_planes = through;
+        let mut flags = level.profile().flags;
+        flags.shots_pass_through_planes = through;
+        level.set_compatibility_flags(flags);
         level.fire_player_bullets(player(), (0., -0.5), 1, true);
         let puffs = effects(&level, ActorClass::BulletPuff);
         let [puff] = puffs.as_slice() else { panic!("one puff: {puffs:?}") };
