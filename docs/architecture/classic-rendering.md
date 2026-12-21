@@ -208,6 +208,18 @@ Y, Z), the lower-tier camera at (796, −1760, −431) faced linedef 2504 along 
 183,340 to zero in the lower view and from 159,547 to one in the upper view. Software-renderer pixel equivalence remains
 untested.
 
+### Unpegged steps between two skies
+
+Between two sky ceilings, the original (`R_StoreWallRange`) takes the back sector's ceiling for the front one, to draw no
+upper wall there. A lower-unpegged step, whose texture is measured down from that same height, therefore hangs from the
+back ceiling. Redlink deliberately hangs it from the front ceiling, as on every other step and as Helion does, and has no
+compatibility flag for it. UZDoom's hardware renderer follows the original.
+
+The texture sits at another height than in the original when the two ceilings differ by anything but a multiple of its
+height. A scan of the map data, not of rendered views, found such steps in Doom II MAP09, MAP14, MAP18 and MAP25,
+Freedoom Phase 1 E1M2, E1M7 and E2M1, and Freedoom Phase 2 MAP05 and MAP25. MAP14 lines 239 to 250 (`BIGBRIK2`, 32 units)
+and MAP25 line 402 (`STONE6`, 56 units) are good places to look.
+
 ### The plane behind the step
 
 With the eye below the step's floor, the original shows the floor behind the step up to the step's foot, so a thin
