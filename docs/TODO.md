@@ -40,6 +40,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] OPL notes fade less with velocity and volume than in DMX: Chocolate Doom's `SetVoiceVolume` attenuates about
   twice as much in decibels, ignores the carrier's own level, and takes the quieter of the patch and note levels for an
   additive modulator. See `adjust_level`.
+- [ ] The "Entering" page puts the next level's name at row 34. The original (`WI_drawEL`) puts it at 2 plus 5/4 of the
+  name's height, 17 in Doom. Both pages should also drop the fraction, as its integer division does.
 
 ## Next: playable vertical slice
 
