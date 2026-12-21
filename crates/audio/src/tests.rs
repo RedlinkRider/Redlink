@@ -1,4 +1,6 @@
 use super::*;
+use std::num::{NonZeroU32, NonZeroUsize};
+use std::sync::Arc;
 
 fn wad(lumps: &[(&str, &[u8])]) -> Vec<u8> {
     let mut bytes = b"PWAD".to_vec();
