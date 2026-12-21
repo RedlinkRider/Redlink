@@ -251,16 +251,19 @@ impl MidiScore {
     }
 
     /// Returns the file's track organization.
+    /// See the [example](crate::ResourceStore::decode_midi_score).
     #[must_use]
     pub const fn format(&self) -> MidiFormat {
         self.format
     }
     /// Returns the declared tick clock.
+    /// See the [example](crate::ResourceStore::decode_midi_score).
     #[must_use]
     pub const fn timing(&self) -> MidiTiming {
         self.timing
     }
     /// Returns tracks in file order, each with its original event delta times.
+    /// See the [example](crate::ResourceStore::decode_midi_score).
     #[must_use]
     pub fn tracks(&self) -> &[Vec<MidiEvent>] {
         &self.tracks
@@ -331,6 +334,7 @@ impl ResourceStore {
     /// let name = LumpName::parse("D_RUNNIN")?;
     /// if let Some(id) = store.find(Namespace::Global, name) {
     ///     let midi = store.decode_midi_score(id)?;
+    ///     println!("{:?}, {:?}", midi.format(), midi.timing());
     ///     println!("{} tracks", midi.tracks().len());
     /// }
     /// # Ok(())

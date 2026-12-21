@@ -24,6 +24,23 @@ impl ResourceStore {
 
     /// Mounts a base IWAD, then the add-on WADs in the order given.
     ///
+    /// ```no_run
+    /// use redlink_resources::{LumpName, Namespace, ResourceStore};
+    ///
+    /// let files = ["first.wad", "second.wad"];
+    /// let (store, game) = ResourceStore::mount_game("DOOM2.WAD", &files)?;
+    /// assert_eq!(store.base_iwad_profile(), Some(game));
+    ///
+    /// // The add-ons may replace a map or lump of the base game.
+    /// let map = LumpName::parse("MAP01")?;
+    /// let replaced = store.find_map(map).and_then(|id| store.mount_source(id.mount()));
+    /// println!("{replaced:?} holds MAP01: {:?}", store.map_title("MAP01"));
+    /// assert!(store.base_iwad_has_map(map));
+    /// let palette = LumpName::parse("PLAYPAL")?;
+    /// assert!(store.base_iwad_has_lump(Namespace::Global, palette));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
     /// # Errors
     ///
     /// Fails on unreadable or malformed WADs, when no IWAD adapter recognizes the base, and refuses add-ons
@@ -44,8 +61,8 @@ impl ResourceStore {
         Ok((resources, profile))
     }
 
-    /// The identity of a mounted base IWAD, or an error naming the WAD no
-    /// IWAD adapter recognizes.
+    /// The identity of a mounted base IWAD, or an error naming the WAD no IWAD
+    /// adapter recognizes. See the [example](Self).
     ///
     /// # Errors
     ///
@@ -64,6 +81,7 @@ impl ResourceStore {
     }
 
     /// Every `PLAYPAL` palette, and the first, which draws the game.
+    /// See the [example](Self::load_map).
     ///
     /// # Errors
     ///
@@ -80,7 +98,7 @@ impl ResourceStore {
         Ok((palettes, palette))
     }
 
-    /// The `COLORMAP` light tables.
+    /// The `COLORMAP` light tables. See the [example](Self::load_map).
     ///
     /// # Errors
     ///

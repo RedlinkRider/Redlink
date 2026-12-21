@@ -18,6 +18,9 @@ impl ResourceStore {
     ///     let score = store.decode_mus_score(id)?;
     ///     println!("{} events", score.events().len());
     /// }
+    /// // The title screen's track, in its version for OPL chips if there is one.
+    /// let intro = store.find_music(LumpName::parse("D_INTRO")?, true);
+    /// println!("{:?}", intro.and_then(|id| store.original_name(id)));
     /// # Ok(())
     /// # }
     /// ```

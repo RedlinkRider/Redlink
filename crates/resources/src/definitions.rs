@@ -116,6 +116,31 @@ fn parse_switches(bytes: &[u8]) -> Result<Vec<SwitchDefinition>, String> {
 
 impl ResourceStore {
     /// Strictly decodes a Boom `ANIMATED` entry.
+    ///
+    /// ```no_run
+    /// use redlink_resources::{LumpName, Namespace, ResourceStore};
+    ///
+    /// let (store, _) = ResourceStore::mount_game("DOOM2.WAD", &["boom.wad"])?;
+    /// let find = |name| store.find(Namespace::Global, LumpName::parse(name).ok()?);
+    /// if let Some(id) = find("ANIMATED") {
+    ///     for range in store.decode_animated(id)? {
+    ///         println!("{} to {}, {} tics", range.first, range.last, range.tics);
+    ///     }
+    /// }
+    /// if let Some(id) = find("SWITCHES") {
+    ///     for switch in store.decode_switches(id)? {
+    ///         let [released, pressed] = switch.textures;
+    ///         println!("{released} becomes {pressed}");
+    ///     }
+    /// }
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResourceError::InvalidResourceId`] for an ID that cannot be
+    /// resolved, or [`ResourceError::GraphicsDecode`] for a truncated list,
+    /// one without its end marker, and an invalid name.
     pub fn decode_animated(
         &self,
         id: ResourceId,
@@ -125,6 +150,11 @@ impl ResourceStore {
     }
 
     /// Strictly decodes a Boom `SWITCHES` entry.
+    /// See the [example](Self::decode_animated).
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`Self::decode_animated`] does.
     pub fn decode_switches(
         &self,
         id: ResourceId,

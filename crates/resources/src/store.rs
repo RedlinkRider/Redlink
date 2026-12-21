@@ -66,13 +66,13 @@ pub struct ResourceId {
 }
 
 impl ResourceId {
-    /// Mount containing this entry.
+    /// Mount containing this entry. See the [example](ResourceStore).
     #[must_use]
     pub const fn mount(self) -> MountId {
         self.mount
     }
 
-    /// Directory index within the mount.
+    /// Directory index within the mount. See the [example](ResourceStore).
     #[must_use]
     pub const fn entry(self) -> usize {
         self.entry
@@ -225,6 +225,37 @@ struct Entry {
 /// Within a WAD, later directory entries take precedence. All original entries
 /// remain addressable by [`ResourceId`], so callers can still preserve or
 /// inspect directory order.
+///
+/// ```
+/// use redlink_resources::{LumpName, Namespace, ResourceStore, WadKind};
+///
+/// // An add-on WAD with one five-byte lump, then its directory.
+/// let mut wad = b"PWAD".to_vec();
+/// wad.extend(1_i32.to_le_bytes());
+/// wad.extend(17_i32.to_le_bytes());
+/// wad.extend(b"hello");
+/// wad.extend(12_i32.to_le_bytes());
+/// wad.extend(5_i32.to_le_bytes());
+/// wad.extend(b"note\0\0\0\0");
+///
+/// let mut store = ResourceStore::new();
+/// let mount = store.mount_wad_bytes("notes.wad", wad)?;
+/// assert_eq!(store.mount_kind(mount), Some(WadKind::Pwad));
+/// assert_eq!(store.mount_source(mount), Some("notes.wad"));
+///
+/// let name = LumpName::parse("NOTE")?;
+/// let id = store.find(Namespace::Global, name).ok_or("no lump")?;
+/// assert_eq!((id.mount(), id.entry()), (mount, 0));
+/// assert_eq!(store.bytes(id)?, b"hello");
+/// assert_eq!(store.original_name(id), Some("note"));
+/// assert_eq!(store.info(id).map(|info| info.length), Some(5));
+///
+/// // It holds no map, and it is no base game.
+/// assert!(store.map_names().is_empty());
+/// assert_eq!(store.iwad_profile(mount), None);
+/// assert!(store.require_iwad_profile(mount).is_err());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Default)]
 pub struct ResourceStore {
     mounts: Vec<Mount>,
@@ -272,13 +303,14 @@ impl ResourceStore {
         self.base_iwad().is_some_and(|mount| mount.id == id)
     }
 
-    /// Creates an empty resource store.
+    /// Creates an empty resource store. See the [example](Self).
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Reads the entire WAD and mounts it after parsing.
+    /// See the [example](Self::mount_entries).
     ///
     /// # Errors
     ///
@@ -392,6 +424,7 @@ impl ResourceStore {
     ///
     /// The last matching mounted WAD wins. Within that WAD, the last matching
     /// directory entry wins. Marker entries do not participate in lookup.
+    /// See the [example](Self).
     #[must_use]
     pub fn find(
         &self,
@@ -452,13 +485,14 @@ impl ResourceStore {
     /// Returns the newest complete map group with the requested marker name.
     ///
     /// Map replacement is group-based: data lumps are never merged between
-    /// mounted WADs.
+    /// mounted WADs. See the [example](Self::mount_game).
     #[must_use]
     pub fn find_map(&self, name: LumpName) -> Option<ResourceId> {
         self.maps.get(&name).copied()
     }
 
     /// Marker names of every map the mounted sources hold, in name order.
+    /// See the [example](Self).
     #[must_use]
     pub fn map_names(&self) -> Vec<LumpName> {
         let mut names: Vec<_> = self.maps.keys().copied().collect();
@@ -466,7 +500,7 @@ impl ResourceStore {
         names
     }
 
-    /// Returns metadata for one resource entry.
+    /// Returns metadata for one resource entry. See the [example](Self).
     #[must_use]
     pub fn info(&self, id: ResourceId) -> Option<ResourceInfo> {
         let mount = self.mount(id.mount)?;
@@ -480,6 +514,7 @@ impl ResourceStore {
     }
 
     /// Returns the original WAD directory spelling for an entry.
+    /// See the [example](Self).
     #[must_use]
     pub fn original_name(&self, id: ResourceId) -> Option<&str> {
         self.entry(id).map(|entry| entry.original_name.as_str())
@@ -515,6 +550,7 @@ impl ResourceStore {
     }
 
     /// Borrows the raw bytes of an entry from this store.
+    /// See the [example](Self).
     ///
     /// # Errors
     ///
@@ -528,12 +564,14 @@ impl ResourceStore {
     }
 
     /// Returns a mounted WAD's kind, if it belongs to this store.
+    /// See the [example](Self).
     #[must_use]
     pub fn mount_kind(&self, mount: MountId) -> Option<WadKind> {
         self.mount(mount).map(|mount| mount.kind)
     }
 
     /// Returns the detected identity of a mounted IWAD.
+    /// See the [example](Self).
     #[must_use]
     pub fn iwad_profile(&self, mount: MountId) -> Option<IwadProfile> {
         self.mount(mount)?.profile
@@ -543,18 +581,21 @@ impl ResourceStore {
     ///
     /// Startup mounts the base IWAD before add-ons. This lookup lets later
     /// scene reloads retain that edition's static presentation metadata.
+    /// See the [example](Self::mount_game).
     #[must_use]
     pub fn base_iwad_profile(&self) -> Option<IwadProfile> {
         self.base_iwad()?.profile
     }
 
     /// Returns whether the base IWAD contains the named map marker.
+    /// See the [example](Self::mount_game).
     #[must_use]
     pub fn base_iwad_has_map(&self, name: LumpName) -> bool {
         self.base_iwad().is_some_and(|mount| mount.map_names.contains(&name))
     }
 
     /// Returns whether the base IWAD has a resource in the named namespace.
+    /// See the [example](Self::mount_game).
     #[must_use]
     pub fn base_iwad_has_lump(
         &self,
@@ -571,6 +612,7 @@ impl ResourceStore {
     }
 
     /// Returns the source label supplied when the WAD was mounted.
+    /// See the [example](Self).
     #[must_use]
     pub fn mount_source(&self, mount: MountId) -> Option<&str> {
         self.mount(mount).map(|mount| mount.source_label.as_str())

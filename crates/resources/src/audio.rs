@@ -308,6 +308,12 @@ impl ResourceStore {
     /// if let Some(id) = store.find(Namespace::Global, name) {
     ///     let score = store.decode_mus_score(id)?;
     ///     println!("{} events", score.events().len());
+    ///     println!("instruments {:?}", score.instruments());
+    ///
+    ///     // The header as stored. Playback needs none of it.
+    ///     println!("{} bytes from {}", score.score_length(), score.score_start());
+    ///     println!("{} and {} channels", score.primary_channels(), score.secondary_channels());
+    ///     assert_eq!(score.reserved(), 0);
     /// }
     /// # Ok(())
     /// # }

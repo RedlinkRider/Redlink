@@ -49,15 +49,17 @@ pub struct GenmidiInstrument {
 }
 
 impl GenmidiInstrument {
-    /// Whether flags bit 0 marks this instrument as fixed pitch.
-    /// See [`ResourceStore::decode_genmidi`] for the bank workflow.
+    /// Whether flags bit 0 marks this instrument as fixed pitch. See
+    /// [`ResourceStore::decode_genmidi`] for the bank workflow.
+    /// See the [example](crate::ResourceStore::decode_genmidi).
     #[must_use]
     pub const fn is_fixed_pitch(&self) -> bool {
         self.flags & 1 != 0
     }
 
-    /// Whether flags bit 2 marks both voices as active.
-    /// See [`ResourceStore::decode_genmidi`] for the bank workflow.
+    /// Whether flags bit 2 marks both voices as active. See
+    /// [`ResourceStore::decode_genmidi`] for the bank workflow.
+    /// See the [example](crate::ResourceStore::decode_genmidi).
     #[must_use]
     pub const fn is_double_voice(&self) -> bool {
         self.flags & 4 != 0
@@ -185,6 +187,11 @@ impl ResourceStore {
     /// if let Some(id) = store.find(Namespace::Global, name) {
     ///     let bank = store.decode_genmidi(id)?;
     ///     println!("{} melodic instruments", bank.instruments().len());
+    ///     for (name, sound) in bank.percussion_names().iter().zip(bank.percussion()) {
+    ///         println!("{name}: fixed pitch {}", sound.is_fixed_pitch());
+    ///     }
+    ///     let doubled = bank.instruments().iter().filter(|sound| sound.is_double_voice());
+    ///     println!("{} of {:?} use two voices", doubled.count(), bank.instrument_names());
     /// }
     /// # Ok(())
     /// # }

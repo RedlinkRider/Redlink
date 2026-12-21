@@ -10,6 +10,7 @@ use crate::{LumpName, Namespace, ResourceStore};
 impl ResourceStore {
     /// Resolves a map title from mounted metadata or the classic title table.
     /// Returns `None` if the caller should display the map marker alone.
+    /// See the [example](Self::mount_game).
     #[must_use]
     pub fn map_title(&self, marker: &str) -> Option<String> {
         let source = lump_text(self, "MAPINFO")
