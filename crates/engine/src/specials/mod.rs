@@ -176,7 +176,7 @@ impl SectorMovers {
     }
 
     /// Consumes the first exit requested since the last call.
-    pub fn take_exit_request(&mut self) -> Option<ExitKind> {
+    pub(crate) fn take_exit_request(&mut self) -> Option<ExitKind> {
         self.exit.take()
     }
 

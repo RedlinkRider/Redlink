@@ -13,11 +13,11 @@ fn doom_rules(format: MapFormat, profile: CompatibilityProfile) -> bool {
 ///
 /// ```
 /// use redlink_definitions::{GENERALIZED_LINE_SPECIALS, MapFormat};
-/// use redlink_engine::{CompatibilityProfile, LineAction, decode_line_special};
+/// use redlink_engine::{Activation, CompatibilityProfile, LineAction, decode_line_special};
 ///
 /// let special = decode_line_special(1, MapFormat::Doom, CompatibilityProfile::DEFAULT);
 /// assert!(matches!(special.action, LineAction::Door(_)));
-/// assert!(special.trigger.is_some_and(|trigger| trigger.activation.by_use()));
+/// assert!(special.trigger.is_some_and(|trigger| trigger.activation == Activation::Manual));
 /// ```
 #[must_use]
 pub fn decode_line_special(

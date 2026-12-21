@@ -11,6 +11,9 @@
   `RuntimeLevel::start_profile`.
 - Remove `PlayerSpawnError::InsufficientClearance`: a start without room no longer fails.
 - Rename `ActorClass::cues_at_full_volume` to `sounds_at_full_volume`.
+- Make engine internals private: `Activation::by_use`, `ActorState::enter`, `is_entry` and
+  `following`, `RuntimeLevel::has_switch_texture`, `RuntimeSector::new` and
+  `SectorMovers::take_exit_request`. `TicOutcome::exit_request` reports the exit.
 
 ### Features
 

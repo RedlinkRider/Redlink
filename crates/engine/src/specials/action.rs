@@ -22,7 +22,7 @@ pub enum Activation {
 impl Activation {
     /// Whether the player's use action activates this trigger.
     #[must_use]
-    pub const fn by_use(self) -> bool {
+    pub(crate) const fn by_use(self) -> bool {
         matches!(self, Self::Switch | Self::Manual)
     }
 }

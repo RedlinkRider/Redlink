@@ -187,8 +187,8 @@ pub struct RuntimeSector {
 
 impl RuntimeSector {
     /// A fully lit sector with the given heights and no special or tag.
-    #[must_use]
-    pub const fn new(floor_height: f64, ceiling_height: f64) -> Self {
+    #[cfg(test)]
+    pub(crate) const fn new(floor_height: f64, ceiling_height: f64) -> Self {
         Self {
             floor_height,
             floor_flat: None,
@@ -907,7 +907,7 @@ impl RuntimeLevel {
     /// Whether the front side of the line shows a switch texture, which a
     /// press exchanges with a click.
     #[must_use]
-    pub fn has_switch_texture(&self, line: usize) -> bool {
+    pub(crate) fn has_switch_texture(&self, line: usize) -> bool {
         self.switch_lines.contains(&line)
     }
 
