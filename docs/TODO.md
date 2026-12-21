@@ -45,9 +45,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 ## Next: movement and visual polish
 
-- [ ] Compare walking and running speed against Helion on a real map: same
-  thrust, friction and momentum cap; the walking top speed is about 292
-  units per second and running about 583.
 - [ ] Optionally fit skies taller than 128 rows vertically, as Helion's
   default "Dynamic" sky mode does. Its "Vanilla" mode places them as the
   original does, which Redlink does now.

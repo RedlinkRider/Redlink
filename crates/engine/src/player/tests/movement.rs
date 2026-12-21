@@ -4,7 +4,7 @@ use std::ops::ControlFlow;
 
 use super::super::movement::{FRICTION, STOP_SPEED, THRUST_PER_MOVE};
 use super::*;
-use crate::{LineCrossing, World};
+use crate::{LineCrossing, TicInput, World};
 
 #[test]
 fn ledge_clears_grounded_and_friction_on_release_is_airborne() {
@@ -94,6 +94,26 @@ fn update_thrusts_once_per_tic_and_settles_at_the_classic_top_speed() {
     let speed = b.velocity.length();
     b.run_tics(&map, PlayerCommand::default(), 1);
     assert!((b.velocity.length() - speed * FRICTION).abs() < 1e-9);
+}
+
+/// Distance per second at the settled speed, for the original's walking and
+/// running moves of 25 and 50: each tic moves by the momentum before friction,
+/// the fixed point of `v = FRICTION * v + thrust`.
+#[test]
+fn walking_and_running_settle_at_the_classic_distance_per_second() {
+    let map = level(&[]);
+    for (run, forward_move) in [(false, 25.0), (true, 50.0)] {
+        let mut b = PlayerBody::spawn(&map).unwrap();
+        let input = TicInput { forward: true, run, ..Default::default() };
+        let command = PlayerCommand { input, ..Default::default() };
+        b.run_tics(&map, command, 175);
+        let start = b.position();
+        b.run_tics(&map, command, 35);
+        let thrust = forward_move * 2048.0 / 65536.0;
+        let expected = 35.0 * thrust / (1.0 - 0xE800 as f64 / 65536.0);
+        let moved = b.position().x - start.x;
+        assert!((moved - expected).abs() < 0.01, "{moved} {expected}");
+    }
 }
 
 #[test]

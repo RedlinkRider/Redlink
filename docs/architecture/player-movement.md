@@ -254,6 +254,16 @@ displacement or when sliding along one constraint would re-enter an earlier one,
 Thrust, friction, the momentum cap, gravity, the limit on elapsed time and the substep bounds are engine gameplay
 parameters with focused tests. Changing them is gameplay behavior, not a rendering adjustment.
 
+### Movement speed
+
+Walking adds 25 × 2048 / 65536 = 0.78125 units per tic of momentum and running 1.5625 (`P_MovePlayer`). Friction then
+keeps 0.90625 of it (`P_XYMovement`), so on open ground each tic settles at `thrust / (1 - friction)`: 8.33 units
+walking and 16.67 running, or 291.7 and 583.3 units per second. The cap of 30 units per tic is out of reach of a single
+held key. Helion's source has the same constants and the same order: cap, move, then friction.
+
+Measured on `nuts.wad` MAP01 with `redlink dev world-sim` at `--at 1024,-416`, the distance between runs of 150 and 151
+tics is 8.3333 units with `--forward 0.5`, which is walking, and 16.6664 with `--forward 1`.
+
 ## Scope
 
 The implemented traversal slice includes validated player-one spawn, walking, strafe, yaw, grounded damping,

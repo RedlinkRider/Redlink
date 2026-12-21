@@ -59,6 +59,7 @@ owner decision to differ).
 | No friction in the air | `apply_friction` | match |
 | The stop test runs on the momentum before friction; otherwise friction applies | `apply_friction` | match |
 | Moves above 15 toward positive x or y are tried in halves | `classic_xy_move`, `positive_moves_split_only` | match |
+| Settled speed on open ground, 291.7 units per second walking and 583.3 running | measured with `world-sim`, see [Movement speed](architecture/player-movement.md#movement-speed) | match |
 | A blocked player slides by `P_SlideMove` | `slide_move` (see below) | match |
 | A corpse over a ledge keeps its momentum | `corpse_sliding_off_step` | match, behind `corpses_slide_off_steps` |
 
