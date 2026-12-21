@@ -110,8 +110,8 @@ struct DirectPatch {
 }
 
 impl WallTextureCatalog {
-    /// Returns the composed texture with this normalized name, composing
-    /// it on first request.
+    /// Returns the composed texture with this normalized name, composing it on
+    /// first request. See the [example](crate::FlatCatalog::sequence).
     #[must_use]
     pub fn get(&self, name: LumpName) -> Option<&IndexedImage> {
         let texture = self.textures.get(&name)?;
@@ -119,19 +119,22 @@ impl WallTextureCatalog {
     }
 
     /// Texture height from the definition, without composing any pixels.
+    /// See the [example](crate::FlatCatalog::sequence).
     #[must_use]
     pub fn height(&self, name: LumpName) -> Option<u16> {
         self.textures.get(&name).map(|texture| texture.height)
     }
 
     /// Height of the texture at classic texture index zero.
+    /// See the [example](crate::FlatCatalog::sequence).
     #[must_use]
     pub fn first_height(&self) -> Option<u16> {
         self.order.first().and_then(|&name| self.height(name))
     }
 
-    /// Height of the texture a side names, or of the texture at index zero
-    /// when it names none, as the original reads texture 0.
+    /// Height of the texture a side names, or of the texture at index zero when
+    /// it names none, as the original reads texture 0.
+    /// See the [example](crate::FlatCatalog::sequence).
     #[must_use]
     pub fn side_height(&self, name: Option<LumpName>) -> Option<u16> {
         name.map_or_else(|| self.first_height(), |name| self.height(name))
@@ -141,8 +144,9 @@ impl WallTextureCatalog {
     /// the position of `first`. Classic animations name such a range by
     /// its ends. `None` when either is absent or `last` precedes `first`.
     ///
-    /// Definition order is `TEXTURE1` then `TEXTURE2` of each mount in
-    /// mount order; a name keeps the position of its first definition.
+    /// Definition order is `TEXTURE1` then `TEXTURE2` of each mount in mount
+    /// order; a name keeps the position of its first definition.
+    /// See the [example](crate::FlatCatalog::sequence).
     #[must_use]
     pub fn sequence(
         &self,
@@ -153,12 +157,14 @@ impl WallTextureCatalog {
     }
 
     /// Number of resolved texture definitions.
+    /// See the [example](crate::FlatCatalog::sequence).
     #[must_use]
     pub fn len(&self) -> usize {
         self.textures.len()
     }
 
     /// Whether no texture definitions were found.
+    /// See the [example](crate::FlatCatalog::sequence).
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.textures.is_empty()
@@ -171,7 +177,14 @@ impl ResourceStore {
     /// Each mount's most recent `PNAMES` table applies to that mount's
     /// `TEXTURE1` and `TEXTURE2` definitions. When a mount omits `PNAMES`, the
     /// most recent earlier table remains active. Texture definitions and patch
-    /// pictures follow normal later-mount override precedence.
+    /// pictures follow normal later-mount override precedence. A patch that
+    /// cannot be decoded is logged and gives a diagnostic texture.
+    /// See the [example](crate::FlatCatalog::sequence).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResourceError::GraphicsDecode`] for malformed `PNAMES` or
+    /// `TEXTUREx` lumps.
     pub fn decode_wall_textures(
         &self,
     ) -> Result<WallTextureCatalog, ResourceError> {
@@ -180,6 +193,11 @@ impl ResourceStore {
 
     /// Builds the wall-texture catalog and supplies direct patch pictures for
     /// this map's names that have no `TEXTUREx` definition.
+    /// See the [example](Self::load_map).
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`Self::decode_wall_textures`] does.
     pub fn decode_wall_textures_for_map(
         &self,
         map: &crate::DecodedMap,

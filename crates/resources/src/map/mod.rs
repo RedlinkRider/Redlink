@@ -16,6 +16,36 @@ pub use decode::LoadedMap;
 ///
 /// The parser representation remains private so Redlink can expose consumers
 /// incrementally without making a third-party graph part of its public API.
+///
+/// Records refer to each other by their position in these iterators:
+///
+/// ```no_run
+/// use redlink_resources::{LumpName, MapFormat, ResourceStore};
+///
+/// let (store, _) = ResourceStore::mount_iwad("DOOM1.WAD")?;
+/// let id = store.find_map(LumpName::parse("E1M1")?).ok_or("no map")?;
+/// let map = store.decode_map(id)?;
+/// assert_eq!((map.name(), map.format()), ("E1M1", MapFormat::Doom));
+/// assert_eq!(map.namespace(), None); // Only UDMF maps declare one.
+/// assert!(!map.is_strife());
+///
+/// let sides: Vec<_> = map.sidedefs().collect();
+/// for line in map.linedefs() {
+///     let front = line.front.and_then(|side| sides.get(side)).ok_or("side")?;
+///     assert!(front.sector < map.sector_count());
+///     assert!(line.start < map.vertex_count());
+/// }
+/// // The classic node tree: segs in subsectors in nodes, the root last.
+/// let counts = (map.segs().len(), map.subsectors().len(), map.nodes().len());
+/// println!("{counts:?}");
+///
+/// // The same records as plain vectors, as `redlink-engine` takes them.
+/// let data = map.map_data();
+/// assert_eq!(data.vertices.len(), map.vertices().len());
+/// assert_eq!(data.sectors.len(), map.sectors().len());
+/// assert_eq!(data.things.len(), map.things().len());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Debug, Clone)]
 pub struct DecodedMap {
     inner: Map,
@@ -42,12 +72,14 @@ impl RawMapLump {
     }
 
     /// Original directory name for this map lump.
+    /// See the [example](crate::ResourceStore::load_map).
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
 
     /// Original bytes, before format-specific record normalization.
+    /// See the [example](crate::ResourceStore::load_map).
     #[must_use]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
@@ -58,32 +90,34 @@ impl DecodedMap {
     /// Original bytes of the map marker and its complete data-lump group.
     ///
     /// These bytes remain available alongside normalized records so future
-    /// format features can recover fields a current parser projection does
-    /// not yet expose.
+    /// format features can recover fields a current parser projection does not
+    /// yet expose. See the [example](crate::ResourceStore::load_map).
     pub fn source_lumps(&self) -> impl ExactSizeIterator<Item = &RawMapLump> {
         self.source_lumps.iter()
     }
 
     /// UDMF namespace declared by this map, when it uses UDMF encoding.
+    /// See the [example](Self).
     #[must_use]
     pub fn namespace(&self) -> Option<&str> {
         self.inner.namespace()
     }
 
-    /// Map marker name, such as `E1M1` or `MAP01`.
+    /// Map marker name, such as `E1M1` or `MAP01`. See the [example](Self).
     #[must_use]
     pub fn name(&self) -> &str {
         self.inner.name()
     }
 
-    /// Whether the parser identified Strife data, whose maps share the
-    /// classic Doom layout but not its special numbering.
+    /// Whether the parser identified Strife data, whose maps share the classic
+    /// Doom layout but not its special numbering. See the [example](Self).
     #[must_use]
     pub fn is_strife(&self) -> bool {
         self.inner.game() == Some(crustywad::WadGame::Strife)
     }
 
     /// Source map representation detected during assembly.
+    /// See the [example](Self).
     #[must_use]
     pub fn format(&self) -> MapFormat {
         match self.inner.format() {
@@ -95,31 +129,32 @@ impl DecodedMap {
         }
     }
 
-    /// Number of map vertices.
+    /// Number of map vertices. See the [example](Self).
     #[must_use]
     pub fn vertex_count(&self) -> usize {
         self.inner.vertices().len()
     }
 
-    /// Number of map lines.
+    /// Number of map lines. See the [example](crate::ResourceStore::load_map).
     #[must_use]
     pub fn linedef_count(&self) -> usize {
         self.inner.linedefs().len()
     }
 
-    /// Number of map sectors.
+    /// Number of map sectors. See the [example](Self).
     #[must_use]
     pub fn sector_count(&self) -> usize {
         self.inner.sectors().len()
     }
 
     /// Number of map things, including player starts.
+    /// See the [example](crate::ResourceStore::load_map).
     #[must_use]
     pub fn thing_count(&self) -> usize {
         self.inner.things().len()
     }
 
-    /// Iterates map vertices in index order.
+    /// Iterates map vertices in index order. See the [example](Self).
     pub fn vertices(&self) -> impl ExactSizeIterator<Item = MapVertex> + '_ {
         self.inner
             .vertices()
@@ -131,6 +166,7 @@ impl DecodedMap {
     ///
     /// For Hexen and UDMF, `tag` contains the first action argument. Consult
     /// [`Self::source_lumps`] for other action arguments and original flags.
+    /// See the [example](Self).
     pub fn linedefs(&self) -> impl ExactSizeIterator<Item = MapLinedef> + '_ {
         let classic = self.format() == MapFormat::Doom;
         // TODO: Expose all five Hexen/UDMF action arguments and activation
@@ -147,7 +183,7 @@ impl DecodedMap {
         })
     }
 
-    /// Iterates map sides in index order.
+    /// Iterates map sides in index order. See the [example](Self).
     pub fn sidedefs(&self) -> impl ExactSizeIterator<Item = MapSidedef> + '_ {
         self.inner.sidedefs().iter().map(|side| MapSidedef {
             sector: side.sector.0,
@@ -159,7 +195,7 @@ impl DecodedMap {
         })
     }
 
-    /// Iterates sectors in index order.
+    /// Iterates sectors in index order. See the [example](Self).
     pub fn sectors(&self) -> impl ExactSizeIterator<Item = MapSector> + '_ {
         let classic = self.format() == MapFormat::Doom;
         // TODO: Expose Doom 64 sector colors and raw behavior flags when its
@@ -175,12 +211,12 @@ impl DecodedMap {
         })
     }
 
-    /// Iterates BSP segs in index order.
+    /// Iterates BSP segs in index order. See the [example](Self).
     pub fn segs(&self) -> impl ExactSizeIterator<Item = MapSeg> + '_ {
         self.bsp.segs.iter().copied()
     }
 
-    /// Iterates BSP subsector ranges in index order.
+    /// Iterates BSP subsector ranges in index order. See the [example](Self).
     pub fn subsectors(
         &self,
     ) -> impl ExactSizeIterator<Item = MapSubsector> + '_ {
@@ -188,6 +224,7 @@ impl DecodedMap {
     }
 
     /// Iterates classic BSP nodes in index order; the root is last.
+    /// See the [example](Self).
     pub fn nodes(&self) -> impl ExactSizeIterator<Item = MapNode> + '_ {
         self.bsp.nodes.iter().copied()
     }
@@ -196,6 +233,7 @@ impl DecodedMap {
     ///
     /// [`MapThing`] omits Hexen and UDMF thing IDs, activation specials and
     /// their arguments. The original data remains in [`Self::source_lumps`].
+    /// See the [example](Self).
     pub fn things(&self) -> impl ExactSizeIterator<Item = MapThing> + '_ {
         // TODO: Expose Hexen/UDMF thing IDs and activation specials/arguments
         // when scripted and event-driven actors are implemented.
@@ -209,6 +247,7 @@ impl DecodedMap {
         })
     }
     /// The map as plain records, listed in the order of the iterators above.
+    /// See the [example](Self).
     #[must_use]
     pub fn map_data(&self) -> MapData {
         let lump = |name: &str| {

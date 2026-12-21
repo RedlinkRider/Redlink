@@ -10,6 +10,13 @@ impl ResourceStore {
     /// Strictly decodes a classic Doom picture or sprite entry.
     ///
     /// PNG pictures require [`Self::decode_picture_with_palette`].
+    /// See the [example](crate::PaletteSet).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResourceError::InvalidResourceId`] for an ID that cannot be
+    /// resolved, or [`ResourceError::GraphicsDecode`] for a malformed picture
+    /// and for any PNG.
     pub fn decode_picture(
         &self,
         id: ResourceId,
@@ -19,7 +26,12 @@ impl ResourceStore {
 
     /// Decodes a picture or sprite, using `palette` to index PNG resources.
     /// Classic Doom patch data already contains palette indices and ignores
-    /// this argument.
+    /// this argument. See the [example](crate::PaletteSet).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResourceError::InvalidResourceId`] for an ID that cannot be
+    /// resolved, or [`ResourceError::GraphicsDecode`] for a malformed picture.
     pub fn decode_picture_with_palette(
         &self,
         id: ResourceId,

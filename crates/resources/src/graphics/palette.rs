@@ -10,7 +10,8 @@ pub struct Palette {
 }
 
 impl Palette {
-    /// Returns the RGB color assigned to a palette index.
+    /// Returns the RGB color assigned to a palette index. See the
+    /// [example](crate::PaletteSet).
     #[must_use]
     #[expect(
         clippy::indexing_slicing,
@@ -35,13 +36,45 @@ impl Palette {
 }
 
 /// Every palette contained in a Doom `PLAYPAL` lump, in source order.
+///
+/// Pictures hold palette indices. A light table replaces an index, and the
+/// palette gives it a color:
+///
+/// ```no_run
+/// use redlink_resources::{LumpName, Namespace, ResourceStore};
+///
+/// let (store, _) = ResourceStore::mount_iwad("DOOM2.WAD")?;
+/// let find = |namespace, name| {
+///     let name = LumpName::parse(name).ok()?;
+///     store.find(namespace, name)
+/// };
+/// let playpal = find(Namespace::Global, "PLAYPAL").ok_or("no PLAYPAL")?;
+/// let palettes = store.decode_palette_set(playpal)?;
+/// let palette = palettes.palettes().first().ok_or("no palette")?;
+/// let colormap = find(Namespace::Global, "COLORMAP").ok_or("no COLORMAP")?;
+/// let light = store.decode_colormaps(colormap)?;
+///
+/// let flat = find(Namespace::Flats, "FLOOR4_8").ok_or("no flat")?;
+/// let flat = store.decode_flat(flat)?;
+/// if let (Some(&index), Some(dim)) = (flat.pixels.first(), light.maps().get(16)) {
+///     println!("{:?}", palette.color(dim[usize::from(index)]));
+/// }
+///
+/// // A Doom picture holds indices. A PNG needs the palette to find them.
+/// let sprite = find(Namespace::Sprites, "TROOA1").ok_or("no sprite")?;
+/// println!("{} columns", store.decode_picture(sprite)?.width);
+/// let picture = find(Namespace::Global, "TITLEPIC").ok_or("no picture")?;
+/// let title = store.decode_picture_with_palette(picture, palette)?;
+/// println!("{}x{}", title.width, title.height);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PaletteSet {
     palettes: Vec<Palette>,
 }
 
 impl PaletteSet {
-    /// Returns the decoded palettes in source order.
+    /// Returns the decoded palettes in source order. See the [example](Self).
     #[must_use]
     pub fn palettes(&self) -> &[Palette] {
         &self.palettes
@@ -57,9 +90,10 @@ pub struct ColormapSet {
 impl ColormapSet {
     /// Returns the tables in source order, at least 32 of them.
     ///
-    /// Classic lumps hold 34: light levels from brightest (0) to darkest
-    /// (31), the invulnerability map and an all-black map. Each table maps
-    /// a palette index to the index drawn in its place.
+    /// Classic lumps hold 34: light levels from brightest (0) to darkest (31),
+    /// the invulnerability map and an all-black map. Each table maps a palette
+    /// index to the index drawn in its place.
+    /// See the [example](crate::PaletteSet).
     #[must_use]
     pub fn maps(&self) -> &[[u8; 256]] {
         &self.maps
@@ -67,8 +101,15 @@ impl ColormapSet {
 }
 
 impl ResourceStore {
-    /// Decodes a `PLAYPAL` entry without exposing parser types. Bytes after
-    /// the last whole palette are ignored, as vanilla never reads them.
+    /// Decodes a `PLAYPAL` entry without exposing parser types. Bytes after the
+    /// last whole palette are ignored, as vanilla never reads them.
+    /// See the [example](crate::PaletteSet).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResourceError::InvalidResourceId`] for an ID that cannot be
+    /// resolved, or [`ResourceError::GraphicsDecode`] for a lump shorter than
+    /// one palette.
     pub fn decode_palette_set(
         &self,
         id: ResourceId,
@@ -93,6 +134,13 @@ impl ResourceStore {
 
     /// Decodes a `COLORMAP` entry without exposing parser types. Bytes after
     /// the last whole map are ignored, as vanilla never reads them.
+    /// See the [example](crate::PaletteSet).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResourceError::InvalidResourceId`] for an ID that cannot be
+    /// resolved, or [`ResourceError::GraphicsDecode`] for a lump shorter than
+    /// the 32 light tables.
     pub fn decode_colormaps(
         &self,
         id: ResourceId,

@@ -40,8 +40,11 @@ impl ResourceStore {
     ///     let (palettes, palette) = store.decode_game_palettes()?;
     ///     let lighting = store.decode_game_colormaps()?;
     ///     println!("{} palettes and {} light rows", palettes.palettes().len(), lighting.maps().len());
-    ///     let loaded = store.load_map_with_status(name, &palette, &mut |stage| println!("{stage}"))?;
+    ///     let loaded = store.load_map(name, &palette)?;
     ///     let map = &loaded.map;
+    ///     // The same textures, decoded again for a map already at hand.
+    ///     let textures = store.decode_wall_textures_for_map(map, &palette)?;
+    ///     assert_eq!(textures.len(), loaded.textures.len());
     ///     assert_eq!(map.vertex_count(), map.vertices().len());
     ///     assert_eq!(map.sector_count(), map.sectors().len());
     ///     assert_eq!(map.linedef_count(), map.linedefs().len());
@@ -63,6 +66,18 @@ impl ResourceStore {
     /// Finds and decodes the map `name` with the wall textures it names,
     /// decoding them with `palette`. `on_status` hears each stage as it
     /// begins. A stage notification does not imply success.
+    ///
+    /// ```
+    /// use redlink_resources::{LoadedMap, LumpName, Palette, ResourceError, ResourceStore};
+    ///
+    /// fn load(
+    ///     store: &ResourceStore,
+    ///     name: LumpName,
+    ///     palette: &Palette,
+    /// ) -> Result<LoadedMap, ResourceError> {
+    ///     store.load_map_with_status(name, palette, &mut |stage| println!("{stage}..."))
+    /// }
+    /// ```
     ///
     /// # Errors
     ///
@@ -86,6 +101,13 @@ impl ResourceStore {
 
     /// Strictly assembles one discovered map into renderer-neutral data,
     /// discarding only a malformed optional BLOCKMAP when necessary.
+    /// See the [example](crate::DecodedMap).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResourceError::InvalidResourceId`] for an ID that cannot be
+    /// resolved, [`ResourceError::NotMap`] for a lump that is no map marker,
+    /// or [`ResourceError::MapDecode`] for malformed map data.
     pub fn decode_map(
         &self,
         id: ResourceId,

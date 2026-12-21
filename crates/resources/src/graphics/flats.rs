@@ -20,6 +20,7 @@ pub struct FlatCatalog {
 
 impl FlatCatalog {
     /// Borrows the winning flat for this name, if present.
+    /// See the [example](Self::sequence).
     #[must_use]
     pub fn get(&self, name: LumpName) -> Option<&IndexedImage> {
         self.flats.get(&name)
@@ -33,7 +34,6 @@ impl FlatCatalog {
     /// flats, which shifts only the frame an animation starts on. Classic
     /// animations name such a range by its ends. `None` when either is
     /// absent or `last` precedes `first`.
-    #[must_use]
     ///
     /// ```
     /// use redlink_resources::{ResourceStore, LumpName};
@@ -50,12 +50,22 @@ impl FlatCatalog {
     ///         }
     ///     }
     ///     let walls = store.decode_wall_textures()?;
-    ///     if let Some(height) = walls.height(LumpName::parse("STARTAN3")?) {
-    ///         println!("Wall height: {height}");
+    ///     let wall = LumpName::parse("STARTAN3")?;
+    ///     if let (Some(height), Some(image)) = (walls.height(wall), walls.get(wall)) {
+    ///         assert_eq!(height, image.height);
+    ///         assert_eq!(walls.side_height(Some(wall)), Some(height));
     ///     }
+    ///     let (first, last) = (LumpName::parse("BLODGR1")?, LumpName::parse("BLODGR4")?);
+    ///     if let Some((number, names)) = walls.sequence(first, last) {
+    ///         println!("textures {number} to {}", number + names.len() - 1);
+    ///     }
+    ///     // A side without a texture has the height of the first one.
+    ///     assert_eq!(walls.side_height(None), walls.first_height());
+    ///     assert_eq!(walls.is_empty(), walls.len() == 0);
     ///     Ok(())
     /// }
     /// ```
+    #[must_use]
     pub fn sequence(
         &self,
         first: LumpName,
@@ -67,7 +77,14 @@ impl FlatCatalog {
 }
 
 impl ResourceStore {
-    /// Strictly decodes all resolved entries in the flat namespace.
+    /// Strictly decodes all resolved entries in the flat namespace. Lumps of
+    /// another size than a flat's are skipped.
+    /// See the [example](crate::FlatCatalog::sequence).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResourceError::GraphicsDecode`] for the first flat that
+    /// cannot be decoded.
     pub fn decode_flats(&self) -> Result<FlatCatalog, ResourceError> {
         let mut flats = HashMap::new();
         let mut names = HashMap::new();
@@ -105,6 +122,13 @@ impl ResourceStore {
     }
 
     /// Strictly decodes a classic 64×64 Doom flat entry.
+    /// See the [example](crate::PaletteSet).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResourceError::InvalidResourceId`] for an ID that cannot be
+    /// resolved, or [`ResourceError::GraphicsDecode`] for a lump of another
+    /// size.
     pub fn decode_flat(
         &self,
         id: ResourceId,
