@@ -16,47 +16,7 @@ use crate::{DevicePipelines, RenderError, Renderer, SurfaceSize};
 impl<'window> Renderer<'window> {
     /// Initializes wgpu with an owning display handle and a window on that display.
     ///
-    /// ```no_run
-    /// use redlink_render::{FrameStatus, RenderError, Renderer, RendererSelection, SurfaceSize};
-    ///
-    /// /// `window` is a shared window, such as winit's in an `Arc`.
-    /// fn open<W, D>(window: W, display: D, vulkan: bool) -> Result<Renderer<'static>, RenderError>
-    /// where
-    ///     W: wgpu::WindowHandle + 'static,
-    ///     D: raw_window_handle::HasDisplayHandle + std::fmt::Debug + Send + Sync + 'static,
-    /// {
-    ///     let size = SurfaceSize::new(1280, 720);
-    ///     let mut renderer = if vulkan {
-    ///         Renderer::new_with_selection(window, display, size, RendererSelection::Vulkan)?
-    ///     } else {
-    ///         Renderer::new(window, display, size)?
-    ///     };
-    ///     println!("drawing with {:?}", renderer.adapter());
-    ///     if !renderer.set_vsync(false) {
-    ///         println!("the display still paces the frames");
-    ///     }
-    ///     Ok(renderer)
-    /// }
-    ///
-    /// fn redraw<W>(renderer: &mut Renderer<'static>, window: W) -> Result<(), RenderError>
-    /// where
-    ///     W: wgpu::WindowHandle + 'static,
-    /// {
-    ///     match renderer.draw(|| {})? {
-    ///         FrameStatus::Lost => renderer.recreate_surface(window),
-    ///         // The others need nothing: a later frame draws again.
-    ///         _ => Ok(()),
-    ///     }
-    /// }
-    ///
-    /// fn resized(renderer: &mut Renderer<'static>, width: u32, height: u32) {
-    ///     renderer.resize(SurfaceSize::new(width, height));
-    ///     // Smaller than the window when it exceeds the device's largest texture.
-    ///     let SurfaceSize { width, height } = renderer.surface_size();
-    ///     let largest = renderer.max_texture_dimension_2d();
-    ///     println!("{width}x{height} of at most {largest}");
-    /// }
-    /// ```
+    /// See the [example](Self).
     ///
     /// # Errors
     ///
@@ -77,7 +37,7 @@ impl<'window> Renderer<'window> {
     }
 
     /// Initializes wgpu with a selected native backend and an owning display
-    /// handle. See the [example](Self::new).
+    /// handle. See the [example](Self).
     ///
     /// # Errors
     ///
@@ -277,7 +237,7 @@ impl<'window> Renderer<'window> {
     /// measurements need. Returns whether the surface can present that way:
     /// some offer only display-paced presentation, such as wgpu's GL backend
     /// outside Windows, and then keep waiting for the refresh.
-    /// See the [example](Self::new).
+    /// See the [example](Self).
     pub fn set_vsync(&mut self, enabled: bool) -> bool {
         self.configuration.present_mode = if enabled {
             wgpu::PresentMode::AutoVsync
@@ -298,7 +258,7 @@ impl<'window> Renderer<'window> {
 
     /// Replaces a lost surface using another handle provider for the same
     /// window. In a browser the canvas stays the same and `window` is not used.
-    /// See the [example](Self::new).
+    /// See the [example](Self).
     ///
     /// # Errors
     ///
@@ -378,7 +338,7 @@ impl<'window> Renderer<'window> {
     }
 
     /// Reconfigures presentation for a new physical pixel size.
-    /// See the [example](Self::new).
+    /// See the [example](Self).
     pub fn resize(&mut self, size: SurfaceSize) {
         self.configured = size.is_renderable();
         if !self.configured {
@@ -397,14 +357,14 @@ impl<'window> Renderer<'window> {
     }
 
     /// Dimensions of the configured render target in pixels.
-    /// See the [example](Self::new).
+    /// See the [example](Self).
     #[must_use]
     pub const fn surface_size(&self) -> SurfaceSize {
         SurfaceSize::new(self.configuration.width, self.configuration.height)
     }
 
     /// Maximum width or height of one 2D texture on the selected device.
-    /// See the [example](Self::new).
+    /// See the [example](Self).
     #[must_use]
     pub fn max_texture_dimension_2d(&self) -> u32 {
         self.device.limits().max_texture_dimension_2d

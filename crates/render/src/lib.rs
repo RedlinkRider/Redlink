@@ -248,8 +248,49 @@ impl DevicePipelines {
     }
 }
 
-/// Owns GPU state for one native presentation surface, or for drawing
-/// without one.
+/// Owns GPU state for one presentation surface, or for drawing without one.
+///
+/// ```no_run
+/// use redlink_render::{FrameStatus, RenderError, Renderer, RendererSelection, SurfaceSize};
+///
+/// /// `window` is a shared window, such as winit's in an `Arc`.
+/// fn open<W, D>(window: W, display: D, vulkan: bool) -> Result<Renderer<'static>, RenderError>
+/// where
+///     W: wgpu::WindowHandle + 'static,
+///     D: raw_window_handle::HasDisplayHandle + std::fmt::Debug + Send + Sync + 'static,
+/// {
+///     let size = SurfaceSize::new(1280, 720);
+///     let mut renderer = if vulkan {
+///         Renderer::new_with_selection(window, display, size, RendererSelection::Vulkan)?
+///     } else {
+///         Renderer::new(window, display, size)?
+///     };
+///     println!("drawing with {:?}", renderer.adapter());
+///     if !renderer.set_vsync(false) {
+///         println!("the display still paces the frames");
+///     }
+///     Ok(renderer)
+/// }
+///
+/// fn redraw<W>(renderer: &mut Renderer<'static>, window: W) -> Result<(), RenderError>
+/// where
+///     W: wgpu::WindowHandle + 'static,
+/// {
+///     match renderer.draw(|| {})? {
+///         FrameStatus::Lost => renderer.recreate_surface(window),
+///         // The others need nothing: a later frame draws again.
+///         _ => Ok(()),
+///     }
+/// }
+///
+/// fn resized(renderer: &mut Renderer<'static>, width: u32, height: u32) {
+///     renderer.resize(SurfaceSize::new(width, height));
+///     // Smaller than the window when it exceeds the device's largest texture.
+///     let SurfaceSize { width, height } = renderer.surface_size();
+///     let largest = renderer.max_texture_dimension_2d();
+///     println!("{width}x{height} of at most {largest}");
+/// }
+/// ```
 pub struct Renderer<'window> {
     instance: wgpu::Instance,
     /// `None` for a renderer that only takes screenshots.
@@ -370,7 +411,7 @@ impl<'window> Renderer<'window> {
         );
     }
 
-    /// The adapter this renderer draws with. See the [example](Self::new).
+    /// The adapter this renderer draws with. See the [example](Self).
     #[must_use]
     pub fn adapter(&self) -> AdapterReport {
         self.adapter.get_info().into()

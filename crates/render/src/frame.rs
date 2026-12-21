@@ -14,7 +14,7 @@ impl Renderer<'_> {
     ///
     /// Calls `before_present` only after a frame has been acquired and
     /// submitted. Check [`FrameStatus`] for a skipped or lost surface.
-    /// See the [example](Self::new).
+    /// See the [example](Self).
     ///
     /// # Errors
     ///
