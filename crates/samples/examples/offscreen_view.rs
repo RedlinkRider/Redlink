@@ -37,6 +37,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let flats = resources.decode_flats()?;
     // Decode the named map and the wall textures it uses.
     let loaded = resources.load_map(LumpName::parse(&map_name)?, &palette)?;
+    // Read this game's switch textures: pressing a line that shows one exchanges it.
+    let switches = resources.decode_switch_pairs(
+        RuntimeLevel::start_profile(&loaded.data),
+        &loaded.textures,
+    )?;
     // Start the map as a new game at the default skill without monsters.
     // The engine reads wall texture heights through the callback; the IWAD profile is not needed here.
     let options = LevelOptions {
@@ -47,13 +52,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let level = RuntimeLevel::start(
         &loaded.data,
         &|name| loaded.textures.side_height(name),
+        &switches,
         options,
         None,
     )?;
-    // Read the animation definitions, which may be absent, and the switch textures of this game.
+    // Read the animation definitions, which may be absent. The renderer takes the same switches as the engine.
     let animated = resources.decode_animated_definitions(level.profile())?;
-    let switches =
-        resources.decode_switch_pairs(level.profile(), &loaded.textures)?;
     let texture_rules =
         TextureRules::with_definitions(animated.as_deref(), switches);
     // Tell the mesh builder which sectors can move, which walls scroll and which floors can change surface.

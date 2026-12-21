@@ -117,10 +117,16 @@ fn build(store: &ResourceStore, map: LumpName) -> String {
         Ok(textures) => textures,
         Err(error) => return format!("textures {error}"),
     };
+    let profile = CompatibilityProfile::DEFAULT;
+    let switch_pairs = match store.decode_switch_pairs(profile, &textures) {
+        Ok(pairs) => pairs,
+        Err(error) => return format!("switches {error}"),
+    };
     match RuntimeLevel::from_map_data(
         &decoded.map_data(),
-        CompatibilityProfile::DEFAULT,
+        profile,
         &|name| textures.side_height(name),
+        &switch_pairs,
     ) {
         Err(error) => format!("runtime {error} | {error:?}"),
         Ok(mut level) => {

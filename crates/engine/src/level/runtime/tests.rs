@@ -3,7 +3,7 @@ mod support;
 use super::parts::{LevelParts, RuntimeSubsectors};
 use super::*;
 use crate::LevelOptions;
-use redlink_definitions::MapData;
+use redlink_definitions::{MapData, MapSidedef};
 use redlink_resources::{LumpName, ResourceStore, WallTextureCatalog};
 
 const PLAYER_RADIUS: f64 = 16.0;
@@ -138,9 +138,12 @@ fn build(
     profile: CompatibilityProfile,
     textures: &WallTextureCatalog,
 ) -> Result<RuntimeLevel, RuntimeMapError> {
-    RuntimeLevel::from_map_data(map, profile, &|name| {
-        textures.side_height(name)
-    })
+    RuntimeLevel::from_map_data(
+        map,
+        profile,
+        &|name| textures.side_height(name),
+        &[],
+    )
 }
 
 fn one_sector_map_wad() -> Vec<u8> {
@@ -625,6 +628,7 @@ fn a_level_starts_as_a_new_game_with_its_options() {
     let mut level = RuntimeLevel::start(
         &map,
         &|name| textures.side_height(name),
+        &[],
         options,
         None,
     )
@@ -637,6 +641,41 @@ fn a_level_starts_as_a_new_game_with_its_options() {
         level.options(),
         LevelOptions { skill: SkillLevel::Easy, ..options }
     );
+}
+
+#[test]
+fn only_a_switch_texture_on_the_front_side_marks_a_line() {
+    let (mut map, _) = decode_e1m1(one_sector_map_wad());
+    let name = |name| LumpName::parse(name).unwrap();
+    let pairs = [[name("SW1BRCOM"), name("SW2BRCOM")]];
+    let (switch, wall) = (name("SW2BRCOM"), name("STARTAN3"));
+    let plain = MapSidedef { middle: Some(wall), ..map.sidedefs[0] };
+    let marked = |map: &MapData| {
+        RuntimeLevel::from_map_data(
+            map,
+            CompatibilityProfile::DEFAULT,
+            &|_| None,
+            &pairs,
+        )
+        .unwrap()
+        .has_switch_texture(0)
+    };
+    for side in [
+        MapSidedef { upper: Some(switch), ..plain },
+        MapSidedef { middle: Some(switch), ..plain },
+        MapSidedef { lower: Some(switch), ..plain },
+    ] {
+        map.linedefs[0].back = None;
+        map.sidedefs = vec![side, plain];
+        assert!(marked(&map));
+        // The same texture on the back side does not count.
+        map.linedefs[0].back = Some(1);
+        map.sidedefs = vec![plain, side];
+        assert!(!marked(&map));
+    }
+    // Nor does a texture that looks like a switch but is in no pair.
+    map.sidedefs[0].middle = Some(name("SW1EXIT"));
+    assert!(!marked(&map));
 }
 
 #[test]

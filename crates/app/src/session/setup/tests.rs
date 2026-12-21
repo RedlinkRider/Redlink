@@ -78,6 +78,7 @@ fn automap_closes_on_death_and_can_reopen_until_level_restart() {
         let level = RuntimeLevel::start(
             &square_map(),
             &|_| None,
+            &[],
             LevelOptions::default(),
             None,
         )
@@ -132,6 +133,7 @@ fn either_alt_key_strafes_with_the_mouse_without_turning() {
         let level = RuntimeLevel::start(
             &square_map(),
             &|_| None,
+            &[],
             LevelOptions::default(),
             None,
         )

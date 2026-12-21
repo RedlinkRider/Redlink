@@ -4,14 +4,23 @@
 //! fractional time and pending actions survive until the next tic.
 //!
 //! ```
-//! use redlink_definitions::{LumpName, MapData};
+//! use redlink_definitions::MapData;
 //! use redlink_engine::{PlayerBody, PlayerCommand, PositionQueryInput, RuntimeLevel,
 //!                      World, query_position};
+//! use redlink_resources::ResourceStore;
 //!
-//! fn start(map: &MapData, height: &dyn Fn(Option<LumpName>) -> Option<u16>)
+//! fn start(map: &MapData, resources: &ResourceStore)
 //!     -> Result<World, Box<dyn std::error::Error>>
 //! {
-//!     let level = RuntimeLevel::start(map, height, Default::default(), None)?;
+//!     let textures = resources.decode_wall_textures()?;
+//!     let profile = RuntimeLevel::start_profile(map);
+//!     let level = RuntimeLevel::start(
+//!         map,
+//!         &|name| textures.side_height(name),
+//!         &resources.decode_switch_pairs(profile, &textures)?,
+//!         Default::default(),
+//!         None,
+//!     )?;
 //!     let player = PlayerBody::spawn(&level)?;
 //!     Ok(World::new(level, player))
 //! }

@@ -111,6 +111,7 @@ fn world() -> Result<World, Box<dyn std::error::Error>> {
         &map,
         CompatibilityProfile::DEFAULT,
         &|name| textures.side_height(name),
+        &[],
     )?;
     level.start_new_game(SkillLevel::from_number(3));
     let body = PlayerBody::spawn(&level)

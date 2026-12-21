@@ -29,9 +29,12 @@ pub(crate) fn start_level(
     options: LevelOptions,
 ) -> Result<LoadedLevel, DevToolError> {
     let LoadedMap { map, data, textures } = resources.load_map(map, palette)?;
+    let switch_pairs = resources
+        .decode_switch_pairs(RuntimeLevel::start_profile(&data), &textures)?;
     let level = RuntimeLevel::start(
         &data,
         &|name| textures.side_height(name),
+        &switch_pairs,
         options,
         resources.base_iwad_profile().as_ref(),
     )?;

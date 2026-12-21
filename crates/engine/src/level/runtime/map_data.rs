@@ -3,7 +3,9 @@
 use redlink_definitions::actors::boss_death_specials;
 use redlink_definitions::{
     LumpName, MapData, MapFormat, MapSidedef, resolve_base_subsector_sector,
+    switch_pair,
 };
+use std::collections::BTreeSet;
 
 use super::blockmap::{block_extent, blockmap_origin};
 use super::bsp::{point_subsector, runtime_node, validate_bsp};
@@ -18,11 +20,14 @@ use crate::specials::{decode_line_special, decode_sector_special};
 impl RuntimeLevel {
     /// Builds the level from `map`, interpreting specials under `profile`.
     /// `texture_height` gives a wall texture's height by name; no name means
-    /// the first texture, the original's texture 0.
+    /// the first texture, the original's texture 0. `switch_pairs` are the
+    /// switch textures; list only pairs whose two textures exist, since a
+    /// press clicks on every line that shows one.
     pub fn from_map_data(
         map: &MapData,
         profile: CompatibilityProfile,
         texture_height: &dyn Fn(Option<LumpName>) -> Option<u16>,
+        switch_pairs: &[[LumpName; 2]],
     ) -> Result<Self, RuntimeMapError> {
         check_supported(map, profile)?;
         let sidedefs = &map.sidedefs;
@@ -56,6 +61,7 @@ impl RuntimeLevel {
         level.map30 = map.name.eq_ignore_ascii_case("MAP30");
         level.boss_deaths = boss_death_specials(&map.name);
         level.map_format = Some(map.format);
+        level.switch_lines = switch_lines(map, switch_pairs);
         Ok(level)
     }
 }
@@ -199,6 +205,30 @@ fn set_lower_texture_heights(
             }
         }
     }
+}
+
+/// The lines whose front side shows a switch texture. Source:
+/// `P_ChangeSwitchTexture`.
+fn switch_lines(
+    map: &MapData,
+    switch_pairs: &[[LumpName; 2]],
+) -> BTreeSet<usize> {
+    let shows_switch = |side: &MapSidedef| {
+        [side.upper, side.middle, side.lower]
+            .into_iter()
+            .flatten()
+            .any(|name| switch_pair(name, switch_pairs).is_some())
+    };
+    map.linedefs
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| {
+            line.front
+                .and_then(|side| map.sidedefs.get(side))
+                .is_some_and(shows_switch)
+        })
+        .map(|(index, _)| index)
+        .collect()
 }
 
 fn runtime_subsectors(

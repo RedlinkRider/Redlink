@@ -6,6 +6,7 @@
 
 - Replace `ResourceStore::decode_texture_definitions` with `decode_animated_definitions` and
   `decode_switch_pairs`, which returns the switch texture pairs whose textures exist.
+- Pass those switch texture pairs to `RuntimeLevel::start` and `RuntimeLevel::from_map_data`.
 
 ## v0.10.0
 

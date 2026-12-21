@@ -370,6 +370,8 @@ struct RuntimeNode {
 pub struct RuntimeLevel {
     lines: Vec<RuntimeLine>,
     initial_lines: Vec<RuntimeLine>,
+    /// Lines whose front side shows a switch texture.
+    switch_lines: BTreeSet<usize>,
     line_grid: LineGrid,
     overflow_lines: Vec<usize>,
     thing_grid: ThingGrid,
@@ -893,6 +895,13 @@ impl RuntimeLevel {
     #[must_use]
     pub fn line(&self, index: usize) -> Option<&RuntimeLine> {
         self.lines.get(index)
+    }
+
+    /// Whether the front side of the line shows a switch texture, which a
+    /// press exchanges with a click.
+    #[must_use]
+    pub fn has_switch_texture(&self, line: usize) -> bool {
+        self.switch_lines.contains(&line)
     }
 
     /// Removes a line's action special, as one-shot activations do.

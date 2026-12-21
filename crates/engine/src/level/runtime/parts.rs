@@ -59,6 +59,7 @@ impl RuntimeLevel {
         Self {
             initial_lines: lines.clone(),
             lines,
+            switch_lines: BTreeSet::new(),
             line_grid,
             overflow_lines,
             thing_grid,
