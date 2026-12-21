@@ -193,6 +193,44 @@ fn direction_index(actor_angle: u16, toward_camera: f64) -> usize {
 
 /// Sprite images and placements decoded from recognized map things, and
 /// the images of every actor class the level can show.
+///
+/// Things and actors without artwork are not drawn. When the renderer
+/// rejects the artwork, a level can still be played without it:
+///
+/// ```
+/// use redlink_engine::World;
+/// use redlink_render::{RenderError, Renderer, SceneAssets};
+/// use redlink_resources::{Palette, ResourceStore};
+/// use redlink_scene::{ThingFrame, WorldThingSprites};
+///
+/// fn load(
+///     store: &ResourceStore,
+///     world: &World,
+///     palette: &Palette,
+///     assets: &SceneAssets,
+///     renderer: &mut Renderer<'_>,
+/// ) -> Option<WorldThingSprites> {
+///     // Warns about each missing or malformed picture.
+///     let mut sprites = WorldThingSprites::decode(store, world.level(), palette);
+///     match sprites.upload(renderer, assets) {
+///         Ok(()) => Some(sprites),
+///         Err(error) => {
+///             eprintln!("playing without sprites: {error}");
+///             None
+///         }
+///     }
+/// }
+///
+/// fn draw(
+///     sprites: &mut WorldThingSprites,
+///     world: &World,
+///     frame: ThingFrame<'_>,
+///     renderer: &mut Renderer<'_>,
+/// ) -> Result<(), RenderError> {
+///     // After an error the sprites of the last good frame remain.
+///     sprites.sync(world.level(), world.movers().level_tics(), frame, renderer)
+/// }
+/// ```
 pub struct WorldThingSprites {
     images: Vec<SpriteImage>,
     placements: Vec<ThingPlacement>,
@@ -218,6 +256,7 @@ impl std::fmt::Debug for WorldThingSprites {
 impl WorldThingSprites {
     /// Uploads the indexed sprite atlas, using the same lit palette as walls.
     /// Call once after decoding, before [`Self::sync`].
+    /// See the [example](Self).
     ///
     /// # Errors
     ///
@@ -260,9 +299,9 @@ impl WorldThingSprites {
     }
 
     /// Advances spawn pictures, hides collected map pickups and draws every
-    /// live actor, including those spawned during play.
-    /// Reuses the uploaded atlas. Supply the current world tic and the
-    /// same interpolated heights and camera used for this frame's geometry.
+    /// live actor, including those spawned during play. Reuses the uploaded
+    /// atlas. Supply the current world tic and the same interpolated heights
+    /// and camera used for this frame's geometry. See the [example](Self).
     ///
     /// # Errors
     ///

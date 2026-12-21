@@ -25,8 +25,9 @@ impl WorldThingSprites {
     /// pictures of the level's actors and the missiles they fire.
     ///
     /// Unsupported map formats produce an empty sprite set. Missing or
-    /// malformed images can leave the result incomplete, with warnings
-    /// emitted through tracing. Placements outside renderer range are omitted.
+    /// malformed images can leave the result incomplete, with warnings emitted
+    /// through tracing. Placements outside renderer range are omitted.
+    /// See the [example](Self).
     pub fn decode(
         resources: &ResourceStore,
         level: &RuntimeLevel,

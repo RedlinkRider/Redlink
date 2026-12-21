@@ -2,11 +2,17 @@ use super::decode::{
     SpriteDecoder, actor_sprite_frames, mirror_sprite_image, thing_sprite_frame,
 };
 use super::{
-    OverheadView, SpriteFrame, SpriteImage, ThingFrame, direction_index,
-    frame_for_tick, object_base_height, sprite_in_view, world_position,
+    OverheadView, SpriteFrame, SpriteImage, ThingFrame, WorldThingSprites,
+    direction_index, frame_for_tick, object_base_height, sprite_in_view,
+    world_position,
 };
-use redlink_engine::{DoomThingSpawnHeight, MapPoint, doom_thing_appearance};
-use redlink_render::MaterialTexels;
+use redlink_engine::{
+    DoomThingSpawnHeight, MapPoint, RuntimeLevel, doom_thing_appearance,
+};
+use redlink_render::{
+    CameraPose, MaterialTexels, RenderError, Renderer, RendererSelection,
+    SceneAssets, SurfaceSize,
+};
 use redlink_resources::ResourceStore;
 
 /// Full-surface 320x200 view.
@@ -262,4 +268,77 @@ fn a_frame_that_lacks_a_rotation_shows_another_of_its_own() {
     assert_ne!(back, right);
     assert_ne!(left, right);
     assert_eq!(decoder.images.len(), 3);
+}
+
+#[expect(dead_code, reason = "these tests need no player")]
+mod room {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../engine/tests/support/room.rs"
+    ));
+}
+
+/// The room's stimpack is the only thing `resources` has a picture for.
+fn stimpack_only() -> (WorldThingSprites, RuntimeLevel) {
+    let mut resources = ResourceStore::new();
+    resources.mount_wad_bytes("test.wad", sprite_wad(&["STIMA0"])).unwrap();
+    let (_, palette) = resources.decode_game_palettes().unwrap();
+    let level = room::level().unwrap();
+    (WorldThingSprites::decode(&resources, &level, &palette), level)
+}
+
+#[test]
+fn a_thing_without_its_picture_leaves_the_others_in_place() {
+    let (sprites, level) = stimpack_only();
+    assert_eq!(sprites.images.len(), 1);
+    assert_eq!(sprites.placements.len(), 1);
+    let imp = level.actors().next().unwrap();
+    assert_eq!(imp.type_id(), Some(3001));
+}
+
+#[test]
+fn a_rejected_upload_or_placement_can_be_tried_again() {
+    let mut renderer = match Renderer::new_headless(
+        SurfaceSize::new(64, 48),
+        RendererSelection::Auto,
+    ) {
+        Ok(renderer) => renderer,
+        Err(error) => {
+            eprintln!("SKIPPED: no headless renderer: {error}");
+            return;
+        }
+    };
+    let (mut sprites, level) = stimpack_only();
+    let lit = |rows| SceneAssets {
+        materials: Vec::new(),
+        colormap: vec![0; 256 * 4 * rows as usize],
+        colormap_rows: rows,
+        view_palettes: Vec::new(),
+    };
+    assert!(matches!(
+        sprites.upload(&mut renderer, &lit(1)),
+        Err(RenderError::InvalidWorldSpriteImage)
+    ));
+    sprites.upload(&mut renderer, &lit(32)).unwrap();
+
+    // Looking south at the stimpack.
+    let camera =
+        CameraPose::from_map(0.0, 0.0, 8.0, -std::f64::consts::FRAC_PI_2, 0.0)
+            .unwrap();
+    let frame = |plane_heights| ThingFrame {
+        camera,
+        view_tangents: VIEW_TANGENTS_320_200,
+        plane_heights,
+        sector_lights: &[160, 160],
+        interpolation_alpha: 1.0,
+    };
+    let unusable = [f32::NAN, 128.0, 0.0, 0.0];
+    assert!(matches!(
+        sprites.sync(&level, 0, frame(&unusable), &mut renderer),
+        Err(RenderError::InvalidWorldSprite)
+    ));
+    let raised = [8.0, 128.0, 0.0, 0.0];
+    sprites.sync(&level, 0, frame(&raised), &mut renderer).unwrap();
+    assert_eq!(sprites.uploaded.len(), 1);
+    assert_eq!(sprites.uploaded[0].floor_height, 8.0);
 }
