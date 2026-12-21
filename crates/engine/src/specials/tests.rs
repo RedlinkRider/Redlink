@@ -135,7 +135,8 @@ fn run_seconds(
 const WEST_WALL: usize = 4;
 const SWITCH_OPEN_STAY: i32 = 103;
 
-/// A body in room A facing the west wall, which carries a switch.
+/// A body in room A facing the west wall, which carries a switch special
+/// and shows a switch texture.
 fn facing_switch(
     level: &mut RuntimeLevel,
     special: i32,
@@ -143,5 +144,6 @@ fn facing_switch(
 ) -> PlayerBody {
     level.set_test_line_special(WEST_WALL, special);
     level.set_test_line_tag(WEST_WALL, tag);
+    level.set_test_switch_texture(WEST_WALL);
     body_at(0., p(-100., 0.), 180.)
 }

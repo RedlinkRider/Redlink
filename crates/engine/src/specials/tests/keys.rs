@@ -16,6 +16,7 @@ fn classic_blue_doors_accept_a_blue_skull_collected_during_movement() {
     for number in [26, 133] {
         let mut level = corridor(0., p(-60., 0.), &[]);
         level.set_test_line_special(WEST_DOOR_LINE, number);
+        level.set_test_switch_texture(WEST_DOOR_LINE);
         level.set_test_sector_tag(DOOR, 5);
         level.set_test_line_tag(WEST_DOOR_LINE, 5);
         level.set_test_key(p(-60., 0.), 13);

@@ -69,12 +69,15 @@ The trigger abbreviations below describe the activation and repeat behavior.
 |---|---|
 | `W1` | Cross once. The line's action is consumed after the crossing attempt. |
 | `WR` | Cross repeatedly. The line remains active after use. |
-| `S1` | Use a switch once. The switch texture changes when the action starts. |
-| `SR` | Use a switch repeatedly. The texture acts as a timed button and returns. |
-| `G1` | Shoot once. An eligible hitscan impact consumes the special and requests a switch texture change. |
-| `GR` | Shoot repeatedly. An eligible hitscan impact requests timed button feedback. |
+| `S1` | Use a switch once. A switch texture on the front side changes when the action starts. |
+| `SR` | Use a switch repeatedly. A switch texture on the front side acts as a timed button and returns. |
+| `G1` | Shoot once. An eligible hitscan impact consumes the special and changes a switch texture on the front side. |
+| `GR` | Shoot repeatedly. An eligible hitscan impact presses a switch texture on the front side as a timed button. |
 | `D1` | Manual use once; no switch texture. |
 | `DR` | Manual use repeatedly; no switch texture. |
+
+A line whose front side shows no switch texture still acts, but makes no switch
+sound. Only the exit switches 11 and 51 sound either way.
 
 Walk exits 52 and 124 request a transition without clearing the special.
 An eligible walk-once action generally clears even when no effect starts.

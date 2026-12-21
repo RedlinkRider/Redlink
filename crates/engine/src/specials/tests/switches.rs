@@ -1,3 +1,5 @@
+use redlink_definitions::SoundEffect;
+
 use super::*;
 
 #[test]
@@ -12,7 +14,7 @@ fn switches_start_doors_in_tagged_sectors_and_are_consumed() {
     );
     assert_eq!(
         level.take_sound_events().map(|event| event.effect).collect::<Vec<_>>(),
-        [redlink_definitions::SoundEffect::Switch],
+        [SoundEffect::Switch],
     );
     assert_eq!(level.line(WEST_WALL).unwrap().special.raw, 0);
     run_seconds(&mut movers, &mut level, Some(&mut body), 3.0);
@@ -73,8 +75,9 @@ fn switches_without_effect_and_manual_doors_keep_their_texture() {
     );
     assert!(!movers.switch_toggled(WEST_WALL));
 
-    // A manual door opens without a switch texture to change.
+    // A manual door leaves the switch texture on its line alone.
     let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_switch_texture(WEST_DOOR_LINE);
     let body = body_at(0., p(-17., 0.), 0.);
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     assert!(matches!(
@@ -118,6 +121,7 @@ fn classic_light_button_without_a_tagged_sector_still_resets() {
     let line = WEST_DOOR_LINE;
     level.set_test_line_special(line, 138);
     level.set_test_line_tag(line, 5);
+    level.set_test_switch_texture(line);
     let mut body = PlayerBody::spawn(&level).unwrap();
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     assert_eq!(
@@ -135,6 +139,7 @@ fn classic_exit_switch_requests_the_route_and_updates_switch_feedback() {
         let mut level = corridor(0., p(-40., 0.), &[]);
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         level.set_test_line_special(WEST_DOOR_LINE, number);
+        level.set_test_switch_texture(WEST_DOOR_LINE);
         let body = PlayerBody::spawn(&level).unwrap();
         assert_eq!(
             movers.activate_use(&mut level, WEST_DOOR_LINE, false, &body),
@@ -185,6 +190,7 @@ fn classic_shot_actions_move_the_correct_plane_and_request_switch_feedback() {
         level.set_test_sector_tag(DOOR, 5);
         level.set_test_line_tag(WEST_DOOR_LINE, 5);
         level.set_test_line_special(WEST_DOOR_LINE, number);
+        level.set_test_switch_texture(WEST_DOOR_LINE);
         // Give the platform a higher neighbouring floor.
         let neighbour = level.sector_id(ROOM_A).unwrap();
         level.sector_mut(neighbour).unwrap().floor_height = 8.;
@@ -230,6 +236,7 @@ fn one_shot_impact_changes_feedback_even_without_a_target_sector() {
     let mut level = corridor(128., p(-32., 0.), &[]);
     level.set_test_line_tag(WEST_DOOR_LINE, 5);
     level.set_test_line_special(WEST_DOOR_LINE, 24);
+    level.set_test_switch_texture(WEST_DOOR_LINE);
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     assert!(movers.shoot_line(
         &mut level,
@@ -239,4 +246,91 @@ fn one_shot_impact_changes_feedback_even_without_a_target_sector() {
     assert!(movers.switch_toggled(WEST_DOOR_LINE));
     assert!(!level.line(WEST_DOOR_LINE).unwrap().special.is_special());
     assert_eq!(movers.active_count(), 0);
+}
+
+/// The west wall used as a switch, or shot, with the special `number` whose
+/// tagged sector is the door.
+fn press_west_wall(
+    level: &mut RuntimeLevel,
+    movers: &mut SectorMovers,
+    number: i32,
+) {
+    level.set_test_sector_tag(DOOR, 5);
+    level.set_test_line_tag(WEST_WALL, 5);
+    level.set_test_line_special(WEST_WALL, number);
+    if level.line(WEST_WALL).unwrap().special.trigger.unwrap().activation
+        == Activation::Gun
+    {
+        assert!(movers.shoot_line(level, WEST_WALL, LineActivator::Player));
+    } else {
+        let body = body_at(0., p(-100., 0.), 180.);
+        assert!(!matches!(
+            movers.use_line(level, &body),
+            UseOutcome::NoEffect { .. }
+        ));
+    }
+}
+
+fn sounds(level: &mut RuntimeLevel) -> Vec<SoundEffect> {
+    level.take_sound_events().map(|event| event.effect).collect()
+}
+
+#[test]
+fn a_line_without_a_switch_texture_acts_without_a_toggle_or_click() {
+    // Once and repeatable, used (103, 63) and shot (24, 46).
+    for (number, repeatable) in
+        [(SWITCH_OPEN_STAY, false), (63, true), (24, false), (46, true)]
+    {
+        let mut level = corridor(0., p(-40., 0.), &[]);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        press_west_wall(&mut level, &mut movers, number);
+        assert!(!movers.switch_toggled(WEST_WALL), "{number}");
+        assert!(!sounds(&mut level).contains(&SoundEffect::Switch), "{number}");
+        assert_eq!(
+            level.line(WEST_WALL).unwrap().special.is_special(),
+            repeatable,
+            "{number}"
+        );
+        // Nothing was pressed, so nothing changes back.
+        for _ in 0..40 {
+            run_steps(&mut movers, &mut level, None, 1);
+            assert!(!movers.switch_toggled(WEST_WALL), "{number}");
+            assert!(
+                !sounds(&mut level).contains(&SoundEffect::Switch),
+                "{number}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_repeatable_switch_clicks_when_pressed_and_35_tics_later() {
+    for number in [63, 46] {
+        let mut level = corridor(0., p(-40., 0.), &[]);
+        level.set_test_switch_texture(WEST_WALL);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        press_west_wall(&mut level, &mut movers, number);
+        assert!(movers.switch_toggled(WEST_WALL));
+        assert!(sounds(&mut level).contains(&SoundEffect::Switch));
+        for tic in 1..=35 {
+            run_steps(&mut movers, &mut level, None, 1);
+            let reset = tic == 35;
+            assert_eq!(
+                sounds(&mut level).contains(&SoundEffect::Switch),
+                reset,
+                "{number} at tic {tic}"
+            );
+            assert_eq!(movers.switch_toggled(WEST_WALL), !reset);
+        }
+    }
+}
+
+#[test]
+fn an_exit_without_a_switch_texture_still_sounds() {
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    press_west_wall(&mut level, &mut movers, 11);
+    assert_eq!(movers.take_exit_request(), Some(ExitKind::Normal));
+    assert!(!movers.switch_toggled(WEST_WALL));
+    assert_eq!(sounds(&mut level), [SoundEffect::ExitSwitch]);
 }

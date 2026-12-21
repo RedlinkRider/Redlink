@@ -187,6 +187,12 @@ impl RuntimeLevel {
         );
     }
 
+    /// Puts a switch texture on the front side of a test line.
+    #[cfg(test)]
+    pub(crate) fn set_test_switch_texture(&mut self, line: usize) {
+        self.switch_lines.insert(line);
+    }
+
     /// Takes the damage of the monster hits on the player since the last
     /// call, in attack order.
     #[cfg(test)]

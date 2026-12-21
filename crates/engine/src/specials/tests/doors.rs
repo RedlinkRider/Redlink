@@ -658,6 +658,7 @@ fn player_crossing_opens_a_tagged_door_from_either_side() {
         level.set_test_sector_tag(DOOR, 5);
         level.set_test_line_tag(line, 5);
         level.set_test_line_special(line, 2);
+        level.set_test_switch_texture(line);
         let mut body = PlayerBody::spawn(&level).unwrap();
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         body.run_tics_with_crossings(

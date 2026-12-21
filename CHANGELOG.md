@@ -8,6 +8,11 @@
   `decode_switch_pairs`, which returns the switch texture pairs whose textures exist.
 - Pass those switch texture pairs to `RuntimeLevel::start` and `RuntimeLevel::from_map_data`.
 
+### Fixed bugs
+
+- Stop lines without a switch texture from clicking when used or shot, such as the shot door on
+  E1M2.
+
 ## v0.10.0
 
 Released on 2026-12-21.

@@ -221,9 +221,25 @@ impl SectorMovers {
         if !trigger.repeatable {
             level.clear_line_special(line);
         }
-        self.switches.press(line, trigger.repeatable, self.clock.rate());
-        emit_switch_sound(level, line, SoundEffect::Switch);
+        if self.press_switch(level, line, trigger) {
+            emit_switch_sound(level, line, SoundEffect::Switch);
+        }
         true
+    }
+
+    /// Exchanges the switch texture on the front side of `line` and returns
+    /// whether it has one. Source: `P_ChangeSwitchTexture`.
+    fn press_switch(
+        &mut self,
+        level: &RuntimeLevel,
+        line: usize,
+        trigger: Trigger,
+    ) -> bool {
+        let pressed = level.has_switch_texture(line);
+        if pressed {
+            self.switches.press(line, trigger.repeatable, self.clock.rate());
+        }
+        pressed
     }
 
     /// Runs an accepted crossing with access to the moving player's body.
@@ -371,14 +387,13 @@ impl SectorMovers {
             level.clear_line_special(line);
         }
         if started && trigger.activation == Activation::Switch {
-            self.switches.press(line, trigger.repeatable, self.clock.rate());
-            let effect = if matches!(outcome, UseOutcome::ExitRequested { .. })
-            {
-                SoundEffect::ExitSwitch
-            } else {
-                SoundEffect::Switch
-            };
-            emit_switch_sound(level, line, effect);
+            let pressed = self.press_switch(level, line, trigger);
+            // An exit sounds even without a switch texture.
+            if matches!(outcome, UseOutcome::ExitRequested { .. }) {
+                emit_switch_sound(level, line, SoundEffect::ExitSwitch);
+            } else if pressed {
+                emit_switch_sound(level, line, SoundEffect::Switch);
+            }
         }
     }
 }

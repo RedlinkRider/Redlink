@@ -168,8 +168,10 @@ of start→end. These rules follow classic behavior. A one-shot special is consu
 something. Holding the use key does not repeat it. The app binds it to E and Space by default.
 
 The activation code separates trigger eligibility, typed effect dispatch, and the feedback applied afterward. The use
-path clears a successful one-shot and changes a successful switch texture. Other activation paths can apply their own
-feedback rules to the same effect dispatcher.
+path clears a successful one-shot and presses the switch of a successful one. A press changes the texture, clicks and,
+on a repeatable line, starts the timer that changes it back, but only on a line whose front side shows a switch texture
+(`RuntimeLevel::has_switch_texture`, from the pairs given when the level is built). Exit switches sound without one.
+Other activation paths can apply their own feedback rules to the same effect dispatcher.
 
 ## Walk-over activation
 
