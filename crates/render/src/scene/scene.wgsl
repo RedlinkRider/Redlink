@@ -9,7 +9,7 @@ struct Camera {
     level_tics: u32,
     // x: light steps added to every sector light (`extralight`); y: the
     // fixed colormap row, or -1; z: whether the sky takes it too;
-    // w: whether the sky is stretched.
+    // w: the sky mode, one of the SKY_ codes.
     lighting: vec4<i32>,
 };
 
@@ -25,6 +25,9 @@ const SURFACE_DARK_WALL: i32 = 1;
 const SURFACE_BRIGHT_WALL: i32 = 2;
 const SURFACE_PLANE: i32 = 3;
 const SURFACE_SKY: i32 = 4;
+// How the sky's rows are placed. Must match `SkyMode` in mod.rs.
+const SKY_STRETCHED: i32 = 1;
+const SKY_DYNAMIC: i32 = 2;
 const NO_PLANE: u32 = 0xffffffffu;
 const LIMIT_AT_MOST: u32 = 1u;
 const LIMIT_AT_LEAST: u32 = 2u;
@@ -200,20 +203,25 @@ fn colormap_row(light_level: i32, surface: i32, depth: f32) -> i32 {
 }
 
 // Sky row along a world-space direction: negative above row 0. Mirrors
-// `sky_row` and, for a stretched sky, `stretched_sky_row` in shading.rs.
+// `sky_row` and, for a stretched sky, `stretched_sky_row` in shading.rs; a
+// Dynamic sky is lowered by `dynamic_sky_offset`.
 fn sky_row(direction: vec3<f32>, edges: vec2<f32>) -> f32 {
     let slope = direction.y / sky_depth(direction);
-    if camera.lighting.w != 0 {
+    if camera.lighting.w == SKY_STRETCHED {
         return 0.5 * (edges.x + edges.y)
             - 0.5 * (edges.y - edges.x) * slope / camera.position.w;
     }
-    return 100.0 - camera.position.w * slope;
+    var horizon = 100.0;
+    if camera.lighting.w == SKY_DYNAMIC {
+        horizon += max(f32(textureDimensions(wall_texture).y) - 128.0, 0.0);
+    }
+    return horizon - camera.position.w * slope;
 }
 
 // Rows over which the sky fades into its caps. Mirrors
 // `stretched_sky_fade_rows` in shading.rs for a stretched sky.
 fn sky_fade_rows(edges: vec2<f32>) -> f32 {
-    if camera.lighting.w != 0 {
+    if camera.lighting.w == SKY_STRETCHED {
         let past_edge = 0.5 * (edges.y - edges.x) * abs(camera.forward.y)
             / camera.position.w;
         return min(past_edge, SKY_CAP_FADE_ROWS);

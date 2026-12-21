@@ -23,8 +23,9 @@ pub(super) use pipeline::{
 };
 use shading::sky_rows_per_slope;
 pub use shading::{
-    SKY_CAP_FADE_ROWS, classic_colormap_row, classic_sky_texel, sky_cap_weight,
-    sky_texture_row, stretched_sky_fade_rows, stretched_sky_row,
+    SKY_CAP_FADE_ROWS, classic_colormap_row, classic_sky_texel,
+    dynamic_sky_offset, sky_cap_weight, sky_texture_row,
+    stretched_sky_fade_rows, stretched_sky_row,
 };
 use table::SceneTable;
 use web_time::Instant;
@@ -55,7 +56,7 @@ struct CameraUniform {
     /// In the final word of the existing 16-byte aligned camera slot.
     level_tics: u32,
     /// Light steps added to every sector light, the fixed colormap row or
-    /// -1, whether the sky takes it too, and whether it is stretched.
+    /// -1, whether the sky takes it too, and the [`SkyMode`].
     lighting: [i32; 4],
 }
 
@@ -70,9 +71,22 @@ impl CameraUniform {
     };
 }
 
+/// How the sky's rows are placed. The codes must match the shader's.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) enum SkyMode {
+    /// Row 100 on the horizon, whatever the texture's height, as in the
+    /// original.
+    #[default]
+    Classic = 0,
+    /// The whole texture over the height of a level view.
+    Stretched = 1,
+    /// A tall texture's bottom 128 rows placed as a classic sky; see
+    /// [`dynamic_sky_offset`].
+    Dynamic = 2,
+}
+
 pub(super) struct UploadedScene {
-    /// Whether the sky is stretched to the view's height.
-    pub(super) stretch_sky: bool,
+    pub(super) sky_mode: SkyMode,
     pub(super) vertex_buffer: wgpu::Buffer,
     pub(super) index_buffer: wgpu::Buffer,
     materials: Vec<UploadedMaterial>,
@@ -331,7 +345,7 @@ impl UploadedScene {
             &cluster_height_reach(clusters, indices, &vertices),
         )?;
         Ok(Self {
-            stretch_sky: false,
+            sky_mode: SkyMode::Classic,
             vertex_buffer,
             index_buffer,
             materials,
@@ -427,8 +441,10 @@ impl UploadedScene {
             rh::view::look_to_mat4(position, forward.normalize(), Vec3::Y);
         let view_projection = perspective(tangents) * view;
         self.culling.set_view_projection(view_projection);
-        let sky_scale =
-            if self.stretch_sky { tangents[1] } else { sky_rows_per_slope() };
+        let sky_scale = match self.sky_mode {
+            SkyMode::Stretched => tangents[1],
+            SkyMode::Classic | SkyMode::Dynamic => sky_rows_per_slope(),
+        };
         let level = Vec3::new(forward.x, 0.0, forward.z);
         let pitch = forward.y / level.length().max(0.001 * forward.length());
         let uniform = CameraUniform {
@@ -447,7 +463,7 @@ impl UploadedScene {
                     .and_then(|row| i32::try_from(row).ok())
                     .unwrap_or(-1),
                 i32::from(light.fixed_sky),
-                i32::from(self.stretch_sky),
+                self.sky_mode as i32,
             ],
         };
         queue.write_buffer(

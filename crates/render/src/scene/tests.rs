@@ -284,6 +284,29 @@ fn sky_texels_follow_view_angle_and_slope() {
 }
 
 #[test]
+fn a_dynamic_sky_places_the_bottom_rows_of_a_tall_texture_as_a_classic_sky() {
+    let row = |slope: f32, height| {
+        classic_sky_texel([1.0, slope, 0.0], [1.0, 0.0])[1]
+            + dynamic_sky_offset(height)
+    };
+    for (height, horizon) in
+        [(64, 100.0), (128, 100.0), (240, 212.0), (256, 228.0)]
+    {
+        assert!((row(0.0, height) - horizon).abs() < 1e-3, "{height}");
+        // The top edge of a level view shows the row 128 above the bottom.
+        let top = row(SKY_TOP_SLOPE, height);
+        assert!((top - (horizon - 100.0)).abs() < 1e-3, "{height}");
+    }
+    let shader = include_str!("scene.wgsl");
+    for (name, mode) in
+        [("STRETCHED", SkyMode::Stretched), ("DYNAMIC", SkyMode::Dynamic)]
+    {
+        let constant = format!("const SKY_{name}: i32 = {};", mode as i32);
+        assert!(shader.contains(&constant), "{constant}");
+    }
+}
+
+#[test]
 fn a_stretched_sky_spans_a_level_view_and_fades_only_when_pitched() {
     let forward = [0.6, -0.8];
     for (edges, half_height) in [([0.0, 128.0], 0.5), ([8.0, 120.0], 1.3)] {

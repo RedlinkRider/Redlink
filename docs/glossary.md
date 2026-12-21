@@ -388,6 +388,9 @@ for a classic or community concept.
   Source: `skyflatnum`.
 * **Stretched sky.** A sky drawn taller than its texture, to cover more of
   the view. Community term.
+* **Dynamic sky.** A sky placement that shows the bottom 128 rows of a taller
+  sky texture where a classic sky lies, and the rest above. Source port term:
+  Helion's "Dynamic" sky render mode.
 * **Color blind filter.** A change of the palette's colours that keeps apart
   what a colour blind player confuses. Community term.
 * **Mouselook.** Looking up and down with the mouse. Community term, also

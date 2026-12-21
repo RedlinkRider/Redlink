@@ -83,7 +83,7 @@ use crate::map::MapRenderer;
 pub use crate::scene::mesh;
 pub use crate::scene::{
     CullingStats, OcclusionSample, SKY_CAP_FADE_ROWS, classic_colormap_row,
-    classic_sky_texel, sky_cap_weight, sky_texture_row,
+    classic_sky_texel, dynamic_sky_offset, sky_cap_weight, sky_texture_row,
     stretched_sky_fade_rows, stretched_sky_row,
 };
 use crate::scene::{
@@ -288,6 +288,7 @@ pub struct Renderer<'window> {
     field_of_view_degrees: f32,
     light: ViewLight,
     stretch_sky: bool,
+    dynamic_sky: bool,
     /// The copy of the scene fuzz samples, when the surface can be copied.
     scene_copy: Option<fuzz::SceneCopy>,
     /// Gamma correction level, below [`GAMMA_LEVELS`].
@@ -535,7 +536,13 @@ impl<'window> Renderer<'window> {
     ) -> Result<(), RenderError> {
         let tangents = self.scene_view_tangents();
         if let Some(scene) = &mut self.scene {
-            scene.stretch_sky = self.stretch_sky;
+            scene.sky_mode = if self.stretch_sky {
+                scene::SkyMode::Stretched
+            } else if self.dynamic_sky {
+                scene::SkyMode::Dynamic
+            } else {
+                scene::SkyMode::Classic
+            };
             scene.update_camera(
                 &self.queue,
                 position,
@@ -563,6 +570,14 @@ impl<'window> Renderer<'window> {
     /// [`Self::set_camera`]. Off until set.
     pub const fn set_stretch_sky(&mut self, enabled: bool) {
         self.stretch_sky = enabled;
+    }
+
+    /// Places the bottom 128 rows of a taller sky where a classic sky lies,
+    /// as Helion's Dynamic sky mode does (see [`dynamic_sky_offset`]), from
+    /// the next [`Self::set_camera`]. Off until set; a stretched sky
+    /// overrides it.
+    pub const fn set_dynamic_sky(&mut self, enabled: bool) {
+        self.dynamic_sky = enabled;
     }
 
     /// Lets the pixels no surface of the world covers keep what the frames

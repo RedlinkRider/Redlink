@@ -196,6 +196,7 @@ impl<'window> Renderer<'window> {
             screen_blocks: 10,
             light: crate::ViewLight::default(),
             stretch_sky: false,
+            dynamic_sky: false,
             scene_copy,
             gamma: 0,
             color_blind_filter: crate::ColorBlindFilter::Off,

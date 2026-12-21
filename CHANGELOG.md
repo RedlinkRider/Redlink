@@ -23,6 +23,9 @@
 - Use on a double click of the mouse button held in `PlayerCommand::mouse_forward_held` or
   `mouse_strafe_held`, as the original does.
 
+- Place the bottom 128 rows of a taller sky where a classic sky lies with `Renderer::set_dynamic_sky`,
+  as Helion's Dynamic sky mode does.
+
 ### Fixed bugs
 
 - Stop lines without a switch texture from clicking when used or shot, such as the shot door on

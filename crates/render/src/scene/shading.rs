@@ -67,6 +67,23 @@ pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
     [column, sky_row(direction, forward)]
 }
 
+/// Rows by which Helion's Dynamic sky mode lowers the horizon in a sky
+/// texture `texture_height` rows tall, to add to the row of
+/// [`classic_sky_texel`]: its bottom 128 rows then lie where a classic sky
+/// does, and the rows above them show higher up. Skies up to 128 rows tall do
+/// not move. This is the reference for `sky_row` in the shader.
+///
+/// ```
+/// use redlink_render::dynamic_sky_offset;
+///
+/// assert_eq!(dynamic_sky_offset(128), 0.0);
+/// assert_eq!(dynamic_sky_offset(240), 112.0);
+/// ```
+#[must_use]
+pub fn dynamic_sky_offset(texture_height: u32) -> f32 {
+    texture_height.saturating_sub(CLASSIC_SKY_ROWS) as f32
+}
+
 /// Sky row along `direction` when the sky is stretched to the view's height:
 /// the whole sky, texture rows `edges[0]` to `edges[1]`, spans a level view
 /// whose half height has the view slope `half_height`. This is the reference
@@ -138,6 +155,9 @@ fn sky_depth(direction: [f32; 3], forward: [f32; 2]) -> f32 {
     let length = (x * x + y * y + z * z).sqrt();
     (x * forward[0] + z * forward[1]).max(0.001 * length)
 }
+
+/// Height of a classic sky texture.
+const CLASSIC_SKY_ROWS: u32 = 128;
 
 /// View slope of the top edge of the original's full-height view: 100 rows
 /// above the horizon on its 160-column projection. The sky's 100 rows above
