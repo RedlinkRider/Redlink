@@ -59,12 +59,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   today, so give it a snapshot of plain values first.
 - [ ] Redesign the engine's `level`, `player` and `specials` modules so they no longer use each other
   in both directions. See [why the engine is one crate](architecture/crates.md#why-the-engine-is-one-crate).
-- [ ] Reassess extracting CPU scene construction from `redlink-render` if a
-  standalone geometry tool or CI job needs to compile without `wgpu`.
-  `build_map_scene` already accepts decoded map and texture data and returns a
-  CPU scene. The native geometry inspection command exercises the same builder
-  as normal startup without initializing a GPU. If extracted, preserve the
-  shared scene-building path and the scene-to-upload index conventions.
 
 ## Dev features
 

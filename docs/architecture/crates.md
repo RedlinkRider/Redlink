@@ -84,6 +84,12 @@ and prepare drawing data from textures, flats, sprites, palettes, and colormaps.
 owns gameplay state. The renderer consumes drawing data through its own types and stays
 independent of the engine.
 
+`redlink-render` also builds the CPU mesh, in `redlink_render::mesh`, as reviewed on 2026-12-21. That code needs only
+`SceneBatch`, `SceneCluster`, `SurfaceKind` and one shading constant from the rest of the renderer, so it could become a
+crate. No tool or CI job would gain from it today: the geometry report runs it without a GPU, and every build that has
+the mesh also compiles `wgpu` for something else. Reopen the question when something must compile without `wgpu`. Such a
+crate would keep one path to build a scene, and the indices that tie the scene to its upload.
+
 Keep CPU mesh construction and artwork decoding callable separately. The geometry report needs
 only the mesh, and app startup measures the stages separately. Callers own simulation time,
 the current movers and lighting, camera selection, GPU upload timing and image output. A snapshot
