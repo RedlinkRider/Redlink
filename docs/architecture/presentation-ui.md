@@ -6,12 +6,21 @@ This document defines the ownership boundary for Doom's screen UI and the staged
 ## Responsibilities
 
 `redlink-ui` owns reusable screen presentation: bitmap-font layout, positioned text and pictures, timed animations, the
-layout helpers for a screen's items, both HUDs, the main menu and the developer menu. It consumes resolved WAD resources and
-presentation snapshots, then produces `ScreenSprite` batches for `redlink-render`. Each frame the app fills `HudValues`
-and `FaceInput` from the player, and tells the main menu which `MenuPage` to draw.
+layout helpers for a screen's items, both HUDs, every menu page and the developer menu. It consumes resolved WAD
+resources and presentation snapshots, then produces `ScreenSprite` batches for `redlink-render`. It also tells which
+item, row or scrollbar position a point is on.
 
-The Options menu, the loading screen, the intermission and finale pages and the message lines are
-composed with these pieces in the app for now. They are meant to move here; see [Scope and
+The app keeps the state, keys, sounds and settings behind them, and passes plain values each frame:
+
+| Screen | What the app passes |
+| --- | --- |
+| HUDs and status bar face | `HudValues` and `FaceInput`, read from the player |
+| Main menu, its messages and the help pages | The `MenuPage` to show, with the selected item |
+| Options | `OptionsContents`: the title, the rows in view, the selection, the scroll position and a description |
+| The original Options page, which no menu leads to | `ClassicOptionsContents` |
+
+The loading screen, the intermission and finale pages and the message lines are composed with these pieces in the app
+for now. They are meant to move here; see [Scope and
 migration](#scope-and-migration).
 
 The app owns the window and event loop, converts platform input to UI actions, maps UI actions to session or engine
@@ -46,11 +55,11 @@ presentation reusable and allows both sides to be checked without a window.
 ## Scope and migration
 
 `redlink-ui` holds `ScreenFont`, which lays out and wraps text, uploaded screen-picture handles, which place themselves
-by their draw offsets or as a full-screen page, `ScreenUi`, its builder and the layout helpers. The developer menu's
-presentation, keyboard-neutral selection, and hit testing also live there; the app translates platform keys and UI
-actions at the boundary. The app retains resource resolution and session glue behind thin adapters. Moving the Options
-menu, loading screens, and intermission composition remains planned for focused follow-up changes. Window lifecycle
-and session transitions remain in the app.
+by their draw offsets or as a full-screen page, `ScreenUi`, its builder and the layout helpers. The HUDs and the menu
+pages draw from the values above. The developer menu's presentation, keyboard-neutral selection, and hit testing also
+live there; the app translates platform keys and UI actions at the boundary. The app retains resource resolution and
+session glue behind thin adapters. Moving the loading screen, the intermission and finale pages and the message lines
+remains planned for focused follow-up changes. Window lifecycle and session transitions remain in the app.
 
 Screens lay their items out with `ScreenAnchor`, a position from the left edge, the centre or the right edge, and
 `ScreenColumn`, which stacks rows down a screen a gap apart above a space held at the bottom. A screen measures its

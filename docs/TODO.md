@@ -54,9 +54,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   responsibilities that change independently as candidates for splits. Add short
   `//!` docs where the module's purpose, ownership, or caller obligations are
   unclear from the code. Record boundaries that span crates or subsystems in the architecture docs.
-- [ ] Move the drawing of the main menu, the Options list and the HUD to `redlink-ui`, as
-  [planned](architecture/presentation-ui.md#scope-and-migration). Each reads engine or app types
-  today, so give it a snapshot of plain values first.
 
 ## Dev features
 
