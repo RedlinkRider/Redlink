@@ -1205,6 +1205,9 @@ fn skill_at(index: usize) -> Option<SkillLevel> {
     })
 }
 
+#[cfg(all(test, feature = "devtools"))]
+mod recorded;
+
 #[cfg(test)]
 mod tests {
     use super::*;

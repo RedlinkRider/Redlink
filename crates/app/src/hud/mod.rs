@@ -579,6 +579,9 @@ fn key_patch_index(color: KeyColor, item: KeyItem) -> usize {
 }
 
 #[cfg(test)]
+mod recorded;
+
+#[cfg(test)]
 mod tests {
     use redlink_engine::KeyItem;
     use redlink_resources::LumpName;

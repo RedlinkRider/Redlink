@@ -197,6 +197,9 @@ pub(crate) fn font_glyph_names(resources: &ResourceStore) -> Vec<LumpName> {
 }
 
 #[cfg(test)]
+pub(crate) mod recording;
+
+#[cfg(test)]
 mod tests {
     use super::{ScreenFont, ScreenPicture, ScreenPictures};
     use crate::ui::ScreenUi;

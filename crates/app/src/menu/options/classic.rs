@@ -143,7 +143,10 @@ impl OptionsMenu {
 }
 
 impl DoomMenu {
-    #[expect(dead_code, reason = "retained original Doom Options page")]
+    #[cfg_attr(
+        not(all(test, feature = "devtools")),
+        expect(dead_code, reason = "retained original Doom Options page")
+    )]
     pub(in crate::menu) fn append_classic_options_sprites(
         &mut self,
         output: &mut Vec<ScreenSprite>,

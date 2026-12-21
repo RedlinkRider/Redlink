@@ -1012,6 +1012,18 @@ fn scrollbar_fits(picture: ScreenPicture, viewport_width: f32) -> bool {
         && (1..=SCREEN_HEIGHT).contains(&picture.height)
 }
 
+/// How many categories the Options page lists.
+#[cfg(all(test, feature = "devtools"))]
+pub(super) const fn category_count() -> usize {
+    CATEGORIES.len()
+}
+
+/// Whether the selected setting is described below the list.
+#[cfg(all(test, feature = "devtools"))]
+pub(super) fn has_description(options: &OptionsMenu) -> bool {
+    !described(&options.descriptions, options.selected_entry()).is_empty()
+}
+
 /// `text` with a question mark for each character the font cannot have.
 fn drawable(text: &str) -> String {
     text.chars()
