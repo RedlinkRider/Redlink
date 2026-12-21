@@ -615,3 +615,13 @@ Redlink is (and is strictly expected to be) an independently architected Rust im
 7. Turn vague goals, such as "feels wrong", "looks off" or "behaves
    oddly", into a comparison against named routines before planning, as
    `docs/vanilla-feel-audit.md` does.
+8. Never invent a restriction. Before adding a check that refuses, blocks,
+   clamps or skips something in a map or in play, find the routine in the
+   original, or in the port being followed, that does the same, and name it
+   in the commit message. If there is none, leave the check out: let the map
+   load and the game run as the original does, even when the result looks
+   wrong, such as a player stuck at a start without room. The only exception
+   is data Redlink cannot process safely, such as an index that points to
+   nothing; then say in a comment why it cannot go on. "It looks invalid" is
+   not a reason, and neither is a test that only confirms the invented check.
+   The original's own crashes and static limits need not be copied.

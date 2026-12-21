@@ -38,6 +38,10 @@ Only an open menu, the screen melt and a developer switch made for it do. Access
 something is drawn, never whether it runs. See
 [Simulation never stops](docs/engineering-standards.md#simulation-never-stops).
 
+Never invent a check, limit or error that the original does not have. Before adding one that refuses a map or
+blocks play, name the original routine that does it; if there is none, leave it out. See
+[Reproducing original behavior](docs/engineering-standards.md#reproducing-original-behavior).
+
 ## Stale documentation
 
 Always correct stale documentation: in the same commit for what a change makes untrue, and in the same task for
