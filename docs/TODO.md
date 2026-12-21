@@ -46,15 +46,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] The "Entering" page puts the next level's name at row 34. The original (`WI_drawEL`) puts it at 2 plus 5/4 of the
   name's height, 17 in Doom. Both pages should also drop the fraction, as its integer division does.
 
-## Later: app modules and crate boundaries
-
-- [ ] Review the responsibility of each non-test Rust module. `redlink`,
-  `redlink-render`, `redlink-resources` and `redlink-engine` are done.
-  Describe each module's job in one sentence and use
-  responsibilities that change independently as candidates for splits. Add short
-  `//!` docs where the module's purpose, ownership, or caller obligations are
-  unclear from the code. Record boundaries that span crates or subsystems in the architecture docs.
-
 ## Dev features
 
 - [ ] Use `redlink-scene` in a map editor or WAD browser to preview maps with

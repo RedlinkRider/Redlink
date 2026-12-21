@@ -38,6 +38,15 @@
 - Find an example for every operation of the definitions, resources, engine, render and scene
   libraries in their API documentation, and the errors of every one that can fail.
 
+### Architecture
+
+- Order the engine's modules so that each uses only the ones before it: line and sector meanings,
+  the level's state, actor rules, the player, sector movers, the world. Actor rules no longer live
+  inside the level. The public names are unchanged.
+- Draw both HUDs and every menu page in `redlink-ui`, from plain values the app passes each frame.
+- Split the audio mixer and callback, and the weapon, state and action definitions, into their own
+  modules, and state the purpose of each module.
+
 ### Fixed bugs
 
 - Stop lines without a switch texture from clicking when used or shot, such as the shot door on
