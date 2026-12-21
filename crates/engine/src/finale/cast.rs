@@ -13,6 +13,36 @@ const STOP_FRAMES: u32 = 24;
 const FOREVER_TICS: i16 = 15;
 
 /// Current Doom II cast member, animation state and attack cycle.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_definitions::{GameMission, MapNamingScheme};
+/// use redlink_engine::{CAST_MAP, ExitKind, FinalePage, Intermission};
+/// use redlink_engine::{IntermissionInput, IntermissionPage, MapExitRoute};
+///
+/// let level = room::level()?;
+/// let map = CAST_MAP.parse()?;
+/// let naming_scheme = MapNamingScheme::Numbered;
+/// let mut screen = Intermission::new(&IntermissionInput {
+///     map,
+///     naming_scheme,
+///     mission: GameMission::DoomII,
+///     route: MapExitRoute::new(naming_scheme, map, ExitKind::Normal, |_| false),
+///     level: &level,
+///     level_tics: 35,
+///     did_secret: false,
+/// });
+/// // Press through the results and the story until the cast walks on.
+/// let cast = loop {
+///     screen.advance(0.1, true);
+///     if let IntermissionPage::Finale(FinalePage::Cast(cast)) = screen.page() {
+///         break cast;
+///     }
+/// };
+/// assert_eq!(cast.name(), "ZOMBIEMAN");
+/// assert!(cast.sprite_frame().is_some_and(|(sprite, _)| sprite == "POSS"));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Debug)]
 pub struct CastCall {
     member: usize,
@@ -44,7 +74,7 @@ impl CastCall {
         })
     }
 
-    /// The shown member's name.
+    /// The shown member's name. See the [example](Self).
     pub fn name(&self) -> &'static str {
         CAST_CALL
             .get(self.member)
@@ -53,6 +83,7 @@ impl CastCall {
     }
 
     /// Sprite family and frame letter currently shown, if defined.
+    /// See the [example](Self).
     pub fn sprite_frame(&self) -> Option<(&'static str, char)> {
         self.state.sprite_frame()
     }

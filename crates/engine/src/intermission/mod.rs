@@ -42,18 +42,43 @@ pub struct IntermissionInput<'a> {
 /// Runs the screens between two levels.
 ///
 /// ```
-/// use redlink_engine::{Intermission, IntermissionInput, IntermissionPage};
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_definitions::{GameMission, MapNamingScheme};
+/// use redlink_engine::{ExitKind, Intermission, IntermissionInput, IntermissionPage, MapExitRoute};
 ///
-/// fn first_tic(input: &IntermissionInput<'_>) {
-///     let mut screen = Intermission::new(input);
-///     let outcome = screen.advance(1.0 / 35.0, false);
-///     if let IntermissionPage::Stats(stats) = screen.page() {
-///         println!("Time shown so far {:?}", stats.seconds());
-///     }
-///     if let Some(next) = outcome.next_map {
-///         println!("Load {next}");
-///     }
+/// let level = room::level()?;
+/// let (map, next) = ("E1M1".parse()?, "E1M2".parse()?);
+/// let naming_scheme = MapNamingScheme::Episodes;
+/// let mut screen = Intermission::new(&IntermissionInput {
+///     map,
+///     naming_scheme,
+///     mission: GameMission::Doom,
+///     route: MapExitRoute::new(naming_scheme, map, ExitKind::Normal, |_| true),
+///     level: &level,
+///     level_tics: 60 * 35,
+///     did_secret: false,
+/// });
+///
+/// // One press shows the results at once, the next goes on.
+/// screen.advance(0.1, true);
+/// let IntermissionPage::Stats(stats) = screen.page() else { return Err("no stats".into()) };
+/// assert_eq!(stats.percent(0), Some(0)); // Kills, then items and secrets.
+/// assert_eq!((stats.seconds(), stats.par_seconds()), (Some(60), Some(Some(30))));
+///
+/// // Doom's episode map, with the level left and the one ahead.
+/// let place = screen.episode_map().ok_or("no episode map")?;
+/// assert_eq!(place.finished_spots().count(), 1);
+/// assert!(place.entered_spot().is_some());
+/// for (picture, [x, y]) in place.animation_pictures() {
+///     println!("draw {picture} at {x}, {y}");
 /// }
+///
+/// let mut loaded = None;
+/// while loaded.is_none() {
+///     loaded = screen.advance(0.1, true).next_map;
+/// }
+/// assert_eq!(loaded, Some(next));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub struct Intermission {
     clock: FixedStepClock,
@@ -119,6 +144,7 @@ pub enum IntermissionPage<'a> {
 impl Intermission {
     #[must_use]
     /// Creates an intermission from the completed-level context.
+    /// See the [example](Self).
     pub fn new(input: &IntermissionInput<'_>) -> Self {
         let map = input.map.as_str();
         let destination = input.route.destination;
@@ -166,8 +192,8 @@ impl Intermission {
         }
     }
 
-    /// Runs the tics due after `elapsed_seconds`. A press lasts until the
-    /// next tic.
+    /// Runs the tics due after `elapsed_seconds`. A press lasts until the next
+    /// tic. See the [example](Self).
     pub fn advance(
         &mut self,
         elapsed_seconds: f64,
@@ -189,7 +215,7 @@ impl Intermission {
     }
 
     #[must_use]
-    /// Current page and the data it needs to render.
+    /// Current page and the data it needs to render. See the [example](Self).
     pub fn page(&self) -> IntermissionPage<'_> {
         match &self.stage {
             Stage::Stats => IntermissionPage::Stats(&self.stats),
@@ -204,6 +230,7 @@ impl Intermission {
     }
 
     /// Doom's episode map, animated behind the stats and next location.
+    /// See the [example](Self).
     #[must_use]
     pub const fn episode_map(&self) -> Option<&IntermissionMap> {
         self.episode_map.as_ref()

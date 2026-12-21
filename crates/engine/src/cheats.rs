@@ -46,6 +46,7 @@ pub enum CheatAction {
 /// let mut input = CheatInput::default();
 /// let action = "iddqd".chars().find_map(|key| input.push(key));
 /// assert_eq!(action, Some(CheatAction::GodMode));
+/// assert!(action.is_some_and(CheatAction::refused_on_nightmare));
 /// ```
 #[derive(Clone, Debug, Default)]
 pub struct CheatInput {
@@ -87,8 +88,8 @@ impl BeholdPower {
 
 impl CheatAction {
     /// Whether the original's executables refuse it on Nightmare, as the
-    /// `nightmare_refuses_cheats` flag follows. Only the level warp and the
-    /// map cheat are always allowed.
+    /// `nightmare_refuses_cheats` flag follows. Only the level warp and the map
+    /// cheat are always allowed. See the [example](CheatInput).
     #[must_use]
     pub const fn refused_on_nightmare(self) -> bool {
         !matches!(self, Self::LevelWarp { .. } | Self::AutomapReveal)
@@ -97,6 +98,7 @@ impl CheatAction {
 
 impl CheatInput {
     /// Adds one typed character and returns a completed cheat, if any.
+    /// See the [example](Self).
     pub fn push(&mut self, character: char) -> Option<CheatAction> {
         let character = character.to_ascii_lowercase();
         if !character.is_ascii_alphanumeric() {

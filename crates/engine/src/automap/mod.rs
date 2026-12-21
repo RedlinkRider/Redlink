@@ -69,6 +69,7 @@ pub enum AutomapCheat {
 
 impl AutomapCheat {
     /// The next state in the classic off, lines, things cycle.
+    /// See the [example](AutomapState).
     #[must_use]
     pub const fn next(self) -> Self {
         match self {
@@ -87,22 +88,35 @@ impl AutomapCheat {
 /// level and its save data, not with a renderer.
 ///
 /// ```
-/// use redlink_engine::{AutomapMarks, AutomapState, AutomapView, MapPoint, RuntimeLevel};
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{AutomapCheat, AutomapLineStyle, AutomapState, MapPoint};
+/// use redlink_engine::{crosshair, player_arrow, thing_triangles};
 ///
-/// fn explore(level: &RuntimeLevel, focus: MapPoint, visible: &[usize]) {
-///     let mut map = AutomapState::new(level);
-///     map.mark_visible_lines(visible.iter().copied());
-///     let mut marks = AutomapMarks::default();
-///     marks.add(focus);
-///     if let Some(mut view) = AutomapView::new(level, focus, 16.0 / 9.0) {
-///         view.toggle_grid();
-///         view.update(Default::default(), focus, 1.0 / 60.0);
-///         for (slot, point) in marks.iter() {
-///             println!("Mark {slot} at {:?}", view.to_frame(point));
-///         }
-///         println!("{} visible lines", map.lines(level).count());
-///     }
-/// }
+/// let level = room::level()?;
+/// let mut map = AutomapState::new(&level);
+/// assert_eq!(map.lines(&level).count(), 0);
+///
+/// // The renderer reports the lines it drew.
+/// assert!(map.mark_visible_lines([0, 1, 2]));
+/// assert!(!map.mark_visible_lines([1])); // Nothing new.
+/// map.mark_mapped(3);
+/// assert!(map.is_mapped(3) && !map.is_mapped(4));
+/// let styles: Vec<_> = map.lines(&level).map(|line| line.style).collect();
+/// assert_eq!(styles.len(), 4);
+/// assert_eq!(styles[2], AutomapLineStyle::CeilingStep); // The door.
+///
+/// // `IDDT` shows all lines, then things too.
+/// map.cheat = map.cheat.next().next();
+/// assert_eq!(map.cheat, AutomapCheat::LinesAndThings);
+/// let player = MapPoint { x: 0.0, y: 0.0 };
+/// // Three lines each for the imp, the stimpack and the player.
+/// assert_eq!(thing_triangles(&level, player, 0.0).count(), 9);
+/// let drawn = map.lines(&level).chain(player_arrow(player, 0.0)).chain([crosshair(player)]);
+/// println!("{} lines", drawn.count());
+///
+/// map.mark_all_mapped();
+/// assert!(map.is_mapped(4));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AutomapState {
@@ -115,7 +129,7 @@ pub struct AutomapState {
 }
 
 impl AutomapState {
-    /// State for `level` with no line mapped yet.
+    /// State for `level` with no line mapped yet. See the [example](Self).
     #[must_use]
     pub fn new(level: &RuntimeLevel) -> Self {
         let line_count = level.lines().len();
@@ -128,6 +142,7 @@ impl AutomapState {
     }
 
     /// Records that a line has been seen. Out-of-range indices are ignored.
+    /// See the [example](Self).
     pub fn mark_mapped(&mut self, line: usize) {
         self.map_line(line);
     }
@@ -147,6 +162,7 @@ impl AutomapState {
     }
 
     /// Records visible level lines and reports whether any became mapped.
+    /// See the [example](Self).
     pub fn mark_visible_lines(
         &mut self,
         lines: impl IntoIterator<Item = usize>,
@@ -158,7 +174,7 @@ impl AutomapState {
         changed
     }
 
-    /// Records every line as seen.
+    /// Records every line as seen. See the [example](Self).
     pub fn mark_all_mapped(&mut self) {
         for line in 0..self.line_count {
             self.mark_mapped(line);
@@ -167,6 +183,7 @@ impl AutomapState {
 
     #[must_use]
     /// Whether this level line has been discovered by the player.
+    /// See the [example](Self).
     pub fn is_mapped(&self, line: usize) -> bool {
         self.mapped
             .get(line / 64)
@@ -175,6 +192,7 @@ impl AutomapState {
 
     /// Lines to draw for `level`, classified against its current sector
     /// heights. Moving sectors change classifications between calls.
+    /// See the [example](Self).
     pub fn lines<'a>(
         &'a self,
         level: &'a RuntimeLevel,
@@ -227,6 +245,7 @@ impl AutomapState {
 }
 
 /// The classic player arrow at `position`, pointing along `yaw_radians`.
+/// See the [example](AutomapState).
 #[must_use]
 pub fn player_arrow(position: MapPoint, yaw_radians: f64) -> [AutomapLine; 7] {
     // The classic arrow, in units of R = 8 * player radius / 7, pointing
@@ -253,8 +272,8 @@ pub fn player_arrow(position: MapPoint, yaw_radians: f64) -> [AutomapLine; 7] {
     })
 }
 
-/// The point marking the centre of the map view. Source:
-/// `AM_drawCrosshair`.
+/// The point marking the centre of the map view. Source: `AM_drawCrosshair`.
+/// See the [example](AutomapState).
 #[must_use]
 pub const fn crosshair(center: MapPoint) -> AutomapLine {
     AutomapLine {
@@ -269,9 +288,10 @@ pub const fn crosshair(center: MapPoint) -> AutomapLine {
 /// Source: `AM_drawThings`.
 const THING_TRIANGLE_LENGTH: f64 = 16.0;
 
-/// A triangle for every thing the things display draws: the player at
-/// `player` facing `player_yaw_radians`, each live actor and each map thing
-/// still in the level, pointing along its angle. Source: `AM_drawThings`.
+/// A triangle for every thing the things display draws: the player at `player`
+/// facing `player_yaw_radians`, each live actor and each map thing still in the
+/// level, pointing along its angle. Source: `AM_drawThings`.
+/// See the [example](AutomapState).
 pub fn thing_triangles(
     level: &RuntimeLevel,
     player: MapPoint,

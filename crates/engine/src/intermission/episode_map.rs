@@ -112,6 +112,7 @@ impl IntermissionMap {
     }
 
     /// The picture and place of every animation that shows.
+    /// See the [example](crate::Intermission).
     pub fn animation_pictures(
         &self,
     ) -> impl Iterator<Item = (String, [i16; 2])> + '_ {
@@ -123,8 +124,8 @@ impl IntermissionMap {
         )
     }
 
-    /// The spots of the finished levels, the secret one once a secret exit
-    /// was taken.
+    /// The spots of the finished levels, the secret one once a secret exit was
+    /// taken. See the [example](crate::Intermission).
     pub fn finished_spots(&self) -> impl Iterator<Item = [i16; 2]> + '_ {
         // After the secret level, the levels up to the one entered count.
         let last = if self.finished == SECRET_LEVEL {
@@ -137,7 +138,7 @@ impl IntermissionMap {
             .filter_map(|level| self.spot(level))
     }
 
-    /// The spot of the level entered.
+    /// The spot of the level entered. See the [example](crate::Intermission).
     #[must_use]
     pub fn entered_spot(&self) -> Option<[i16; 2]> {
         self.spot(self.entering?)

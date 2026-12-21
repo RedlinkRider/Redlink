@@ -30,6 +30,42 @@ pub struct AutomapViewInput {
 }
 
 /// The automap's view of the map.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{AutomapView, AutomapViewInput, MapPoint};
+///
+/// let player = MapPoint { x: 0.0, y: 0.0 };
+/// let level = room::level()?;
+/// let mut view = AutomapView::new(&level, player, 16.0 / 9.0).ok_or("no lines")?;
+/// assert_eq!((view.center(), view.to_frame(player)), (player, [0.0, 0.0]));
+///
+/// // Half a second of zooming in, with the player in the middle.
+/// let scale = view.scale();
+/// let input = AutomapViewInput { zoom: 1.0, ..Default::default() };
+/// view.update(input, player, 0.5);
+/// assert!(view.scale() > scale && view.follows_player());
+///
+/// // Look around freely, then at the whole map and back.
+/// view.toggle_follow();
+/// view.update(AutomapViewInput { pan_x: 1.0, ..Default::default() }, player, 0.5);
+/// assert!(view.center().x > 0.0);
+/// let zoomed = view.scale();
+/// view.toggle_whole_map();
+/// assert!(view.scale() < zoomed);
+/// view.toggle_whole_map();
+/// assert_eq!(view.scale(), zoomed);
+///
+/// view.toggle_grid();
+/// let (_, spacing) = view.grid().ok_or("no grid")?;
+/// assert_eq!(spacing, 128.0);
+///
+/// // The window became narrower, and the map was closed and opened.
+/// view.set_aspect(4.0 / 3.0);
+/// view.reopen(player);
+/// assert_eq!(view.center(), player);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AutomapView {
     min: MapPoint,
@@ -50,6 +86,7 @@ pub struct AutomapView {
 impl AutomapView {
     /// A view of `level` centred on `focus` at the classic initial zoom.
     /// Returns `None` for a level without lines or a non-positive aspect.
+    /// See the [example](Self).
     #[must_use]
     pub fn new(
         level: &RuntimeLevel,
@@ -85,23 +122,25 @@ impl AutomapView {
 
     #[must_use]
     /// Current map-space point at the centre of the view.
+    /// See the [example](Self).
     pub const fn center(&self) -> MapPoint {
         self.center
     }
 
-    /// Frame heights per map unit.
+    /// Frame heights per map unit. See the [example](Self).
     #[must_use]
     pub const fn scale(&self) -> f64 {
         self.scale
     }
 
     #[must_use]
-    /// Whether the view currently tracks the player.
+    /// Whether the view currently tracks the player. See the [example](Self).
     pub const fn follows_player(&self) -> bool {
         self.follow
     }
 
     /// Updates the frame aspect after a resize, keeping the scale in range.
+    /// See the [example](Self).
     pub fn set_aspect(&mut self, aspect: f64) {
         if aspect.is_finite() && aspect > 0.0 {
             self.aspect = aspect;
@@ -109,32 +148,33 @@ impl AutomapView {
         }
     }
 
-    /// Enables or disables the square map grid.
+    /// Enables or disables the square map grid. See the [example](Self).
     pub fn toggle_grid(&mut self) {
         self.grid = !self.grid;
     }
 
-    /// The grid's origin and spacing when the grid is shown, aligned to
-    /// the blockmap's blocks. Source: `AM_drawGrid`.
+    /// The grid's origin and spacing when the grid is shown, aligned to the
+    /// blockmap's blocks. Source: `AM_drawGrid`. See the [example](Self).
     #[must_use]
     pub fn grid(&self) -> Option<(MapPoint, f64)> {
         self.grid.then_some((self.grid_origin, GRID_SPACING))
     }
 
-    /// Opens the map again centred on `focus`, keeping the scale and
-    /// forgetting the whole-map toggle, as `AM_initVariables` does.
+    /// Opens the map again centred on `focus`, keeping the scale and forgetting
+    /// the whole-map toggle, as `AM_initVariables` does.
+    /// See the [example](Self).
     pub fn reopen(&mut self, focus: MapPoint) {
         self.saved = None;
         self.center = self.clamp_center(focus);
     }
 
-    /// Toggles whether the view follows the player.
+    /// Toggles whether the view follows the player. See the [example](Self).
     pub fn toggle_follow(&mut self) {
         self.follow = !self.follow;
     }
 
-    /// Switches between the whole map and the previous scale and centre,
-    /// like the classic `0` key.
+    /// Switches between the whole map and the previous scale and centre, like
+    /// the classic `0` key. See the [example](Self).
     pub fn toggle_whole_map(&mut self) {
         if let Some((center, scale)) = self.saved.take() {
             self.center = self.clamp_center(center);
@@ -149,8 +189,8 @@ impl AutomapView {
         }
     }
 
-    /// Applies zoom and pan for `elapsed_seconds`, then follows `player`
-    /// when follow mode is on.
+    /// Applies zoom and pan for `elapsed_seconds`, then follows `player` when
+    /// follow mode is on. See the [example](Self).
     pub fn update(
         &mut self,
         input: AutomapViewInput,
@@ -179,8 +219,8 @@ impl AutomapView {
         self.center = self.clamp_center(target);
     }
 
-    /// Maps a map point to normalized device coordinates, where the frame
-    /// spans `-1.0..=1.0` on both axes and +y is up.
+    /// Maps a map point to normalized device coordinates, where the frame spans
+    /// `-1.0..=1.0` on both axes and +y is up. See the [example](Self).
     #[must_use]
     pub fn to_frame(&self, point: MapPoint) -> [f64; 2] {
         [

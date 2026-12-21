@@ -95,16 +95,19 @@ impl StatsCount {
     }
 
     /// The kills, items or secrets percentage shown so far.
+    /// See the [example](crate::Intermission).
     pub fn percent(&self, index: usize) -> Option<u32> {
         shown(*self.counts.get(index)?)
     }
 
     /// Elapsed whole seconds, when the count is available.
+    /// See the [example](crate::Intermission).
     pub fn seconds(&self) -> Option<u32> {
         shown(self.count_seconds)
     }
 
     /// The par time shown so far; the outer `None` when the map has none.
+    /// See the [example](crate::Intermission).
     pub fn par_seconds(&self) -> Option<Option<u32>> {
         self.par_seconds.map(|_| shown(self.count_par))
     }
