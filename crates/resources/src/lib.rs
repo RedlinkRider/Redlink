@@ -52,7 +52,6 @@ pub use graphics::{
     SpriteRotation, WallTextureCatalog,
 };
 pub use iwad::IwadProfile;
-pub use launch::TextureDefinitions;
 pub use map::{DecodedMap, LoadedMap, RawMapLump};
 pub use midi::{
     MidiChannelMessage, MidiEvent, MidiEventKind, MidiFormat,

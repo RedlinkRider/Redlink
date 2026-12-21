@@ -344,12 +344,10 @@ fn supplied_definition_lumps_replace_the_classic_lists() {
         last: name("GLOW4"),
         tics: 7,
     }];
-    let switches = [SwitchDefinition {
-        textures: [name("LEVERUP"), name("LEVERDN")],
-        game_version: 3,
-    }];
+    let switches = vec![[name("LEVERUP"), name("LEVERDN")]];
     let classic = TextureRules::classic();
-    let boom = TextureRules::with_definitions(Some(&animated), Some(&switches));
+    let boom =
+        TextureRules::with_definitions(Some(&animated), switches.clone());
     assert_eq!(
         boom.animations,
         [AnimatedRange {
@@ -359,14 +357,12 @@ fn supplied_definition_lumps_replace_the_classic_lists() {
             seconds_per_frame: 0.2,
         }]
     );
-    assert_eq!(boom.switches, [[name("LEVERUP"), name("LEVERDN")]]);
+    assert_eq!(boom.switches, switches);
 
-    // A lump that is absent leaves its classic list in place.
-    let only_switches = TextureRules::with_definitions(None, Some(&switches));
+    // Without an ANIMATED lump the classic ranges stay.
+    let only_switches = TextureRules::with_definitions(None, switches);
     assert_eq!(only_switches.animations, classic.animations);
     assert_eq!(only_switches.switches, boom.switches);
-
-    assert_eq!(TextureRules::with_definitions(None, None), classic);
 }
 
 #[test]

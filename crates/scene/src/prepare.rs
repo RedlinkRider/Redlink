@@ -42,17 +42,14 @@ pub fn build_level_mesh(
     textures: &WallTextureCatalog,
     flats: &FlatCatalog,
 ) -> Result<MapScene, ScenePreparationError> {
-    let (animated, switches) =
-        resources.decode_texture_definitions(level.profile())?;
+    let animated = resources.decode_animated_definitions(level.profile())?;
+    let switches = resources.decode_switch_pairs(level.profile(), textures)?;
     Ok(build_map_scene(
         map,
         textures,
         flats,
         &movable_sectors(level),
-        &TextureRules::with_definitions(
-            animated.as_deref(),
-            switches.as_deref(),
-        ),
+        &TextureRules::with_definitions(animated.as_deref(), switches),
         &scrolling_sides(level),
         &changing_floor_surfaces(level),
     )?)

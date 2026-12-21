@@ -1,3 +1,6 @@
+use redlink_definitions::{CompatLevel, CompatibilityProfile, GameFamily};
+
+use super::wall_textures::one_pixel_picture;
 use super::*;
 
 /// A NUL-padded nine-byte name field of a Boom definition lump.
@@ -116,4 +119,51 @@ fn malformed_definition_lumps_are_errors_that_name_the_lump() {
         let error = store.decode_switches(id).unwrap_err().to_string();
         assert!(error.contains("SWITCHES") && error.contains("boom.wad"));
     }
+}
+
+#[test]
+fn switch_pairs_follow_the_profile_and_need_both_textures() {
+    let mut lump = switch_record("LEVERUP", "LEVERDN", 3);
+    lump.extend(switch_record("HALFUP", "HALFDN", 3));
+    lump.extend(switch_record("", "", 0));
+    let mut store = ResourceStore::new();
+    store
+        .mount_wad_bytes(
+            "names.wad",
+            wad(&[
+                ("PNAMES", &pnames("PATCHA")),
+                ("P_START", b""),
+                ("PATCHA", &one_pixel_picture(3)),
+                ("P_END", b""),
+            ]),
+        )
+        .unwrap();
+    let present =
+        ["SW1BRCOM", "SW2BRCOM", "SW1EXIT", "LEVERUP", "LEVERDN", "HALFUP"];
+    for texture in present {
+        let definition = texture_x(texture, 1);
+        store
+            .mount_wad_bytes(texture, wad(&[("TEXTURE1", &definition)]))
+            .unwrap();
+    }
+    let textures = store.decode_wall_textures().unwrap();
+    let pair = |names: [&str; 2]| names.map(|n| LumpName::parse(n).unwrap());
+    let classic = pair(["SW1BRCOM", "SW2BRCOM"]);
+    let boom = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Boom);
+    let doom = CompatibilityProfile::DEFAULT;
+
+    // Without the lump every profile uses the classic list.
+    for profile in [doom, boom] {
+        assert_eq!(
+            store.decode_switch_pairs(profile, &textures).unwrap(),
+            [classic]
+        );
+    }
+
+    store.mount_wad_bytes("boom.wad", wad(&[("SWITCHES", &lump)])).unwrap();
+    assert_eq!(store.decode_switch_pairs(doom, &textures).unwrap(), [classic]);
+    assert_eq!(
+        store.decode_switch_pairs(boom, &textures).unwrap(),
+        [pair(["LEVERUP", "LEVERDN"])]
+    );
 }

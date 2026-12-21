@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- Replace `ResourceStore::decode_texture_definitions` with `decode_animated_definitions` and
+  `decode_switch_pairs`, which returns the switch texture pairs whose textures exist.
+
 ## v0.10.0
 
 Released on 2026-12-21.

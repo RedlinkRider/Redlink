@@ -1,6 +1,6 @@
 use super::*;
 
-fn one_pixel_picture(index: u8) -> Vec<u8> {
+pub(super) fn one_pixel_picture(index: u8) -> Vec<u8> {
     vec![1, 0, 1, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 1, 0, index, 0, 0xFF]
 }
 

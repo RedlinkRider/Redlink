@@ -106,12 +106,12 @@ fn the_game_palettes_and_colormaps_are_found_by_name() {
     assert!(matches!(error, ResourceError::MissingRequiredLump("COLORMAP")));
     assert_eq!(
         store
-            .decode_texture_definitions(CompatibilityProfile::new(
+            .decode_animated_definitions(CompatibilityProfile::new(
                 redlink_definitions::GameFamily::Doom,
                 redlink_definitions::CompatLevel::Boom,
             ))
             .unwrap(),
-        (None, None)
+        None
     );
     assert!(matches!(
         store.require_iwad_profile(base),

@@ -6,12 +6,9 @@ use redlink_definitions::CompatibilityProfile;
 
 use crate::{
     AnimatedDefinition, ColormapSet, IwadProfile, LumpName, MountId, Namespace,
-    Palette, PaletteSet, ResourceError, ResourceStore, SwitchDefinition,
+    Palette, PaletteSet, ResourceError, ResourceStore, WallTextureCatalog,
+    classic_switch_pairs,
 };
-
-/// Boom's texture animation and switch definitions, each when present.
-pub type TextureDefinitions =
-    (Option<Vec<AnimatedDefinition>>, Option<Vec<SwitchDefinition>>);
 
 impl ResourceStore {
     /// Opens a recognized base game without add-ons. See the [crate example](crate).
@@ -92,13 +89,12 @@ impl ResourceStore {
         self.decode_colormaps(self.require("COLORMAP")?)
     }
 
-    /// The `ANIMATED` and `SWITCHES` definitions, each when present and
-    /// read by `profile`.
+    /// The `ANIMATED` definitions, when the lump is present and read by
+    /// `profile`.
     ///
     /// # Errors
     ///
-    /// Returns a decode error for a malformed definition lump read by the profile.
-    /// A profile that ignores these lumps returns `(None, None)`.
+    /// Returns a decode error for a malformed lump read by the profile.
     ///
     /// ```
     /// use redlink_resources::ResourceStore;
@@ -106,26 +102,71 @@ impl ResourceStore {
     ///
     /// let store = ResourceStore::new();
     /// let profile = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Boom);
-    /// let (animations, switches) = store.decode_texture_definitions(profile)?;
-    /// assert!(animations.is_none() && switches.is_none());
+    /// assert!(store.decode_animated_definitions(profile)?.is_none());
     /// # Ok::<(), redlink_resources::ResourceError>(())
     /// ```
-    pub fn decode_texture_definitions(
+    pub fn decode_animated_definitions(
         &self,
         profile: CompatibilityProfile,
-    ) -> Result<TextureDefinitions, ResourceError> {
-        if !profile.has_texture_definition_lumps() {
-            return Ok((None, None));
-        }
-        let animated = self
-            .find_global("ANIMATED")?
+    ) -> Result<Option<Vec<AnimatedDefinition>>, ResourceError> {
+        self.find_definitions("ANIMATED", profile)?
             .map(|id| self.decode_animated(id))
-            .transpose()?;
-        let switches = self
-            .find_global("SWITCHES")?
-            .map(|id| self.decode_switches(id))
-            .transpose()?;
-        Ok((animated, switches))
+            .transpose()
+    }
+
+    /// The switch texture pairs in use, in the order a press searches them.
+    ///
+    /// They come from the `SWITCHES` lump when it is present and read by
+    /// `profile`, and from [`classic_switch_pairs`] otherwise. A pair is left
+    /// out unless `textures` has both of its textures. Give the same pairs to
+    /// the engine and the renderer, so the switches that click are the ones
+    /// that change.
+    ///
+    /// # Errors
+    ///
+    /// Returns a decode error for a malformed lump read by the profile.
+    ///
+    /// ```
+    /// use redlink_definitions::CompatibilityProfile;
+    /// use redlink_resources::ResourceStore;
+    ///
+    /// let store = ResourceStore::new();
+    /// let textures = store.decode_wall_textures()?;
+    /// let pairs =
+    ///     store.decode_switch_pairs(CompatibilityProfile::DEFAULT, &textures)?;
+    /// // Without mounted textures, no pair is complete.
+    /// assert!(pairs.is_empty());
+    /// # Ok::<(), redlink_resources::ResourceError>(())
+    /// ```
+    pub fn decode_switch_pairs(
+        &self,
+        profile: CompatibilityProfile,
+        textures: &WallTextureCatalog,
+    ) -> Result<Vec<[LumpName; 2]>, ResourceError> {
+        let mut pairs = match self.find_definitions("SWITCHES", profile)? {
+            Some(id) => self
+                .decode_switches(id)?
+                .into_iter()
+                .map(|definition| definition.textures)
+                .collect(),
+            None => classic_switch_pairs(),
+        };
+        pairs.retain(|pair| {
+            pair.iter().all(|&name| textures.height(name).is_some())
+        });
+        Ok(pairs)
+    }
+
+    /// The Boom definition lump `name`, unless `profile` ignores such lumps.
+    fn find_definitions(
+        &self,
+        name: &'static str,
+        profile: CompatibilityProfile,
+    ) -> Result<Option<crate::ResourceId>, ResourceError> {
+        if !profile.has_texture_definition_lumps() {
+            return Ok(None);
+        }
+        self.find_global(name)
     }
 
     fn find_global(

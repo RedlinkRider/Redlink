@@ -50,13 +50,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         options,
         None,
     )?;
-    // Read animation and switch definitions for this game. Either set of definitions may be absent.
-    let (animated, switches) =
-        resources.decode_texture_definitions(level.profile())?;
-    let texture_rules = TextureRules::with_definitions(
-        animated.as_deref(),
-        switches.as_deref(),
-    );
+    // Read the animation definitions, which may be absent, and the switch textures of this game.
+    let animated = resources.decode_animated_definitions(level.profile())?;
+    let switches =
+        resources.decode_switch_pairs(level.profile(), &loaded.textures)?;
+    let texture_rules =
+        TextureRules::with_definitions(animated.as_deref(), switches);
     // Tell the mesh builder which sectors can move, which walls scroll and which floors can change surface.
     let scene = build_map_scene(
         &loaded.map,

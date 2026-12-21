@@ -48,13 +48,15 @@ impl TextureRules {
         }
     }
 
-    /// Replaces each supplied classic definition list with decoded overrides.
+    /// The given switch pairs, and the classic animated ranges unless
+    /// `animated` replaces them. `redlink_resources::ResourceStore` decodes
+    /// both.
     #[must_use]
     pub fn with_definitions(
         animated: Option<&[AnimatedDefinition]>,
-        switches: Option<&[SwitchDefinition]>,
+        switches: Vec<[LumpName; 2]>,
     ) -> Self {
-        let mut rules = Self::classic();
+        let mut rules = Self { switches, ..Self::classic() };
         if let Some(animated) = animated {
             rules.animations = animated
                 .iter()
@@ -70,10 +72,6 @@ impl TextureRules {
                 })
                 .collect();
         }
-        if let Some(switches) = switches {
-            rules.switches =
-                switches.iter().map(|pair| pair.textures).collect();
-        }
         rules
     }
 }
@@ -81,8 +79,7 @@ impl TextureRules {
 use glam::Vec3;
 use redlink_resources::{
     AnimatedDefinition, DecodedMap, FlatCatalog, LumpName, MapFormat,
-    MapSector, MapSidedef, MapVertex, SwitchDefinition, WallTextureCatalog,
-    classic_switch_pairs,
+    MapSector, MapSidedef, MapVertex, WallTextureCatalog, classic_switch_pairs,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use thiserror::Error;
