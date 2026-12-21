@@ -58,8 +58,6 @@ parity plan unless a step is needed sooner.
     invariants, failure behavior and ownership costs. Record intentional
     exceptions and verify target-specific APIs where applicable.
 
-- [ ] Check links, heading anchors and named files of the documents in
-  `cargo xtask check`.
 - [ ] Reassess splitting `redlink-engine` into smaller crates (for example
   world data, simulation and automap) once the `World` type and the narrower
   API have settled. Check which consumers need independent builds and which

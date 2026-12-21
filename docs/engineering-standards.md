@@ -262,7 +262,11 @@ Test lines are the code lines of `tests.rs` files, `tests` folders and
 so the report is a transparent physical-LOC measure rather than a claim about
 semantic complexity.
 
-`cargo xtask check` stops at the first failure and runs these checks in order:
+`cargo xtask check` stops at the first failure. First it reads every Markdown
+document and reports links to missing files or headings, and file names in
+code spans that no file's path ends with. Web addresses are not visited. Names
+that are meant to have no file, such as those of other projects, are listed
+with their reason in `xtask/src/docs.rs`. Then it runs these checks in order:
 
 ```sh
 cargo --locked deny --offline --locked check

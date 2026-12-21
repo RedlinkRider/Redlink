@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod docs;
 mod stats;
 
 use std::env;
@@ -116,6 +117,21 @@ const fn usage() -> &'static str {
 
 fn run_required_checks() -> ExitCode {
     let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+
+    info!(check = "documents", "running workspace check");
+    match docs::check(&workspace_root) {
+        Ok(problems) if problems.is_empty() => {}
+        Ok(problems) => {
+            for problem in problems {
+                error!("{problem}");
+            }
+            return ExitCode::FAILURE;
+        }
+        Err(message) => {
+            error!(%message, "could not check the documents");
+            return ExitCode::FAILURE;
+        }
+    }
 
     for (name, arguments) in REQUIRED_CHECKS {
         info!(check = name, "running workspace check");
