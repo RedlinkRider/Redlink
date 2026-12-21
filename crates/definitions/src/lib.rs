@@ -40,6 +40,7 @@ pub mod menu_text;
 mod music;
 mod par_times;
 mod sound;
+mod switches;
 mod title_pages;
 pub use sound::{SoundEffect, SoundPriority};
 
@@ -65,6 +66,7 @@ pub use map::{
 pub use map_titles::classic_map_title;
 pub use music::{classic_cheat_music, classic_level_music};
 pub use par_times::par_seconds;
+pub use switches::{classic_switch_pairs, switch_pair};
 pub use title_pages::{
     COMMERCIAL_TITLE_PAGES, REGISTERED_TITLE_PAGES, RETAIL_TITLE_PAGES,
     TitlePage,

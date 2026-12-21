@@ -44,7 +44,7 @@ impl TextureRules {
     pub fn classic() -> Self {
         Self {
             animations: animation::classic_ranges(),
-            switches: switches::classic_pairs(),
+            switches: classic_switch_pairs(),
         }
     }
 
@@ -82,6 +82,7 @@ use glam::Vec3;
 use redlink_resources::{
     AnimatedDefinition, DecodedMap, FlatCatalog, LumpName, MapFormat,
     MapSector, MapSidedef, MapVertex, SwitchDefinition, WallTextureCatalog,
+    classic_switch_pairs,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use thiserror::Error;

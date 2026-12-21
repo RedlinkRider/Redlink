@@ -1,24 +1,8 @@
-//! Classic switch textures.
-//!
-//! The switch list is a fact from id Software's released Doom source
-//! (`p_switch.c`, GPL-2.0); no code is copied.
+//! Switch textures on wall surfaces.
 
-use redlink_resources::LumpName;
+use redlink_resources::{LumpName, switch_pair};
 
 use super::SceneBatch;
-
-/// Name stems of the classic switch textures. Each stem `X` pairs the
-/// released look `SW1X` with the pressed look `SW2X`. Classic Doom limits
-/// the list by game version; Redlink accepts every pair whose two
-/// textures exist. A pair in which both looks are the same texture is
-/// found as its first look.
-const SWITCH_STEMS: [&str; 40] = [
-    "BRCOM", "BRN1", "BRN2", "BRNGN", "BROWN", "COMM", "COMP", "DIRT", "EXIT",
-    "GRAY", "GRAY1", "METAL", "PIPE", "SLAD", "STARG", "STON1", "STON2",
-    "STONE", "STRTN", "BLUE", "CMT", "GARG", "GSTON", "HOT", "LION", "SATYR",
-    "SKIN", "VINE", "WOOD", "PANEL", "ROCK", "MET2", "WDMET", "BRIK", "MOD1",
-    "ZIM", "STON6", "TEK", "MARB", "SKULL",
-];
 
 /// Which texture of a side a wall quad shows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -38,32 +22,6 @@ pub struct SceneSwitch {
     pub batch: usize,
     /// Material shown while the switch is in its other state.
     pub toggled_material: usize,
-}
-
-/// The switch texture pairs of classic Doom, in list order.
-pub(super) fn classic_pairs() -> Vec<[LumpName; 2]> {
-    SWITCH_STEMS
-        .iter()
-        .filter_map(|stem| {
-            Some([
-                LumpName::parse(&format!("SW1{stem}")).ok()?,
-                LumpName::parse(&format!("SW2{stem}")).ok()?,
-            ])
-        })
-        .collect()
-}
-
-/// Position of a switch texture in the list of `pairs` and the texture
-/// that replaces it. Either look of a pair may be the one a map starts
-/// with.
-fn switch_pair(
-    name: LumpName,
-    pairs: &[[LumpName; 2]],
-) -> Option<(usize, LumpName)> {
-    pairs.iter().enumerate().find_map(|(index, pair)| {
-        let look = pair.iter().position(|texture| *texture == name)?;
-        Some((index * 2 + look, *pair.get(1 - look)?))
-    })
 }
 
 /// The part of a side that a press changes, and its replacement texture.

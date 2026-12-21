@@ -61,7 +61,8 @@ pub use midi::{
 pub use redlink_definitions::{
     LumpName, LumpNameError, MapData, MapFormat, MapLinedef, MapNode,
     MapNodeChild, MapSector, MapSeg, MapSidedef, MapSubsector, MapThing,
-    MapVertex, resolve_base_subsector_sector,
+    MapVertex, classic_switch_pairs, resolve_base_subsector_sector,
+    switch_pair,
 };
 pub use store::{
     MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,
