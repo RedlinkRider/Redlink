@@ -114,6 +114,8 @@ impl Runtime {
                 self.commands.peek(),
                 Ok(Command::StartMusic(_) | Command::StopMusic)
             );
+            // Dropping a player frees memory, which the audio callback must
+            // not do. The command waits until the old player can be retired.
             if replaces_music
                 && self.music.is_some()
                 && (self.pending_retirement.is_some()
@@ -270,6 +272,7 @@ impl AudioOutput {
         let sample_rate = config.sample_rate;
         let (producer, consumer) = RingBuffer::new(COMMAND_CAPACITY);
         let (retired_producer, retired_consumer) =
+            // Room for a player from every queued command and the one playing.
             RingBuffer::new(COMMAND_CAPACITY + 1);
         let failed = Arc::new(AtomicBool::new(false));
         let stream = match format {

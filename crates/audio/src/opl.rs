@@ -6,7 +6,15 @@ use redlink_resources::{
     GenmidiBank, GenmidiInstrument, GenmidiOperator, MidiChannelMessage,
 };
 
+use crate::controller;
+
 const VOICES: usize = 18;
+/// The chip's own sample rate, which scales its frequency numbers.
+const CHIP_SAMPLE_RATE: u32 = 49_716;
+/// Turns on the OPL3 extensions: 18 channels and stereo output.
+const OPL3_MODE_REGISTER: u16 = 0x105;
+/// Bit 5 lets an OPL2 choose waveforms. An OPL3 ignores it; Doom sets it.
+const WAVEFORM_SELECT_REGISTER: u16 = 0x001;
 
 #[derive(Clone, Copy, Debug)]
 struct ChannelState {
@@ -82,8 +90,8 @@ impl OplSynth {
             pending_key_on: [0; VOICES],
             next_age: 0,
         };
-        synth.chip.write(0x105, 1);
-        synth.chip.write(0x001, 0x20);
+        synth.chip.write(OPL3_MODE_REGISTER, 1);
+        synth.chip.write(WAVEFORM_SELECT_REGISTER, 0x20);
         synth
     }
 
@@ -145,8 +153,8 @@ impl OplSynth {
     /// Resets the chip, voices, and channel controls.
     pub fn reset(&mut self) {
         self.chip.reset();
-        self.chip.write(0x105, 1);
-        self.chip.write(0x001, 0x20);
+        self.chip.write(OPL3_MODE_REGISTER, 1);
+        self.chip.write(WAVEFORM_SELECT_REGISTER, 0x20);
         self.channels = [ChannelState::DEFAULT; 16];
         self.voices = [None; VOICES];
         self.pending_key_on = [0; VOICES];
@@ -267,10 +275,10 @@ impl OplSynth {
 
     fn control_change(&mut self, channel: u8, controller: u8, value: u8) {
         match controller {
-            7 | 11 => {
+            controller::VOLUME | controller::EXPRESSION => {
                 if let Some(state) = self.channels.get_mut(usize::from(channel))
                 {
-                    if controller == 7 {
+                    if controller == controller::VOLUME {
                         state.volume = value.min(127);
                     } else {
                         state.expression = value.min(127);
@@ -278,14 +286,14 @@ impl OplSynth {
                 }
                 self.update_channel_levels(channel);
             }
-            10 => {
+            controller::PAN => {
                 if let Some(state) = self.channels.get_mut(usize::from(channel))
                 {
                     state.pan = value.min(127);
                 }
                 self.update_channel_pan(channel);
             }
-            64 => {
+            controller::SUSTAIN => {
                 let was_down = self
                     .channels
                     .get(usize::from(channel))
@@ -298,16 +306,16 @@ impl OplSynth {
                     self.release_sustained(channel);
                 }
             }
-            120 => self.all_sound_off(channel),
-            123 => self.all_notes_off_channel(channel),
-            121 => self.reset_controls(channel),
-            126 => {
+            controller::ALL_SOUND_OFF => self.all_sound_off(channel),
+            controller::ALL_NOTES_OFF => self.all_notes_off_channel(channel),
+            controller::RESET_ALL_CONTROLLERS => self.reset_controls(channel),
+            controller::MONO_MODE => {
                 if let Some(state) = self.channels.get_mut(usize::from(channel))
                 {
                     state.mono = true;
                 }
             }
-            127 => {
+            controller::POLY_MODE => {
                 if let Some(state) = self.channels.get_mut(usize::from(channel))
                 {
                     state.mono = false;
@@ -417,6 +425,8 @@ impl OplSynth {
             / 127.0
             * f32::from(channel.expression)
             / 127.0;
+        // Bit 0 selects additive synthesis, where both operators are heard.
+        // Otherwise the modulator's level shapes the timbre, not the volume.
         let mod_level = if patch.feedback & 1 != 0 {
             adjust_level(patch.modulator.level, gain)
         } else {
@@ -429,6 +439,7 @@ impl OplSynth {
             patch.carrier,
             adjust_level(patch.carrier.level, gain),
         );
+        // 0x30 enables the left and right outputs, which OPL3 mode needs.
         self.chip
             .write(0xC0 + channel_register, (patch.feedback & 0x0f) | 0x30);
         self.chip.pan(chip_channel(slot), channel.pan);
@@ -615,8 +626,11 @@ fn chip_channel(slot: usize) -> u16 {
     if slot < 9 { slot as u16 } else { 0x100 | (slot as u16 - 9) }
 }
 
+/// Output frames a key-on waits, so that the chip runs at least one sample
+/// with the key off: its envelope restarts only from the release stage. One
+/// frame is added because the first after a reset runs no chip sample.
 fn key_on_delay(sample_rate: u32) -> u32 {
-    sample_rate.div_ceil(49_716) + 1
+    sample_rate.div_ceil(CHIP_SAMPLE_RATE) + 1
 }
 
 fn register_offsets(slot: usize) -> Option<(u16, u16, u16)> {
@@ -644,7 +658,8 @@ fn effective_key(
             .map_or(0, |voice| voice.base_note_offset);
         i32::from(key) + i32::from(offset)
     };
-    // QUIRK: Fold out-of-range notes by octaves, preserving pitch class.
+    // QUIRK: out-of-range notes fold by octaves into 0 to 95, as in Chocolate
+    // Doom's FrequencyForVoice.
     if note < 0 {
         note = note.rem_euclid(12);
     }
@@ -661,17 +676,23 @@ fn frequency_values(
     key_down: bool,
 ) -> Option<(u16, u8, u16, u8)> {
     let (_, _, channel) = register_offsets(slot)?;
+    // The second voice is detuned in 1/32 semitones, 64 being none.
     let fine = if voice.voice_index == 1 {
         (f32::from(voice.instrument.fine_tuning / 2) - 64.0) / 32.0
     } else {
         0.0
     };
+    // The full bend range is two semitones each way, as in DMX.
     let bend = (f32::from(bend.min(16383)) - 8192.0) / 8192.0 * 2.0;
     let semitones = f32::from(voice.key) - 69.0 + fine + bend;
     let hz = 440.0 * 2.0f32.powf(semitones / 12.0);
+    // The lowest block whose 10-bit frequency number reaches the pitch gives
+    // the finest steps.
     let mut chosen = (0u8, 0u16);
     for block in 0..=7u8 {
-        let fnum = (hz * 2.0f32.powi(20 - i32::from(block)) / 49_716.0).round();
+        let fnum = (hz * 2.0f32.powi(20 - i32::from(block))
+            / CHIP_SAMPLE_RATE as f32)
+            .round();
         if fnum <= 1023.0 {
             chosen = (block, fnum.max(0.0) as u16);
             break;
@@ -699,6 +720,10 @@ fn write_operator(
     chip.write(0xE0 + offset, operator.waveform);
 }
 
+/// Adds `gain` to an operator's level register, in steps of 0.75 dB up to 63.
+///
+/// This departs from DMX, whose volume table falls about twice as fast in
+/// decibels and which ignores the carrier's own level.
 fn adjust_level(original: u8, gain: f32) -> u8 {
     let attenuation =
         if gain <= 0.0 { 63.0 } else { (-20.0 * gain.log10() / 0.75).round() };

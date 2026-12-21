@@ -5,6 +5,8 @@ use redlink_resources::{
     MidiScore as ResourceMidiScore, MidiTiming, MusEventKind, MusScore,
 };
 
+use crate::controller;
+
 /// A channel message scheduled at an output frame.
 /// See [`MusicScore::events`] for a caller workflow.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -296,28 +298,31 @@ fn mus_channel(channel: u8) -> Result<u8, MusicScoreError> {
     }
 }
 
+/// The MIDI controller for a MUS system event, which carries no value.
 fn system_controller(controller: u8) -> Result<u8, MusicScoreError> {
     match controller {
-        10 => Ok(120),
-        11 => Ok(123),
-        12 => Ok(126),
-        13 => Ok(127),
-        14 => Ok(121),
+        10 => Ok(controller::ALL_SOUND_OFF),
+        11 => Ok(controller::ALL_NOTES_OFF),
+        12 => Ok(controller::MONO_MODE),
+        13 => Ok(controller::POLY_MODE),
+        14 => Ok(controller::RESET_ALL_CONTROLLERS),
         _ => Err(MusicScoreError::UnsupportedMusEvent),
     }
 }
 
+/// The MIDI controller for a MUS controller change. MUS controller 0, the
+/// instrument, becomes a program change before this.
 fn change_controller(controller: u8) -> Result<u8, MusicScoreError> {
     match controller {
-        1 => Ok(32),
-        2 => Ok(1),
-        3 => Ok(7),
-        4 => Ok(10),
-        5 => Ok(11),
-        6 => Ok(91),
-        7 => Ok(93),
-        8 => Ok(64),
-        9 => Ok(67),
+        1 => Ok(controller::BANK_SELECT_LSB),
+        2 => Ok(controller::MODULATION),
+        3 => Ok(controller::VOLUME),
+        4 => Ok(controller::PAN),
+        5 => Ok(controller::EXPRESSION),
+        6 => Ok(controller::REVERB_DEPTH),
+        7 => Ok(controller::CHORUS_DEPTH),
+        8 => Ok(controller::SUSTAIN),
+        9 => Ok(controller::SOFT_PEDAL),
         _ => Err(MusicScoreError::UnsupportedMusEvent),
     }
 }

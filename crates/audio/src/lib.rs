@@ -368,6 +368,7 @@ impl Mixer {
     }
 }
 
+mod controller;
 mod spatial;
 pub use spatial::spatial_gains;
 
