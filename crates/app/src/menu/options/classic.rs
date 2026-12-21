@@ -5,11 +5,10 @@ use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
 
-use super::super::layout::append_picture;
-use super::super::{DoomMenu, ITEM_STEP};
+use super::super::DoomMenu;
+use super::super::pages::{ITEM_STEP, Page, append_picture};
 use super::{OptionsMenu, SCREEN_BLOCKS, SCROLLBAR_THUMB};
 use crate::screen::{ScreenPicture, ScreenPictures};
-use crate::ui::{ScreenUi, ScreenUiId};
 
 /// Each row's picture and hotkey; the empty rows hold the classic sliders.
 const ROWS: [Option<(&str, KeyCode)>; 8] = [
@@ -41,7 +40,6 @@ struct OptionRow {
     hotkey: KeyCode,
     picture: Option<ScreenPicture>,
     label: &'static str,
-    label_id: ScreenUiId,
 }
 
 /// The page's pictures and the state only it shows.
@@ -56,10 +54,7 @@ pub(super) struct ClassicOptions {
 }
 
 impl ClassicOptions {
-    pub(super) fn new(
-        pictures: &ScreenPictures,
-        fallback: &mut ScreenUi,
-    ) -> Self {
+    pub(super) fn new(pictures: &ScreenPictures) -> Self {
         let picture = |name: &str| {
             LumpName::parse(name).ok().and_then(|name| pictures.get(name))
         };
@@ -67,9 +62,7 @@ impl ClassicOptions {
         let rows = ROWS.map(|row| {
             let (name, hotkey) = row?;
             let label = labels.next().unwrap_or_default();
-            let label_id = fallback.add(label, [LEFT, TOP]);
-            fallback.set_visible(label_id, false);
-            Some(OptionRow { hotkey, picture: picture(name), label, label_id })
+            Some(OptionRow { hotkey, picture: picture(name), label })
         });
         Self {
             rows,
@@ -148,16 +141,19 @@ impl DoomMenu {
         expect(dead_code, reason = "retained original Doom Options page")
     )]
     pub(in crate::menu) fn append_classic_options_sprites(
-        &mut self,
+        &self,
         output: &mut Vec<ScreenSprite>,
     ) {
-        self.hide_main_fallback();
         let options = &self.options;
         let classic = &options.classic;
-        append_picture(options.title, TITLE, output);
+        let mut page = Page::new(&options.font, output);
+        page.picture(options.title, TITLE);
+        let mut texts = Vec::new();
         for (index, row) in classic.rows() {
             let origin = [LEFT, option_y(index)];
-            let drawn = append_picture(row.picture, origin, output);
+            if page.picture(row.picture, origin) {
+                continue;
+            }
             let label = match index {
                 MESSAGES => {
                     fallback_value(row.label, options.messages_on, "ON", "OFF")
@@ -176,26 +172,20 @@ impl DoomMenu {
                 }
                 _ => row.label.to_owned(),
             };
-            self.fallback.set_text(row.label_id, &label);
-            self.fallback.set_position(row.label_id, origin);
-            self.fallback.set_visible(row.label_id, !drawn);
+            texts.push((label, origin));
         }
         let messages = classic
             .messages_values
             .get(usize::from(options.messages_on))
             .copied()
             .flatten();
-        append_picture(
-            messages,
-            [MESSAGES_VALUE_X, option_y(MESSAGES)],
-            output,
-        );
+        page.picture(messages, [MESSAGES_VALUE_X, option_y(MESSAGES)]);
         let detail = classic
             .detail_values
             .get(usize::from(classic.high_detail))
             .copied()
             .flatten();
-        append_picture(detail, [DETAIL_VALUE_X, option_y(DETAIL)], output);
+        page.picture(detail, [DETAIL_VALUE_X, option_y(DETAIL)]);
         if let Some(pictures) = classic.thermometer {
             for row in [SCREEN_SIZE, MOUSE_SENSITIVITY] {
                 let (dot, steps) = options.slider(row);
@@ -204,25 +194,15 @@ impl DoomMenu {
                     option_y(row + 1),
                     dot,
                     steps,
-                    output,
+                    page.output(),
                 );
             }
         }
-        let selected = classic.selected;
-        self.append_selection_cursor(
-            LEFT,
-            TOP,
-            selected,
-            self.cursor_id,
-            output,
-        );
-        self.fallback.append_sprites(output);
-        self.fallback.set_visible(self.cursor_id, false);
-        let ids: Vec<_> =
-            self.options.classic.rows().map(|(_, row)| row.label_id).collect();
-        for id in ids {
-            self.fallback.set_visible(id, false);
+        self.skull.draw(&mut page, [LEFT, TOP], classic.selected);
+        for (text, origin) in texts {
+            page.text(&text, origin);
         }
+        page.finish();
     }
 }
 

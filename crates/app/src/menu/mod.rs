@@ -1,18 +1,20 @@
 //! Doom's WAD-art main menu and Redlink's F12 developer menu.
 
 mod debug;
-mod layout;
 mod options;
+mod pages;
 
 pub(super) use options::{next_gamma, next_screen_blocks};
-
-use layout::confirm_hit;
 
 use debug::DebugMenu;
 pub(super) use options::CompatibilityOption;
 use options::OptionsMenu;
 #[cfg(test)]
 pub(super) use options::listed_keys;
+use pages::{
+    MainMenu, MainMenuContents, MainMenuItem, MenuMessage, MenuPage,
+    SkullCursor, message_hit,
+};
 use redlink_definitions::menu_text::{
     MAIN_ITEM_LABELS, end_game_message, nightmare_message, quit_messages,
     quit_sounds, unavailable_episode_message,
@@ -32,16 +34,10 @@ use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
 #[cfg(feature = "devtools")]
 use crate::settings::DevOption;
 use crate::settings::{RedlinkSettings, TextOption};
-use crate::ui::{ScreenUi, ScreenUiId};
 
 const MAIN_ITEM_NAMES: [&str; 6] =
     ["M_NGAME", "M_OPTION", "M_LOADG", "M_SAVEG", "M_RDTHIS", "M_QUITG"];
 const MAIN_ITEM_Y: f32 = 64.0;
-const ITEM_STEP: f32 = 16.0;
-const MAIN_ITEM_X: f32 = 97.0;
-const SKULL_X: f32 = 65.0;
-const SKULL_Y_OFFSET: f32 = -5.0;
-const SKULL_FRAME_SECONDS: f32 = 8.0 / 35.0;
 const OPTIONS_ITEM: usize = 1;
 const READ_THIS_ITEM: usize = 4;
 const QUIT_ITEM: usize = 5;
@@ -55,20 +51,14 @@ const DOOM_HELP_PAGES: [(&str, [f32; 2]); 2] =
 const DOOM_II_HELP_PAGES: [(&str, [f32; 2]); 1] = [("HELP", [330.0, 165.0])];
 /// One turn through the eight quit messages, one per tic.
 const QUIT_CYCLE: f32 = 8.0 / 35.0;
-const SKILL_PICTURES: [&str; 5] =
-    ["M_JKILL", "M_ROUGH", "M_HURT", "M_ULTRA", "M_NMARE"];
-
 /// All optional WAD pictures used by the Doom menu and its cursor.
 pub(super) fn picture_names(profile: IwadProfile) -> Vec<LumpName> {
-    let names = [
-        "M_DOOM", "M_NGAME", "M_OPTION", "M_LOADG", "M_SAVEG", "M_RDTHIS",
-        "M_QUITG", "M_SKULL1", "M_SKULL2", "M_NEWG", "M_SKILL", "M_EPISOD",
-        "M_JKILL", "M_ROUGH", "M_HURT", "M_ULTRA", "M_NMARE", "M_LSLEFT",
-        "M_LSCNTR", "M_LSRGHT", "HELP", "HELP1", "HELP2",
-    ]
-    .into_iter()
-    .chain(options::PICTURE_NAMES)
-    .chain(profile.episode_title_pictures.iter().copied());
+    let names = pages::picture_names()
+        .chain(MAIN_ITEM_NAMES)
+        .chain(["M_LSLEFT", "M_LSCNTR", "M_LSRGHT"])
+        .chain(["HELP", "HELP1", "HELP2"])
+        .chain(options::PICTURE_NAMES)
+        .chain(profile.episode_title_pictures.iter().copied());
     names.filter_map(|name| LumpName::parse(name).ok()).collect()
 }
 
@@ -450,40 +440,18 @@ impl MenuController {
 }
 
 struct DoomMenu {
-    logo: Option<ScreenPicture>,
-    labels: [Option<ScreenPicture>; MAIN_ITEM_NAMES.len()],
-    skulls: [Option<ScreenPicture>; 2],
-    fallback: ScreenUi,
-    title_id: ScreenUiId,
-    label_ids: [ScreenUiId; MAIN_ITEM_NAMES.len()],
-    cursor_id: ScreenUiId,
-    new_game_title_id: ScreenUiId,
-    skill_title_id: ScreenUiId,
-    skill_label_ids: [ScreenUiId; 5],
-    skill_cursor_id: ScreenUiId,
-    episode_title_id: ScreenUiId,
-    episode_label_ids: [ScreenUiId; 4],
-    episode_cursor_id: ScreenUiId,
-    confirm_label_ids: Vec<ScreenUiId>,
-    end_game_label_ids: Vec<ScreenUiId>,
-    unavailable_label_ids: Vec<ScreenUiId>,
-    quit_label_ids: Vec<Vec<ScreenUiId>>,
+    main_menu: MainMenu,
+    skull: SkullCursor,
     /// The sounds a quit picks from, by the menu's tic count.
     quit_sounds: [&'static str; 8],
+    quit_message_count: usize,
     quit_message: usize,
     quit_clock: f32,
     main_items: Vec<usize>,
-    main_top: f32,
-    help_pages: Vec<HelpPage>,
     help_page: usize,
     viewport_width: f32,
     options: OptionsMenu,
     options_background: Option<ScreenPicture>,
-    skill_pictures: [Option<ScreenPicture>; SKILL_PICTURES.len()],
-    episode_pictures: [Option<ScreenPicture>; 4],
-    new_game_picture: Option<ScreenPicture>,
-    skill_picture: Option<ScreenPicture>,
-    episode_picture: Option<ScreenPicture>,
     episodes: Vec<u8>,
     available_episodes: Vec<u8>,
     chosen_episode: Option<u8>,
@@ -497,8 +465,6 @@ struct DoomMenu {
     /// Whether a game is being played, which End Game needs. Source:
     /// `usergame`.
     in_game: bool,
-    skull_frame: usize,
-    skull_elapsed: f32,
 }
 
 impl DoomMenuPage {
@@ -527,13 +493,6 @@ enum DoomMenuPage {
     Options,
 }
 
-/// A Read This page and where its menu puts the skull cursor.
-#[derive(Clone, Copy)]
-struct HelpPage {
-    picture: ScreenPicture,
-    skull: [f32; 2],
-}
-
 /// The episodes the menu lists: the first three even when they are missing,
 /// since the shareware refuses them with a message, and the fourth only when
 /// it is there. Source: `M_Init`.
@@ -553,20 +512,35 @@ fn main_items(scheme: MapNamingScheme) -> Vec<usize> {
         .collect()
 }
 
-fn help_pages(
+fn main_menu(
+    pictures: &ScreenPictures,
+    font: ScreenFont,
     scheme: MapNamingScheme,
-    picture: impl Fn(&str) -> Option<ScreenPicture>,
-) -> Vec<HelpPage> {
-    let pages: &[_] = match scheme {
-        MapNamingScheme::Episodes => &DOOM_HELP_PAGES,
-        MapNamingScheme::Numbered => &DOOM_II_HELP_PAGES,
+    items: &[usize],
+) -> MainMenu {
+    let items = MAIN_ITEM_NAMES
+        .into_iter()
+        .zip(MAIN_ITEM_LABELS)
+        .enumerate()
+        .filter(|(item, _)| items.contains(item))
+        .map(|(_, (picture, label))| MainMenuItem { picture, label })
+        .collect();
+    let (top, help_pages): (_, &[_]) = match scheme {
+        MapNamingScheme::Episodes => (MAIN_ITEM_Y, &DOOM_HELP_PAGES),
+        MapNamingScheme::Numbered => {
+            (MAIN_ITEM_Y_WITHOUT_READ_THIS, &DOOM_II_HELP_PAGES)
+        }
     };
-    pages
-        .iter()
-        .filter_map(|&(name, skull)| {
-            Some(HelpPage { picture: picture(name)?, skull })
-        })
-        .collect()
+    let contents = MainMenuContents {
+        items,
+        top,
+        help_pages,
+        nightmare_message: nightmare_message(),
+        end_game_message: end_game_message(),
+        unavailable_message: unavailable_episode_message(),
+        quit_messages: &quit_messages(GameMission::for_scheme(scheme)),
+    };
+    MainMenu::new(pictures, font, &contents)
 }
 
 impl DoomMenu {
@@ -576,77 +550,20 @@ impl DoomMenu {
         episodes: Vec<u8>,
         scheme: MapNamingScheme,
     ) -> Self {
-        let picture = |name: &str| {
-            LumpName::parse(name).ok().and_then(|name| pictures.get(name))
-        };
-        let mut fallback = ScreenUi::new(font.clone());
-        let mut text =
-            |text: &str, position| add_hidden(&mut fallback, text, position);
-        let centered = |text: &str| (320.0 - font.measure_width(text)) * 0.5;
-        let title_id = text("DOOM", [94.0, 2.0]);
-        let label_ids = MAIN_ITEM_LABELS
-            .map(|label| text(label, [MAIN_ITEM_X, MAIN_ITEM_Y]));
-        let cursor_id = text(">", [SKULL_X, MAIN_ITEM_Y]);
-        let new_game_title_id = text("NEW GAME", [96.0, 14.0]);
-        let skill_title_id =
-            text("CHOOSE SKILL LEVEL", [centered("CHOOSE SKILL LEVEL"), 38.0]);
-        let skill_label_ids = std::array::from_fn(|index| {
-            text(&format!("Skill {}", index + 1), [48.0, 63.0])
-        });
-        let skill_cursor_id = text(">", [SKULL_X, MAIN_ITEM_Y]);
-        let episode_title_id =
-            text("CHOOSE EPISODE", [centered("CHOOSE EPISODE"), 38.0]);
-        let episode_label_ids = std::array::from_fn(|index| {
-            text(&format!("Episode {}", index + 1), [48.0, 63.0])
-        });
-        let episode_cursor_id = text(">", [SKULL_X, MAIN_ITEM_Y]);
-        let mut message =
-            |text: &str| add_centered_message(&mut fallback, &font, text);
-        let confirm_label_ids = message(nightmare_message());
-        let end_game_label_ids = message(end_game_message());
-        let unavailable_label_ids = message(unavailable_episode_message());
-        let quit_label_ids = quit_messages(GameMission::for_scheme(scheme))
-            .iter()
-            .map(|text| message(text))
-            .collect();
+        let main_items = main_items(scheme);
+        let mission = GameMission::for_scheme(scheme);
         Self {
-            logo: picture("M_DOOM"),
-            labels: MAIN_ITEM_NAMES.map(picture),
-            skulls: ["M_SKULL1", "M_SKULL2"].map(picture),
-            options: OptionsMenu::new(pictures, &mut fallback, font),
-            fallback,
-            title_id,
-            label_ids,
-            cursor_id,
-            new_game_title_id,
-            skill_title_id,
-            skill_label_ids,
-            skill_cursor_id,
-            episode_title_id,
-            episode_label_ids,
-            episode_cursor_id,
-            confirm_label_ids,
-            end_game_label_ids,
-            unavailable_label_ids,
-            quit_label_ids,
-            quit_sounds: quit_sounds(GameMission::for_scheme(scheme)),
+            main_menu: main_menu(pictures, font.clone(), scheme, &main_items),
+            skull: SkullCursor::new(pictures),
+            options: OptionsMenu::new(pictures, font),
+            quit_sounds: quit_sounds(mission),
+            quit_message_count: quit_messages(mission).len(),
             quit_message: 0,
             quit_clock: 0.0,
-            main_items: main_items(scheme),
-            main_top: match scheme {
-                MapNamingScheme::Episodes => MAIN_ITEM_Y,
-                MapNamingScheme::Numbered => MAIN_ITEM_Y_WITHOUT_READ_THIS,
-            },
-            help_pages: help_pages(scheme, picture),
+            main_items,
             help_page: 0,
             viewport_width: 320.0,
             options_background: pictures.border_picture(),
-            skill_pictures: SKILL_PICTURES.map(picture),
-            episode_pictures: ["M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4"]
-                .map(picture),
-            new_game_picture: picture("M_NEWG"),
-            skill_picture: picture("M_SKILL"),
-            episode_picture: picture("M_EPISOD"),
             episodes: listed_episodes(&episodes),
             available_episodes: episodes,
             chosen_episode: None,
@@ -656,9 +573,50 @@ impl DoomMenu {
             page: DoomMenuPage::Main,
             from_game: false,
             in_game: false,
-            skull_frame: 0,
-            skull_elapsed: 0.0,
         }
+    }
+
+    /// The page as [`MainMenu`] draws it; none for Options.
+    fn shown_page(&self) -> Option<MenuPage<'_>> {
+        Some(match self.page {
+            DoomMenuPage::Main => MenuPage::Main { selected: self.selected },
+            DoomMenuPage::Episode => MenuPage::Episode {
+                episodes: &self.episodes,
+                selected: self.episode_selected,
+            },
+            DoomMenuPage::Skill => {
+                MenuPage::Skill { selected: self.skill_selected }
+            }
+            DoomMenuPage::NightmareConfirm => {
+                MenuPage::Message(MenuMessage::Nightmare)
+            }
+            DoomMenuPage::EpisodeUnavailable => {
+                MenuPage::Message(MenuMessage::EpisodeUnavailable)
+            }
+            DoomMenuPage::QuitConfirm => {
+                MenuPage::Message(MenuMessage::Quit(self.quit_message))
+            }
+            DoomMenuPage::EndGameConfirm => {
+                MenuPage::Message(MenuMessage::EndGame)
+            }
+            DoomMenuPage::ReadThis => MenuPage::Help(self.help_page),
+            DoomMenuPage::Options => return None,
+        })
+    }
+
+    fn append_sprites(&mut self, elapsed: f32, output: &mut Vec<ScreenSprite>) {
+        self.skull.advance(elapsed);
+        self.quit_clock = (self.quit_clock + elapsed.max(0.0)) % QUIT_CYCLE;
+        let Some(page) = self.shown_page() else {
+            self.append_options_sprites(output);
+            return;
+        };
+        self.main_menu.append_sprites(
+            page,
+            &self.skull,
+            self.viewport_width,
+            output,
+        );
     }
 
     fn sound_selection(&self) -> (DoomMenuPage, [usize; 5], &'static str) {
@@ -732,16 +690,22 @@ impl DoomMenu {
         }
         match self.page {
             DoomMenuPage::NightmareConfirm => {
-                confirm_hit(point)?;
+                if !message_hit(point) {
+                    return None;
+                }
                 self.page = DoomMenuPage::Skill;
                 None
             }
             DoomMenuPage::QuitConfirm => {
-                confirm_hit(point)?;
+                if !message_hit(point) {
+                    return None;
+                }
                 self.leave_quit_confirm()
             }
             DoomMenuPage::EndGameConfirm => {
-                confirm_hit(point)?;
+                if !message_hit(point) {
+                    return None;
+                }
                 self.leave_end_game_confirm()
             }
             DoomMenuPage::ReadThis => {
@@ -764,16 +728,9 @@ impl DoomMenu {
     }
 
     fn selection_at(&self, point: [f32; 2]) -> Option<usize> {
-        match self.page {
-            DoomMenuPage::Main => self.hit_item(point),
-            DoomMenuPage::Episode => self.hit_episode(point),
-            DoomMenuPage::Skill => self.hit_skill(point),
-            DoomMenuPage::Options => self.option_at(point),
-            DoomMenuPage::NightmareConfirm
-            | DoomMenuPage::EpisodeUnavailable
-            | DoomMenuPage::QuitConfirm
-            | DoomMenuPage::EndGameConfirm
-            | DoomMenuPage::ReadThis => None,
+        match self.shown_page() {
+            Some(page) => self.main_menu.row_at(page, point),
+            None => self.option_at(point),
         }
     }
 
@@ -920,13 +877,13 @@ impl DoomMenu {
     /// Picks the message by the clock, as the original does by game tic.
     /// Source: `M_QuitDOOM`.
     fn open_quit_confirm(&mut self) {
-        let count = self.quit_label_ids.len().max(1);
+        let count = self.quit_message_count.max(1);
         self.quit_message = (self.quit_clock * 35.0) as usize % count;
         self.page = DoomMenuPage::QuitConfirm;
     }
 
     fn open_help(&mut self) {
-        if !self.help_pages.is_empty() {
+        if self.main_menu.help_page_count() > 0 {
             self.help_page = 0;
             self.page = DoomMenuPage::ReadThis;
         }
@@ -958,7 +915,7 @@ impl DoomMenu {
 
     fn turn_help_page(&mut self) {
         self.help_page += 1;
-        if self.help_page >= self.help_pages.len() {
+        if self.help_page >= self.main_menu.help_page_count() {
             self.page = DoomMenuPage::Main;
         }
     }
@@ -1083,38 +1040,6 @@ impl DoomMenu {
     }
 }
 
-fn add_hidden(
-    layer: &mut ScreenUi,
-    text: &str,
-    position: [f32; 2],
-) -> ScreenUiId {
-    let id = layer.add(text, position);
-    layer.set_visible(id, false);
-    id
-}
-
-fn add_centered_message(
-    layer: &mut ScreenUi,
-    font: &ScreenFont,
-    message: &str,
-) -> Vec<ScreenUiId> {
-    let lines = font.wrap(message, 272.0);
-    let line_height = f32::from(font.line_height());
-    let top = 100.0 - lines.len() as f32 * line_height * 0.5;
-    lines
-        .iter()
-        .enumerate()
-        .filter_map(|(index, line)| {
-            if line.is_empty() {
-                return None;
-            }
-            let x = (320.0 - font.measure_width(line)) * 0.5;
-            let y = top + index as f32 * line_height;
-            Some(add_hidden(layer, line, [x, y]))
-        })
-        .collect()
-}
-
 /// What one menu key or click did, for choosing its sound.
 #[derive(Clone, Copy)]
 struct Outcome {
@@ -1221,7 +1146,7 @@ mod tests {
             Vec::new(),
             MapNamingScheme::Episodes,
         );
-        menu.cursor_moved([MAIN_ITEM_X + 1.0, menu.item_y(4) + 1.0]);
+        menu.cursor_moved([98.0, menu.main_menu.item_y(4) + 1.0]);
         assert_eq!(menu.selected, 4);
     }
 
@@ -1235,15 +1160,15 @@ mod tests {
             MapNamingScheme::Episodes,
         );
         for (x, row) in [(-60.0, 3), (380.0, 1), (0.0, 2)] {
-            menu.cursor_moved([x, menu.item_y(row) + 1.0]);
+            menu.cursor_moved([x, menu.main_menu.item_y(row) + 1.0]);
             assert_eq!(menu.selected, row, "{x}");
         }
-        menu.click([300.0, menu.item_y(0) + 1.0]);
+        menu.click([300.0, menu.main_menu.item_y(0) + 1.0]);
         assert_eq!(menu.page, DoomMenuPage::Episode);
         menu.cursor_moved([-40.0, 63.0 + 1.0]);
         assert_eq!(menu.click([-40.0, 63.0 + 1.0]), None);
         assert_eq!(menu.page, DoomMenuPage::Skill);
-        menu.cursor_moved([400.0, 63.0 + 4.0 * ITEM_STEP + 1.0]);
+        menu.cursor_moved([400.0, 63.0 + 4.0 * pages::ITEM_STEP + 1.0]);
         assert_eq!(menu.skill_selected, 4);
     }
 
@@ -1256,7 +1181,7 @@ mod tests {
             vec![1],
             MapNamingScheme::Episodes,
         );
-        let action = menu.click([MAIN_ITEM_X + 1.0, menu.item_y(0) + 1.0]);
+        let action = menu.click([98.0, menu.main_menu.item_y(0) + 1.0]);
         assert_eq!(action, None);
         assert_eq!(menu.page, DoomMenuPage::Episode);
     }
@@ -1271,7 +1196,7 @@ mod tests {
             MapNamingScheme::Numbered,
         );
         assert_eq!(menu.main_items, [0, 1, 2, 3, QUIT_ITEM]);
-        assert_eq!(menu.item_y(0), MAIN_ITEM_Y + 8.0);
+        assert_eq!(menu.main_menu.item_y(0), MAIN_ITEM_Y + 8.0);
         assert_eq!(menu.key(KeyCode::KeyR), None);
         assert_eq!(menu.page, DoomMenuPage::Main);
         menu.key(KeyCode::KeyQ);
@@ -1280,19 +1205,20 @@ mod tests {
 
     #[test]
     fn read_this_turns_its_pages_then_returns_to_the_main_menu() {
-        let pictures = ScreenPictures::default();
+        let picture =
+            ScreenPicture { image: 0, width: 320, height: 200, offset: [0, 0] };
+        let pictures = ScreenPictures::new(
+            ["HELP1", "HELP2"]
+                .map(|name| (LumpName::parse(name).unwrap(), picture))
+                .into(),
+            None,
+        );
         let mut menu = DoomMenu::new(
             &pictures,
             pictures.font(),
             vec![1],
             MapNamingScheme::Episodes,
         );
-        let picture =
-            ScreenPicture { image: 0, width: 320, height: 200, offset: [0, 0] };
-        menu.help_pages = vec![
-            HelpPage { picture, skull: DOOM_HELP_PAGES[0].1 },
-            HelpPage { picture, skull: DOOM_HELP_PAGES[1].1 },
-        ];
         menu.key(KeyCode::KeyR);
         assert_eq!((menu.page, menu.help_page), (DoomMenuPage::ReadThis, 0));
         menu.key(KeyCode::KeyA);

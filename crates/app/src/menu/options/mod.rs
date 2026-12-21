@@ -16,7 +16,7 @@ use winit::keyboard::KeyCode;
 
 use classic::ClassicOptions;
 
-use super::layout::append_picture;
+use super::pages::{append_picture, row_hit};
 use super::{DoomMenu, DoomMenuPage, MenuAction};
 use crate::accessibility::{Accessibility, AccessibilityOption};
 use crate::bindings::Bindings;
@@ -311,6 +311,7 @@ pub(super) const PICTURE_NAMES: [&str; 16] = [
 pub(super) struct OptionsMenu {
     title: Option<ScreenPicture>,
     classic: ClassicOptions,
+    font: ScreenFont,
     scrollbar_track: Option<ScreenPicture>,
     scrollbar_thumb: Option<ScreenPicture>,
     pub(super) messages_on: bool,
@@ -373,11 +374,7 @@ impl OptionsMenu {
         )
     }
 
-    pub(super) fn new(
-        pictures: &ScreenPictures,
-        fallback: &mut ScreenUi,
-        font: ScreenFont,
-    ) -> Self {
+    pub(super) fn new(pictures: &ScreenPictures, font: ScreenFont) -> Self {
         let picture = |name: &str| {
             LumpName::parse(name).ok().and_then(|name| pictures.get(name))
         };
@@ -416,7 +413,7 @@ impl OptionsMenu {
             .collect();
         Self {
             title: picture("M_OPTTTL"),
-            classic: ClassicOptions::new(pictures, fallback),
+            classic: ClassicOptions::new(pictures),
             scrollbar_track: picture(SCROLLBAR_TRACK),
             scrollbar_thumb: picture(SCROLLBAR_THUMB),
             messages_on: true,
@@ -460,6 +457,7 @@ impl OptionsMenu {
             descriptions,
             keybindings_notice,
             description_ids,
+            font,
         }
     }
 }
@@ -904,7 +902,7 @@ impl DoomMenu {
         (0..self.options.visible_rows()).find_map(|row| {
             let index = self.options.first_visible + row;
             (self.options.selectable(index)
-                && super::layout::row_hit(point, row_y(row), ROW_STEP))
+                && row_hit(point, row_y(row), ROW_STEP))
             .then_some(index)
         })
     }
@@ -932,7 +930,7 @@ impl DoomMenu {
         };
         let right = scrollbar_right(self.viewport_width);
         if !(right - f32::from(thumb.width)..right).contains(&point[0])
-            || !super::layout::row_hit(point, 0.0, f32::from(SCREEN_HEIGHT))
+            || !row_hit(point, 0.0, f32::from(SCREEN_HEIGHT))
         {
             return false;
         }

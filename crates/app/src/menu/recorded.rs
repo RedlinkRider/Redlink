@@ -1,9 +1,6 @@
 //! What every menu page draws, compared with `src/testdata/menu.txt`.
 
-use super::{
-    MAIN_ITEM_NAMES, MenuController, MenuKind, MenuShortcut, SKILL_PICTURES,
-    options,
-};
+use super::{MAIN_ITEM_NAMES, MenuController, MenuKind, MenuShortcut, options};
 use crate::screen::recording::{Fixture, assert_recorded};
 use redlink_definitions::MapNamingScheme;
 use winit::keyboard::KeyCode;
@@ -26,12 +23,13 @@ fn every_menu_page_draws_what_the_record_says() {
     assert_recorded("menu.txt", include_str!("../testdata/menu.txt"), &record);
 }
 
-/// Every picture the menu may draw, and the flat behind Options.
+/// Every picture the menu may draw, and the flat behind Options. The fixture
+/// sizes them by their order.
 fn names() -> impl Iterator<Item = String> {
     ["M_DOOM", "M_SKULL1", "M_SKULL2", "M_NEWG", "M_SKILL", "M_EPISOD"]
         .into_iter()
         .chain(MAIN_ITEM_NAMES)
-        .chain(SKILL_PICTURES)
+        .chain(["M_JKILL", "M_ROUGH", "M_HURT", "M_ULTRA", "M_NMARE"])
         .chain(["M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4"])
         .chain(["HELP", "HELP1", "HELP2", "FLOOR7_2"])
         .chain(options::PICTURE_NAMES)
