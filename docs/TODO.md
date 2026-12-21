@@ -35,6 +35,7 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] After obtaining the chainsaw, it's impossible to switch back to hand.
 - [ ] Gravity is applied on explosion effects coming from the IoS.
 - [ ] Sprite distance from ground still doesn't fit everywhere (berserk pack, invulnerability, etc)
+- [ ] Thing 81, the pool of brains (`BRS1`), is missing: maps that place it show nothing there.
 - [ ] `cchest4.wad` MAP12 does not load: its map uses `TRANSADD`, a lump that is no picture, as a wall texture, and the
   level fails with "picture dimensions exceed composite limits".
 - [ ] OPL music plays one octave too low. `frequency_values` in `crates/audio/src/opl.rs` gives note 69 440 Hz where
@@ -63,7 +64,6 @@ parity plan unless a step is needed sooner.
   API have settled. Check which consumers need independent builds and which
   interfaces can stay small. In particular, automap line classification
   reads live sector heights and line specials.
-- [ ] More logging, through the `tracing` crate already in use.
 - [ ] Architectural thinking about potential cross-polinating of components.
   - [ ] E.g. can Redlink add fuzz effect on any monster? Or any **thing**?
 

@@ -815,7 +815,14 @@ impl RuntimeLevel {
             })
             .collect();
         for (thing, definition) in placements {
-            let _ = self.spawn_map_monster(&thing, definition);
+            if let Err(error) = self.spawn_map_monster(&thing, definition) {
+                tracing::debug!(
+                    thing = thing.id.index(),
+                    editor_number = thing.type_id,
+                    %error,
+                    "monster could not be spawned"
+                );
+            }
         }
     }
 

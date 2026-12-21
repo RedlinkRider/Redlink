@@ -89,6 +89,7 @@ impl World {
     fn restart(&mut self) -> Result<(), PlayerSpawnError> {
         let level = &mut self.level;
         level.start_new_game(level.skill());
+        tracing::info!(skill = ?level.skill(), "level restarted");
         self.movers = SectorMovers::new(level, self.movers.rate());
         self.body =
             PlayerBody::spawn_for_player(level, self.body.player_number())?;

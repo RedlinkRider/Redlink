@@ -3,6 +3,7 @@
 mod exit;
 pub(crate) mod line_trace;
 mod load;
+mod report;
 mod runtime;
 
 pub use exit::MapExitRoute;

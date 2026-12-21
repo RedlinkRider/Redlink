@@ -45,6 +45,7 @@ impl RuntimeLevel {
             level.missing_things = iwad.missing_things;
         }
         level.start_new_game(options.skill);
+        level.log_start(&map.name);
         Ok(level)
     }
 
