@@ -57,11 +57,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Move the drawing of the main menu, the Options list and the HUD to `redlink-ui`, as
   [planned](architecture/presentation-ui.md#scope-and-migration). Each reads engine or app types
   today, so give it a snapshot of plain values first.
-- [ ] Once both production callers use those operations, update the offscreen example to teach
-  them. Walk through opening the IWAD, loading the level, preparing the scene and artwork,
-  positioning the camera at player one’s start, rendering, and writing the PPM. Explain each
-  import group and preserve the standalone read-map introduction. Compare the E1M1 player-start
-  image before and after on the same backend.
 - [ ] Redesign the engine's `level`, `player` and `specials` modules so they no longer use each other
   in both directions. See [why the engine is one crate](architecture/crates.md#why-the-engine-is-one-crate).
 - [ ] Reassess extracting CPU scene construction from `redlink-render` if a

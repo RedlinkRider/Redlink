@@ -1881,6 +1881,7 @@ dependencies = [
  "redlink-engine",
  "redlink-render",
  "redlink-resources",
+ "redlink-scene",
 ]
 
 [[package]]

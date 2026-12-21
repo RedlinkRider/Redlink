@@ -10,17 +10,13 @@ use std::io::Write;
 // The engine loads the playable level, tracks sector heights and supplies the player viewpoint.
 use redlink_engine::{
     LevelOptions, PlayerBody, RuntimeLevel, SkillLevel, World,
-    changing_floor_surfaces, movable_sectors, scrolling_sides,
 };
-// The mesh builder turns map geometry and texture rules into a scene the renderer can draw.
-use redlink_render::mesh::{TextureRules, build_map_scene};
-// SceneSources and SceneAssets prepare the artwork. The remaining types set up the renderer.
-use redlink_render::{
-    CameraPose, Renderer, RendererSelection, SceneAssets, SceneSources,
-    SurfaceSize,
-};
+// The renderer draws the prepared scene from a camera, here into an image instead of a window.
+use redlink_render::{CameraPose, Renderer, RendererSelection, SurfaceSize};
 // ResourceStore opens and indexes WADs. LumpName represents a name in a WAD directory.
 use redlink_resources::{LumpName, ResourceStore};
+// These two steps turn a loaded level into what the renderer draws: its geometry and its artwork.
+use redlink_scene::{build_level_mesh, decode_level_assets};
 
 fn main() -> Result<(), Box<dyn Error>> {
     // Skip the program name. Each next() reads one argument; ok_or reports the usage if it is missing.
@@ -31,9 +27,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let output_path = args.next().ok_or(usage)?;
 
     let (resources, _iwad_profile) = ResourceStore::mount_iwad(&iwad)?;
-    // Palettes turn color indices into colors, colormaps provide shading, and flats cover floors and ceilings.
+    // Palettes turn color indices into colors, and flats cover floors and ceilings.
     let (palettes, palette) = resources.decode_game_palettes()?;
-    let colormaps = resources.decode_game_colormaps()?;
     let flats = resources.decode_flats()?;
     // Decode the named map and the wall textures it uses.
     let loaded = resources.load_map(LumpName::parse(&map_name)?, &palette)?;
@@ -57,29 +52,23 @@ fn main() -> Result<(), Box<dyn Error>> {
         options,
         None,
     )?;
-    // Read the animation definitions, which may be absent. The renderer takes the same switches as the engine.
-    let animated = resources.decode_animated_definitions(level.profile())?;
-    let texture_rules =
-        TextureRules::with_definitions(animated.as_deref(), switches);
-    // Tell the mesh builder which sectors can move, which walls scroll and which floors can change surface.
-    let scene = build_map_scene(
+    // Build the geometry. The level tells which sectors can move, which walls scroll and which floors can change.
+    let scene = build_level_mesh(
+        &resources,
         &loaded.map,
+        &level,
         &loaded.textures,
         &flats,
-        &movable_sectors(&level),
-        &texture_rules,
-        &scrolling_sides(&level),
-        &changing_floor_surfaces(&level),
     )?;
-    // Collect the source artwork, then decode the assets the scene uses.
-    let sources = SceneSources {
-        textures: &loaded.textures,
-        flats: &flats,
-        palette: &palette,
-        palettes: &palettes,
-        colormaps: &colormaps,
-    };
-    let assets = SceneAssets::decode(&scene, sources)?;
+    // Decode the artwork the scene uses, with the colormaps that shade it.
+    let assets = decode_level_assets(
+        &resources,
+        &scene,
+        &loaded.textures,
+        &flats,
+        &palette,
+        &palettes,
+    )?;
 
     // Spawn player one, then start the world: the level with its sector movers and player.
     let player = PlayerBody::spawn(&level)?;
