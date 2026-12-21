@@ -6,14 +6,18 @@ parity](../audio-parity.md).
 
 ## Module ownership
 
-Keep actor behavior and player attacks under the runtime level. They share the
-actor arena, spatial queries and private combat helpers. Moving them to the
-crate root would require broader visibility for those internals.
+What actors are and what they do are apart:
 
-DEHACKED can supply definition and action changes at the point where a level
-gets its definitions. A future ZScript integration can resolve actors through
-level-scoped IDs and dispatch simulation hooks through the gameplay tic. Revisit
-ownership when either integration exposes a concrete need for a new boundary.
+* The [actor records](../../crates/engine/src/level/runtime/actor/mod.rs) belong to the level: each actor's state, their
+  storage, and how to find, add, move and remove them.
+* The [actor rules](../../crates/engine/src/actors/mod.rs) hold the behavior: the action functions, movement, damage and
+  the player's attacks, which share the combat helpers.
+
+The rules change the level through its operations. An actor's position and radius are private to its record, because the
+blockmap links must change with them. See the [order of the engine's modules](crates.md#order-of-the-engines-modules).
+
+DEHACKED can supply definition and action changes at the point where a level gets its definitions. A future ZScript
+integration can resolve actors through their IDs in the level and run scripts from the actor rules.
 
 ## Definitions
 

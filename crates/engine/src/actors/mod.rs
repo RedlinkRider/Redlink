@@ -1,4 +1,4 @@
-//! Actors: the live monsters, missiles and effects of a level, and the
+//! What the live monsters, missiles and effects of a level do, and the
 //! tic that moves them and runs their states.
 
 use crate::level::{ActorId, RuntimeLevel, SightBody, SkillLevel, StateTic};

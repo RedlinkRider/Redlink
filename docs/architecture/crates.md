@@ -61,20 +61,44 @@ app, winit, `redlink-input` or `redlink-ui`; `cargo xtask check` enforces it. Th
 test is not the dependency graph alone: both use the libraries' public APIs only, so those APIs must be good enough for
 a short, readable snippet. An API that forces a workaround is a defect in the library.
 
+### Order of the engine's modules
+
+The simulation in `redlink-engine` is a chain of modules. Each may use the ones before it, never the ones after it:
+
+```text
+specials ─► level ─► actors ─► player ─► movers ─► world
+```
+
+| Module | Holds |
+| --- | --- |
+| `specials` | What the number of a line or sector means. |
+| `level` | The state of the map and its actors, the questions the others ask about it, such as whether a body fits, and the operations that change it. |
+| `actors` | What monsters, missiles and effects do, and what the player's shots hit. |
+| `player` | The player's body, movement, weapon, inventory and view. |
+| `movers` | Doors, floors, lifts, lights and switches, what using or crossing a line does, and the order of a world tic. |
+| `world` | A level, its movers and its player together, advanced in tics. |
+
+When an earlier module has something to tell a later one, it leaves a record that the later one takes. A monster's hit
+on the player and a line it crossed are such [events](../../crates/engine/src/level/runtime/events.rs).
+
+Around the chain, `clock`, `compat`, `random`, `things`, `tic_command`, `cheats` and `finale` stand alone,
+`intermission` uses `clock` and `finale`, and `automap` reads the `level`, `specials` and `things`.
+
+Nothing checks this order automatically: Rust lets the modules of a crate use each other freely. Check the
+`use crate::` lines when you review a change to these modules.
+
 ### Why the engine is one crate
 
 `redlink-engine` stays one crate, as reviewed on 2026-12-21. Its size alone is no reason to split it:
 
-* **The large modules use each other in both directions.** `level` (about 7,200 lines of production code), `player`
-  (3,200), `movers` and `specials` (3,600 together) form one simulation. Monsters in `level` use line specials; the player and the movers change the level. Crates cannot depend on each other in a circle.
-* **What could move is small.** `finale`, `intermission` and `cheats` have about 950 lines together. `automap` (400)
-  reads live sector heights, line specials and the player, so it would depend on everything else.
 * **No caller needs a part alone.** The app, the developer tools, the samples and `redlink-scene` all use the runtime
-  level.
+  level together with its rules.
+* **The rules are operations of the level.** `actors` and `movers` add methods to `RuntimeLevel`, and Rust allows that
+  only in the crate that defines the type.
+* **What could move is small.** `finale`, `intermission`, `cheats` and `automap` have under 2,000 lines together.
 
 Reopen the question when a caller needs level data without the simulation, or when scripting needs a small and stable
-interface to it. The first step is then to separate the state of the level from the rules that change it, so that
-`player` and `specials` depend on `level` and not the reverse. That step is worth taking without a new crate.
+interface to it. The order above is where a split would start.
 
 ### Shared scene preparation
 

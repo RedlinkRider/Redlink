@@ -60,6 +60,8 @@
     rustdoc::private_intra_doc_links
 )]
 
+// The simulation's modules use only the ones before them: specials, level,
+// actors, player, movers, world. See docs/architecture/crates.md.
 mod actors;
 mod automap;
 mod cheats;

@@ -57,8 +57,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Move the drawing of the main menu, the Options list and the HUD to `redlink-ui`, as
   [planned](architecture/presentation-ui.md#scope-and-migration). Each reads engine or app types
   today, so give it a snapshot of plain values first.
-- [ ] Redesign the engine's `level`, `player` and `specials` modules so they no longer use each other
-  in both directions. See [why the engine is one crate](architecture/crates.md#why-the-engine-is-one-crate).
 
 ## Dev features
 
