@@ -336,6 +336,9 @@ for a classic or community concept.
 * **Map exit.** Leaving a level by its normal or secret exit; the map left
   and the exit taken decide the next map and whether a finale comes first.
   Source: `G_ExitLevel`, `G_SecretExitLevel`, `G_DoCompleted`.
+* **Intermission background.** The full-screen picture behind the tallies or a
+  finale: `INTERPIC`, an episode map, or `BOSSBACK` behind the cast call.
+  Source: `wi_stuff.c`, "background (map of levels)".
 * **Intermission.** The screens between two levels: the tallies, then the
   next location. Source: `GS_INTERMISSION`, `wi_stuff.c`.
 * **Finale.** The screens after an episode or a Doom II map group: the
@@ -441,6 +444,56 @@ for a classic or community concept.
 * **IWAD identification.** Recognizing which edition an IWAD is: by the
   checksum of a known release, then its file name, then its contents.
 
+* **PWAD.** An add-on archive whose lumps add to the IWAD's or replace them.
+  Source: `W_AddFile`; the archive's first four bytes are `PWAD`.
+* **Lump.** One named entry of a WAD, with a name of at most eight characters.
+  When several share a name, the last one counts. Source: `lumpinfo_t`,
+  `W_CheckNumForName`.
+* **Marker.** An empty lump that names a map or bounds a group of lumps, such as
+  `F_START` and `F_END`. Doom Wiki usage.
+* **PLAYPAL.** The lump with the 14 palettes; see view palette. Source:
+  `I_SetPalette`.
+* **Colormap.** The `COLORMAP` lump's tables of palette indices, 32 for light
+  from bright to dark, one for invulnerability and one unused. Source:
+  `colormaps`.
+* **PNAMES.** The lump that lists the patches wall textures are made of. Source:
+  `R_InitTextures`.
+
+## Status bar
+
+* **Status bar.** The panel along the bottom of the view with the ammo, health,
+  arms, face, armor and keys. Source: `st_stuff.c`; lump `STBAR`.
+* **Ready ammo.** The large number of rounds for the ready weapon. Source:
+  `w_ready`.
+* **Arms.** The numbers 2 to 7 that light up for each weapon owned. Source:
+  `w_arms`; lump `STARMS`.
+* **Key boxes.** The three places that show the keys carried. Source:
+  `w_keyboxes`; lumps `STKEYS0` to `STKEYS5`.
+* **Ammo counts.** The small table of rounds held and their maximum for the
+  four ammo types. Source: `w_ammo`, `w_maxammo`.
+* **Font.** The small letters of messages and menu prompts. Source: `hu_font`;
+  lumps `STCFN033` to `STCFN095`.
+
+See also status bar face and fullscreen HUD under [Monster
+behavior](#monster-behavior).
+
+## Menus
+
+* **Menu.** One page of items the player moves through. Source: `menu_t`.
+* **Menu item.** One row of a menu, chosen or slid with a key. Source:
+  `menuitem_t`.
+* **Skull cursor.** The blinking skull beside the selected item. Source:
+  `whichSkull`; lumps `M_SKULL1` and `M_SKULL2`.
+* **Slider (thermometer).** The bar that shows a setting's value, such as the
+  volume. Source: `M_DrawThermo`; lumps `M_THERML`,
+  `M_THERMM`, `M_THERMR` and `M_THERMO`.
+* **Prompt.** A question over the screen that waits for Y or N, or any key.
+  Source: `messageToPrint`, `M_StartMessage`.
+* **Skill.** The difficulty chosen for a new game, from "I'm Too Young To Die"
+  to "Nightmare!". Source: `skill_t`, `NewDef`.
+* **Episode.** A group of nine maps in Doom, chosen before the skill. Source:
+  `gameepisode`, `EpiDef`.
+
 ## Sound
 
 * **Listener.** The viewpoint used to calculate audible distance and stereo
@@ -453,7 +506,9 @@ for a classic or community concept.
   `S_StartSound` and its pitch argument to `I_StartSound`.
 
 * **Sound effect.** A sound triggered by a game or menu event. Doom uses
-  the `DS` prefix for digital effects and `DP` for PC speaker effects.
+  the `DS` prefix for digital effects and `DP` for PC speaker effects. An
+  actor's are its sight, attack, pain, death and active sounds. Do not call
+  them cues.
   Source: `S_StartSound` and Chocolate Doom's `GetSfxLumpName`.
 * **DMX sound.** A digital sound effect in the format used by the DMX
   sound library. Its header gives the sample rate and the length of the
