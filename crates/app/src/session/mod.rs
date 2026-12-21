@@ -3,6 +3,7 @@
 //! change from frame to frame.
 
 mod cheats;
+pub(crate) mod hud_values;
 mod intermission;
 mod intermission_ui;
 mod messages;
@@ -44,8 +45,8 @@ use crate::accessibility::Accessibility;
 use crate::automap::AutomapController;
 use crate::controls::{Camera, RuntimeController};
 use crate::frame_value::FrameValue;
-use crate::hud::face::{FaceInput, StatusFace};
-use crate::hud::{FullscreenHudValues, HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP};
+use crate::hud::face::StatusFace;
+use crate::hud::{HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP};
 use crate::menu::{
     MenuAction, MenuController, MenuKind, MenuShortcut, next_gamma,
 };
@@ -687,7 +688,7 @@ impl Session {
         {
             self.status_face.advance_to(
                 runtime.level_tics(),
-                &FaceInput::from_player(player),
+                &hud_values::face_input(player),
             );
         }
     }
@@ -737,25 +738,15 @@ impl Session {
         else {
             return SCREEN_HEIGHT;
         };
-        let inventory = player.inventory();
+        let values = hud_values::hud_values(player);
         let sprites = self.screen_sprites.next();
         match screen_blocks {
             2..=10 => {
                 let face = self.status_face.face();
-                hud.append_status_bar(
-                    sprites,
-                    screen_width,
-                    inventory,
-                    player,
-                    face,
-                );
+                hud.append_status_bar(sprites, screen_width, &values, face);
                 STATUS_BAR_TOP
             }
-            11 => hud.append_fullscreen(
-                sprites,
-                screen_width,
-                &FullscreenHudValues::new(inventory, player),
-            ),
+            11 => hud.append_fullscreen(sprites, screen_width, &values),
             _ => SCREEN_HEIGHT,
         }
     }

@@ -1,9 +1,7 @@
 //! The status bar face, which bloodies with lost health, looks toward the
 //! attacker, grins at new weapons and rages while attack is held.
 
-use std::f64::consts::{FRAC_PI_4, PI, TAU};
-
-use redlink_engine::{PlayerBody, WeaponType};
+use std::f64::consts::FRAC_PI_4;
 
 const PAIN_LEVELS: u16 = 5;
 const STRAIGHT_TICS: u8 = 17;
@@ -81,35 +79,8 @@ pub(crate) struct FaceInput {
     pub(crate) attacker_angle: Option<f64>,
     pub(crate) invulnerable: bool,
     pub(crate) attack_held: bool,
-    /// One bit per owned [`WeaponType`], in [`WeaponType::ALL`] order.
+    /// One bit per weapon owned. A new bit makes the face grin.
     pub(crate) weapons: u16,
-}
-
-impl FaceInput {
-    pub(crate) fn from_player(player: &PlayerBody) -> Self {
-        let inventory = player.inventory();
-        let position = player.position();
-        let attacker_angle = player.attacker().map(|attacker| {
-            let toward =
-                (attacker.y - position.y).atan2(attacker.x - position.x);
-            let turn = (toward - player.yaw_radians()).rem_euclid(TAU);
-            if turn > PI { turn - TAU } else { turn }
-        });
-        let weapons = WeaponType::ALL
-            .into_iter()
-            .enumerate()
-            .filter(|&(_, weapon)| inventory.owns_weapon(weapon))
-            .fold(0, |weapons, (bit, _)| weapons | 1 << bit);
-        Self {
-            health: inventory.health(),
-            damage_count: player.damage_count(),
-            attacker_angle,
-            invulnerable: inventory.god_mode()
-                || inventory.powers().invulnerability_tics() > 0,
-            attack_held: player.attack_held(),
-            weapons,
-        }
-    }
 }
 
 /// The face's state, stepped once per world tic.

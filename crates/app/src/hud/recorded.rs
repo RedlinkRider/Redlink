@@ -9,9 +9,10 @@ use redlink_engine::{
 };
 use redlink_render::ScreenSprite;
 
+use super::HudArt;
 use super::face::{Expression, Face};
-use super::{FullscreenHudValues, HudArt};
 use crate::screen::recording::{Fixture, assert_recorded};
+use crate::session::hud_values::hud_values;
 
 #[test]
 fn both_huds_draw_what_the_record_says() {
@@ -58,7 +59,7 @@ fn draw_status_bar(
     player: &PlayerBody,
     face: Face,
 ) {
-    hud.append_status_bar(sprites, width, player.inventory(), player, face);
+    hud.append_status_bar(sprites, width, &hud_values(player), face);
 }
 
 fn draw_fullscreen(
@@ -67,8 +68,7 @@ fn draw_fullscreen(
     width: f32,
     player: &PlayerBody,
 ) -> f32 {
-    let values = FullscreenHudValues::new(player.inventory(), player);
-    hud.append_fullscreen(sprites, width, &values)
+    hud.append_fullscreen(sprites, width, &hud_values(player))
 }
 
 fn is_icon(name: &str) -> bool {

@@ -1,9 +1,5 @@
 //! Doom's status-bar patch layout, adapted from the mounted IWAD.
 
-use redlink_engine::{
-    AmmoType, KeyColor, KeyItem, KeyLock, PlayerBody, PlayerInventory,
-    WeaponType,
-};
 use redlink_render::ScreenSprite;
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
@@ -27,17 +23,6 @@ const READOUT_GAP: f32 = 12.0;
 const ARMOR_TO_KEYS_GAP: f32 = 14.0;
 const KEY_GAP: f32 = 6.0;
 const ROW_GAP: f32 = 8.0;
-/// The weapons the arms panel's numbers 2 to 7 light up for. Classic Doom
-/// lights 3 for the shotgun only, not the super shotgun.
-const ARMS: [WeaponType; 6] = [
-    WeaponType::Pistol,
-    WeaponType::Shotgun,
-    WeaponType::Chaingun,
-    WeaponType::RocketLauncher,
-    WeaponType::PlasmaRifle,
-    WeaponType::Bfg9000,
-];
-
 /// Available patches required to compose the normal single-player HUD.
 pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
     let patches = ["STBAR", "STARMS", "STTPRCNT", "STTMINUS"]
@@ -64,37 +49,40 @@ pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
     patches.into_iter().chain(pickups).collect()
 }
 
-/// The ammo types in both HUDs' order.
-const AMMO: [AmmoType; 4] =
-    [AmmoType::Bullets, AmmoType::Shells, AmmoType::Cells, AmmoType::Rockets];
-/// Stand-ins for missing ammo icons, in [`AMMO`] order.
+/// Stand-ins for missing ammo icons, in [`HudValues::ammo`] order.
 const AMMO_LABELS: [&str; 4] = ["B", "S", "C", "R"];
 
-/// The key colours of the status bar, top to bottom.
-const STATUS_BAR_KEY_COLORS: [KeyColor; 3] =
-    [KeyColor::Red, KeyColor::Blue, KeyColor::Yellow];
-/// The key colours of the fullscreen HUD, left to right.
-const FULLSCREEN_KEY_COLORS: [KeyColor; 3] =
-    [KeyColor::Blue, KeyColor::Yellow, KeyColor::Red];
+/// The keys of the status bar, top to bottom, in [`HudValues::keys`] order.
+const STATUS_BAR_KEYS: [usize; 3] = [2, 0, 1];
 
-/// What the fullscreen HUD shows: the numbers and the key held of each colour.
-pub(crate) struct FullscreenHudValues {
-    health: u16,
-    armor: u16,
+/// What the HUD shows, as plain values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct HudValues {
+    pub(crate) health: u16,
+    pub(crate) armor: u16,
     /// Bullets, shells, cells and rockets.
-    ammo: [u16; 4],
-    keys: [Option<KeyItem>; 3],
+    pub(crate) ammo: [HudAmmo; 4],
+    /// The ammunition of the ready weapon; none for melee weapons. Source:
+    /// `w_ready` in `ST_createWidgets`.
+    pub(crate) ready_ammo: Option<u16>,
+    /// Whether the numbers 2 to 7 of the arms panel are lit.
+    pub(crate) arms: [bool; 6],
+    /// The blue, yellow and red key.
+    pub(crate) keys: [Option<HudKey>; 3],
 }
 
-impl FullscreenHudValues {
-    pub(crate) fn new(inventory: PlayerInventory, player: &PlayerBody) -> Self {
-        Self {
-            health: inventory.health(),
-            armor: inventory.armor(),
-            ammo: AMMO.map(|kind| inventory.ammo(kind)),
-            keys: FULLSCREEN_KEY_COLORS.map(|color| held_key(player, color)),
-        }
-    }
+/// One kind of ammunition: how much is held, and the most that can be.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct HudAmmo {
+    pub(crate) held: u16,
+    pub(crate) most: u16,
+}
+
+/// Which key of a colour is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HudKey {
+    Card,
+    Skull,
 }
 
 /// IWAD artwork used by both HUDs.
@@ -151,8 +139,7 @@ impl HudArt {
         &self,
         output: &mut Vec<ScreenSprite>,
         screen_width: f32,
-        inventory: PlayerInventory,
-        player: &PlayerBody,
+        values: &HudValues,
         face: Face,
     ) {
         let scale = (screen_width / STATUS_BAR_WIDTH).min(1.0);
@@ -169,30 +156,23 @@ impl HudArt {
         painter.picture(self.face_picture(face), 143.0, STATUS_BAR_TOP);
 
         let red = Digits::new(&self.tall_digits);
-        if let Some(ammo) = ready_ammo(inventory) {
+        if let Some(ammo) = values.ready_ammo {
             painter.number(red, ammo, 44.0, 171.0);
         }
-        painter.number(red, inventory.health(), 90.0, 171.0);
+        painter.number(red, values.health, 90.0, 171.0);
         painter.picture(self.percent, 90.0, 171.0);
-        painter.number(red, inventory.armor(), 221.0, 171.0);
+        painter.number(red, values.armor, 221.0, 171.0);
         painter.picture(self.percent, 221.0, 171.0);
 
-        self.paint_arms(&mut painter, inventory);
-        self.paint_status_bar_keys(&mut painter, player);
-        self.paint_ammo_table(&mut painter, inventory);
+        self.paint_arms(&mut painter, values.arms);
+        self.paint_status_bar_keys(&mut painter, values.keys);
+        self.paint_ammo_table(&mut painter, values.ammo);
     }
 
-    fn paint_arms(
-        &self,
-        painter: &mut Painter<'_>,
-        inventory: PlayerInventory,
-    ) {
-        for (index, (number, weapon)) in (2_usize..=7).zip(ARMS).enumerate() {
-            let digits = if inventory.owns_weapon(weapon) {
-                &self.short_digits
-            } else {
-                &self.gray_digits
-            };
+    fn paint_arms(&self, painter: &mut Painter<'_>, arms: [bool; 6]) {
+        for (index, (number, lit)) in (2_usize..=7).zip(arms).enumerate() {
+            let digits =
+                if lit { &self.short_digits } else { &self.gray_digits };
             painter.picture(
                 digits.get(number).copied().flatten(),
                 110.0 + (index % 3) as f32 * 12.0,
@@ -204,25 +184,24 @@ impl HudArt {
     fn paint_status_bar_keys(
         &self,
         painter: &mut Painter<'_>,
-        player: &PlayerBody,
+        keys: [Option<HudKey>; 3],
     ) {
-        for (row, color) in STATUS_BAR_KEY_COLORS.into_iter().enumerate() {
-            let key = held_key(player, color)
-                .and_then(|item| self.key_picture(color, item));
+        for (row, color) in STATUS_BAR_KEYS.into_iter().enumerate() {
+            let key = keys
+                .get(color)
+                .copied()
+                .flatten()
+                .and_then(|key| self.key_picture(color, key));
             painter.picture(key, 239.0, 171.0 + row as f32 * 10.0);
         }
     }
 
-    fn paint_ammo_table(
-        &self,
-        painter: &mut Painter<'_>,
-        inventory: PlayerInventory,
-    ) {
+    fn paint_ammo_table(&self, painter: &mut Painter<'_>, ammo: [HudAmmo; 4]) {
         let yellow = Digits::new(&self.short_digits);
-        for (row, kind) in AMMO.into_iter().enumerate() {
+        for (row, HudAmmo { held, most }) in ammo.into_iter().enumerate() {
             let y = 173.0 + row as f32 * 6.0;
-            painter.number(yellow, inventory.ammo(kind), 288.0, y);
-            painter.number(yellow, inventory.max_ammo(kind), 314.0, y);
+            painter.number(yellow, held, 288.0, y);
+            painter.number(yellow, most, 314.0, y);
         }
     }
 
@@ -234,7 +213,7 @@ impl HudArt {
         &self,
         output: &mut Vec<ScreenSprite>,
         screen_width: f32,
-        values: &FullscreenHudValues,
+        values: &HudValues,
     ) -> f32 {
         let red = Digits {
             size: FULLSCREEN_RED_DIGIT_SIZE,
@@ -245,8 +224,8 @@ impl HudArt {
         let armor = self.readout(self.armor_icon, "AR", red, values.armor);
         let ammo =
             self.ammo_icons.into_iter().zip(AMMO_LABELS).zip(values.ammo).map(
-                |((icon, label), value)| {
-                    self.readout(icon, label, yellow, value)
+                |((icon, label), ammo)| {
+                    self.readout(icon, label, yellow, ammo.held)
                 },
             );
 
@@ -304,12 +283,12 @@ impl HudArt {
     fn paint_fullscreen_keys(
         &self,
         painter: &mut Painter<'_>,
-        keys: [Option<KeyItem>; 3],
+        keys: [Option<HudKey>; 3],
         mut left: f32,
         row: Row,
     ) {
-        for (color, item) in FULLSCREEN_KEY_COLORS.into_iter().zip(keys) {
-            let Some(key) = item.and_then(|item| self.key_picture(color, item))
+        for (color, key) in keys.into_iter().enumerate() {
+            let Some(key) = key.and_then(|key| self.key_picture(color, key))
             else {
                 continue;
             };
@@ -340,12 +319,14 @@ impl HudArt {
         Readout { mark, digits, value }
     }
 
-    fn key_picture(
-        &self,
-        color: KeyColor,
-        item: KeyItem,
-    ) -> Option<ScreenPicture> {
-        self.keys.get(key_patch_index(color, item)).copied().flatten()
+    /// The picture of a key. They follow Doom's card array: blue, yellow and
+    /// red cards, then skulls.
+    fn key_picture(&self, color: usize, key: HudKey) -> Option<ScreenPicture> {
+        let index = match key {
+            HudKey::Card => color,
+            HudKey::Skull => color + 3,
+        };
+        self.keys.get(index).copied().flatten()
     }
 
     fn face_picture(&self, face: Face) -> Option<ScreenPicture> {
@@ -543,20 +524,6 @@ fn status_bar_left(status_bar: ScreenPicture) -> f32 {
     (STATUS_BAR_WIDTH - f32::from(status_bar.width)) * 0.5
 }
 
-/// The ammunition the ready weapon uses, for the large counter; none for
-/// melee weapons. Source: `w_ready` in `ST_createWidgets`.
-fn ready_ammo(inventory: PlayerInventory) -> Option<u16> {
-    let kind = inventory.ready_weapon().ammo_type()?;
-    Some(inventory.ammo(kind))
-}
-
-/// The key of a color the player holds, the skull before the card.
-fn held_key(player: &PlayerBody, color: KeyColor) -> Option<KeyItem> {
-    [KeyItem::Skull, KeyItem::Card]
-        .into_iter()
-        .find(|&item| player.has_keys_for(KeyLock::Color { color, item }))
-}
-
 fn digits(
     pictures: &ScreenPictures,
     prefix: &str,
@@ -568,25 +535,14 @@ fn picture(pictures: &ScreenPictures, name: &str) -> Option<ScreenPicture> {
     LumpName::parse(name).ok().and_then(|name| pictures.get(name))
 }
 
-/// Patch order follows Doom's card array: blue, yellow, red, then skulls.
-fn key_patch_index(color: KeyColor, item: KeyItem) -> usize {
-    let color_index = match color {
-        KeyColor::Blue => 0,
-        KeyColor::Yellow => 1,
-        KeyColor::Red => 2,
-    };
-    color_index + if item == KeyItem::Skull { 3 } else { 0 }
-}
-
 #[cfg(test)]
 mod recorded;
 
 #[cfg(test)]
 mod tests {
-    use redlink_engine::KeyItem;
     use redlink_resources::LumpName;
 
-    use super::{FullscreenHudValues, HudArt, status_bar_left};
+    use super::{HudAmmo, HudArt, HudKey, HudValues, status_bar_left};
     use crate::screen::{ScreenPicture, ScreenPictures};
 
     #[test]
@@ -616,11 +572,14 @@ mod tests {
                 .collect(),
             None,
         );
-        let values = FullscreenHudValues {
+        let ammo = |held| HudAmmo { held, most: 200 };
+        let values = HudValues {
             health: 100,
             armor: 0,
-            ammo: [50, 0, 0, 0],
-            keys: [Some(KeyItem::Card), None, None],
+            ammo: [ammo(50), ammo(0), ammo(0), ammo(0)],
+            ready_ammo: Some(50),
+            arms: [false; 6],
+            keys: [Some(HudKey::Card), None, None],
         };
         for width in [320.0, 427.0] {
             let mut sprites = Vec::new();
