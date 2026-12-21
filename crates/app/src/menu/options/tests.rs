@@ -2,7 +2,13 @@ use super::super::MapNamingScheme;
 use super::classic::{MOUSE_SENSITIVITY, SCREEN_SIZE};
 use super::*;
 
-const LAST_VISIBLE_ROW: usize = VISIBLE_ROWS - 1;
+const LAST_VISIBLE_ROW: usize = OptionsLayout::Narrow.visible_rows() - 1;
+
+/// A point on visible row `row` of the page shown.
+fn on_row(menu: &DoomMenu, row: usize) -> [f32; 2] {
+    menu.options.layout().row_position(row)
+}
+
 fn menu() -> DoomMenu {
     let pictures = ScreenPictures::default();
     DoomMenu::new(
@@ -57,7 +63,7 @@ fn open_category(menu: &mut DoomMenu, name: &str) {
     menu.open_options();
     let row =
         CATEGORIES.iter().position(|entry| entry.label() == name).unwrap();
-    menu.click([LIST_LEFT, row_y(row)]);
+    menu.click(on_row(menu, row));
     assert_eq!(menu.options.category.label(), name);
 }
 
@@ -69,22 +75,19 @@ fn scrolling_keeps_the_pointer_and_hit_test_on_the_same_row() {
         Entry::Category("Long fixture", &[Entry::ComingSoon; 50]);
     menu.options.parent_selection = Some((0, 0));
     assert_eq!(
-        menu.option_at([LIST_LEFT, row_y(LAST_VISIBLE_ROW)]),
+        menu.option_at(on_row(&menu, LAST_VISIBLE_ROW)),
         Some(LAST_VISIBLE_ROW)
     );
     menu.scroll_options(true);
     assert_eq!(menu.options.first_visible, 1);
-    assert_eq!(menu.option_at([LIST_LEFT, LIST_TOP]), Some(1));
+    assert_eq!(menu.option_at(on_row(&menu, 0)), Some(1));
     menu.key(KeyCode::ArrowUp);
     assert_eq!(menu.options.first_visible, 0);
     menu.key(KeyCode::ArrowUp);
     let last_scroll = menu.options.max_scroll();
     let last_row = menu.options.entries().len() - 1;
     assert_eq!(menu.options.first_visible, last_scroll);
-    assert_eq!(
-        menu.option_at([LIST_LEFT, row_y(LAST_VISIBLE_ROW)]),
-        Some(last_row)
-    );
+    assert_eq!(menu.option_at(on_row(&menu, LAST_VISIBLE_ROW)), Some(last_row));
     assert_eq!(menu.key(KeyCode::Enter), None);
     assert_eq!(menu.options.category.label(), "Long fixture");
     menu.key(KeyCode::Escape);
@@ -93,21 +96,6 @@ fn scrolling_keeps_the_pointer_and_hit_test_on_the_same_row() {
     menu.key(KeyCode::Enter);
     assert_eq!(menu.options.category.label(), "General Settings");
     assert_eq!(menu.options.first_visible, 0);
-}
-
-#[test]
-fn scrollbar_is_hidden_when_all_visible_rows_fit() {
-    let mut menu = menu();
-    menu.options.category =
-        Entry::Category("Exactly visible", &[Entry::ComingSoon; VISIBLE_ROWS]);
-    menu.options.scrollbar_track =
-        Some(ScreenPicture { image: 0, width: 8, height: 128, offset: [0; 2] });
-    menu.options.scrollbar_thumb =
-        Some(ScreenPicture { image: 1, width: 5, height: 11, offset: [0; 2] });
-    let mut sprites = Vec::new();
-    menu.options.append_scrollbar(320.0, &mut sprites);
-    assert!(sprites.is_empty());
-    assert!(!menu.click_scrollbar([319.0, 100.0]));
 }
 
 #[test]
@@ -288,14 +276,10 @@ fn compatibility_descriptions_are_neutral_and_follow_selection() {
 
     let mut menu = menu();
     open_compatibility(&mut menu);
-    menu.click([WIDE_LABEL_LEFT, row_y(2)]);
+    menu.click(on_row(&menu, 2));
     assert_eq!(menu.options.selection, 2);
-    let description = selected_description(&menu).join(" ");
+    let description = menu.options.selected_description();
     assert!(description.contains("wide monsters"));
-}
-
-fn selected_description(menu: &DoomMenu) -> &[String] {
-    described(&menu.options.descriptions, menu.options.selected_entry())
 }
 
 #[test]
@@ -311,7 +295,7 @@ fn accessibility_rows_change_their_option_and_describe_it() {
         };
         assert_eq!(label, entry.label());
         assert!(!menu.options.value(Setting::Accessibility(option)).is_empty());
-        assert!(!selected_description(&menu).is_empty());
+        assert!(!menu.options.selected_description().is_empty());
         let on = menu.options.accessibility.switch(option);
         for (key, increase) in
             [(KeyCode::ArrowLeft, false), (KeyCode::ArrowRight, true)]
@@ -343,7 +327,7 @@ fn dev_settings_toggle_and_show_their_switch() {
             panic!("dev rows must be dev settings");
         };
         assert_eq!(menu.options.value(Setting::Dev(option)), "OFF");
-        assert!(!selected_description(&menu).is_empty());
+        assert!(!menu.options.selected_description().is_empty());
         assert_eq!(
             menu.key(KeyCode::Enter),
             Some(MenuAction::ToggleDev(option))
@@ -365,13 +349,13 @@ fn dev_settings_toggle_and_show_their_switch() {
 fn mouse_category_reuses_the_existing_sensitivity_action() {
     let mut menu = menu();
     menu.key(KeyCode::KeyO);
-    menu.click([LIST_LEFT, row_y(1)]);
+    menu.click(on_row(&menu, 1));
     assert_eq!(menu.options.category.label(), "Keybindings");
     menu.key(KeyCode::Backspace);
-    menu.click([LIST_LEFT, row_y(3)]);
+    menu.click(on_row(&menu, 3));
     assert_eq!(menu.options.category.label(), "Controller Setup");
     menu.key(KeyCode::Backspace);
-    menu.click([LIST_LEFT, row_y(2)]);
+    menu.click(on_row(&menu, 2));
     assert_eq!(menu.options.category.label(), "Mouse Controls");
     assert_eq!(
         menu.key(KeyCode::ArrowLeft),
@@ -380,102 +364,6 @@ fn mouse_category_reuses_the_existing_sensitivity_action() {
     menu.key(KeyCode::Backspace);
     assert_eq!(menu.options.category.label(), "Options");
     assert_eq!(menu.options.selection, 2);
-}
-
-#[test]
-fn native_scrollbar_stays_inside_the_window_at_every_scroll_offset() {
-    let rail =
-        ScreenPicture { image: 0, width: 8, height: 128, offset: [3, 123] };
-    let knob =
-        ScreenPicture { image: 1, width: 5, height: 11, offset: [-1, 2] };
-    let mut menu = menu();
-    menu.options.scrollbar_track = Some(rail);
-    menu.options.scrollbar_thumb = Some(knob);
-    menu.open_options();
-    menu.options.category =
-        Entry::Category("Long fixture", &[Entry::ComingSoon; 50]);
-    let last = menu.options.max_scroll();
-
-    for viewport_width in [320.0, 426.0, 220.0] {
-        menu.viewport_width = viewport_width;
-        let right = scrollbar_right(viewport_width);
-        let x = right - 1.0;
-        let left = right - f32::from(knob.width);
-        assert!(!menu.click_scrollbar([right, 199.0]));
-        assert!(!menu.click_scrollbar([left - 1.0, 199.0]));
-        assert!(menu.click_scrollbar([x, 199.0]));
-        assert_eq!(menu.options.first_visible, last);
-        assert!(menu.click_scrollbar([x, 1.0]));
-        assert_eq!(menu.options.first_visible, 0);
-
-        let mut previous_y = 0.0;
-        for first in 0..=last {
-            let mut sprites = Vec::new();
-            menu.options.append_scrollbar(viewport_width, &mut sprites);
-            let (thumb, track) = sprites.split_last().unwrap();
-            assert_eq!(
-                track.len(),
-                usize::from(SCREEN_HEIGHT.div_ceil(rail.height))
-            );
-            for (tile, sprite) in track.iter().enumerate() {
-                assert_eq!(sprite.image, rail.image);
-                assert_eq!(
-                    sprite.position,
-                    [left, tile as f32 * f32::from(rail.height)]
-                );
-                assert_eq!(sprite.scale, [1.0, 1.0]);
-            }
-            assert_eq!(thumb.image, knob.image);
-            assert_eq!(thumb.scale, [1.0, 1.0]);
-            assert_eq!(thumb.position[0], left);
-            let y = thumb.position[1];
-            let bottom = f32::from(SCREEN_HEIGHT - knob.height);
-            assert!((previous_y..=bottom).contains(&y));
-            if first == 0 {
-                assert_eq!(y, 0.0);
-            }
-            if first == last {
-                assert_eq!(y, bottom);
-            }
-            previous_y = y;
-            menu.scroll_options(true);
-        }
-        assert_eq!(menu.options.first_visible, last);
-    }
-}
-
-#[test]
-fn selected_text_uses_gold_translation_and_rows_are_a_glyph_pixel_apart() {
-    let pictures = ScreenPictures::default();
-    let font = ScreenFont::from_glyphs((b'!'..=b'~').map(|code| {
-        (
-            char::from(code),
-            ScreenPicture {
-                image: u32::from(code),
-                width: 5,
-                height: 7,
-                offset: [0; 2],
-            },
-        )
-    }));
-    let mut menu =
-        DoomMenu::new(&pictures, font, vec![1], MapNamingScheme::Episodes);
-    menu.open_options();
-    menu.choose_option();
-    let mut sprites = Vec::new();
-    menu.append_options_sprites(&mut sprites);
-    let at = |row| {
-        sprites.iter().filter(move |sprite| {
-            (sprite.position[1] - row_y(row)).abs() < 0.001
-        })
-    };
-    assert!(at(0).any(|sprite| sprite.image == u32::from(b'>')));
-    assert!(at(0).any(|sprite| sprite.position[0] > VALUE_RIGHT - 20.0));
-    assert!(at(0).all(|sprite| sprite.shade == SELECTED_SHADE));
-    assert!(at(1).all(|sprite| sprite.shade == ScreenShade::Plain));
-    let glyph = at(0).next().unwrap();
-    let gap = ROW_STEP - 7.0 * glyph.scale[1];
-    assert!((gap - glyph.scale[1]).abs() < 0.001);
 }
 
 #[test]
@@ -529,7 +417,7 @@ fn the_player_name_is_typed_kept_and_dropped() {
     menu.options.name_key(Some(KeyCode::KeyO), Some("\u{151}"));
     menu.options.name_key(Some(KeyCode::Space), Some(" "));
     menu.options.name_key(None, Some("x"));
-    menu.cursor_moved([WIDE_LABEL_LEFT, row_y(0)]);
+    menu.cursor_moved(on_row(&menu, 0));
     assert_eq!(menu.options.value(Setting::PlayerName), "? x_");
     assert_eq!(
         menu.options.name_key(Some(KeyCode::Enter), Some("\r")),
@@ -567,12 +455,22 @@ fn the_longest_player_name_stays_clear_of_its_label() {
     open_category(&mut menu, "Player Settings");
     menu.key(KeyCode::Enter);
     menu.options.name_key(None, Some(&"W".repeat(50)));
-    let value = menu.options.value(Setting::PlayerName);
+    let mut sprites = Vec::new();
+    menu.append_options_sprites(&mut sprites);
+    let [_, y] = on_row(&menu, 0);
+    let row: Vec<_> = sprites
+        .iter()
+        .filter(|s| (s.position[1] - y).abs() < 0.001)
+        .filter(|s| s.image != u32::from(b'>'))
+        .collect();
+    let (label, value) = row.split_at("PlayerName".len());
     assert_eq!(value.len(), PLAYER_NAME_LENGTH + 1);
-    let scale = menu.options.text_scale;
-    let label_right =
-        WIDE_LABEL_LEFT + font.measure_width("Player Name") * scale;
-    let value_left = WIDE_VALUE_RIGHT - font.measure_width(&value) * scale;
+    let label_right = label
+        .iter()
+        .map(|s| s.position[0] + 9.0 * s.scale[0])
+        .fold(0.0, f32::max);
+    let value_left =
+        value.iter().map(|s| s.position[0]).fold(f32::MAX, f32::min);
     assert!(value_left > label_right, "{value_left} {label_right}");
 }
 
@@ -618,7 +516,7 @@ fn only_action_rows_start_rebinding_and_selection_skips_headings() {
     let selectable =
         keybindings::ROWS.iter().filter(|entry| entry.selectable()).count();
     assert_eq!(menu.options.selection, 1);
-    assert_eq!(menu.option_at([WIDE_LABEL_LEFT, row_y(0)]), None);
+    assert_eq!(menu.option_at(on_row(&menu, 0)), None);
     for _ in 0..selectable {
         let expected = match keybindings::ROWS[menu.options.selection] {
             super::Entry::Action(_, action) => {
@@ -642,7 +540,7 @@ fn only_action_rows_start_rebinding_and_selection_skips_headings() {
         for _ in 0..keybindings::ROWS.len() {
             menu.scroll_options(forward);
             let row = menu.options.selection - menu.options.first_visible;
-            assert!(row < VISIBLE_KEYBINDINGS);
+            assert!(row < menu.options.visible_rows());
             assert!(menu.options.selectable(menu.options.selection));
         }
     }
@@ -666,13 +564,11 @@ fn the_rebinding_notice_stays_clear_of_the_keybinding_rows() {
         MapNamingScheme::Episodes,
     );
     open_category(&mut menu, "Keybindings");
-    let lines = menu.options.keybindings_notice.len();
-    assert!(lines > 0);
-    let notice_top = DESCRIPTION_BOTTOM - lines as f32 * DESCRIPTION_LINE_STEP;
-    assert!(row_y(VISIBLE_KEYBINDINGS) < notice_top);
+    let rows = menu.options.visible_rows();
+    let [_, rows_bottom] = on_row(&menu, rows);
     let mut sprites = Vec::new();
     menu.append_options_sprites(&mut sprites);
-    let drawn = sprites.iter().filter(|s| s.position[1] >= notice_top).count();
+    let drawn = sprites.iter().filter(|s| s.position[1] > rows_bottom).count();
     let letters = keybindings::NOTICE.chars().filter(|c| *c != ' ').count();
     assert_eq!(drawn, letters);
 }

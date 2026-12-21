@@ -29,7 +29,7 @@ use winit::keyboard::KeyCode;
 
 use crate::accessibility::AccessibilityOption;
 use crate::presentation_sounds::PresentationSounds;
-use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
+use crate::screen::{ScreenFont, ScreenPictures};
 #[cfg(feature = "devtools")]
 use crate::settings::DevOption;
 use crate::settings::{RedlinkSettings, TextOption};
@@ -450,7 +450,6 @@ struct DoomMenu {
     help_page: usize,
     viewport_width: f32,
     options: OptionsMenu,
-    options_background: Option<ScreenPicture>,
     episodes: Vec<u8>,
     available_episodes: Vec<u8>,
     chosen_episode: Option<u8>,
@@ -562,7 +561,6 @@ impl DoomMenu {
             main_items,
             help_page: 0,
             viewport_width: 320.0,
-            options_background: pictures.border_picture(),
             episodes: listed_episodes(&episodes),
             available_episodes: episodes,
             chosen_episode: None,
@@ -1135,6 +1133,7 @@ mod recorded;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::screen::ScreenPicture;
 
     #[test]
     fn main_menu_hover_selects_the_item_under_the_pointer() {

@@ -5,16 +5,18 @@ mod classic;
 #[cfg(feature = "devtools")]
 mod dev;
 mod keybindings;
+mod page;
 
 #[cfg(test)]
 pub(crate) use keybindings::listed_keys;
 
 use redlink_input::Action;
-use redlink_render::{GAMMA_LEVELS, ScreenShade, ScreenSprite};
+use redlink_render::{GAMMA_LEVELS, ScreenSprite};
 use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
 
 use classic::ClassicOptions;
+use page::{OptionsContents, OptionsLayout, OptionsPage, OptionsRow};
 
 use super::{DoomMenu, DoomMenuPage, MenuAction};
 use crate::accessibility::{Accessibility, AccessibilityOption};
@@ -28,31 +30,6 @@ use crate::settings::{
     DevSettings, PLAYER_NAME_LENGTH, RedlinkSettings, ShownText, TextOption,
     player_name,
 };
-use crate::ui::{ScreenUi, ScreenUiId};
-use redlink_ui::{append_picture, row_hit};
-
-const LIST_LEFT: f32 = 68.0;
-const VALUE_RIGHT: f32 = 249.0;
-const WIDE_LABEL_LEFT: f32 = 32.0;
-const WIDE_VALUE_RIGHT: f32 = 280.0;
-const LIST_TOP: f32 = 25.0;
-const ROW_STEP: f32 = 7.0;
-const VISIBLE_ROWS: usize = 22;
-/// Leaves room for the notice under the Keybindings rows.
-const VISIBLE_KEYBINDINGS: usize = 19;
-/// How far a heading stands out to the left of its rows.
-const HEADING_OUTDENT: f32 = 12.0;
-/// How far the pointer stands out to the left of the rows.
-const POINTER_GAP: f32 = 12.0;
-const LIST_RIGHT: f32 = 263.0;
-const SCREEN_HEIGHT: u16 = 200;
-const DESCRIPTION_WIDTH: f32 = 272.0;
-const DESCRIPTION_BOTTOM: f32 = 184.0;
-const DESCRIPTION_LINE_STEP: f32 = 8.0;
-const SCROLLBAR_TRACK: &str = "DOORTRAK";
-const SCROLLBAR_THUMB: &str = "M_THERMO";
-const SELECTED_SHADE: ScreenShade = ScreenShade::GoldTranslation;
-const TITLE_CENTER: [f32; 2] = [160.0, 5.0];
 
 const COMING_SOON: &str = "Coming Soon";
 
@@ -290,30 +267,16 @@ const OPTIONS: Entry = Entry::Category("Options", CATEGORIES);
 /// The screen sizes the slider spans, as view blocks.
 const SCREEN_BLOCKS: std::ops::RangeInclusive<u8> = 3..=11;
 pub(super) const PICTURE_NAMES: [&str; 16] = [
-    "M_OPTTTL",
-    "M_ENDGAM",
-    "M_MESSG",
-    "M_DETAIL",
-    "M_SCRNSZ",
-    "M_MSENS",
-    "M_SVOL",
-    "M_MSGON",
-    "M_MSGOFF",
-    "M_GDHIGH",
-    "M_GDLOW",
-    "M_THERML",
-    "M_THERMM",
-    "M_THERMR",
-    SCROLLBAR_THUMB,
-    SCROLLBAR_TRACK,
+    "M_OPTTTL", "M_ENDGAM", "M_MESSG", "M_DETAIL", "M_SCRNSZ", "M_MSENS",
+    "M_SVOL", "M_MSGON", "M_MSGOFF", "M_GDHIGH", "M_GDLOW", "M_THERML",
+    "M_THERMM", "M_THERMR", "M_THERMO", "DOORTRAK",
 ];
 
 pub(super) struct OptionsMenu {
     title: Option<ScreenPicture>,
     classic: ClassicOptions,
     font: ScreenFont,
-    scrollbar_track: Option<ScreenPicture>,
-    scrollbar_thumb: Option<ScreenPicture>,
+    page: OptionsPage,
     pub(super) messages_on: bool,
     pub(super) screen_blocks: u8,
     pub(super) mouse_sensitivity: u8,
@@ -347,15 +310,6 @@ pub(super) struct OptionsMenu {
     parent_selection: Option<(usize, usize)>,
     selection: usize,
     first_visible: usize,
-    ui: ScreenUi,
-    text_scale: f32,
-    title_id: ScreenUiId,
-    pointer_id: ScreenUiId,
-    row_ids: [(ScreenUiId, ScreenUiId); VISIBLE_ROWS],
-    /// The wrapped descriptions of the settings that have one.
-    descriptions: Vec<(Setting, Vec<String>)>,
-    keybindings_notice: Vec<String>,
-    description_ids: Vec<ScreenUiId>,
 }
 
 impl OptionsMenu {
@@ -379,43 +333,10 @@ impl OptionsMenu {
             LumpName::parse(name).ok().and_then(|name| pictures.get(name))
         };
         let settings = RedlinkSettings::default();
-        let text_scale = ROW_STEP / (font.cap_height().max(1.0) + 1.0);
-        let mut ui = ScreenUi::new(font.clone());
-        ui.set_scale([text_scale; 2]);
-        let text_position = |[x, y]: [f32; 2]| [x / text_scale, y / text_scale];
-        let title_id = ui.add_centered("", text_position(TITLE_CENTER));
-        let pointer_id =
-            ui.add(">", text_position([LIST_LEFT - POINTER_GAP, LIST_TOP]));
-        ui.set_text_shade(pointer_id, SELECTED_SHADE);
-        let row_ids = std::array::from_fn(|row| {
-            let y = row_y(row);
-            (
-                ui.add("", text_position([LIST_LEFT, y])),
-                ui.add_right_aligned("", text_position([VALUE_RIGHT, y])),
-            )
-        });
-        let descriptions = setting_descriptions(&font);
-        let keybindings_notice =
-            font.wrap(keybindings::NOTICE, DESCRIPTION_WIDTH);
-        let description_capacity = descriptions
-            .iter()
-            .map(|(_, lines)| lines)
-            .chain([&keybindings_notice])
-            .map(Vec::len)
-            .max()
-            .unwrap_or_default();
-        let description_ids = (0..description_capacity)
-            .map(|_| {
-                let id = ui.add_centered("", text_position([160.0, 0.0]));
-                ui.set_visible(id, false);
-                id
-            })
-            .collect();
         Self {
             title: picture("M_OPTTTL"),
             classic: ClassicOptions::new(pictures),
-            scrollbar_track: picture(SCROLLBAR_TRACK),
-            scrollbar_thumb: picture(SCROLLBAR_THUMB),
+            page: OptionsPage::new(pictures, font.clone()),
             messages_on: true,
             screen_blocks: 10,
             mouse_sensitivity: 5,
@@ -449,14 +370,6 @@ impl OptionsMenu {
             parent_selection: None,
             selection: 0,
             first_visible: 0,
-            ui,
-            text_scale,
-            title_id,
-            pointer_id,
-            row_ids,
-            descriptions,
-            keybindings_notice,
-            description_ids,
             font,
         }
     }
@@ -470,12 +383,18 @@ impl OptionsMenu {
         }
     }
 
-    fn visible_rows(&self) -> usize {
-        if self.category.label() == keybindings::LABEL {
-            VISIBLE_KEYBINDINGS
-        } else {
-            VISIBLE_ROWS
+    fn layout(&self) -> OptionsLayout {
+        match self.category.label() {
+            keybindings::LABEL => OptionsLayout::WideWithNotice,
+            COMPATIBILITY_LABEL | PLAYER_LABEL | accessibility::LABEL => {
+                OptionsLayout::Wide
+            }
+            _ => OptionsLayout::Narrow,
         }
+    }
+
+    fn visible_rows(&self) -> usize {
+        self.layout().visible_rows()
     }
 
     fn selectable(&self, row: usize) -> bool {
@@ -654,17 +573,6 @@ impl OptionsMenu {
         }
     }
 
-    /// Whether the category's rows need the whole page width.
-    fn wide(&self) -> bool {
-        matches!(
-            self.category.label(),
-            COMPATIBILITY_LABEL
-                | PLAYER_LABEL
-                | accessibility::LABEL
-                | keybindings::LABEL
-        )
-    }
-
     /// Edits the name being typed: Enter keeps it and Escape drops it.
     pub(super) fn name_key(
         &mut self,
@@ -703,139 +611,54 @@ impl OptionsMenu {
         self.entries().get(self.selection).copied()
     }
 
-    fn append_scrollbar(
-        &self,
-        viewport_width: f32,
-        output: &mut Vec<ScreenSprite>,
-    ) {
-        let last = self.max_scroll();
-        if last == 0 {
-            return;
+    /// What the page shows of the category, with the selection in view.
+    fn contents(&self) -> OptionsContents<'static> {
+        let layout = self.layout();
+        let rows = self
+            .entries()
+            .iter()
+            .skip(self.first_visible)
+            .take(layout.visible_rows())
+            .map(|&entry| OptionsRow {
+                label: entry.label(),
+                value: self.entry_value(entry),
+                heading: matches!(entry, Entry::Heading(_)),
+            })
+            .collect();
+        let description = if self.category.label() == keybindings::LABEL {
+            keybindings::NOTICE
+        } else {
+            self.selected_description()
+        };
+        OptionsContents {
+            title: self.category.label(),
+            title_picture: self.parent_selection.is_none(),
+            layout,
+            rows,
+            selected: self.selection - self.first_visible,
+            scroll: self.first_visible,
+            max_scroll: self.max_scroll(),
+            description,
         }
-        let thumb = self
-            .scrollbar_thumb
-            .filter(|picture| scrollbar_fits(*picture, viewport_width));
-        let Some(thumb) = thumb else { return };
-        let right = scrollbar_right(viewport_width);
-        let left = right - f32::from(thumb.width);
-        if let Some(track) = self.scrollbar_track.filter(|picture| {
-            picture.width > 0 && (1..=SCREEN_HEIGHT).contains(&picture.height)
-        }) {
-            for y in (0..SCREEN_HEIGHT).step_by(usize::from(track.height)) {
-                output.push(ScreenSprite {
-                    image: track.image,
-                    position: [left, f32::from(y)],
-                    scale: [1.0, 1.0],
-                    shade: ScreenShade::Plain,
-                    framed: false,
-                });
+    }
+
+    fn entry_value(&self, entry: Entry) -> String {
+        match entry {
+            Entry::Setting(_, setting) => self.value(setting),
+            _ => {
+                keybindings::value(entry, &self.bindings, self.binding_capture)
             }
         }
-        let progress = self.first_visible.min(last) as f32 / last as f32;
-        let y = (f32::from(SCREEN_HEIGHT - thumb.height) * progress).round();
-        append_picture(
-            Some(thumb),
-            [left + f32::from(thumb.offset[0]), y + f32::from(thumb.offset[1])],
-            output,
-        );
     }
-}
 
-impl OptionsMenu {
-    /// Draws the Options picture, or the name of the category shown.
-    fn show_title(&mut self, output: &mut Vec<ScreenSprite>) {
-        let picture = self.title.filter(|_| self.parent_selection.is_none());
-        if let Some(picture) = picture {
-            let origin = [
-                TITLE_CENTER[0] - f32::from(picture.width) * 0.5
-                    + f32::from(picture.offset[0]),
-                TITLE_CENTER[1] + f32::from(picture.offset[1]),
-            ];
-            append_picture(Some(picture), origin, output);
+    /// What the selected setting does, or nothing.
+    fn selected_description(&self) -> &'static str {
+        match self.selected_entry() {
+            Some(Entry::Setting(_, setting)) => {
+                description(setting).unwrap_or_default()
+            }
+            _ => "",
         }
-        self.ui.set_text(self.title_id, self.category.label());
-        self.ui.set_visible(self.title_id, picture.is_none());
-    }
-
-    fn show_rows(&mut self) {
-        let entries = self.entries();
-        let visible_rows = self.visible_rows();
-        let [label_x, value_x] = self.columns();
-        for (row, (label, value)) in self.row_ids.into_iter().enumerate() {
-            let index = self.first_visible + row;
-            let entry =
-                entries.get(index).copied().filter(|_| row < visible_rows);
-            let text = match entry {
-                Some(Entry::Setting(_, setting)) => self.value(setting),
-                Some(entry) => keybindings::value(
-                    entry,
-                    &self.bindings,
-                    self.binding_capture,
-                ),
-                None => String::new(),
-            };
-            let left = match entry {
-                Some(Entry::Heading(_)) => label_x - HEADING_OUTDENT,
-                _ => label_x,
-            };
-            let shade = if index == self.selection {
-                SELECTED_SHADE
-            } else {
-                ScreenShade::Plain
-            };
-            let label_position = self.ui_position([left, row_y(row)]);
-            let value_position = self.ui_position([value_x, row_y(row)]);
-            let ui = &mut self.ui;
-            ui.set_position(label, label_position);
-            ui.set_position(value, value_position);
-            ui.set_text_shade(label, shade);
-            ui.set_text_shade(value, shade);
-            ui.set_visible(label, entry.is_some());
-            ui.set_text(label, entry.map_or("", Entry::label));
-            ui.set_visible(value, !text.is_empty());
-            ui.set_text(value, &text);
-        }
-    }
-
-    /// Shows what the selected setting does, or the Keybindings notice.
-    fn show_description(&mut self) {
-        let lines = if self.category.label() == keybindings::LABEL {
-            self.keybindings_notice.as_slice()
-        } else {
-            described(&self.descriptions, self.selected_entry())
-        };
-        let top =
-            DESCRIPTION_BOTTOM - lines.len() as f32 * DESCRIPTION_LINE_STEP;
-        for (row, &id) in self.description_ids.iter().enumerate() {
-            let text = lines.get(row).map_or("", String::as_str);
-            let y = top + row as f32 * DESCRIPTION_LINE_STEP;
-            let position = self.ui_position([160.0, y]);
-            self.ui.set_text(id, text);
-            self.ui.set_position(id, position);
-            self.ui.set_visible(id, !text.is_empty());
-        }
-    }
-
-    fn show_pointer(&mut self) {
-        let [label_x, _] = self.columns();
-        let row = self.selection - self.first_visible;
-        let position = self.ui_position([label_x - POINTER_GAP, row_y(row)]);
-        self.ui.set_visible(self.pointer_id, !self.entries().is_empty());
-        self.ui.set_position(self.pointer_id, position);
-    }
-
-    /// The left edge of the labels and the right edge of the values.
-    fn columns(&self) -> [f32; 2] {
-        if self.wide() {
-            [WIDE_LABEL_LEFT, WIDE_VALUE_RIGHT]
-        } else {
-            [LIST_LEFT, VALUE_RIGHT]
-        }
-    }
-
-    /// A page position in the units of the scaled text.
-    fn ui_position(&self, [x, y]: [f32; 2]) -> [f32; 2] {
-        [x / self.text_scale, y / self.text_scale]
     }
 }
 
@@ -889,22 +712,9 @@ impl DoomMenu {
     }
 
     pub(super) fn option_at(&self, point: [f32; 2]) -> Option<usize> {
-        let [label_x, _] = self.options.columns();
-        let left = label_x - POINTER_GAP;
-        let right = if self.options.wide() {
-            WIDE_VALUE_RIGHT + 12.0
-        } else {
-            LIST_RIGHT
-        };
-        if !(left..right).contains(&point[0]) {
-            return None;
-        }
-        (0..self.options.visible_rows()).find_map(|row| {
-            let index = self.options.first_visible + row;
-            (self.options.selectable(index)
-                && row_hit(point, row_y(row), ROW_STEP))
-            .then_some(index)
-        })
+        let index =
+            self.options.first_visible + self.options.layout().row_at(point)?;
+        self.options.selectable(index).then_some(index)
     }
 
     pub(super) fn scroll_options(&mut self, forward: bool) {
@@ -918,26 +728,13 @@ impl DoomMenu {
 
     pub(super) fn click_scrollbar(&mut self, point: [f32; 2]) -> bool {
         let options = &mut self.options;
-        let last = options.max_scroll();
-        if last == 0 {
-            return false;
-        }
-        let Some(thumb) = options
-            .scrollbar_thumb
-            .filter(|picture| scrollbar_fits(*picture, self.viewport_width))
+        let max_scroll = options.max_scroll();
+        let Some(first) =
+            options.page.scroll_at(point, max_scroll, self.viewport_width)
         else {
             return false;
         };
-        let right = scrollbar_right(self.viewport_width);
-        if !(right - f32::from(thumb.width)..right).contains(&point[0])
-            || !row_hit(point, 0.0, f32::from(SCREEN_HEIGHT))
-        {
-            return false;
-        }
-        let travel = f32::from((SCREEN_HEIGHT - thumb.height).max(1));
-        let progress = ((point[1] - f32::from(thumb.height) * 0.5) / travel)
-            .clamp(0.0, 1.0);
-        options.scroll_to((progress * last as f32).round() as usize);
+        options.scroll_to(first);
         true
     }
 
@@ -971,43 +768,10 @@ impl DoomMenu {
         &mut self,
         output: &mut Vec<ScreenSprite>,
     ) {
-        self.append_options_background(output);
         let options = &mut self.options;
-        options.show_title(output);
-        options.show_rows();
-        options.show_description();
-        options.show_pointer();
-        options.ui.append_sprites(output);
-        options.append_scrollbar(self.viewport_width, output);
+        let contents = options.contents();
+        options.page.append_sprites(&contents, self.viewport_width, output);
     }
-
-    fn append_options_background(&mut self, output: &mut Vec<ScreenSprite>) {
-        let Some(flat) = self.options_background else { return };
-        let width = f32::from(flat.width.max(1));
-        let height = f32::from(flat.height.max(1));
-        let left = -(self.viewport_width - 320.0) * 0.5;
-        let columns = (self.viewport_width / width).ceil() as usize;
-        let rows = (240.0 / height).ceil() as usize;
-        for row in 0..rows {
-            for column in 0..columns {
-                append_picture(
-                    Some(flat),
-                    [left + column as f32 * width, row as f32 * height],
-                    output,
-                );
-            }
-        }
-    }
-}
-
-fn scrollbar_right(viewport_width: f32) -> f32 {
-    (viewport_width + 320.0) * 0.5
-}
-
-fn scrollbar_fits(picture: ScreenPicture, viewport_width: f32) -> bool {
-    picture.width > 0
-        && f32::from(picture.width) <= viewport_width
-        && (1..=SCREEN_HEIGHT).contains(&picture.height)
 }
 
 /// How many categories the Options page lists.
@@ -1019,7 +783,7 @@ pub(super) const fn category_count() -> usize {
 /// Whether the selected setting is described below the list.
 #[cfg(all(test, feature = "devtools"))]
 pub(super) fn has_description(options: &OptionsMenu) -> bool {
-    !described(&options.descriptions, options.selected_entry()).is_empty()
+    !options.selected_description().is_empty()
 }
 
 /// `text` with a question mark for each character the font cannot have.
@@ -1031,33 +795,6 @@ fn drawable(text: &str) -> String {
 
 fn on_off(enabled: bool) -> String {
     if enabled { "ON" } else { "OFF" }.to_owned()
-}
-
-fn setting_descriptions(font: &ScreenFont) -> Vec<(Setting, Vec<String>)> {
-    CATEGORIES
-        .iter()
-        .flat_map(|category| match category {
-            Entry::Category(_, entries) => *entries,
-            _ => &[],
-        })
-        .filter_map(|entry| {
-            let Entry::Setting(_, setting) = *entry else { return None };
-            let text = description(setting)?;
-            Some((setting, font.wrap(text, DESCRIPTION_WIDTH)))
-        })
-        .collect()
-}
-
-/// The wrapped description of `entry`'s setting, or nothing.
-fn described(
-    descriptions: &[(Setting, Vec<String>)],
-    entry: Option<Entry>,
-) -> &[String] {
-    let Some(Entry::Setting(_, setting)) = entry else { return &[] };
-    descriptions
-        .iter()
-        .find(|(described, _)| *described == setting)
-        .map_or(&[], |(_, lines)| lines)
 }
 
 fn description(setting: Setting) -> Option<&'static str> {
@@ -1131,10 +868,6 @@ pub(crate) fn next_screen_blocks(blocks: u8, larger: bool) -> u8 {
 pub(crate) const fn next_gamma(level: u8, brighter: bool) -> u8 {
     let step = if brighter { 1 } else { GAMMA_LEVELS - 1 };
     (level + step) % GAMMA_LEVELS
-}
-
-fn row_y(row: usize) -> f32 {
-    LIST_TOP + row as f32 * ROW_STEP
 }
 
 #[cfg(test)]

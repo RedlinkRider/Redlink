@@ -6,7 +6,7 @@ use redlink_resources::LumpName;
 use winit::keyboard::KeyCode;
 
 use super::super::DoomMenu;
-use super::{OptionsMenu, SCREEN_BLOCKS, SCROLLBAR_THUMB};
+use super::{OptionsMenu, SCREEN_BLOCKS};
 use crate::screen::{ScreenPicture, ScreenPictures};
 use redlink_ui::{ITEM_STEP, Page, append_picture};
 
@@ -27,7 +27,7 @@ pub(super) const SCREEN_SIZE: usize = 3;
 pub(super) const MOUSE_SENSITIVITY: usize = 5;
 const MOUSE_STEPS: u8 = 10;
 const THERMOMETER_NAMES: [&str; 4] =
-    ["M_THERML", "M_THERMM", "M_THERMR", SCROLLBAR_THUMB];
+    ["M_THERML", "M_THERMM", "M_THERMR", "M_THERMO"];
 const LEFT: f32 = 60.0;
 const TOP: f32 = 37.0;
 const TITLE: [f32; 2] = [108.0, 15.0];
