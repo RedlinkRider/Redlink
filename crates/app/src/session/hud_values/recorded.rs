@@ -9,10 +9,9 @@ use redlink_engine::{
 };
 use redlink_render::ScreenSprite;
 
-use super::HudArt;
-use super::face::{Expression, Face};
+use super::hud_values;
 use crate::screen::recording::{Fixture, assert_recorded};
-use crate::session::hud_values::hud_values;
+use redlink_ui::{Expression, Face, HudArt};
 
 #[test]
 fn both_huds_draw_what_the_record_says() {
@@ -49,7 +48,7 @@ fn both_huds_draw_what_the_record_says() {
             }
         }
     }
-    assert_recorded("hud.txt", include_str!("../testdata/hud.txt"), &record);
+    assert_recorded("hud.txt", include_str!("../../testdata/hud.txt"), &record);
 }
 
 fn draw_status_bar(

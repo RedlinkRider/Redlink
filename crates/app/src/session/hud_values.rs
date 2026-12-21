@@ -5,8 +5,7 @@ use redlink_engine::{
 };
 use std::f64::consts::{PI, TAU};
 
-use crate::hud::face::FaceInput;
-use crate::hud::{HudAmmo, HudKey, HudValues};
+use redlink_ui::{FaceInput, HudAmmo, HudKey, HudValues};
 
 /// The ammo types in both HUDs' order.
 const AMMO: [AmmoType; 4] =
@@ -74,3 +73,6 @@ pub(crate) fn face_input(player: &PlayerBody) -> FaceInput {
         weapons,
     }
 }
+
+#[cfg(test)]
+mod recorded;

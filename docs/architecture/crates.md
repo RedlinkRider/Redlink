@@ -28,7 +28,7 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 | [`redlink-audio`](../../crates/audio/src/lib.rs) | Owns stereo sound-effect mixing, music synthesis and native device output. See [Audio architecture](audio.md). |
 | [`redlink-render`](../../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
 | [`redlink-scene`](../../crates/scene/src/lib.rs) | Prepares map meshes, indexed artwork, and sprite placements from engine state and WAD resources. |
-| [`redlink-ui`](../../crates/ui/src/lib.rs) | Owns reusable WAD-backed screen presentation: bitmap-font layout, screen composition helpers and the developer menu. It emits renderer sprite batches and UI actions, not gameplay mutations. |
+| [`redlink-ui`](../../crates/ui/src/lib.rs) | Owns reusable WAD-backed screen presentation: bitmap-font layout, screen composition helpers, both HUDs and the developer menu. It emits renderer sprite batches and UI actions, not gameplay mutations. |
 | [`redlink-devtools`](../../crates/devtools/src/lib.rs) | Owns the developer tools: the IWAD, GPU, map geometry and actor simulation reports, the frame statistics, the view snapshot, the view coverage report, and the play probe. Uses the libraries' public APIs only. |
 | [`redlink-samples`](../../crates/samples/src/lib.rs) | Holds the demo snippets as examples. Uses the libraries' public APIs only. |
 | [`xtask`](../../xtask/src/main.rs) | Runs workspace checks, including the devtools dependency check, and counts Rust source lines. |
@@ -188,8 +188,8 @@ ID represents.
 | Per-map encoding and action interpretation | `redlink-definitions::MapFormat` and `redlink-engine::specials` | [Map encoding and action dialect](sector-movers.md#map-encoding-action-dialect-and-compatibility-profile) |
 | CPU geometry and surface ownership | `redlink-render::mesh` | [Scene source](../../crates/render/src/scene/mesh/mod.rs) · [Height-dependent wall geometry](classic-rendering.md#decision-an-opening-relative-vertex-form) |
 | GPU uploads, culling, shading, or presentation | `redlink-render` | [Renderer responsibilities](platform-rendering.md#responsibilities) · [Visibility and culling](visibility.md#decision) · [Palette and colormap shading](classic-rendering.md#decision-palette-indices-and-the-colormap-on-the-gpu) |
-| Screen fonts, layout helpers and the developer menu | `redlink-ui` | [Presentation UI ownership](presentation-ui.md) |
-| Main menu, Options, HUD, loading and intermission composition | `redlink` | [What moves to `redlink-ui`](presentation-ui.md#scope-and-migration) |
+| Screen fonts, layout helpers, HUDs and the developer menu | `redlink-ui` | [Presentation UI ownership](presentation-ui.md) |
+| Main menu, Options, loading and intermission composition | `redlink` | [What moves to `redlink-ui`](presentation-ui.md#scope-and-migration) |
 | Automap semantics, controls, or drawing | Engine, app, or renderer according to the responsibility | [Automap ownership](automap.md#ownership) · [Controls](automap.md#application-controls) · [Rendering](automap.md#rendering) |
 | Physical bindings, input routing and capture, launch, window events, and crate adapters | `redlink` | [Launch options](command-line.md#initial-option-surface) · [Platform boundary](platform-rendering.md#dependency-direction) |
 | Check sequence or source counts | `xtask` | [Required verification](../engineering-standards.md#required-verification) |

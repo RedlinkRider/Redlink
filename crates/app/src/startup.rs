@@ -356,7 +356,7 @@ fn screen_picture_names(
         .map(|name| LumpName::parse(name))
         .collect::<Result<Vec<_>, _>>()?;
     names.extend(screen::font_glyph_names(resources));
-    names.extend(crate::hud::picture_names(resources));
+    names.extend(redlink_ui::hud_picture_names(resources));
     names.extend(crate::weapon_sprite::picture_names(resources));
     names.extend(crate::menu::picture_names(iwad_profile));
     Ok(names)

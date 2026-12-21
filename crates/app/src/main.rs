@@ -11,7 +11,6 @@ mod cli;
 mod config;
 mod controls;
 mod frame_value;
-mod hud;
 mod loading;
 mod map_progression;
 mod menu;

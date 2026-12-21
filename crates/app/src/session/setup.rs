@@ -18,13 +18,13 @@ use crate::AppError;
 use crate::automap::{AutomapController, MARK_DIGITS};
 use crate::controls::RuntimeController;
 use crate::frame_value::FrameValue;
-use crate::hud::HudArt;
 use crate::menu::{MenuController, MenuGame};
 use crate::screen::{ScreenArt, ScreenPictures};
 use crate::startup::{Startup, StartupScene, TitleStartup};
 use crate::timing::StartupPhases;
 use crate::ui::{ScreenUi, ScreenUiId};
 use redlink_scene::WorldThingSprites;
+use redlink_ui::HudArt;
 
 pub(super) fn new(
     startup: Option<Startup>,

@@ -3,7 +3,7 @@
 //! change from frame to frame.
 
 mod cheats;
-pub(crate) mod hud_values;
+mod hud_values;
 mod intermission;
 mod intermission_ui;
 mod messages;
@@ -45,8 +45,6 @@ use crate::accessibility::Accessibility;
 use crate::automap::AutomapController;
 use crate::controls::{Camera, RuntimeController};
 use crate::frame_value::FrameValue;
-use crate::hud::face::StatusFace;
-use crate::hud::{HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP};
 use crate::menu::{
     MenuAction, MenuController, MenuKind, MenuShortcut, next_gamma,
 };
@@ -57,6 +55,7 @@ use crate::ui::{ScreenUi, ScreenUiId};
 use crate::weapon_sprite::WeaponLight;
 use redlink_render::ViewPalette;
 use redlink_scene::{ThingFrame, WorldThingSprites};
+use redlink_ui::{HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP, StatusFace};
 
 pub(super) struct Session {
     scene: Option<MapScene>,

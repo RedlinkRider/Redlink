@@ -3,15 +3,16 @@
 use redlink_render::ScreenSprite;
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
-use crate::screen::{ScreenFont, ScreenPicture, ScreenPictures};
+use crate::{ScreenFont, ScreenPicture, ScreenPictures};
 
-pub(crate) mod face;
+mod face;
 
-use face::{DEAD_PICTURE, Face, GOD_PICTURE, expression_picture_names};
+use face::{DEAD_PICTURE, GOD_PICTURE, expression_picture_names};
+pub use face::{Expression, Face, FaceInput, StatusFace};
 
-pub(crate) const STATUS_BAR_TOP: f32 = 168.0;
+pub const STATUS_BAR_TOP: f32 = 168.0;
 const STATUS_BAR_WIDTH: f32 = 320.0;
-pub(crate) const SCREEN_HEIGHT: f32 = 200.0;
+pub const SCREEN_HEIGHT: f32 = 200.0;
 /// Every HUD number is right-aligned in this many digits.
 const NUMBER_PLACES: u8 = 3;
 /// Gap between the fullscreen HUD and the bottom edge; twice this to the left.
@@ -24,7 +25,7 @@ const ARMOR_TO_KEYS_GAP: f32 = 14.0;
 const KEY_GAP: f32 = 6.0;
 const ROW_GAP: f32 = 8.0;
 /// Available patches required to compose the normal single-player HUD.
-pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
+pub fn hud_picture_names(resources: &ResourceStore) -> Vec<LumpName> {
     let patches = ["STBAR", "STARMS", "STTPRCNT", "STTMINUS"]
         .into_iter()
         .chain([GOD_PICTURE, DEAD_PICTURE])
@@ -57,37 +58,37 @@ const STATUS_BAR_KEYS: [usize; 3] = [2, 0, 1];
 
 /// What the HUD shows, as plain values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct HudValues {
-    pub(crate) health: u16,
-    pub(crate) armor: u16,
+pub struct HudValues {
+    pub health: u16,
+    pub armor: u16,
     /// Bullets, shells, cells and rockets.
-    pub(crate) ammo: [HudAmmo; 4],
+    pub ammo: [HudAmmo; 4],
     /// The ammunition of the ready weapon; none for melee weapons. Source:
     /// `w_ready` in `ST_createWidgets`.
-    pub(crate) ready_ammo: Option<u16>,
+    pub ready_ammo: Option<u16>,
     /// Whether the numbers 2 to 7 of the arms panel are lit.
-    pub(crate) arms: [bool; 6],
+    pub arms: [bool; 6],
     /// The blue, yellow and red key.
-    pub(crate) keys: [Option<HudKey>; 3],
+    pub keys: [Option<HudKey>; 3],
 }
 
 /// One kind of ammunition: how much is held, and the most that can be.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct HudAmmo {
-    pub(crate) held: u16,
-    pub(crate) most: u16,
+pub struct HudAmmo {
+    pub held: u16,
+    pub most: u16,
 }
 
 /// Which key of a colour is shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum HudKey {
+pub enum HudKey {
     Card,
     Skull,
 }
 
 /// IWAD artwork used by both HUDs.
 #[derive(Clone, Debug)]
-pub(crate) struct HudArt {
+pub struct HudArt {
     status_bar: Option<ScreenPicture>,
     arms_background: Option<ScreenPicture>,
     /// Face patches per pain level, in [`face::Expression::picture_index`]
@@ -107,7 +108,7 @@ pub(crate) struct HudArt {
 }
 
 impl HudArt {
-    pub(crate) fn new(pictures: &ScreenPictures) -> Self {
+    pub fn new(pictures: &ScreenPictures) -> Self {
         Self {
             status_bar: picture(pictures, "STBAR"),
             arms_background: picture(pictures, "STARMS"),
@@ -135,7 +136,7 @@ impl HudArt {
     }
 
     /// Appends the classic status-bar field arrangement to the screen pass.
-    pub(crate) fn append_status_bar(
+    pub fn append_status_bar(
         &self,
         output: &mut Vec<ScreenSprite>,
         screen_width: f32,
@@ -209,7 +210,7 @@ impl HudArt {
     /// used by view-size step 11, and returns its top.
     ///
     /// Ammo stands above health, armor and keys, so messages keep the top.
-    pub(crate) fn append_fullscreen(
+    pub fn append_fullscreen(
         &self,
         output: &mut Vec<ScreenSprite>,
         screen_width: f32,
@@ -536,14 +537,11 @@ fn picture(pictures: &ScreenPictures, name: &str) -> Option<ScreenPicture> {
 }
 
 #[cfg(test)]
-mod recorded;
-
-#[cfg(test)]
 mod tests {
     use redlink_resources::LumpName;
 
     use super::{HudAmmo, HudArt, HudKey, HudValues, status_bar_left};
-    use crate::screen::{ScreenPicture, ScreenPictures};
+    use crate::{ScreenPicture, ScreenPictures};
 
     #[test]
     fn the_fullscreen_hud_sits_in_the_bottom_left_corner_clear_of_messages() {

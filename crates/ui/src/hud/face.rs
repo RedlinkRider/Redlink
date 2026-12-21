@@ -13,12 +13,12 @@ const MUCH_PAIN: u16 = 20;
 /// Tics replayed at most when drawing falls behind the world.
 const MAX_CATCH_UP_TICS: u32 = 35;
 
-pub(crate) const GOD_PICTURE: &str = "STFGOD0";
-pub(crate) const DEAD_PICTURE: &str = "STFDEAD0";
+pub(super) const GOD_PICTURE: &str = "STFGOD0";
+pub(super) const DEAD_PICTURE: &str = "STFDEAD0";
 
 /// A living face's look, drawn at the face's pain level.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Expression {
+pub enum Expression {
     /// Looking ahead, glancing to one of three sides.
     Straight(u8),
     TurnRight,
@@ -30,7 +30,7 @@ pub(crate) enum Expression {
 
 impl Expression {
     /// Index into [`expression_picture_names`].
-    pub(crate) const fn picture_index(self) -> usize {
+    pub(super) const fn picture_index(self) -> usize {
         match self {
             Self::Straight(glance) => glance as usize,
             Self::TurnRight => 3,
@@ -43,7 +43,7 @@ impl Expression {
 }
 
 /// The patches for each expression at one pain level.
-pub(crate) fn expression_picture_names(pain_level: u8) -> [String; 8] {
+pub(super) fn expression_picture_names(pain_level: u8) -> [String; 8] {
     let level = pain_level;
     [
         format!("STFST{level}0"),
@@ -57,13 +57,13 @@ pub(crate) fn expression_picture_names(pain_level: u8) -> [String; 8] {
     ]
 }
 
-pub(crate) const fn pain_level_count() -> u8 {
+pub(super) const fn pain_level_count() -> u8 {
     PAIN_LEVELS as u8
 }
 
 /// The face the status bar shows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Face {
+pub enum Face {
     Expression { expression: Expression, pain_level: u8 },
     God,
     Dead,
@@ -71,21 +71,21 @@ pub(crate) enum Face {
 
 /// What the face reacts to on one tic.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct FaceInput {
-    pub(crate) health: u16,
-    pub(crate) damage_count: u8,
+pub struct FaceInput {
+    pub health: u16,
+    pub damage_count: u8,
     /// The attacker's direction from the view, in radians from -π to π,
     /// counterclockwise positive.
-    pub(crate) attacker_angle: Option<f64>,
-    pub(crate) invulnerable: bool,
-    pub(crate) attack_held: bool,
+    pub attacker_angle: Option<f64>,
+    pub invulnerable: bool,
+    pub attack_held: bool,
     /// One bit per weapon owned. A new bit makes the face grin.
-    pub(crate) weapons: u16,
+    pub weapons: u16,
 }
 
 /// The face's state, stepped once per world tic.
 #[derive(Clone, Debug)]
-pub(crate) struct StatusFace {
+pub struct StatusFace {
     face: Face,
     /// Which reactions may replace the current one. Source: `st_priority`.
     priority: u8,
@@ -116,13 +116,13 @@ impl Default for StatusFace {
 }
 
 impl StatusFace {
-    pub(crate) const fn face(&self) -> Face {
+    pub const fn face(&self) -> Face {
         self.face
     }
 
     /// Steps the face to world tic `tic`, starting over when the tic count
     /// goes back, as on a new map.
-    pub(crate) fn advance_to(&mut self, tic: u32, input: &FaceInput) {
+    pub fn advance_to(&mut self, tic: u32, input: &FaceInput) {
         let steps = match self.last_tic {
             Some(last) if tic >= last => (tic - last).min(MAX_CATCH_UP_TICS),
             _ => {
