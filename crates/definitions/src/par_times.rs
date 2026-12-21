@@ -17,6 +17,7 @@ const NUMBERED_PARS: [u16; 32] = [
 ];
 
 /// The par time of a map named `E#M#` or `MAP##`, if it has one.
+/// See the [example](crate::episode_map).
 #[must_use]
 pub fn par_seconds(map: &str) -> Option<u16> {
     let map = map.to_ascii_uppercase();

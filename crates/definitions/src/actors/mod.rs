@@ -9,6 +9,20 @@
 //! assert_eq!(pistol.weapon.and_then(|w| w.ammo_type), Some(AmmoType::Bullets));
 //! assert_eq!(ActorClass::HellKnight.species(), ActorClass::BaronOfHell);
 //! ```
+//!
+//! From a map thing to its states, and to everything the actor can bring into
+//! play, for example to load the pictures beforehand:
+//!
+//! ```
+//! use redlink_definitions::actors::{ActorClass, doom_actor};
+//!
+//! let imp = doom_actor(3001).ok_or("no imp")?;
+//! assert_eq!(imp.class, ActorClass::DoomImp);
+//! assert_eq!(imp.states.sequences().next(), Some(&imp.states.spawn));
+//! assert!(imp.states.crush().is_some());
+//! assert!(imp.spawned_classes().contains(&ActorClass::DoomImpBall));
+//! # Ok::<(), &'static str>(())
+//! ```
 
 mod boss_death;
 mod doom;
@@ -19,6 +33,26 @@ pub use boss_death::{
 pub use doom::doom_actor;
 
 /// Actor classes, named by their community class names.
+///
+/// Sounds are looked up by the event that plays them:
+///
+/// ```
+/// use redlink_definitions::SoundEffect;
+/// use redlink_definitions::actors::ActorClass;
+///
+/// let demon = ActorClass::Demon;
+/// assert_eq!(demon.sight_sound(), Some(SoundEffect::Monster("DSSGTSIT")));
+/// assert_eq!(demon.attack_sound(), Some(SoundEffect::Monster("DSSGTATK")));
+/// assert_eq!(demon.active_sound(), Some(SoundEffect::Monster("DSDMACT")));
+/// assert_eq!(demon.pain_sound(), Some(SoundEffect::Monster("DSDMPAIN")));
+/// assert_eq!(demon.death_sound(), Some(SoundEffect::Monster("DSSGTDTH")));
+///
+/// // An imp picks one of several, where a demon always plays the same.
+/// assert_eq!(ActorClass::DoomImp.sight_variants().len(), 2);
+/// assert_eq!(ActorClass::DoomImp.death_variants().len(), 2);
+/// assert!(demon.sight_variants().is_empty());
+/// assert!(ActorClass::Cyberdemon.sounds_at_full_volume());
+/// ```
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum ActorClass {
     /// Former human armed with a pistol.
@@ -129,12 +163,13 @@ pub enum ActorClass {
 impl ActorClass {
     #[must_use]
     /// Borrows the shared properties and state sequences of this class.
+    /// See the [example](crate::actors).
     pub const fn definition(self) -> &'static ActorDefinition {
         doom::definition(self)
     }
 
-    /// The class this one counts as when sparing its own kind from
-    /// missiles: hell knights count as barons of Hell.
+    /// The class this one counts as when sparing its own kind from missiles:
+    /// hell knights count as barons of Hell. See the [example](crate::actors).
     #[must_use]
     pub const fn species(self) -> Self {
         match self {
@@ -216,6 +251,7 @@ impl ActorClass {
     }
 
     /// Classic digital sight sound, if this actor has one.
+    /// See the [example](Self).
     #[must_use]
     pub fn sight_sound(self) -> Option<crate::SoundEffect> {
         let [sight, _, _] = self.sounds();
@@ -223,7 +259,8 @@ impl ActorClass {
     }
 
     /// Lumps of the classic sight sound that `A_Look` picks from at random,
-    /// indexed by a gameplay random byte modulo the count. Empty when the sound is fixed.
+    /// indexed by a gameplay random byte modulo the count. Empty when the sound
+    /// is fixed. See the [example](Self).
     #[must_use]
     pub const fn sight_variants(self) -> &'static [&'static str] {
         match self {
@@ -236,7 +273,8 @@ impl ActorClass {
     }
 
     /// Lumps of the classic death sound that `A_Scream` picks from at random,
-    /// indexed by a gameplay random byte modulo the count. Empty when the sound is fixed.
+    /// indexed by a gameplay random byte modulo the count. Empty when the sound
+    /// is fixed. See the [example](Self).
     #[must_use]
     pub const fn death_variants(self) -> &'static [&'static str] {
         match self {
@@ -250,12 +288,14 @@ impl ActorClass {
 
     /// Whether the sight and death sounds play centered at full volume, as
     /// `A_Look` and `A_Scream` do for the Spider Mastermind and Cyberdemon.
+    /// See the [example](Self).
     #[must_use]
     pub const fn sounds_at_full_volume(self) -> bool {
         matches!(self, Self::SpiderMastermind | Self::Cyberdemon)
     }
 
     /// Classic digital pain sound, if this actor has one.
+    /// See the [example](Self).
     #[must_use]
     pub fn pain_sound(self) -> Option<crate::SoundEffect> {
         let [_, pain, _] = self.sounds();
@@ -263,6 +303,7 @@ impl ActorClass {
     }
 
     /// Classic digital death sound, if this actor has one.
+    /// See the [example](Self).
     #[must_use]
     pub fn death_sound(self) -> Option<crate::SoundEffect> {
         let [_, _, death] = self.sounds();
@@ -270,6 +311,7 @@ impl ActorClass {
     }
 
     /// Classic sound occasionally played while chasing.
+    /// See the [example](Self).
     #[must_use]
     pub const fn active_sound(self) -> Option<crate::SoundEffect> {
         let lump = match self {
@@ -297,7 +339,7 @@ impl ActorClass {
     }
 
     /// Classic `attacksound` of a class that also has a melee state, which
-    /// `A_Chase` plays on entering melee range.
+    /// `A_Chase` plays on entering melee range. See the [example](Self).
     #[must_use]
     pub const fn attack_sound(self) -> Option<crate::SoundEffect> {
         let lump = match self {
@@ -382,6 +424,19 @@ pub enum AmmoType {
 
 /// The player's weapons. Source: `weapontype_t`; DECORATE: the weapon
 /// class names.
+///
+/// ```
+/// use redlink_definitions::actors::{AmmoType, WeaponType};
+///
+/// let weapon = WeaponType::SuperShotgun;
+/// assert_eq!(weapon.ammo_type(), Some(AmmoType::Shells));
+/// assert_eq!(WeaponType::Fist.ammo_type(), None);
+///
+/// let states = weapon.class().definition().weapon.map(|it| it.states);
+/// let states = states.ok_or("not a weapon")?;
+/// assert_eq!(states.sequences().next(), Some(&states.select));
+/// # Ok::<(), &'static str>(())
+/// ```
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum WeaponType {
     /// Fist weapon.
@@ -418,7 +473,7 @@ impl WeaponType {
         Self::SuperShotgun,
     ];
 
-    /// The class holding this weapon's states.
+    /// The class holding this weapon's states. See the [example](Self).
     #[must_use]
     pub const fn class(self) -> ActorClass {
         match self {
@@ -435,6 +490,7 @@ impl WeaponType {
     }
 
     /// The ammunition this weapon uses; `None` for melee weapons.
+    /// See the [example](Self).
     #[must_use]
     pub const fn ammo_type(self) -> Option<AmmoType> {
         match self {
@@ -464,6 +520,7 @@ pub struct WeaponStates {
 
 impl WeaponStates {
     /// Every defined sequence, starting with `Select`.
+    /// See the [example](WeaponType).
     pub fn sequences(&self) -> impl Iterator<Item = &StateSequence> {
         [
             Some(&self.select),
@@ -538,12 +595,14 @@ pub struct ActorStates {
 
 impl ActorStates {
     /// The `Crush` sequence, for actors that can die.
+    /// See the [example](crate::actors).
     #[must_use]
     pub fn crush(&self) -> Option<&'static StateSequence> {
         self.death.is_some().then_some(&doom::GIBS)
     }
 
     /// Every defined sequence, starting with `Spawn`.
+    /// See the [example](crate::actors).
     pub fn sequences(&self) -> impl Iterator<Item = &StateSequence> {
         [
             Some(&self.spawn),
@@ -647,6 +706,19 @@ pub enum FlowControl {
 
 /// Classic action functions, named as in DEHACKED/BEX codepointers, without
 /// the `A_` prefix.
+///
+/// ```
+/// use redlink_definitions::actors::{ActionFunction, ActorClass};
+///
+/// let attack = ActionFunction::TroopAttack;
+/// assert_eq!(attack.missile_class(), Some(ActorClass::DoomImpBall));
+/// assert!(!attack.is_hitscan());
+///
+/// // Bullets leave puffs and blood.
+/// let pistol = ActionFunction::FirePistol;
+/// assert!(pistol.is_hitscan());
+/// assert!(pistol.spawned_classes().any(|it| it == ActorClass::Blood));
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ActionFunction {
     /// Search for a player and wake the actor when one is found.
@@ -815,6 +887,7 @@ pub const SPAWN_FLY_MONSTERS: [ActorClass; 11] = [
 
 impl ActionFunction {
     /// The missile class this action function fires, if any.
+    /// See the [example](Self).
     #[must_use]
     pub const fn missile_class(self) -> Option<ActorClass> {
         match self {
@@ -834,7 +907,7 @@ impl ActionFunction {
     }
 
     /// Whether this action function fires a hitscan attack, which leaves a
-    /// bullet puff or blood where it hits.
+    /// bullet puff or blood where it hits. See the [example](Self).
     #[must_use]
     pub const fn is_hitscan(self) -> bool {
         matches!(
@@ -851,7 +924,7 @@ impl ActionFunction {
         )
     }
 
-    /// Classes this action function spawns.
+    /// Classes this action function spawns. See the [example](Self).
     pub fn spawned_classes(self) -> impl Iterator<Item = ActorClass> {
         let effects: &[ActorClass] = match self {
             _ if self.is_hitscan() => {
@@ -886,8 +959,9 @@ impl ActionFunction {
 }
 
 impl ActorDefinition {
-    /// Classes this actor's or weapon's action functions spawn, each
-    /// followed by every class it spawns in turn, without repeats.
+    /// Classes this actor's or weapon's action functions spawn, each followed
+    /// by every class it spawns in turn, without repeats.
+    /// See the [example](crate::actors).
     #[must_use]
     pub fn spawned_classes(&self) -> Vec<ActorClass> {
         let mut found = Vec::new();

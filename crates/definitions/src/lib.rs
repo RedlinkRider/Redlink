@@ -83,6 +83,7 @@ pub enum MapNamingScheme {
 }
 
 /// The episode and map numbers of an `E#M#` name, both counted from 1.
+/// See the [example](crate).
 #[must_use]
 pub fn parse_episode_map(name: &str) -> Option<(u8, u8)> {
     let &[b'E', episode @ b'1'..=b'4', b'M', map @ b'1'..=b'9'] =

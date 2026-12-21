@@ -17,6 +17,7 @@ use super::{
 mod weapons;
 
 /// Returns the Doom (1993) actor spawned by map things of `editor_number`.
+/// See the [example](crate::actors).
 #[must_use]
 pub fn doom_actor(editor_number: u16) -> Option<&'static ActorDefinition> {
     ACTORS

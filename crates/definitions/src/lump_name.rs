@@ -5,6 +5,14 @@ use std::fmt;
 /// Names are limited to the eight ASCII bytes available in a WAD directory
 /// entry. ASCII letters are normalized to uppercase for Doom-style lookup.
 /// The default is the empty name. The first zero byte terminates a name.
+///
+/// ```
+/// use redlink_definitions::LumpName;
+///
+/// assert_eq!(LumpName::parse("playpal")?.as_str(), "PLAYPAL");
+/// assert!(LumpName::parse("ninebytes").is_err());
+/// # Ok::<(), redlink_definitions::LumpNameError>(())
+/// ```
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct LumpName([u8; 8]);
 
@@ -34,7 +42,7 @@ impl LumpName {
         Ok(Self(bytes))
     }
 
-    /// Returns the unpadded, normalized name.
+    /// Returns the unpadded, normalized name. See the [example](Self).
     #[must_use]
     pub fn as_str(&self) -> &str {
         let end =

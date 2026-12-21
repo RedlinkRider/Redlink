@@ -36,9 +36,18 @@ const DOOM_II_MUSIC: [&str; 32] = [
 ///
 /// ```
 /// # fn main() -> Result<(), redlink_definitions::LumpNameError> {
-/// use redlink_definitions::{LumpName, classic_level_music};
+/// use redlink_definitions::{
+///     LumpName, MapNamingScheme, classic_cheat_music, classic_level_music,
+/// };
+///
 /// let map = LumpName::parse("E1M1")?;
 /// assert_eq!(classic_level_music(map), Some("D_E1M1"));
+///
+/// // `idmus11` in Doom, `idmus01` in Doom II.
+/// let episodes = classic_cheat_music(MapNamingScheme::Episodes, 1, 1);
+/// assert_eq!(episodes, Some("D_E1M1"));
+/// let numbered = classic_cheat_music(MapNamingScheme::Numbered, 0, 1);
+/// assert_eq!(numbered, Some("D_RUNNIN"));
 /// # Ok(())
 /// # }
 /// ```

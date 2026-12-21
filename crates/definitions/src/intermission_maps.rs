@@ -27,6 +27,7 @@ pub struct IntermissionAnimation {
 
 /// The picture of one frame of an animation: `episode` counts from 1,
 /// `animation` is its place in [`EpisodeMap::animations`].
+/// See the [example](episode_map).
 #[must_use]
 pub fn episode_animation_lump(
     episode: u8,

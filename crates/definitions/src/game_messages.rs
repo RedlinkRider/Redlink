@@ -260,7 +260,7 @@ impl GameMessage {
     ];
 
     /// The message as shown; a marked spot adds its slot number. Source:
-    /// `AM_Responder`.
+    /// `AM_Responder`. See the [example](Self).
     #[must_use]
     pub fn text(self) -> std::borrow::Cow<'static, str> {
         match self {

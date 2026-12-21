@@ -24,6 +24,15 @@ pub enum GameFamily {
 ///
 /// The variants are not an ordered capability ladder. A port's numeric
 /// complevels are aliases for some of these profiles, not universal IDs.
+///
+/// ```
+/// use redlink_definitions::{CompatLevel, CompatibilityStandard};
+///
+/// let level = CompatLevel::FinalDoom;
+/// assert_eq!(level.standard(), CompatibilityStandard::Vanilla);
+/// assert!(level.has_parameters());
+/// assert!(!CompatLevel::Mbf21.has_parameters());
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CompatLevel {
     /// Doom 1.2, before line specials 99–141 existed.
@@ -64,6 +73,7 @@ pub enum CompatibilityStandard {
 
 impl CompatLevel {
     /// The named standard represented by this engine-generation profile.
+    /// See the [example](Self).
     #[must_use]
     pub const fn standard(self) -> CompatibilityStandard {
         match self {
@@ -79,10 +89,10 @@ impl CompatLevel {
         }
     }
 
-    /// Whether Redlink has any parameter set for the selected standard.
-    /// This is deliberately separate from partial action coverage within a
-    /// configured standard. MBF, MBF21, and ID24 remain named standards but
-    /// cannot yet configure a runtime map.
+    /// Whether Redlink has any parameter set for the selected standard. This is
+    /// deliberately separate from partial action coverage within a configured
+    /// standard. MBF, MBF21, and ID24 remain named standards but cannot yet
+    /// configure a runtime map. See the [example](Self).
     #[must_use]
     pub const fn has_parameters(self) -> bool {
         !matches!(self, Self::Mbf | Self::Mbf21 | Self::Id24)
@@ -186,6 +196,11 @@ impl Default for CompatibilityFlags {
 /// assert!(classic.zero_tag_selects_untagged_sectors());
 /// assert!(!boom.zero_tag_selects_untagged_sectors());
 /// assert!(boom.has_generalized_specials());
+///
+/// // A floor and a door can move in one sector only from Boom on, which also
+/// // reads its own lumps for animated textures and switches.
+/// assert!(classic.shares_sector_mover_slot());
+/// assert!(boom.has_texture_definition_lumps());
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CompatibilityProfile {
@@ -207,12 +222,13 @@ impl CompatibilityProfile {
     };
 
     #[must_use]
-    /// Creates a profile with the specified game family and compatibility level, using default compatibility flags.
+    /// Creates a profile with the specified game family and compatibility
+    /// level, using default compatibility flags. See the [example](Self).
     pub const fn new(game: GameFamily, level: CompatLevel) -> Self {
         Self { game, level, flags: CompatibilityFlags::DEFAULT }
     }
 
-    /// Whether classic line specials 99–141 exist.
+    /// Whether classic line specials 99–141 exist. See the [example](Self).
     #[must_use]
     pub fn has_doom_1666_specials(self) -> bool {
         matches!(
@@ -227,8 +243,9 @@ impl CompatibilityProfile {
         )
     }
 
-    /// Whether a tagged action on a line with tag 0 selects every sector
-    /// whose tag is 0. Classic engines do; Boom made such lines inert.
+    /// Whether a tagged action on a line with tag 0 selects every sector whose
+    /// tag is 0. Classic engines do; Boom made such lines inert.
+    /// See the [example](Self).
     #[must_use]
     pub fn zero_tag_selects_untagged_sectors(self) -> bool {
         matches!(
@@ -242,13 +259,14 @@ impl CompatibilityProfile {
     }
 
     /// Classic sectors share one owner slot across floor and ceiling movers.
+    /// See the [example](Self).
     #[must_use]
     pub fn shares_sector_mover_slot(self) -> bool {
         matches!(self.level.standard(), CompatibilityStandard::Vanilla)
     }
 
-    /// Whether Boom's `ANIMATED` and `SWITCHES` lumps, when present,
-    /// replace the built-in animated ranges and switch pairs.
+    /// Whether Boom's `ANIMATED` and `SWITCHES` lumps, when present, replace
+    /// the built-in animated ranges and switch pairs. See the [example](Self).
     #[must_use]
     pub fn has_texture_definition_lumps(self) -> bool {
         matches!(
@@ -258,6 +276,7 @@ impl CompatibilityProfile {
     }
 
     /// Whether Boom generalized line and sector specials exist.
+    /// See the [example](Self).
     #[must_use]
     pub fn has_generalized_specials(self) -> bool {
         matches!(
@@ -277,10 +296,12 @@ pub const GENERALIZED_LINE_SPECIALS: std::ops::Range<i32> = 0x2F80..0x8000;
 /// transfers 271 and 272, and [`GENERALIZED_LINE_SPECIALS`].
 ///
 /// ```
-/// use redlink_definitions::is_boom_line_special;
+/// use redlink_definitions::{is_boom_line_special, is_boom_sector_special};
 ///
 /// assert!(is_boom_line_special(242)); // Deep water.
 /// assert!(!is_boom_line_special(141)); // Doom's own silent crusher.
+/// assert!(is_boom_sector_special(128)); // Secret.
+/// assert!(!is_boom_sector_special(9)); // Doom's own secret.
 /// ```
 #[must_use]
 pub fn is_boom_line_special(raw: i32) -> bool {
@@ -288,8 +309,9 @@ pub fn is_boom_line_special(raw: i32) -> bool {
         || GENERALIZED_LINE_SPECIALS.contains(&raw)
 }
 
-/// Whether `raw` is a sector special only Boom's generalized sectors use:
-/// 32 to 1023, where bits 5 to 9 add to a classic light effect.
+/// Whether `raw` is a sector special only Boom's generalized sectors use: 32 to
+/// 1023, where bits 5 to 9 add to a classic light effect.
+/// See the [example](is_boom_line_special).
 #[must_use]
 pub const fn is_boom_sector_special(raw: i32) -> bool {
     matches!(raw, 32..=1023)

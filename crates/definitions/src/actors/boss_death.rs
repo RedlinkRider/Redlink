@@ -37,6 +37,7 @@ pub enum BossDeathEffect {
 
 impl BossDeathEffect {
     /// The sector tag the effect acts on.
+    /// See the [example](boss_death_specials).
     #[must_use]
     pub const fn tag(self) -> Option<u16> {
         match self {
@@ -72,6 +73,16 @@ const fn special(
 
 /// The boss death specials of the map named `map`, as in Doom 1.9 and
 /// Doom II.
+///
+/// ```
+/// use redlink_definitions::actors::{ActorClass, boss_death_specials};
+///
+/// let special = boss_death_specials("E1M8").first().ok_or("no special")?;
+/// assert_eq!(special.class, ActorClass::BaronOfHell);
+/// assert_eq!(special.effect.tag(), Some(666));
+/// assert!(boss_death_specials("E1M1").is_empty());
+/// # Ok::<(), &'static str>(())
+/// ```
 #[must_use]
 pub fn boss_death_specials(map: &str) -> &'static [BossDeathSpecial] {
     use ActorClass::{

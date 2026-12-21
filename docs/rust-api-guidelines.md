@@ -173,7 +173,7 @@ or a link to one.
 
 | Library | Contracts reviewed | Remaining review |
 | --- | --- | --- |
-| Definitions | Lump naming and comparison, fallible string conversion, map record ordering, game metadata and actor state lookup. | Add examples for less common definition lookups, including boss effects and menu metadata. |
+| Definitions | Lump naming and comparison, fallible string conversion, map record ordering, game metadata, actor sounds and state lookup, boss effects and menu text. Every operation has an example or links to one. | None. |
 | Resources | Mount precedence, store-local IDs, borrowed bytes, map projections, catalog ranges and typed errors. | Add examples for individual picture and palette decode variants, and check error contracts for each decoder. |
 | Engine | World tic ownership, stationary-player diagnostics, collision results, actor ID validity and player spawn errors. | Review construction and invalidation for each editable runtime record. Link more accessors and line actions to caller examples. |
 | Render | Camera coordinates, scene replacement, palette writes, surface readback and screen wipes. | Review browser and native initialization contracts separately. Cover remaining upload, presentation and diagnostic paths. |

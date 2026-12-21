@@ -20,6 +20,18 @@ static PLUTONIA: Strings = LazyLock::new(|| entries(FILES[4]).collect());
 
 /// Which game an IWAD holds, which picks its own strings before the common
 /// ones. Source: `gamemission`.
+///
+/// ```
+/// use redlink_definitions::{GameMission, MapNamingScheme, common_string};
+///
+/// let mission = GameMission::for_scheme(MapNamingScheme::Numbered);
+/// assert_eq!(mission, GameMission::DoomII);
+/// assert!(mission.string("HUSTR_1").is_some());
+///
+/// // A name the game lacks falls back to the strings every game shares.
+/// assert_eq!(mission.string("GOTARMOR"), common_string("GOTARMOR"));
+/// assert_eq!(mission.string("NO_SUCH_NAME"), None);
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GameMission {
     /// Doom, The Ultimate Doom and Freedoom Phase 1.
@@ -33,8 +45,8 @@ pub enum GameMission {
 }
 
 impl GameMission {
-    /// Doom's or Doom II's strings, for a game known only by its map
-    /// naming.
+    /// Doom's or Doom II's strings, for a game known only by its map naming.
+    /// See the [example](Self).
     #[must_use]
     pub const fn for_scheme(scheme: crate::MapNamingScheme) -> Self {
         match scheme {
@@ -43,8 +55,8 @@ impl GameMission {
         }
     }
 
-    /// The original string with this source name, such as `E1TEXT`, from
-    /// this game's files or the common one.
+    /// The original string with this source name, such as `E1TEXT`, from this
+    /// game's files or the common one. See the [example](Self).
     #[must_use]
     pub fn string(self, name: &str) -> Option<&'static str> {
         let own: &[&Strings] = match self {
@@ -61,7 +73,7 @@ impl GameMission {
 }
 
 /// The original string every game shares with this source name, such as
-/// `GOTARMOR`.
+/// `GOTARMOR`. See the [example](GameMission).
 #[must_use]
 pub fn common_string(name: &str) -> Option<&'static str> {
     COMMON.get(name).map(String::as_str)
