@@ -6,14 +6,14 @@ use std::borrow::Borrow;
 use std::f64::consts::{PI, TAU};
 use std::ops::ControlFlow;
 
+use super::contact::{blocking_actor_normal, blocking_thing_normal};
 use super::movement::MAX_MOMENTUM;
-use super::position::{blocking_actor_normal, blocking_thing_normal};
-use super::{
-    MAX_STEP_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerVector,
-    TIC_RATE, add_point, check_position, offset_between,
-};
+use super::{PlayerBody, PlayerVector, TIC_RATE, add_point, offset_between};
 use crate::level::line_trace::point_on_front_side;
-use crate::level::{MapPoint, Opening, RuntimeLevel, RuntimeLine};
+use crate::level::{
+    MAX_STEP_HEIGHT, MapPoint, Opening, PLAYER_HEIGHT, PLAYER_RADIUS,
+    RuntimeLevel, RuntimeLine, check_position,
+};
 
 /// A move longer than this along either axis is tried in halves; in the
 /// original only toward positive x or y. Source: `MAXMOVE/2` in

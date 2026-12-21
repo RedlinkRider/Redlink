@@ -5,12 +5,11 @@ use std::ops::ControlFlow;
 
 use redlink_definitions::GameMessage;
 
-use super::{
-    PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand, offset_between,
-};
+use super::{PlayerBody, PlayerCommand, offset_between};
 use crate::level::line_trace::crossings;
 use crate::level::{
-    ActorId, LineCrossing, MapPoint, RuntimeLevel, RuntimeThing, RuntimeThingId,
+    ActorId, LineCrossing, MapPoint, PLAYER_HEIGHT, PLAYER_RADIUS,
+    RuntimeLevel, RuntimeThing, RuntimeThingId,
 };
 use crate::specials::{KeyColor, KeyItem};
 use crate::things::{

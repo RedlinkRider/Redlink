@@ -6,15 +6,14 @@ use std::ops::ControlFlow;
 
 #[cfg(test)]
 use super::TIC_RATE;
-use super::position::{
-    blocking_actor_normal, blocking_thing_normal, box_segment_contact,
-    check_position, square_normal,
+use super::contact::{
+    blocking_actor_normal, blocking_thing_normal, square_normal,
 };
-use super::{
-    MAX_STEP_HEIGHT, PLAYER_HEIGHT, PlayerBody, PlayerVector, PositionCheck,
-    add_point, offset_between,
+use super::{PlayerBody, PlayerVector, add_point, offset_between};
+use crate::level::{
+    MAX_STEP_HEIGHT, MapPoint, PLAYER_HEIGHT, PositionCheck, RuntimeLevel,
+    box_segment_contact, check_position,
 };
-use crate::level::{MapPoint, RuntimeLevel};
 
 pub(super) const MAX_SUBSTEP_DISTANCE: f64 = 0.5;
 const MAX_SUBSTEPS: u32 = 128;

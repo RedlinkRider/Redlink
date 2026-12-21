@@ -3,7 +3,7 @@
 use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::ActorId;
 use super::damage::DamageSource;
-use crate::player::PLAYER_RADIUS;
+use crate::level::PLAYER_RADIUS;
 use redlink_definitions::actors::ActorClass;
 
 /// Damage at the center of an explosion. Source: `A_Explode`.

@@ -31,11 +31,11 @@ use grid::{LineGrid, ThingGrid};
 use spatial::SectorBox;
 
 use actors::ActorArena;
-pub(crate) use actors::StateTic;
 pub use actors::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, RuntimeActor,
     RuntimeActorSpawn,
 };
+pub(crate) use actors::{CORPSE_SLIDE_SPEED, StateTic};
 pub use sight::SightBody;
 
 const TWO_SIDED: u32 = 0x0004;

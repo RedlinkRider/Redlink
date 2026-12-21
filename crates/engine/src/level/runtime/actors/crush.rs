@@ -2,7 +2,7 @@
 
 use super::super::{RuntimeLevel, RuntimeSectorId};
 use super::RuntimeActor;
-use crate::player::{PositionCheck, PositionQueryInput, query_position};
+use crate::level::{PositionCheck, PositionQueryInput, query_position};
 use redlink_definitions::actors::StateLabel;
 
 impl RuntimeLevel {

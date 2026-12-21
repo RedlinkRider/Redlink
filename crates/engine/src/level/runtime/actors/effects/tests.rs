@@ -154,7 +154,7 @@ fn a_puff_on_a_step_s_lower_texture_stays_where_it_hit() {
 #[test]
 fn a_wall_puff_keeps_the_floor_of_the_sector_its_shot_came_through() {
     let shot =
-        |x| crate::player::ActorTracePoint { position: point(x, 0.), z: 8. };
+        |x| crate::level::ActorTracePoint { position: point(x, 0.), z: 8. };
     let mut level = stepped_room();
     let wall = level
         .bullet_wall_hit(ShotPath { start: shot(0.), end: shot(100.) })
@@ -195,10 +195,10 @@ fn a_shot_into_the_floor_puffs_there_unless_shots_pass_through_planes() {
 fn a_shot_up_into_the_ceiling_stops_there() {
     let (level, _) = room(point(-300., 0.), true);
     let start =
-        crate::player::ActorTracePoint { position: point(0., 0.), z: 36. };
+        crate::level::ActorTracePoint { position: point(0., 0.), z: 36. };
     // The ceiling at 256 is 220 units up: 110 units ahead at slope 2.
     let end =
-        crate::player::ActorTracePoint { position: point(1000., 0.), z: 2036. };
+        crate::level::ActorTracePoint { position: point(1000., 0.), z: 2036. };
     let hit = level.bullet_wall_hit(ShotPath { start, end }).unwrap();
     assert_eq!(
         hit.stop,

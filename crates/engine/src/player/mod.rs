@@ -1,51 +1,35 @@
 //! The player: its body, inventory and weapon, and how it starts a level.
 
-use crate::level::{DoomPlayerNumber, MapPoint, RuntimeLevel, SightBody};
+use crate::level::{
+    DoomPlayerNumber, MapPoint, PLAYER_HEIGHT, RuntimeLevel, SightBody,
+};
 use crate::random::GameplayRandom;
 use crate::specials::KeyLock;
 use crate::tic_command::{TicCommandBuilder, TicInput};
 use redlink_definitions::SoundEffect;
 
+mod contact;
 mod damage;
 mod interactions;
 mod inventory;
 mod keys;
 mod movement;
-mod position;
 mod powers;
 mod slide;
 mod substep;
-mod trace;
 mod view;
 mod weapon;
 
 pub use inventory::{AmmoType, PlayerInventory, WeaponType};
 use keys::PlayerKeys;
-pub(crate) use movement::CORPSE_SLIDE_SPEED;
-pub(crate) use position::overlapping_solid_thing;
-pub use position::{
-    PositionCheck, PositionQueryInput, PositionQueryResult, check_position,
-    query_position,
-};
 pub use powers::PlayerPowers;
-pub use trace::{ActorTraceHit, ActorTracePoint, trace_actors};
-pub(crate) use trace::{
-    hitscan_actors, hitscan_thing_fraction, segment_box_fractions,
-    segment_diagonal_fraction,
-};
 pub use view::TintStrength;
 use weapon::WeaponInput;
 pub use weapon::{PlayerWeapon, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack};
 
-/// Radius of the classic player collision cylinder.
-pub const PLAYER_RADIUS: f64 = 16.0;
-/// Height of the classic player collision cylinder.
-pub const PLAYER_HEIGHT: f64 = 56.0;
 /// Standing eye height above the player's feet, below the top of the body
 /// so the view stays clear of a ceiling the body only just fits under.
 pub const PLAYER_EYE_HEIGHT: f64 = 41.0;
-/// Highest ledge the player can walk up.
-pub const MAX_STEP_HEIGHT: f64 = 24.0;
 
 const TIC_RATE: f64 = 35.0;
 

@@ -6,7 +6,7 @@ use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::chase::FLOAT_SPEED;
 use super::{ActorId, PlayerHit, RuntimeActor};
-use crate::player::query_position;
+use crate::level::query_position;
 use redlink_definitions::actors::ActorFlags;
 
 /// Fall per tic gravity adds. Source: `GRAVITY`.
@@ -17,6 +17,9 @@ const MAX_MOVE: f64 = 30.0;
 const STOP_SPEED: f64 = 1.0 / 16.0;
 /// Momentum kept per tic on the floor. Source: `FRICTION`, `0xe800`.
 const FRICTION: f64 = 0.90625;
+/// Momentum per tic above which a corpse half off a step keeps sliding.
+/// Source: `FRACUNIT/4` in `P_XYMovement`.
+pub(crate) const CORPSE_SLIDE_SPEED: f64 = 0.25;
 /// Thrust per point of damage against a mass of 1. Source: `FRACUNIT>>3`
 /// times 100 in `P_DamageMobj`.
 const THRUST_PER_DAMAGE: f64 = 12.5;
@@ -119,8 +122,7 @@ impl RuntimeLevel {
         // `P_XYMovement`. Switched by `corpses_slide_off_steps`.
         let sliding_off_step = corpse
             && self.profile.flags.corpses_slide_off_steps
-            && (x.abs() > crate::player::CORPSE_SLIDE_SPEED
-                || y.abs() > crate::player::CORPSE_SLIDE_SPEED)
+            && (x.abs() > CORPSE_SLIDE_SPEED || y.abs() > CORPSE_SLIDE_SPEED)
             && self
                 .sector_at(actor.position)
                 .is_some_and(|sector| sector.floor_height != floor);

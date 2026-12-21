@@ -5,12 +5,14 @@ use std::borrow::Borrow;
 use std::f64::consts::TAU;
 use std::ops::ControlFlow;
 
-use super::position::{check_position, sector_position};
 use super::{
-    PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PlayerBody, PlayerCommand, PlayerVector,
-    PositionCheck, TIC_RATE, add_point, slide,
+    PLAYER_EYE_HEIGHT, PlayerBody, PlayerCommand, PlayerVector, TIC_RATE,
+    add_point, slide,
 };
-use crate::level::{MapPoint, RuntimeLevel};
+use crate::level::{
+    CORPSE_SLIDE_SPEED, MapPoint, PLAYER_HEIGHT, PositionCheck, RuntimeLevel,
+    check_position, sector_position,
+};
 use crate::tic_command::{TicCommand, clamp_move};
 
 /// Downward acceleration in map units per tic squared; a body that starts
@@ -25,9 +27,6 @@ pub(super) const THRUST_PER_MOVE: f64 = 2048.0 / 65536.0;
 pub(super) const MAX_MOMENTUM: f64 = 30.0;
 /// What ground friction leaves of the momentum each tic. Source: `FRICTION`.
 pub(super) const FRICTION: f64 = 0xE800 as f64 / 65536.0;
-/// Momentum per tic above which a corpse half off a step keeps sliding.
-/// Source: `FRACUNIT/4` in `P_XYMovement`.
-pub(crate) const CORPSE_SLIDE_SPEED: f64 = 0.25;
 /// Momentum below this on both axes, with no move held, stops the player.
 /// Source: `STOPSPEED`.
 pub(super) const STOP_SPEED: f64 = 0x1000 as f64 / 65536.0;

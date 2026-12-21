@@ -1,7 +1,8 @@
 //! Traces through actor bodies: where a straight path enters each box or
 //! cylinder it crosses.
 
-use crate::level::{ActorId, MapPoint, RuntimeLevel};
+use super::line_trace::trace_fraction;
+use super::{ActorId, MapPoint, RuntimeLevel};
 
 /// A point on a three-dimensional actor trace, in map units.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -116,7 +117,7 @@ pub(crate) fn segment_diagonal_fraction(
     // QUIRK: the sign of the fixed-point XOR picks the diagonal, as in
     // PIT_AddThingIntercepts. Equal deltas give zero, so not positive.
     let y = if dx ^ dy > 0 { radius } else { -radius };
-    crate::level::line_trace::trace_fraction(
+    trace_fraction(
         start,
         end,
         MapPoint { x: center.x - radius, y: center.y + y },

@@ -2,7 +2,7 @@
 //! tic that moves them and runs their states.
 
 use super::{MapPoint, RuntimeLevel, SightBody, SkillLevel};
-use crate::level::LineCrossing;
+use crate::level::{LineCrossing, PositionQueryInput};
 use redlink_definitions::actors::{ActorDefinition, StateLabel, doom_actor};
 use thiserror::Error;
 
@@ -32,6 +32,7 @@ mod teleport;
 
 pub(in crate::level::runtime) use arena::ActorArena;
 use chase::MoveDirection;
+pub(crate) use momentum::CORPSE_SLIDE_SPEED;
 pub use states::ActorState;
 pub(crate) use states::StateTic;
 
@@ -206,8 +207,8 @@ impl RuntimeActor {
     pub(super) const fn body_at(
         &self,
         position: MapPoint,
-    ) -> crate::player::PositionQueryInput {
-        crate::player::PositionQueryInput {
+    ) -> PositionQueryInput {
+        PositionQueryInput {
             position,
             feet_z: self.feet_z,
             radius: self.radius,

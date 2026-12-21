@@ -4,7 +4,7 @@ use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::ActorId;
 use super::actions::approx_distance;
 use super::momentum::next_move_step;
-use crate::player::query_position;
+use crate::level::query_position;
 use redlink_definitions::actors::StateLabel;
 
 /// Charge speed in map units per tic. Source: `SKULLSPEED`.

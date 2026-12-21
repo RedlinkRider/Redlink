@@ -6,9 +6,9 @@ use super::attack::{
     MAX_AIM_SLOPE, MISSILE_RANGE, SHOT_ABOVE_MIDDLE, ShotPath, angle_between,
 };
 use super::{ActorId, ActorTarget, RuntimeActor};
-use crate::level::line_trace;
-use crate::player::{
-    ActorTracePoint, segment_box_fractions, segment_diagonal_fraction,
+use crate::level::{
+    ActorTracePoint, line_trace, segment_box_fractions,
+    segment_diagonal_fraction,
 };
 use crate::random::GameplayRandom;
 use redlink_definitions::actors::ActorClass;

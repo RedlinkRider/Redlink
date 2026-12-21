@@ -12,7 +12,7 @@ use super::{
     ActorId, ActorState, ActorTarget, RuntimeActor, RuntimeActorSpawn,
     whole_degrees,
 };
-use crate::player::{
+use crate::level::{
     PositionQueryInput, overlapping_solid_thing, query_position,
 };
 use redlink_definitions::actors::{ActorClass, StateLabel};

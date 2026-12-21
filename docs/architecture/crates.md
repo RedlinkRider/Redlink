@@ -66,8 +66,7 @@ a short, readable snippet. An API that forces a workaround is a defect in the li
 `redlink-engine` stays one crate, as reviewed on 2026-12-21. Its size alone is no reason to split it:
 
 * **The large modules use each other in both directions.** `level` (about 7,200 lines of production code), `player`
-  (3,200) and `specials` (3,600) form one simulation. Monsters in `level` query positions through `player` and use line
-  specials; the player and the movers change the level. Crates cannot depend on each other in a circle.
+  (3,200), `movers` and `specials` (3,600 together) form one simulation. Monsters in `level` use line specials; the player and the movers change the level. Crates cannot depend on each other in a circle.
 * **What could move is small.** `finale`, `intermission` and `cheats` have about 950 lines together. `automap` (400)
   reads live sector heights, line specials and the player, so it would depend on everything else.
 * **No caller needs a part alone.** The app, the developer tools, the samples and `redlink-scene` all use the runtime
@@ -193,6 +192,8 @@ ID represents.
   tree](../../crates/engine/src/level/runtime/bsp.rs), and
   [actors](../../crates/engine/src/level/runtime/actors/mod.rs) with their
   [storage](../../crates/engine/src/level/runtime/actors/arena.rs).
+- The [position queries](../../crates/engine/src/level/position.rs) say whether a player or monster fits somewhere, and
+  the [actor traces](../../crates/engine/src/level/actor_trace.rs) which body a shot or missile meets.
 - The [specials](../../crates/engine/src/specials/mod.rs) say what a line or sector number means, and the
   [movers](../../crates/engine/src/movers/mod.rs) carry it out. [One world
   tic](../../crates/engine/src/movers/world_tic.rs) lists everything that happens in a tic, in order, and
@@ -205,8 +206,7 @@ ID represents.
 - The [player body](../../crates/engine/src/player/mod.rs) owns the player's state. Its child modules handle
   [movement](../../crates/engine/src/player/movement.rs), moves in [collision
   substeps](../../crates/engine/src/player/substep.rs) or with [classic wall
-  sliding](../../crates/engine/src/player/slide.rs), [position queries](../../crates/engine/src/player/position.rs),
-  [actor traces](../../crates/engine/src/player/trace.rs), the [view](../../crates/engine/src/player/view.rs),
+  sliding](../../crates/engine/src/player/slide.rs), the [view](../../crates/engine/src/player/view.rs),
   [damage](../../crates/engine/src/player/damage.rs), [inventory](../../crates/engine/src/player/inventory.rs),
   [powers](../../crates/engine/src/player/powers.rs), [keys](../../crates/engine/src/player/keys.rs) and
   [contacts](../../crates/engine/src/player/interactions.rs) with pickups and crossed lines.

@@ -1,14 +1,32 @@
 //! Runtime interpretation of decoded map geometry.
 
+mod actor_trace;
 mod exit;
 pub(crate) mod line_trace;
 mod load;
+mod position;
 mod report;
 mod runtime;
 
+pub use actor_trace::{ActorTraceHit, ActorTracePoint, trace_actors};
+pub(crate) use actor_trace::{
+    hitscan_actors, hitscan_thing_fraction, segment_box_fractions,
+    segment_diagonal_fraction,
+};
 pub use exit::MapExitRoute;
 pub use line_trace::{LineCrossing, line_crossings};
 pub use load::LevelOptions;
+#[cfg(test)]
+pub(crate) use position::{
+    BLOCKING_LINE, CONTACT_TOLERANCE, PositionBlockReason,
+};
+pub use position::{
+    MAX_STEP_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PositionCheck,
+    PositionQueryInput, PositionQueryResult, check_position, query_position,
+};
+pub(crate) use position::{
+    box_segment_contact, overlapping_solid_thing, sector_position,
+};
 pub use runtime::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
     MapPoint, PlayerStart, RuntimeActor, RuntimeActorSpawn, RuntimeLevel,
@@ -16,4 +34,6 @@ pub use runtime::{
     RuntimeSectorId, RuntimeThing, RuntimeThingId, SightBody, SkillLevel,
     SoundEvent, SoundOrigin,
 };
-pub(crate) use runtime::{LineCandidates, Opening, StateTic};
+pub(crate) use runtime::{
+    CORPSE_SLIDE_SPEED, LineCandidates, Opening, StateTic,
+};

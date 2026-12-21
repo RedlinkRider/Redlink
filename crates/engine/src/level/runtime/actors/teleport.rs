@@ -3,8 +3,7 @@
 
 use super::super::{MapPoint, RuntimeLevel, SightBody, SoundOrigin};
 use super::{ActorId, RuntimeActor, spawn_angle_degrees};
-use crate::level::line_trace;
-use crate::player::PLAYER_RADIUS;
+use crate::level::{PLAYER_RADIUS, line_trace};
 use crate::specials::{LineAction, LineActivator};
 use redlink_definitions::actors::ActorClass;
 

@@ -2,7 +2,7 @@
 
 use super::super::{MapPoint, RuntimeLevel, SightBody};
 use super::{ActorId, RuntimeActor};
-use crate::player::{
+use crate::level::{
     MAX_STEP_HEIGHT, PLAYER_RADIUS, overlapping_solid_thing, query_position,
 };
 use crate::specials::{Activation, LineAction, Trigger};

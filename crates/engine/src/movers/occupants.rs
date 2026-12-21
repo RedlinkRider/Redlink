@@ -3,12 +3,11 @@
 
 use crate::clock::SimulationRate;
 use crate::level::{
-    ActorId, MapPoint, RuntimeActor, RuntimeLevel, RuntimeSectorId,
+    ActorId, MapPoint, PLAYER_HEIGHT, PLAYER_RADIUS, PositionCheck,
+    PositionQueryInput, RuntimeActor, RuntimeLevel, RuntimeSectorId,
+    check_position,
 };
-use crate::player::{
-    PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PositionCheck,
-    PositionQueryInput, check_position,
-};
+use crate::player::PlayerBody;
 
 /// The small part of an occupant that moving sector planes need to observe.
 ///

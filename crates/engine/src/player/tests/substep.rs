@@ -1,10 +1,12 @@
 //! Positions that block the body, and moving in collision substeps.
 
-use super::super::position::{
-    BLOCKING_LINE, CONTACT_TOLERANCE, PositionBlockReason,
-};
 use super::super::substep::MAX_SUBSTEP_DISTANCE;
 use super::*;
+use crate::level::{
+    BLOCKING_LINE, CONTACT_TOLERANCE, PLAYER_RADIUS, PositionBlockReason,
+    PositionQueryInput, check_position, overlapping_solid_thing,
+    query_position, segment_box_fractions,
+};
 
 #[test]
 fn player_query_borrows_the_blocking_line_indices() {
@@ -293,15 +295,8 @@ fn bodies_collide_as_squares_so_corners_touch_where_circles_would_not() {
     let mut map = level(&[]);
     map.add_test_thing(p(0.0, 0.0), 0.0, 2028, 0);
     let touching = |at: MapPoint| {
-        super::overlapping_solid_thing(
-            &map,
-            at,
-            0.0,
-            PLAYER_RADIUS,
-            56.0,
-            false,
-        )
-        .is_some()
+        overlapping_solid_thing(&map, at, 0.0, PLAYER_RADIUS, 56.0, false)
+            .is_some()
     };
     assert!(touching(p(30.0, 30.0)));
     assert!(!touching(p(33.0, 0.0)));
@@ -310,19 +305,11 @@ fn bodies_collide_as_squares_so_corners_touch_where_circles_would_not() {
 #[test]
 fn a_hitscan_tests_the_whole_box_not_a_circle() {
     let center = p(0.0, 0.0);
-    let through_corner = super::segment_box_fractions(
-        p(-40.0, 14.0),
-        p(40.0, 14.0),
-        center,
-        16.0,
-    );
+    let through_corner =
+        segment_box_fractions(p(-40.0, 14.0), p(40.0, 14.0), center, 16.0);
     assert!(through_corner.is_some());
-    let past = super::segment_box_fractions(
-        p(-40.0, 17.0),
-        p(40.0, 17.0),
-        center,
-        16.0,
-    );
+    let past =
+        segment_box_fractions(p(-40.0, 17.0), p(40.0, 17.0), center, 16.0);
     assert!(past.is_none());
 }
 

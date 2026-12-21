@@ -92,24 +92,23 @@ pub use intermission::{
     IntermissionPage, StatsCount,
 };
 pub use level::{
-    ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
-    LevelOptions, LineCrossing, MapExitRoute, MapPoint, PlayerStart,
+    ActorId, ActorSpawnError, ActorState, ActorTarget, ActorTraceHit,
+    ActorTracePoint, DoomPlayerNumber, LevelOptions, LineCrossing,
+    MAX_STEP_HEIGHT, MapExitRoute, MapPoint, PLAYER_HEIGHT, PLAYER_RADIUS,
+    PlayerStart, PositionCheck, PositionQueryInput, PositionQueryResult,
     RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
     RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
     RuntimeThing, RuntimeThingId, SightBody, SkillLevel, SoundEvent,
-    SoundOrigin, line_crossings,
+    SoundOrigin, check_position, line_crossings, query_position, trace_actors,
 };
 pub use movers::{
     DoorPhase, PlatformPhase, SectorMovers, USE_RANGE, UseOutcome,
     changing_floor_surfaces, movable_sectors, scrolling_sides,
 };
 pub use player::{
-    ActorTraceHit, ActorTracePoint, AmmoType, MAX_STEP_HEIGHT,
-    PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PlayerBody, PlayerCommand,
-    PlayerInventory, PlayerPowers, PlayerSpawnError, PlayerVector,
-    PlayerWeapon, PositionCheck, PositionQueryInput, PositionQueryResult,
-    TintStrength, WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack, WeaponType,
-    check_position, query_position, trace_actors,
+    AmmoType, PLAYER_EYE_HEIGHT, PlayerBody, PlayerCommand, PlayerInventory,
+    PlayerPowers, PlayerSpawnError, PlayerVector, PlayerWeapon, TintStrength,
+    WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack, WeaponType,
 };
 pub use specials::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, DoorAction,

@@ -3,8 +3,8 @@ use redlink_resources::MapNodeChild;
 
 use super::*;
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
-use crate::level::{MapPoint, RuntimeActorSpawn};
-use crate::player::{PLAYER_HEIGHT, PlayerBody, PlayerCommand};
+use crate::level::{MapPoint, PLAYER_HEIGHT, RuntimeActorSpawn};
+use crate::player::{PlayerBody, PlayerCommand};
 use crate::specials::{
     Activation, DoorAction, KeyColor, KeyItem, KeyLock, LineAction,
     LineActivator, LineSpecial, SectorSpecial,

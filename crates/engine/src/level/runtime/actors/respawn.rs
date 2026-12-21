@@ -4,7 +4,7 @@ use super::super::MapPoint;
 use super::super::{RuntimeLevel, SightBody, SkillLevel};
 use super::chase::{BLOCK_MONSTERS, overlaps_player};
 use super::{ActorId, RuntimeActor};
-use crate::player::{PositionQueryInput, query_position};
+use crate::level::{PositionQueryInput, query_position};
 
 /// Tics a corpse lies before it may rise. Source: `12*TICRATE` in
 /// `P_MobjThinker`.

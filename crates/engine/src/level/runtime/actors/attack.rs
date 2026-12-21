@@ -4,10 +4,9 @@ use super::super::{MapPoint, RuntimeLevel, RuntimeSectorId, SightBody};
 use super::actions::{MELEE_RANGE, approx_distance};
 use super::damage::DamageSource;
 use super::{ActorId, ActorTarget, RuntimeActor, whole_degrees};
-use crate::level::line_trace;
-use crate::player::{
+use crate::level::{
     ActorTraceHit, ActorTracePoint, PLAYER_RADIUS, hitscan_actors,
-    hitscan_thing_fraction,
+    hitscan_thing_fraction, line_trace,
 };
 use redlink_definitions::actors::{ActorClass, ActorDefinition, StateLabel};
 

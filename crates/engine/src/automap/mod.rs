@@ -10,8 +10,7 @@ mod view;
 pub use marks::{AUTOMAP_MARK_SLOTS, AutomapMarks};
 pub use view::{AutomapView, AutomapViewInput};
 
-use crate::level::{MapPoint, RuntimeLevel, RuntimeLine};
-use crate::player::PLAYER_RADIUS;
+use crate::level::{MapPoint, PLAYER_RADIUS, RuntimeLevel, RuntimeLine};
 use crate::specials::LineAction;
 
 /// Linedef flag: the line is drawn as a one-sided wall on the automap.

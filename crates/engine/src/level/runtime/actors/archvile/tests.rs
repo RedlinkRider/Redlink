@@ -1,6 +1,6 @@
 use super::super::super::{MapPoint, RuntimeLevel, SightBody, SoundOrigin};
 use super::super::{ActorId, ActorTarget};
-use crate::player::{ActorTracePoint, trace_actors};
+use crate::level::{ActorTracePoint, trace_actors};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const ARCHVILE: u16 = 64;

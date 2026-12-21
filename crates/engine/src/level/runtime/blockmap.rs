@@ -255,7 +255,7 @@ fn crossed_blocks(
 #[cfg(test)]
 mod tests {
     use super::{MapPoint, RuntimeLevel, crossed_blocks};
-    use crate::player::{ActorTracePoint, trace_actors};
+    use crate::level::{ActorTracePoint, trace_actors};
 
     fn point(x: f64, y: f64) -> MapPoint {
         MapPoint { x, y }

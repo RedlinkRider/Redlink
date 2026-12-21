@@ -52,7 +52,7 @@ fn walls_stop_the_players_bullets() {
 #[test]
 fn a_wall_in_front_of_the_thing_diagonal_stops_hitscan_and_autoaim() {
     let start =
-        crate::player::ActorTracePoint { position: point(0., 0.), z: 36. };
+        crate::level::ActorTracePoint { position: point(0., 0.), z: 36. };
     for diagonal in [false, true] {
         let (mut level, id) = room(point(144., 0.), true);
         level.profile.flags.hitscan_thing_diagonal = diagonal;
@@ -78,7 +78,7 @@ fn autoaim_tries_slightly_to_either_side() {
         let (mut level, id) = room(point(300., y), false);
         assert!(level.set_actor_pose(id, point(300., y), 100.));
         let start =
-            crate::player::ActorTracePoint { position: point(0., 0.), z: 36. };
+            crate::level::ActorTracePoint { position: point(0., 0.), z: 36. };
         // Autoaim wins over a view looking down.
         assert!(level.bullet_slope(start, 0., -0.5) > 0.0);
     }
@@ -88,7 +88,7 @@ fn autoaim_tries_slightly_to_either_side() {
 fn shots_follow_the_view_without_a_monster_in_reach() {
     let (level, _) = room(point(-300., 0.), false);
     let start =
-        crate::player::ActorTracePoint { position: point(0., 0.), z: 36. };
+        crate::level::ActorTracePoint { position: point(0., 0.), z: 36. };
     assert_eq!(level.bullet_slope(start, 0., 0.0), 0.0);
     assert_eq!(level.bullet_slope(start, 0., 0.25), 0.25);
 }

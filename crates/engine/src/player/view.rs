@@ -3,8 +3,8 @@
 
 use std::f64::consts::TAU;
 
-use super::{PLAYER_EYE_HEIGHT, PlayerBody, PositionCheck};
-use crate::level::MapPoint;
+use super::{PLAYER_EYE_HEIGHT, PlayerBody};
+use crate::level::{MapPoint, PositionCheck};
 
 /// Lowest the view height recovers from, half the standing height.
 const MIN_VIEW_HEIGHT: f64 = PLAYER_EYE_HEIGHT / 2.0;
