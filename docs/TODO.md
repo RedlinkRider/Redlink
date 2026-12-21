@@ -35,6 +35,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] After obtaining the chainsaw, it's impossible to switch back to hand.
 - [ ] Gravity is applied on explosion effects coming from the IoS.
 - [ ] Sprite distance from ground still doesn't fit everywhere (berserk pack, invulnerability, etc)
+- [ ] `cchest4.wad` MAP12 does not load: its map uses `TRANSADD`, a lump that is no picture, as a wall texture, and the
+  level fails with "picture dimensions exceed composite limits".
 - [ ] OPL music plays one octave too low. `frequency_values` in `crates/audio/src/opl.rs` gives note 69 440 Hz where
   DMX, as Chocolate Doom's `FrequencyForVoice` reproduces it, gives about 880 Hz.
 - [ ] OPL notes fade less with velocity and volume than in DMX: Chocolate Doom's `SetVoiceVolume` attenuates about
@@ -42,17 +44,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   additive modulator. See `adjust_level`.
 - [ ] The "Entering" page puts the next level's name at row 34. The original (`WI_drawEL`) puts it at 2 plus 5/4 of the
   name's height, 17 in Doom. Both pages should also drop the fraction, as its integer division does.
-
-## Next: movement and visual polish
-
-- [ ] Make the sky cheaper to shade: use a representative scene to isolate
-  angle maths, texture reads and edge-fade costs, then evaluate drawing the
-  sky last with fixed camera input and an otherwise idle machine.
-- [ ] Audit existing code and documentation names against
-  `docs/glossary.md` and rename non-glossary terms in mechanical commits.
-  Extend the glossary with further topics (weapons, status bar, menus,
-  sound, WAD lumps) as they are implemented.
-- [ ] Default ghost monsters from the compatibility level (off from Boom on).
 
 ## Next: engine crate shape
 
@@ -176,6 +167,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   MBF21 additions in the semantic special model.
 - [ ] Let the player choose the compatibility level, automatic by default,
   in the menu and the configuration file, with an optional `-complevel`.
+  - [ ] Let compatibility profiles set ghost monsters. They stay on by default.
 - [ ] Weak spots of the automatic choice (`ResourceStore::compat_level`):
   - [ ] A vanilla WAD with a stray Boom number runs under Boom rules, and
     the player cannot override it. The log names the map and record.
@@ -288,6 +280,9 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Establish renderer performance budgets from the repeatable suite and
   optimize scene construction, culling, batching and uploads against those
   representative workloads.
+- [ ] Make the sky cheaper to shade: use a representative scene to isolate
+  angle maths, texture reads and edge-fade costs, then evaluate drawing the
+  sky last with fixed camera input and an otherwise idle machine.
 - [ ] Above ~15k monsters, performance starts degrading. Start conceiving
   a way, or ways, to prevent this too.
 
