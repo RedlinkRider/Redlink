@@ -255,8 +255,10 @@ To report the workspace's Rust lines of code by crate, run:
 cargo xtask stats
 ```
 
-The report counts source files, physical lines, code lines, blank lines, and
-lines made solely of `//` comments. Inline and block comments remain code lines,
+The report counts source files, physical lines, code lines, test lines, blank
+lines, and lines made solely of `//` comments in each crate's `src` folder.
+Test lines are the code lines of `tests.rs` files, `tests` folders and
+`#[cfg(test)]` items; the `code` column is production code only. Inline and block comments remain code lines,
 so the report is a transparent physical-LOC measure rather than a claim about
 semantic complexity.
 
