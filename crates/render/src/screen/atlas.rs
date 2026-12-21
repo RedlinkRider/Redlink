@@ -1,3 +1,5 @@
+//! Packs screen images into one texture.
+
 use super::ScreenRenderer;
 use crate::gpu;
 use crate::image::validate_texel_data;

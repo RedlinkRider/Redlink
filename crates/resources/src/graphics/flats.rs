@@ -1,3 +1,5 @@
+//! Decodes the floor and ceiling flats of every mount.
+
 use std::collections::HashMap;
 
 use crustywad::ParseOptions;

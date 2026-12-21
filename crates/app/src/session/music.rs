@@ -1,3 +1,5 @@
+//! Chooses the music of the screen shown.
+
 use std::sync::Arc;
 
 use redlink_definitions::MapNamingScheme;

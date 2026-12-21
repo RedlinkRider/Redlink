@@ -1,3 +1,5 @@
+//! Builds a session from a loaded map or the title screen.
+
 use redlink_render::{SceneAssets, ViewPalette};
 use std::io::{self, Write};
 use std::sync::Arc;

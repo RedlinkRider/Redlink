@@ -1,3 +1,5 @@
+//! Checks a scene's geometry and packs its vertices for the GPU.
+
 use bytemuck::{Pod, Zeroable};
 
 use super::{

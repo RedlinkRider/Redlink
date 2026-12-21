@@ -1,3 +1,5 @@
+//! The player's settings and their limits. `config` keeps them in a file.
+
 use crate::accessibility::Accessibility;
 use crate::bindings::Bindings;
 
@@ -93,7 +95,7 @@ impl WindowSize {
     }
 }
 
-/// Player preferences. A later configuration file loads and saves them.
+/// The classic game settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Settings {
     pub always_run: bool,

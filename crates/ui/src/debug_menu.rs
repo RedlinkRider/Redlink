@@ -1,3 +1,5 @@
+//! The developer menu: its layout, selection and hit testing.
+
 use redlink_render::ScreenSprite;
 
 use redlink_resources::LumpName;

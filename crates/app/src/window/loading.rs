@@ -1,3 +1,5 @@
+//! Starts map loads and swaps in the finished session.
+
 use redlink_engine::SkillLevel;
 use web_time::Instant;
 #[cfg(not(target_arch = "wasm32"))]

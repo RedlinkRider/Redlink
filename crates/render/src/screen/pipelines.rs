@@ -1,3 +1,5 @@
+//! The pipelines for screen sprites, the border and screen flashes.
+
 use super::{GpuSprite, SCREEN_SHADER};
 use crate::gpu;
 

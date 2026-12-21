@@ -1,3 +1,5 @@
+//! Decodes `PLAYPAL` palettes and `COLORMAP` tables.
+
 use crustywad::ParseOptions;
 use crustywad::gfx::{Colormap, Playpal};
 

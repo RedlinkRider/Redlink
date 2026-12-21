@@ -1,3 +1,5 @@
+//! Shader lookup tables indexed by plane or sector.
+
 use bytemuck::Pod;
 
 use crate::backend::{RendererBackend, webgl2};

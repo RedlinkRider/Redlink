@@ -1,3 +1,6 @@
+//! Uploads a scene's materials, colormap and sky, and computes the colours
+//! beyond the sky's edges.
+
 use crate::gpu;
 use crate::{
     LIGHT_ROWS, PALETTE_SIZE, RenderError, SceneColormap, SceneMaterial,

@@ -1,3 +1,5 @@
+//! The original's messages for pickups, locked doors, cheats and settings.
+
 use crate::language::common_string;
 
 /// Doom gameplay feedback shown to the player.

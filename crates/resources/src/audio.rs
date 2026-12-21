@@ -1,3 +1,5 @@
+//! Decodes MUS scores and DMX sound effects.
+
 use crate::{ResourceError, ResourceId, ResourceStore};
 
 /// A decoded MUS event kind, with all format fields preserved.

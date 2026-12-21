@@ -1,3 +1,5 @@
+//! The title screen's cycle of pages.
+
 use redlink_definitions::TitlePage;
 use redlink_render::ScreenSprite;
 

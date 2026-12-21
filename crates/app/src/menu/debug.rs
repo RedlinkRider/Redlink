@@ -1,3 +1,6 @@
+//! Connects the developer menu of `redlink-ui` to the app's keys and menu
+//! actions.
+
 use redlink_render::ScreenSprite;
 use redlink_ui::{DebugMenu as Presentation, DebugMenuInput};
 use winit::keyboard::KeyCode;

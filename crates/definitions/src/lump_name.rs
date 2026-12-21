@@ -1,3 +1,5 @@
+//! Validated lump names.
+
 use std::fmt;
 
 /// A normalized classic WAD lump name.

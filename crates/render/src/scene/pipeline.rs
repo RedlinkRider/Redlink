@@ -1,3 +1,5 @@
+//! The scene's pipelines, their layouts and the depth buffer.
+
 use super::GpuVertex;
 use crate::backend::RendererBackend;
 use crate::gpu;

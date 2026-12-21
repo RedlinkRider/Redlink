@@ -1,3 +1,6 @@
+//! Which map follows another, and the pictures the intermission and finale
+//! screens need for it.
+
 use redlink_definitions::{GameMission, MapNamingScheme, parse_episode_map};
 use redlink_engine::{
     BUNNY_MAP, CAST_MAP, CheatAction, ExitKind, MapExitRoute,

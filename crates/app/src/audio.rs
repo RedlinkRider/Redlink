@@ -1,3 +1,6 @@
+//! The native audio manager: starts music and sound effects, keeps the decoded
+//! ones, and follows moving sound sources.
+
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::time::{Duration, Instant};

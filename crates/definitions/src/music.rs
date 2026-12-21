@@ -1,3 +1,5 @@
+//! The music lump of each level and `IDMUS` code.
+
 use crate::{LumpName, MapNamingScheme};
 
 // Lump names and cheat numbering are cross-checked against DoomWiki's music

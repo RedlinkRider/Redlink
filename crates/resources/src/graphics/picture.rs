@@ -1,3 +1,5 @@
+//! Decodes Doom pictures, including tall ones, and PNG pictures.
+
 use crustywad::ParseOptions;
 use crustywad::gfx::Picture;
 #[cfg(not(target_arch = "wasm32"))]

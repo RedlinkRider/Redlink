@@ -1,3 +1,5 @@
+//! Lays out the intermission and finale pages.
+
 use redlink_engine::{CastCall, IntermissionMap, StatsCount};
 use redlink_resources::LumpName;
 

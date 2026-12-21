@@ -1,3 +1,5 @@
+//! Places a sound by its distance and direction from the listener.
+
 /// Calculates stereo gains for a sound source in Doom map coordinates.
 ///
 /// Uses Doom's approximate distance, `max(dx, dy) + min(dx, dy) / 2`, with

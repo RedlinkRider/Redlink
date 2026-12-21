@@ -1,3 +1,5 @@
+//! Decodes a map together with the wall textures it names.
+
 use std::sync::Arc;
 
 use crustywad::map::{Map, MapAssembleError, MapGroup, MapWarning};

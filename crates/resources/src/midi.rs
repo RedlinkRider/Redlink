@@ -1,3 +1,5 @@
+//! Decodes Standard MIDI Files.
+
 use crate::{ResourceError, ResourceId, ResourceStore};
 
 /// MIDI file organization.

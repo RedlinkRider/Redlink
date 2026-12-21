@@ -1,3 +1,5 @@
+//! Mounts WADs and looks up their entries, later mounts first.
+
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::OnceLock;

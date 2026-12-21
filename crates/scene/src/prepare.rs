@@ -1,3 +1,5 @@
+//! Builds a level's mesh and decodes the artwork it needs.
+
 use redlink_engine::{
     RuntimeLevel, changing_floor_surfaces, movable_sectors, scrolling_sides,
 };

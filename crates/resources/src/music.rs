@@ -1,3 +1,5 @@
+//! Finds the music lumps of levels and screens.
+
 use redlink_definitions::classic_level_music;
 
 use crate::{LumpName, Namespace, ResourceId, ResourceStore};

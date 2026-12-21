@@ -1,3 +1,5 @@
+//! Composes wall textures from their patches.
+
 use crustywad::ParseOptions;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;

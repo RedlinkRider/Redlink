@@ -1,3 +1,5 @@
+//! Decodes `GENMIDI` instrument banks for OPL music.
+
 use crate::{ResourceError, ResourceId, ResourceStore};
 
 /// Raw OPL operator register values from one `GENMIDI` voice.

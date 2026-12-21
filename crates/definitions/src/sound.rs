@@ -1,3 +1,5 @@
+//! Sound effects, their lumps and their priority groups.
+
 /// Semantic sound effects emitted by gameplay.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SoundEffect {

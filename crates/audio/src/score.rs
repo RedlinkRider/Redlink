@@ -1,3 +1,5 @@
+//! Converts MUS and MIDI music into one timeline of output frames.
+
 use std::num::NonZeroU32;
 
 use redlink_resources::{

@@ -1,3 +1,5 @@
+//! Uploaded screen pictures and the font laid out from them.
+
 use redlink_render::{ScreenShade, ScreenSprite};
 use redlink_resources::LumpName;
 

@@ -1,3 +1,5 @@
+//! Handles one session's window events, menu actions and frames.
+
 use std::sync::Arc;
 use std::time::Duration;
 

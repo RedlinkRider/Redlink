@@ -1,3 +1,6 @@
+//! Decodes pictures, palettes, flats, sprites and wall textures into palette
+//! indices.
+
 use crate::{LumpName, png};
 
 mod flats;

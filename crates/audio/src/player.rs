@@ -1,3 +1,5 @@
+//! Renders a music score through its synthesizer, frame by frame.
+
 use std::sync::Arc;
 
 use redlink_resources::{GenmidiBank, MidiChannelMessage};

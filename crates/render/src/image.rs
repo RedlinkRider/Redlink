@@ -1,3 +1,6 @@
+//! Shows one image across the surface, and checks the texel data of images and
+//! palettes.
+
 use crate::gpu;
 use crate::view::PixelRect;
 use crate::{RenderError, SurfaceSize};

@@ -1,3 +1,5 @@
+//! The Redlink application: command line, startup and the errors that end it.
+
 #![forbid(unsafe_code)]
 
 mod accessibility;

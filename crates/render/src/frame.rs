@@ -1,3 +1,5 @@
+//! Draws and presents one frame, and reads frames back as screenshots.
+
 use std::ops::ControlFlow;
 
 use crate::fuzz::SceneCopy;

@@ -1,3 +1,5 @@
+//! Runs the workspace's checks and counts its source lines.
+
 #![forbid(unsafe_code)]
 
 mod docs;

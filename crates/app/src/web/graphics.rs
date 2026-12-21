@@ -1,3 +1,5 @@
+//! Opens a renderer on the browser page's canvas.
+
 use redlink_render::{BrowserBackend, Renderer, SurfaceSize};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlCanvasElement;

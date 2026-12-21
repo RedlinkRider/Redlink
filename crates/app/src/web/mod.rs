@@ -1,3 +1,6 @@
+//! The browser entry point: reads the IWAD the player picks and starts the
+//! game.
+
 use std::cell::RefCell;
 
 use js_sys::Promise;

@@ -7,7 +7,6 @@ use tracing::warn;
 
 use redlink_render::MaterialTexels;
 
-/// Pictures decoded at load time, awaiting upload.
 /// Decoded screen pictures with the palettes they are uploaded with.
 pub(crate) struct ScreenArt {
     pub(crate) pictures: DecodedPictures,
@@ -25,6 +24,7 @@ impl ScreenArt {
     }
 }
 
+/// Pictures decoded at load time, awaiting upload.
 pub(crate) struct DecodedPictures {
     entries: Vec<(LumpName, MaterialTexels, [i16; 2])>,
     border_flat: Option<LumpName>,

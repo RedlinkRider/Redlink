@@ -1,3 +1,6 @@
+//! Plays MIDI channel messages on an emulated OPL chip with `GENMIDI`
+//! instruments.
+
 use std::num::NonZeroU32;
 use std::sync::Arc;
 

@@ -1,3 +1,5 @@
+//! Opens a renderer on a window or without one, and configures its surface.
+
 #[cfg(target_arch = "wasm32")]
 use crate::BrowserBackend;
 #[cfg(not(target_arch = "wasm32"))]

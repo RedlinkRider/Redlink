@@ -1,3 +1,6 @@
+//! An uploaded map scene: its buffers, tables, per-frame updates and draw
+//! calls.
+
 pub mod mesh;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, camera::rh};
