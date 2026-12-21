@@ -1,5 +1,6 @@
 use super::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
+    is_boom_line_special, is_boom_sector_special,
 };
 
 #[test]
@@ -61,4 +62,21 @@ fn mover_slot_ownership_and_zero_tag_targeting_keep_their_classic_rules() {
             "{level:?}"
         );
     }
+}
+
+#[test]
+fn boom_specials_leave_out_every_classic_number() {
+    for raw in (0..=77).chain(79..=84).chain(86..=141) {
+        assert!(!is_boom_line_special(raw), "{raw}");
+    }
+    for raw in [78, 85, 142, 269, 271, 272, 0x2F80, 0x7FFF] {
+        assert!(is_boom_line_special(raw), "{raw}");
+    }
+    for raw in [270, 273, 0x2F7F, 0x8000, 0xFFFF] {
+        assert!(!is_boom_line_special(raw), "{raw}");
+    }
+    for (raw, boom) in [(17, false), (31, false), (32, true), (1023, true)] {
+        assert_eq!(is_boom_sector_special(raw), boom, "{raw}");
+    }
+    assert!(!is_boom_sector_special(1024));
 }

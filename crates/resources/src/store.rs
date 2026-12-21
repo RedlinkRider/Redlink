@@ -268,6 +268,10 @@ impl ResourceStore {
         self.mounts.iter().find(|mount| mount.kind == WadKind::Iwad)
     }
 
+    pub(crate) fn is_base_iwad(&self, id: MountId) -> bool {
+        self.base_iwad().is_some_and(|mount| mount.id == id)
+    }
+
     /// Creates an empty resource store.
     #[must_use]
     pub fn new() -> Self {

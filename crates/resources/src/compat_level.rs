@@ -1,0 +1,146 @@
+//! Choosing the compatibility level a WAD's maps were made for.
+
+use crustywad::Wad;
+use redlink_definitions::{
+    CompatLevel, is_boom_line_special, is_boom_sector_special,
+};
+use tracing::{info, warn};
+
+use crate::{MountId, ResourceId, ResourceStore};
+
+/// Lumps found only in map formats that store lines and sectors differently.
+const OTHER_FORMAT_LUMPS: [&str; 3] = ["BEHAVIOR", "TEXTMAP", "LEAFS"];
+
+/// Record sizes of the classic `LINEDEFS` and `SECTORS` lumps, and where the
+/// special number starts in each.
+const LINEDEF_SIZE: usize = 14;
+const LINEDEF_SPECIAL: usize = 6;
+const SECTOR_SIZE: usize = 26;
+const SECTOR_SPECIAL: usize = 22;
+
+/// The first record in a WAD whose special exists only from Boom on.
+struct BoomSpecial {
+    map: String,
+    record: &'static str,
+    index: usize,
+    special: i32,
+}
+
+impl ResourceStore {
+    /// The compatibility level the map at marker `map` was made for.
+    ///
+    /// The level belongs to the whole WAD, so its maps never differ:
+    ///
+    /// 1. The base IWAD is Doom 1.9.
+    /// 2. The WAD's own `COMPLVL` lump names the level. MBF and MBF21 give
+    ///    Boom, the closest level with configured rules.
+    /// 3. Any line or sector special in its maps that exists only from Boom
+    ///    on gives Boom.
+    /// 4. Everything else is Doom 1.9.
+    ///
+    /// ```
+    /// use redlink_definitions::CompatLevel;
+    /// use redlink_resources::{LumpName, ResourceStore};
+    ///
+    /// fn is_boom(store: &ResourceStore, name: LumpName) -> bool {
+    ///     store
+    ///         .find_map(name)
+    ///         .is_some_and(|map| store.compat_level(map) == CompatLevel::Boom)
+    /// }
+    /// ```
+    #[must_use]
+    pub fn compat_level(&self, map: ResourceId) -> CompatLevel {
+        let mount = map.mount();
+        let Some(wad) = self.wad(mount) else {
+            return CompatLevel::Doom19;
+        };
+        if self.is_base_iwad(mount) {
+            return CompatLevel::Doom19;
+        }
+        if let Some(level) = self.declared_level(mount) {
+            return level;
+        }
+        let Some(found) = first_boom_special(wad) else {
+            return CompatLevel::Doom19;
+        };
+        info!(
+            wad = self.mount_source(mount),
+            map = found.map,
+            record = found.record,
+            index = found.index,
+            special = found.special,
+            "using Boom rules for this WAD, which has a Boom special"
+        );
+        CompatLevel::Boom
+    }
+
+    /// The level named by the WAD's own `COMPLVL` lump, if it is a known one.
+    fn declared_level(&self, mount: MountId) -> Option<CompatLevel> {
+        let lump = self
+            .mount_entries(mount)?
+            .filter(|&id| {
+                self.info(id)
+                    .is_some_and(|info| info.name.as_str() == "COMPLVL")
+            })
+            .last()?;
+        let text = String::from_utf8_lossy(self.bytes(lump).ok()?);
+        let wad = self.mount_source(mount);
+        let name = text.trim().to_ascii_lowercase();
+        let level = match name.as_str() {
+            "vanilla" => CompatLevel::Doom19,
+            "boom" => CompatLevel::Boom,
+            "mbf" | "mbf21" => {
+                warn!(
+                    wad,
+                    name, "level is not supported yet; using Boom rules"
+                );
+                CompatLevel::Boom
+            }
+            _ => {
+                warn!(wad, name, "ignoring an unknown COMPLVL level");
+                return None;
+            }
+        };
+        info!(wad, ?level, "compatibility level set by COMPLVL");
+        Some(level)
+    }
+}
+
+/// Searches the WAD's classic-format maps in directory order.
+fn first_boom_special(wad: &Wad) -> Option<BoomSpecial> {
+    wad.map_groups().into_iter().find_map(|group| {
+        let lump = |name: &str| {
+            group.data_indices.iter().copied().find(|&index| {
+                wad.lump(index).is_some_and(|lump| lump.name() == name)
+            })
+        };
+        if OTHER_FORMAT_LUMPS.iter().any(|name| lump(name).is_some()) {
+            return None;
+        }
+        let bytes = |name| {
+            lump(name).and_then(|index| wad.lump_bytes(index)).unwrap_or(&[])
+        };
+        let line = specials(bytes("LINEDEFS"), LINEDEF_SIZE, LINEDEF_SPECIAL)
+            .find(|&(_, special)| is_boom_line_special(special))
+            .map(|found| ("linedef", found));
+        let sector = || {
+            specials(bytes("SECTORS"), SECTOR_SIZE, SECTOR_SPECIAL)
+                .find(|&(_, special)| is_boom_sector_special(special))
+                .map(|found| ("sector", found))
+        };
+        let (record, (index, special)) = line.or_else(sector)?;
+        Some(BoomSpecial { map: group.name.clone(), record, index, special })
+    })
+}
+
+/// The special number of each record, with the record's index.
+fn specials(
+    lump: &[u8],
+    size: usize,
+    offset: usize,
+) -> impl Iterator<Item = (usize, i32)> + '_ {
+    lump.chunks_exact(size).enumerate().filter_map(move |(index, record)| {
+        let bytes = record.get(offset..)?.first_chunk::<2>()?;
+        Some((index, i32::from(u16::from_le_bytes(*bytes))))
+    })
+}

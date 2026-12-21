@@ -1,6 +1,7 @@
 use super::*;
 
 mod audio;
+mod compat_level;
 mod definitions;
 mod flats;
 mod genmidi;

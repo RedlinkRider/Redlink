@@ -1,6 +1,6 @@
 //! Choosing the catalog that translates a line or sector special.
 
-use redlink_definitions::MapFormat;
+use redlink_definitions::{GENERALIZED_LINE_SPECIALS, MapFormat};
 
 use super::{LineSpecial, SectorSpecial, boom, doom};
 use crate::compat::{CompatibilityProfile, GameFamily};
@@ -12,7 +12,7 @@ fn doom_rules(format: MapFormat, profile: CompatibilityProfile) -> bool {
 /// Decode a line-special number under the map format and compatibility profile.
 ///
 /// ```
-/// use redlink_definitions::MapFormat;
+/// use redlink_definitions::{GENERALIZED_LINE_SPECIALS, MapFormat};
 /// use redlink_engine::{CompatibilityProfile, LineAction, decode_line_special};
 ///
 /// let special = decode_line_special(1, MapFormat::Doom, CompatibilityProfile::DEFAULT);
@@ -31,7 +31,9 @@ pub fn decode_line_special(
     if !doom_rules(format, profile) {
         return LineSpecial::unknown(raw);
     }
-    if profile.has_generalized_specials() && boom::is_generalized_line(raw) {
+    if profile.has_generalized_specials()
+        && GENERALIZED_LINE_SPECIALS.contains(&raw)
+    {
         boom::line_special(raw)
     } else {
         doom::line_special(raw, profile)

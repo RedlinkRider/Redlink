@@ -267,6 +267,34 @@ impl CompatibilityProfile {
     }
 }
 
+/// The line specials Boom decodes as bit fields, its generalized linedefs.
+pub const GENERALIZED_LINE_SPECIALS: std::ops::Range<i32> = 0x2F80..0x8000;
+
+/// Whether `raw` is a line special that does nothing in Doom 1.9 and
+/// something from Boom or MBF on.
+///
+/// These are Boom's extended specials 78, 85 and 142 to 269, MBF's sky
+/// transfers 271 and 272, and [`GENERALIZED_LINE_SPECIALS`].
+///
+/// ```
+/// use redlink_definitions::is_boom_line_special;
+///
+/// assert!(is_boom_line_special(242)); // Deep water.
+/// assert!(!is_boom_line_special(141)); // Doom's own silent crusher.
+/// ```
+#[must_use]
+pub fn is_boom_line_special(raw: i32) -> bool {
+    matches!(raw, 78 | 85 | 142..=269 | 271 | 272)
+        || GENERALIZED_LINE_SPECIALS.contains(&raw)
+}
+
+/// Whether `raw` is a sector special only Boom's generalized sectors use:
+/// 32 to 1023, where bits 5 to 9 add to a classic light effect.
+#[must_use]
+pub const fn is_boom_sector_special(raw: i32) -> bool {
+    matches!(raw, 32..=1023)
+}
+
 impl Default for CompatibilityProfile {
     fn default() -> Self {
         Self::DEFAULT

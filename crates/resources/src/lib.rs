@@ -30,6 +30,7 @@
 )]
 
 mod audio;
+mod compat_level;
 mod definitions;
 mod genmidi;
 mod graphics;

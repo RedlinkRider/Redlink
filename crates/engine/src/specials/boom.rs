@@ -19,16 +19,10 @@ const LOCKED_BASE: i32 = 0x3800;
 const DOOR_BASE: i32 = 0x3C00;
 const CEILING_BASE: i32 = 0x4000;
 const FLOOR_BASE: i32 = 0x6000;
-const GENERALIZED_END: i32 = 0x8000;
 
 /// Classic door travel per tic, which generalized speeds multiply.
 const DOOR_SPEED_PER_TIC: f64 = 2.0;
 const DOOR_WAIT_TICS: u32 = 150;
-
-/// Whether `raw` lies in the generalized line-special range.
-pub(super) const fn is_generalized_line(raw: i32) -> bool {
-    raw >= CRUSHER_BASE && raw < GENERALIZED_END
-}
 
 /// Decodes the trigger field shared by every generalized family.
 fn trigger(raw: i32, monsters: bool) -> Trigger {
