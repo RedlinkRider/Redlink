@@ -80,7 +80,15 @@ The `--dev-*` switches and the `redlink dev` tools belong to the developer tools
 [tools](../developer-tools/tools.md). The game options and the `--dev-*` switches work both before and after `dev`.
 
 Diagnostics go to standard error. The default level is WARN. Use `--verbose` for INFO, twice for DEBUG, or three times
-for TRACE. DEBUG includes the base IWAD identification result, including unknown and ambiguous matches. Normal startup
+for TRACE, which nothing uses yet. Nothing is logged on every tic.
+
+| Level | Adds |
+| --- | --- |
+| WARN | Files, lumps and settings that are skipped or replaced, and failures the game plays on after. |
+| INFO | Mounted WADs in order, the recognized base game, the compatibility rules a WAD chose, loading stages, level starts with their size, restarts and exits, and the graphics and audio devices. |
+| DEBUG | Unknown and ambiguous IWADs, things left out of a level, special and editor numbers with no effect and how often the map has them, and each changed setting with its old and new value. |
+
+Normal startup
 requires a base IWAD recognized by a supported adapter. `redlink dev iwad` can inspect a readable WAD even when startup
 would reject it. It reports the detected profile on standard output and can be combined with verbosity flags.
 

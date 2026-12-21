@@ -28,6 +28,10 @@
   Helion does, with Options > Display Options > Dynamic Sky, or `Renderer::set_dynamic_sky` in the
   library.
 
+- See more of what the game does with `--verbose`: the mounted WADs, the recognized game, and each
+  level start with its rules and size. Given twice, it also lists changed settings and the numbers
+  in a map that have no effect.
+
 ### Fixed bugs
 
 - Stop lines without a switch texture from clicking when used or shot, such as the shot door on

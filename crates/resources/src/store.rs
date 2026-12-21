@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 use crustywad::Wad;
 use crustywad::map::MapGroup;
 use thiserror::Error;
-use tracing::debug;
+use tracing::{debug, info};
 
 use crate::graphics::{SpriteRotation, SpriteRotations};
 use crate::iwad::{self, IwadProfile};
@@ -370,7 +370,12 @@ impl ResourceStore {
             map_names.insert(name);
         }
 
-        let entry_count = entries.len();
+        info!(
+            source = %source_label,
+            lumps = entries.len(),
+            maps = map_names.len(),
+            "mounted WAD"
+        );
         self.mounts.push(Mount {
             id: mount,
             kind,
@@ -380,12 +385,6 @@ impl ResourceStore {
             entries,
             map_names,
         });
-        debug!(
-            mount_id = mount.0,
-            ?kind,
-            entry_count,
-            "mounted WAD resource source"
-        );
         Ok(mount)
     }
 
@@ -641,11 +640,11 @@ fn identify_iwad(
         .unwrap_or_default();
     match iwad::identify(checksum, file_name, wad, map_groups) {
         Ok(Some((profile, method))) => {
-            debug!(
+            info!(
                 source = %source_label,
-                profile = profile.id,
+                game = profile.display_name,
                 method = ?method,
-                "IWAD identification"
+                "recognized the base game"
             );
             Some(profile)
         }

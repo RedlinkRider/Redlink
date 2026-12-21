@@ -207,6 +207,25 @@ impl Config {
         set.is_some()
     }
 
+    /// The settings that differ from `before`, each with its name, the value
+    /// before and the value now.
+    pub(crate) fn changes(&self, before: &Self) -> Vec<[String; 3]> {
+        let pair = |line: &str| {
+            let (name, value) = line.split_once(' ').unwrap_or((line, ""));
+            (name.to_owned(), value.to_owned())
+        };
+        let (before, now) = (before.text(), self.text());
+        before
+            .lines()
+            .zip(now.lines())
+            .filter(|(before, now)| before != now)
+            .map(|(before, now)| {
+                let (name, now) = pair(now);
+                [name, pair(before).1, now]
+            })
+            .collect()
+    }
+
     /// The file's text, one setting a line.
     pub(crate) fn text(&self) -> String {
         let flag = |value: bool| u8::from(value).to_string();
@@ -453,6 +472,28 @@ mod tests {
         }
         assert_eq!(config.text(), Config::default().text());
         assert_eq!(settings.len(), Config::default().text().lines().count());
+    }
+
+    #[test]
+    fn changes_name_each_setting_with_both_values() {
+        let before = Config::default();
+        let mut now = before.clone();
+        assert!(now.changes(&before).is_empty());
+
+        now.settings.show_messages = false;
+        now.redlink.master_volume = 40;
+        now.redlink.player_name = "two words".to_owned();
+        let volume = before.redlink.master_volume.to_string();
+        let name = format!("\"{}\"", before.redlink.player_name);
+
+        assert_eq!(
+            now.changes(&before),
+            [
+                ["redlink_master_volume", &volume, "40"],
+                ["show_messages", "1", "0"],
+                ["redlink_player_name", &name, "\"two words\""],
+            ]
+        );
     }
 
     #[test]

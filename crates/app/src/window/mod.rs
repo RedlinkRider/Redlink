@@ -8,7 +8,7 @@ use redlink_input::Action;
 use redlink_render::{
     FrameStatus, Renderer, RendererSelection, ScreenFlash, SurfaceSize,
 };
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 use web_time::Instant;
 use winit::application::ApplicationHandler;
 #[cfg(target_arch = "wasm32")]
@@ -767,6 +767,9 @@ impl WindowSession {
         let Some((file, saved)) = &mut self.config else { return };
         if *saved == current {
             return;
+        }
+        for [name, before, now] in current.changes(saved) {
+            debug!(name, before, now, "setting changed");
         }
         if let Err(error) = file.save(&current) {
             warn!(path = %file.path().display(), %error, "could not save the configuration");
