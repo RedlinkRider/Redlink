@@ -42,7 +42,7 @@ impl DoomMenu {
             DoomMenuPage::Main => {}
         }
         let logo_drawn = append_picture(self.logo, [94.0, 2.0], output);
-        let _ = self.fallback.set_visible(self.title_id, !logo_drawn);
+        self.fallback.set_visible(self.title_id, !logo_drawn);
         self.append_item_pictures(output);
         self.append_selection_cursor(
             MAIN_ITEM_X,
@@ -52,28 +52,26 @@ impl DoomMenu {
             output,
         );
         self.fallback.append_sprites(output);
-        let _ = self.fallback.set_visible(self.title_id, false);
-        let _ = self.fallback.set_visible(self.cursor_id, false);
+        self.fallback.set_visible(self.title_id, false);
+        self.fallback.set_visible(self.cursor_id, false);
     }
 
     fn append_skill_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
-        let _ = self.fallback.set_visible(self.title_id, false);
-        let _ = self.fallback.set_visible(self.cursor_id, false);
+        self.fallback.set_visible(self.title_id, false);
+        self.fallback.set_visible(self.cursor_id, false);
         for id in self.label_ids {
-            let _ = self.fallback.set_visible(id, false);
+            self.fallback.set_visible(id, false);
         }
-        let _ = self
-            .fallback
+        self.fallback
             .set_visible(self.skill_title_id, self.skill_picture.is_none());
-        let _ = self.fallback.set_visible(
+        self.fallback.set_visible(
             self.new_game_title_id,
             self.new_game_picture.is_none(),
         );
         for (index, id) in self.skill_label_ids.iter().copied().enumerate() {
-            let _ = self
-                .fallback
+            self.fallback
                 .set_position(id, [48.0, 63.0 + index as f32 * ITEM_STEP]);
-            let _ = self.fallback.set_visible(id, true);
+            self.fallback.set_visible(id, true);
         }
         append_picture(self.new_game_picture, [96.0, 14.0], output);
         append_picture(self.skill_picture, [54.0, 38.0], output);
@@ -85,7 +83,7 @@ impl DoomMenu {
                 output,
             ) && let Some(id) = self.skill_label_ids.get(index).copied()
             {
-                let _ = self.fallback.set_visible(id, false);
+                self.fallback.set_visible(id, false);
             }
         }
         self.append_selection_cursor(
@@ -96,12 +94,12 @@ impl DoomMenu {
             output,
         );
         self.fallback.append_sprites(output);
-        let _ = self.fallback.set_visible(self.new_game_title_id, false);
-        let _ = self.fallback.set_visible(self.skill_title_id, false);
+        self.fallback.set_visible(self.new_game_title_id, false);
+        self.fallback.set_visible(self.skill_title_id, false);
         for id in self.skill_label_ids {
-            let _ = self.fallback.set_visible(id, false);
+            self.fallback.set_visible(id, false);
         }
-        let _ = self.fallback.set_visible(self.skill_cursor_id, false);
+        self.fallback.set_visible(self.skill_cursor_id, false);
     }
 
     fn append_episode_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
@@ -120,12 +118,12 @@ impl DoomMenu {
                         self.episode_label_ids.get(index).copied()
                     })
             {
-                let _ = self.fallback.set_position(id, origin);
-                let _ = self.fallback.set_visible(id, true);
+                self.fallback.set_position(id, origin);
+                self.fallback.set_visible(id, true);
             }
         }
         if !self.episodes.is_empty() {
-            let _ = self.fallback.set_visible(
+            self.fallback.set_visible(
                 self.episode_title_id,
                 self.episode_picture.is_none(),
             );
@@ -177,29 +175,29 @@ impl DoomMenu {
             output,
         );
         self.fallback.append_sprites(output);
-        let _ = self.fallback.set_visible(self.cursor_id, false);
+        self.fallback.set_visible(self.cursor_id, false);
     }
 
     pub(super) fn hide_main_fallback(&mut self) {
-        let _ = self.fallback.set_visible(self.title_id, false);
-        let _ = self.fallback.set_visible(self.new_game_title_id, false);
-        let _ = self.fallback.set_visible(self.cursor_id, false);
+        self.fallback.set_visible(self.title_id, false);
+        self.fallback.set_visible(self.new_game_title_id, false);
+        self.fallback.set_visible(self.cursor_id, false);
         for id in self.label_ids {
-            let _ = self.fallback.set_visible(id, false);
+            self.fallback.set_visible(id, false);
         }
     }
 
     fn hide_episode_fallback(&mut self) {
-        let _ = self.fallback.set_visible(self.episode_title_id, false);
-        let _ = self.fallback.set_visible(self.episode_cursor_id, false);
+        self.fallback.set_visible(self.episode_title_id, false);
+        self.fallback.set_visible(self.episode_cursor_id, false);
         for id in self.episode_label_ids {
-            let _ = self.fallback.set_visible(id, false);
+            self.fallback.set_visible(id, false);
         }
     }
 
     fn append_item_pictures(&mut self, output: &mut Vec<ScreenSprite>) {
         for id in self.label_ids {
-            let _ = self.fallback.set_visible(id, false);
+            self.fallback.set_visible(id, false);
         }
         for (row, &item) in self.main_items.iter().enumerate() {
             let origin = [MAIN_ITEM_X, self.item_y(row)];
@@ -207,8 +205,8 @@ impl DoomMenu {
             if !append_picture(picture, origin, output)
                 && let Some(id) = self.label_ids.get(item).copied()
             {
-                let _ = self.fallback.set_position(id, origin);
-                let _ = self.fallback.set_visible(id, true);
+                self.fallback.set_position(id, origin);
+                self.fallback.set_visible(id, true);
             }
         }
     }
@@ -235,12 +233,10 @@ impl DoomMenu {
             self.skulls.get(self.skull_frame).copied().flatten()
         {
             append_picture(Some(picture), [menu_x - 32.0, cursor_y], output);
-            let _ = self.fallback.set_visible(fallback_id, false);
+            self.fallback.set_visible(fallback_id, false);
         } else {
-            let _ = self
-                .fallback
-                .set_position(fallback_id, [menu_x - 32.0, cursor_y]);
-            let _ = self.fallback.set_visible(fallback_id, true);
+            self.fallback.set_position(fallback_id, [menu_x - 32.0, cursor_y]);
+            self.fallback.set_visible(fallback_id, true);
         }
     }
     pub(super) fn hit_skill(&self, point: [f32; 2]) -> Option<usize> {
@@ -310,11 +306,11 @@ fn append_visible_text(
     output: &mut Vec<ScreenSprite>,
 ) {
     for &id in ids {
-        let _ = layer.set_visible(id, true);
+        layer.set_visible(id, true);
     }
     layer.append_sprites(output);
     for &id in ids {
-        let _ = layer.set_visible(id, false);
+        layer.set_visible(id, false);
     }
 }
 

@@ -212,15 +212,15 @@ impl DebugMenu {
     }
 
     pub fn append_sprites(&mut self, output: &mut Vec<ScreenSprite>) {
-        let _ = self.labels.set_visible(self.title_id, true);
+        self.labels.set_visible(self.title_id, true);
         for item in &self.items {
-            let _ = self.labels.set_visible(item.label_id, true);
+            self.labels.set_visible(item.label_id, true);
         }
         if let Some(position) = self
             .selected()
             .map(|item| [item.left - CURSOR_GAP, item.y + self.text_drop])
         {
-            let _ = self.labels.set_position(self.cursor_id, position);
+            self.labels.set_position(self.cursor_id, position);
         }
         self.labels.append_sprites(output);
     }
@@ -287,7 +287,7 @@ impl DebugMenu {
             self.items.iter_mut().find(|item| item.action == action)
         {
             label.clone_into(&mut item.label);
-            let _ = self.labels.set_text(item.label_id, label);
+            self.labels.set_text(item.label_id, label);
         }
     }
 

@@ -68,7 +68,7 @@ impl ClassicOptions {
             let (name, hotkey) = row?;
             let label = labels.next().unwrap_or_default();
             let label_id = fallback.add(label, [LEFT, TOP]);
-            let _ = fallback.set_visible(label_id, false);
+            fallback.set_visible(label_id, false);
             Some(OptionRow { hotkey, picture: picture(name), label, label_id })
         });
         Self {
@@ -173,9 +173,9 @@ impl DoomMenu {
                 }
                 _ => row.label.to_owned(),
             };
-            let _ = self.fallback.set_text(row.label_id, &label);
-            let _ = self.fallback.set_position(row.label_id, origin);
-            let _ = self.fallback.set_visible(row.label_id, !drawn);
+            self.fallback.set_text(row.label_id, &label);
+            self.fallback.set_position(row.label_id, origin);
+            self.fallback.set_visible(row.label_id, !drawn);
         }
         let messages = classic
             .messages_values
@@ -214,11 +214,11 @@ impl DoomMenu {
             output,
         );
         self.fallback.append_sprites(output);
-        let _ = self.fallback.set_visible(self.cursor_id, false);
+        self.fallback.set_visible(self.cursor_id, false);
         let ids: Vec<_> =
             self.options.classic.rows().map(|(_, row)| row.label_id).collect();
         for id in ids {
-            let _ = self.fallback.set_visible(id, false);
+            self.fallback.set_visible(id, false);
         }
     }
 }

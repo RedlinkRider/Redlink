@@ -57,8 +57,6 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 - [ ] Move the drawing of the main menu, the Options list and the HUD to `redlink-ui`, as
   [planned](architecture/presentation-ui.md#scope-and-migration). Each reads engine or app types
   today, so give it a snapshot of plain values first.
-- [ ] Drop the `let _ =` in front of `ScreenUi` setters in `crates/app/src`, most of them in
-  `menu/layout.rs` and `window/loading.rs`. The setters return a plain `bool` that may be ignored.
 - [ ] Once both production callers use those operations, update the offscreen example to teach
   them. Walk through opening the IWAD, loading the level, preparing the scene and artwork,
   positioning the camera at player one’s start, rendering, and writing the PPM. Explain each
