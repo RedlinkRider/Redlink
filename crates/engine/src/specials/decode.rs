@@ -41,6 +41,17 @@ pub fn decode_line_special(
 }
 
 /// Decode a sector-special number under the map format and compatibility profile.
+///
+/// ```
+/// use redlink_definitions::MapFormat;
+/// use redlink_engine::{CompatibilityProfile, decode_sector_special};
+///
+/// let decode = |raw| {
+///     decode_sector_special(raw, MapFormat::Doom, CompatibilityProfile::DEFAULT)
+/// };
+/// assert!(decode(9).secret);
+/// assert_eq!(decode(5).damage.map(|damage| damage.amount), Some(10));
+/// ```
 #[must_use]
 pub fn decode_sector_special(
     raw: i32,

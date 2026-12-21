@@ -464,6 +464,21 @@ const APPEARANCES: &[(u16, DoomThingAppearance)] = &[
 ///
 /// The lookup applies to every classic Doom map. Other map formats keep their
 /// source type identifiers until a format-specific definition API is added.
+///
+/// ```
+/// use redlink_engine::{DoomPickupKind, DoomThingKind};
+/// use redlink_engine::{doom_monster_definition, doom_pickup_kind, doom_thing_appearance};
+///
+/// let stimpack = doom_thing_appearance(2011).ok_or("no stimpack")?;
+/// assert_eq!((stimpack.sprite_lump, stimpack.kind), ("STIMA0", DoomThingKind::Pickup));
+/// assert_eq!(doom_pickup_kind(2011), Some(DoomPickupKind::Stimpack));
+///
+/// // Monsters have their own lookup.
+/// assert!(doom_thing_appearance(3001).is_none());
+/// let imp = doom_monster_definition(3001).ok_or("no imp")?;
+/// assert_eq!((imp.sprite, imp.health), ("TROO", 60));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn doom_thing_appearance(type_id: u16) -> Option<DoomThingAppearance> {
     APPEARANCES
@@ -472,6 +487,7 @@ pub fn doom_thing_appearance(type_id: u16) -> Option<DoomThingAppearance> {
 }
 
 /// Returns the classic Doom monster definition for an editor number.
+/// See the [example](doom_thing_appearance).
 #[must_use]
 pub fn doom_monster_definition(type_id: u16) -> Option<DoomMonsterDefinition> {
     doom_actor(type_id).and_then(|actor| monster_from_actor(type_id, actor))
@@ -492,9 +508,9 @@ fn monster_from_actor(
     })
 }
 
-/// Returns the implemented inventory effect for an editor number.
-/// Power-up consumers that are not implemented remain TODOs on the retained
-/// player power state and map data.
+/// Returns the implemented inventory effect for an editor number. Power-up
+/// consumers that are not implemented remain TODOs on the retained player power
+/// state and map data. See the [example](doom_thing_appearance).
 #[must_use]
 pub fn doom_pickup_kind(type_id: u16) -> Option<DoomPickupKind> {
     Some(match type_id {

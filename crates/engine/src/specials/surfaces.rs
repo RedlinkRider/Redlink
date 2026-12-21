@@ -13,6 +13,18 @@ use crate::level::{RuntimeLevel, RuntimeSectorId};
 /// Render geometry must exist for every configuration these sectors can
 /// reach, including spans that have zero height when the map loads; pass
 /// this set to the renderer when building the map mesh.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{changing_floor_surfaces, movable_sectors, scrolling_sides};
+///
+/// let level = room::level()?;
+/// // Only the door moves; no floor changes its flat and no wall scrolls.
+/// assert!(movable_sectors(&level).into_iter().eq([1]));
+/// assert!(changing_floor_surfaces(&level).is_empty());
+/// assert!(scrolling_sides(&level).is_empty());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     let mut moving = BTreeSet::new();
@@ -75,8 +87,8 @@ fn tagged_indices(
     level.tagged_sectors(tag).map(RuntimeSectorId::index)
 }
 
-/// Texels per tic each front sidedef scrolls, by decoded sidedef index, for
-/// the lines whose action scrolls their wall.
+/// Texels per tic each front sidedef scrolls, by decoded sidedef index, for the
+/// lines whose action scrolls their wall. See the [example](movable_sectors).
 #[must_use]
 pub fn scrolling_sides(level: &RuntimeLevel) -> BTreeMap<usize, u32> {
     let mut sides = BTreeMap::<usize, u32>::new();
@@ -92,6 +104,7 @@ pub fn scrolling_sides(level: &RuntimeLevel) -> BTreeMap<usize, u32> {
 }
 
 /// Sectors whose rendered floor flats can change during play.
+/// See the [example](movable_sectors).
 #[must_use]
 pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
     let mut sectors = BTreeSet::new();

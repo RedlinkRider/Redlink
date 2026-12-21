@@ -48,6 +48,44 @@ pub use surfaces::{changing_floor_surfaces, movable_sectors, scrolling_sides};
 pub use use_line::USE_RANGE;
 
 /// Active sector movers for one level.
+///
+/// A [`World`](crate::World) owns the movers of its level and advances them:
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{PlayerCommand, RuntimeSectorId, SectorMovers, SimulationRate, UseOutcome};
+///
+/// let mut world = room::world()?;
+/// let UseOutcome::DoorStarted { line, sector } = world.use_line_from_front(2) else {
+///     return Err("no door".into());
+/// };
+/// for _ in 0..35 {
+///     world.tick(PlayerCommand::default(), false);
+/// }
+/// let movers = world.movers();
+/// assert_eq!(movers.active_count(), 1);
+/// assert!(movers.door_phase(sector).is_some());
+/// assert!(movers.platform_phase(sector).is_none());
+/// assert!(!movers.switch_toggled(line)); // The door has no switch.
+///
+/// assert_eq!(movers.rate(), SimulationRate::DEFAULT);
+/// assert_eq!((movers.rate().hz(), movers.level_tics()), (35.0, 35));
+/// assert!((movers.level_seconds() - 1.0).abs() < 1e-9);
+/// assert!((movers.rate().step_seconds() * 35.0 - 1.0).abs() < 1e-9);
+///
+/// // Heights to draw: the floor and ceiling of each sector.
+/// let mut heights = Vec::new();
+/// movers.interpolated_plane_heights(world.level(), &mut heights);
+/// assert_eq!(heights.len(), 4);
+/// println!("{} of the way to the next tic", movers.interpolation_alpha());
+///
+/// // The first tic of a level that is only drawn, never played.
+/// let mut still = room::level()?;
+/// let movers = SectorMovers::new(&mut still, SimulationRate::DEFAULT);
+/// let flickering: Vec<(RuntimeSectorId, i32)> = movers.steady_lights().collect();
+/// assert!(flickering.is_empty());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Debug)]
 pub struct SectorMovers {
     clock: FixedStepClock,
@@ -65,9 +103,9 @@ pub struct SectorMovers {
 }
 
 impl SectorMovers {
-    /// Starts the level's timed doors and lights. Draws random numbers for
-    /// the lights, so start each level's movers only once, after its things
-    /// are placed. Source: `P_SpawnSpecials`.
+    /// Starts the level's timed doors and lights. Draws random numbers for the
+    /// lights, so start each level's movers only once, after its things are
+    /// placed. Source: `P_SpawnSpecials`. See the [example](Self).
     #[must_use]
     pub fn new(level: &mut RuntimeLevel, rate: SimulationRate) -> Self {
         Self {
@@ -86,39 +124,43 @@ impl SectorMovers {
 
     #[must_use]
     /// Fixed-step rate used to advance movers and report tic timing.
+    /// See the [example](Self).
     pub const fn rate(&self) -> SimulationRate {
         self.clock.rate()
     }
 
     /// The sectors whose light flickers, with a steady light to draw them in
-    /// instead. The effects themselves keep running.
+    /// instead. The effects themselves keep running. See the [example](Self).
     pub fn steady_lights(
         &self,
     ) -> impl Iterator<Item = (RuntimeSectorId, i32)> + '_ {
         self.lights.steady()
     }
 
-    /// Simulated time since the level started, in whole fixed steps.
-    /// Classic texture animation is timed by it.
+    /// Simulated time since the level started, in whole fixed steps. Classic
+    /// texture animation is timed by it. See the [example](Self).
     #[must_use]
     pub fn level_seconds(&self) -> f64 {
         self.steps as f64 * self.clock.rate().step_seconds()
     }
 
     /// Completed classic tics of level time at the configured step rate.
+    /// See the [example](Self).
     #[must_use]
     pub fn level_tics(&self) -> u32 {
         (self.steps as f64 * 35.0 / self.rate().hz()).floor() as u32
     }
 
-    /// Whether a press has exchanged the switch texture of `line`, a
-    /// linedef index. Repeatable switches change back after one second.
+    /// Whether a press has exchanged the switch texture of `line`, a linedef
+    /// index. Repeatable switches change back after one second.
+    /// See the [example](Self).
     #[must_use]
     pub fn switch_toggled(&self, line: usize) -> bool {
         self.switches.is_toggled(line)
     }
 
     /// Number of movers currently changing sector state.
+    /// See the [example](Self).
     #[must_use]
     pub fn active_count(&self) -> usize {
         self.doors.len()
@@ -128,12 +170,14 @@ impl SectorMovers {
     }
 
     /// Phase of the door moving `sector`, if one is active.
+    /// See the [example](Self).
     #[must_use]
     pub fn door_phase(&self, sector: RuntimeSectorId) -> Option<DoorPhase> {
         self.doors.get(&sector).map(|door| door.phase)
     }
 
     /// Phase of the platform moving `sector`, including a stopped platform.
+    /// See the [example](Self).
     #[must_use]
     pub fn platform_phase(
         &self,
@@ -180,8 +224,8 @@ impl SectorMovers {
         self.exit.take()
     }
 
-    /// Fraction of the next fixed step already elapsed, for drawing between
-    /// the last two steps.
+    /// Fraction of the next fixed step already elapsed, for drawing between the
+    /// last two steps. See the [example](Self).
     #[must_use]
     pub fn interpolation_alpha(&self) -> f64 {
         self.clock.alpha()
@@ -189,6 +233,7 @@ impl SectorMovers {
 
     /// Writes `[floor, ceiling]` render heights for every sector, in sector
     /// order, interpolated between the last two fixed steps.
+    /// See the [example](Self).
     pub fn interpolated_plane_heights(
         &self,
         level: &RuntimeLevel,
