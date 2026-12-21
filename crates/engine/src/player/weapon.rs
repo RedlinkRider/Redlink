@@ -70,6 +70,34 @@ pub enum WeaponAttack {
 
 /// The weapon in the player's view: its state, its flash and how far it is
 /// raised. Source: the weapon and flash `pspdef_t`.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{PlayerCommand, WEAPON_BOTTOM, WEAPON_TOP};
+///
+/// let mut world = room::world()?;
+/// let weapon = world.body().weapon().ok_or("no weapon")?;
+/// assert_eq!(weapon.offset_y(), WEAPON_BOTTOM);
+///
+/// // After a second the pistol is up, and fires.
+/// for _ in 0..35 {
+///     world.tick(PlayerCommand::default(), false);
+/// }
+/// let raised = world.body().weapon().ok_or("no weapon")?;
+/// assert_eq!(raised.offset_y(), WEAPON_TOP);
+/// assert_eq!(raised.state().sprite_frame(), Some(("PISG", 'A')));
+/// world.body_mut().hold_attack(true);
+/// for _ in 0..6 {
+///     world.tick(PlayerCommand::default(), false);
+/// }
+/// let fired = world.body().weapon().ok_or("no weapon")?;
+/// let flash = fired.flash().ok_or("no flash")?;
+/// println!("{:?} adds light {}", flash.sprite_frame(), fired.extra_light());
+///
+/// // Where to draw it between two tics, and there without the bob.
+/// println!("{:?}, {:?}", fired.offset(0.5), fired.offset_with_bob(0.5, 0.0));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlayerWeapon {
     weapon: ActorState,
@@ -135,33 +163,35 @@ impl PlayerWeapon {
         })
     }
 
-    /// The weapon's current state.
+    /// The weapon's current state. See the [example](Self).
     #[must_use]
     pub const fn state(&self) -> ActorState {
         self.weapon
     }
 
     /// The muzzle flash's current state, while it shows.
+    /// See the [example](Self).
     #[must_use]
     pub const fn flash(&self) -> Option<ActorState> {
         self.flash
     }
 
     /// Height below the view's top edge; see [`WEAPON_TOP`].
+    /// See the [example](Self).
     #[must_use]
     pub const fn offset_y(&self) -> f64 {
         self.offset_y
     }
 
-    /// Sideways and downward offsets to draw, `alpha` of the way from the
-    /// last tic's start to now.
+    /// Sideways and downward offsets to draw, `alpha` of the way from the last
+    /// tic's start to now. See the [example](Self).
     #[must_use]
     pub fn offset(&self, alpha: f64) -> [f64; 2] {
         self.offset_with_bob(alpha, 1.0)
     }
 
     /// [`Self::offset`] with the weapon's bob scaled by `bob`, which only
-    /// changes what is drawn.
+    /// changes what is drawn. See the [example](Self).
     #[must_use]
     pub fn offset_with_bob(&self, alpha: f64, bob: f64) -> [f64; 2] {
         let alpha = alpha.clamp(0.0, 1.0);
@@ -174,7 +204,7 @@ impl PlayerWeapon {
         ]
     }
 
-    /// Light added to the view by the muzzle flash.
+    /// Light added to the view by the muzzle flash. See the [example](Self).
     #[must_use]
     pub const fn extra_light(&self) -> u8 {
         self.extra_light

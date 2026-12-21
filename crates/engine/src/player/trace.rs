@@ -25,6 +25,19 @@ pub struct ActorTraceHit {
 /// skipping those the original's blockmap misses when the level's profile
 /// says so. This query only reports candidates; weapon rules and damage
 /// stay with combat.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{ActorTracePoint, MapPoint, trace_actors};
+///
+/// let level = room::level()?;
+/// let at = |x| ActorTracePoint { position: MapPoint { x, y: 0.0 }, z: 32.0 };
+/// let hits = trace_actors(&level, at(0.0), at(-128.0), None);
+/// assert_eq!(hits.len(), 1);
+/// let imp = level.actor(hits[0].actor).ok_or("no actor")?;
+/// assert_eq!(imp.type_id(), Some(3001));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn trace_actors(
     level: &RuntimeLevel,

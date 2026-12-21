@@ -13,6 +13,37 @@ use super::powers::{
 pub use redlink_definitions::actors::{AmmoType, WeaponType};
 
 /// Health, armor, ammunition, weapons and powers gained from pickups.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{AmmoType, KeyLock, PlayerBody, WeaponType};
+///
+/// let mut player = PlayerBody::spawn(&room::level()?)?;
+/// let start = player.inventory();
+/// assert_eq!((start.health(), start.armor(), start.armor_class()), (100, 0, 0));
+/// assert_eq!(start.ready_weapon(), WeaponType::Pistol);
+/// assert_eq!(start.ammo(AmmoType::Bullets), 50);
+/// assert_eq!(start.max_ammo(AmmoType::Bullets), 200);
+/// assert!(!start.has_backpack());
+///
+/// // `IDKFA`, `IDCHOPPERS` and `IDDQD`.
+/// player.give_all_weapons(true);
+/// player.give_choppers();
+/// assert!(player.toggle_god_mode());
+/// let armed = player.inventory();
+/// assert!(armed.owns_weapon(WeaponType::Chainsaw) && armed.god_mode());
+/// assert_eq!((armed.armor(), armed.armor_class()), (200, 2));
+/// assert!(player.has_keys_for(KeyLock::Any));
+/// assert_eq!(player.apply_damage(50), 0);
+/// // `IDCLIP`: walls no longer stop the player.
+/// assert!(player.toggle_no_clipping());
+///
+/// // Weapons go along to the next level, powers do not.
+/// let next = armed.for_next_level();
+/// assert!(next.owns_weapon(WeaponType::Chainsaw));
+/// assert_eq!(next.powers().invulnerability_tics(), 0);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PlayerInventory {
     pub(super) health: u16,
@@ -121,9 +152,10 @@ impl PlayerInventory {
         }
     }
 
-    /// What the player takes to the next level. One who left dead starts
-    /// again from nothing, and a weapon change under way is dropped. Source:
+    /// What the player takes to the next level. One who left dead starts again
+    /// from nothing, and a weapon change under way is dropped. Source:
     /// `G_PlayerFinishLevel`, `PST_REBORN`, `P_SetupPsprites`.
+    /// See the [example](Self).
     #[must_use]
     pub fn for_next_level(self) -> Self {
         if self.health == 0 {
@@ -132,49 +164,50 @@ impl PlayerInventory {
         Self { powers: PlayerPowers::new(), pending_weapon: None, ..self }
     }
 
-    /// Whether the god mode cheat is on.
+    /// Whether the god mode cheat is on. See the [example](Self).
     #[must_use]
     pub const fn god_mode(self) -> bool {
         self.god_mode
     }
 
     #[must_use]
-    /// Current player health.
+    /// Current player health. See the [example](Self).
     pub const fn health(self) -> u16 {
         self.health
     }
 
     #[must_use]
-    /// Current armor points.
+    /// Current armor points. See the [example](Self).
     pub const fn armor(self) -> u16 {
         self.armor
     }
 
     #[must_use]
-    /// Armor type, or zero when unarmored.
+    /// Armor type, or zero when unarmored. See the [example](Self).
     pub const fn armor_class(self) -> u8 {
         self.armor_class
     }
 
     #[must_use]
-    /// Ammunition held for this ammo type.
+    /// Ammunition held for this ammo type. See the [example](Self).
     pub const fn ammo(self, kind: AmmoType) -> u16 {
         self.ammo.get(kind)
     }
 
-    /// Whether the player owns `weapon`.
+    /// Whether the player owns `weapon`. See the [example](Self).
     #[must_use]
     pub const fn owns_weapon(self, weapon: WeaponType) -> bool {
         self.weapons & weapon_bit(weapon) != 0
     }
 
-    /// The weapon in hand.
+    /// The weapon in hand. See the [example](Self).
     #[must_use]
     pub const fn ready_weapon(self) -> WeaponType {
         self.ready_weapon
     }
 
     /// The weapon to change to once the one in hand is lowered.
+    /// See the [example](crate::PlayerBody).
     #[must_use]
     pub const fn pending_weapon(self) -> Option<WeaponType> {
         self.pending_weapon
@@ -348,6 +381,7 @@ impl PlayerInventory {
     }
 
     /// Maximum carried ammunition, including the backpack capacity increase.
+    /// See the [example](Self).
     #[must_use]
     pub const fn max_ammo(self, kind: AmmoType) -> u16 {
         let base = match kind {
@@ -359,7 +393,7 @@ impl PlayerInventory {
     }
 
     #[must_use]
-    /// Whether the player owns a backpack.
+    /// Whether the player owns a backpack. See the [example](Self).
     pub const fn has_backpack(self) -> bool {
         self.backpack
     }
@@ -369,7 +403,7 @@ impl PlayerInventory {
     }
 
     #[must_use]
-    /// Current timed and persistent powers.
+    /// Current timed and persistent powers. See the [example](Self).
     pub const fn powers(self) -> PlayerPowers {
         self.powers
     }

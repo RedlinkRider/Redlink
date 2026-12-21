@@ -54,6 +54,7 @@ pub struct PositionCheck {
 impl PositionCheck {
     #[must_use]
     /// Whether the body fits within the queried opening.
+    /// See the [example](query_position).
     pub const fn fits(self) -> bool {
         self.blocking_line.is_none()
     }
@@ -119,12 +120,14 @@ pub struct PositionQueryResult {
 
 impl PositionQueryResult {
     /// Borrows touched linedef indices in level order without allocating.
+    /// See the [example](query_position).
     #[must_use]
     pub fn contacted_lines(&self) -> &[usize] {
         &self.contacted_lines
     }
 
     /// Whether geometry and dynamic actors admit the body at this position.
+    /// See the [example](query_position).
     #[must_use]
     pub const fn fits(&self) -> bool {
         self.geometry.fits() && self.blocking_actor.is_none()
@@ -134,6 +137,27 @@ impl PositionQueryResult {
 /// Checks a body against map geometry and live dynamic actor bodies without
 /// changing either. `None` means the point lies outside map topology or the
 /// query bounds are invalid.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{MapPoint, PositionQueryInput, check_position, query_position};
+///
+/// let level = room::level()?;
+/// let at = |x| PositionQueryInput::player(MapPoint { x, y: 0.0 }, 0.0);
+/// let center = query_position(&level, at(0.0)).ok_or("outside")?;
+/// assert!(center.fits() && center.contacted_lines().is_empty());
+///
+/// // The imp stands in the way here, and the closed door there.
+/// let imp = query_position(&level, at(-90.0)).ok_or("outside")?;
+/// assert!(imp.geometry.fits() && imp.blocking_actor.is_some() && !imp.fits());
+/// let door = query_position(&level, at(120.0)).ok_or("outside")?;
+/// assert_eq!(door.contacted_lines(), [2]);
+///
+/// // Lines alone, for the size of a player.
+/// let lines = check_position(&level, MapPoint { x: 120.0, y: 0.0 }).ok_or("outside")?;
+/// assert_eq!((lines.fits(), lines.blocking_line), (false, Some(2)));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn query_position(
     level: &RuntimeLevel,
@@ -223,7 +247,8 @@ fn blocking_actor(
         .map(|(_, id)| id)
 }
 
-/// Checks collision without changing the level or player. `None` means the destination is outside topology.
+/// Checks collision without changing the level or player. `None` means the
+/// destination is outside topology. See the [example](query_position).
 #[must_use]
 pub fn check_position(
     level: &RuntimeLevel,

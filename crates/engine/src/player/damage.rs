@@ -54,11 +54,13 @@ impl DeathSound {
 
 impl PlayerBody {
     /// Applies damage after invulnerability and armor. Returns health lost.
+    /// See the [example](crate::PlayerInventory).
     pub fn apply_damage(&mut self, amount: u16) -> u16 {
         self.apply_damage_from(amount, None)
     }
 
     /// Applies damage from a monster standing at `attacker`, or from none.
+    /// See the [example](Self).
     pub fn apply_damage_from(
         &mut self,
         amount: u16,

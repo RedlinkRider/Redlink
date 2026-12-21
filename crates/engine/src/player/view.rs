@@ -147,6 +147,7 @@ impl PlayerBody {
 
     #[must_use]
     /// Horizontal position and absolute eye height in map units.
+    /// See the [example](Self).
     pub fn eye_position(self) -> (MapPoint, f64) {
         (self.position, self.feet_z + self.view_height)
     }
@@ -155,13 +156,32 @@ impl PlayerBody {
     /// movement and keyboard turn, shown in part as far as `alpha` of the
     /// next tic has elapsed. Mouse turning is already in the yaw, so it is
     /// never delayed.
+    ///
+    /// ```
+    /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+    /// use redlink_engine::PlayerCommand;
+    ///
+    /// let mut world = room::world()?;
+    /// world.tick(PlayerCommand { forward: 1.0, ..Default::default() }, false);
+    /// let player = world.body();
+    /// let (start, ..) = player.view_pose(0.0);
+    /// let (halfway, ..) = player.view_pose(0.5);
+    /// let (now, eye_z, yaw) = player.view_pose(1.0);
+    /// assert!(start.x < halfway.x && halfway.x < now.x);
+    /// assert_eq!((now, yaw), (player.position(), player.yaw_radians()));
+    ///
+    /// // With the bob turned off, the eye stays at its height.
+    /// let (_, steady_z, _) = player.view_pose_with_bob(0.0, 1.0);
+    /// println!("eye at {eye_z}, or {steady_z} without the bob");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn view_pose(self, alpha: f64) -> (MapPoint, f64, f64) {
         self.view_pose_with_bob(1.0, alpha)
     }
 
     /// [`Self::view_pose`] with the view's bob scaled by `bob`, which only
-    /// changes what is drawn.
+    /// changes what is drawn. See the [example](Self::view_pose).
     #[must_use]
     pub fn view_pose_with_bob(
         self,
@@ -184,10 +204,11 @@ impl PlayerBody {
         )
     }
 
-    /// The COLORMAP row the whole view is drawn with whatever its light:
-    /// the inverse greys under invulnerability, otherwise near full
-    /// brightness under light amplification, blinking off as either runs
-    /// out. Source: `fixedcolormap` in `P_PlayerThink`.
+    /// The COLORMAP row the whole view is drawn with whatever its light: the
+    /// inverse greys under invulnerability, otherwise near full brightness
+    /// under light amplification, blinking off as either runs out. Source:
+    /// `fixedcolormap` in `P_PlayerThink`.
+    /// See the [example](crate::PlayerPowers).
     #[must_use]
     pub fn fixed_colormap(&self) -> Option<u8> {
         let powers = self.inventory.powers();
@@ -201,6 +222,7 @@ impl PlayerBody {
 
     /// [`Self::fixed_colormap`], but with normal colours near full brightness
     /// until invulnerability ends, without inverse greys or blinking.
+    /// See the [example](crate::PlayerPowers).
     #[must_use]
     pub fn fixed_colormap_without_inverse(&self) -> Option<u8> {
         if self.inventory.powers().invulnerability_tics() > 0 {
@@ -212,21 +234,23 @@ impl PlayerBody {
 
     /// Whether the weapon is drawn as fuzz: while the player is invisible,
     /// blinking back as invisibility runs out. Source: `R_DrawPSprite`.
+    /// See the [example](crate::PlayerPowers).
     #[must_use]
     pub fn weapon_fuzz(&self) -> bool {
         power_showing(self.inventory.powers().invisibility_tics())
     }
 
-    /// The PLAYPAL palette the view is drawn with: red for recent damage or
-    /// a fresh berserk, gold for recent pickups, green while a radiation
-    /// suit lasts and is not about to run out. Source: `ST_doPaletteStuff`.
+    /// The PLAYPAL palette the view is drawn with: red for recent damage or a
+    /// fresh berserk, gold for recent pickups, green while a radiation suit
+    /// lasts and is not about to run out. Source: `ST_doPaletteStuff`.
+    /// See the [example](crate::PlayerPowers).
     #[must_use]
     pub fn view_palette(&self) -> u8 {
         self.view_palette_with(TintStrength::FULL)
     }
 
     /// [`Self::view_palette`] with the red and gold tints weakened to
-    /// `strength`.
+    /// `strength`. See the [example](crate::PlayerPowers).
     #[must_use]
     pub fn view_palette_with(&self, strength: TintStrength) -> u8 {
         let powers = self.inventory.powers();

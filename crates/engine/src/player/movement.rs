@@ -263,6 +263,21 @@ impl PlayerBody {
     }
 
     /// Moves the body to `position`, as a teleporter does, when it fits there.
+    ///
+    /// ```
+    /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+    /// use redlink_engine::{MapPoint, PlayerBody};
+    ///
+    /// let level = room::level()?;
+    /// let mut player = PlayerBody::spawn(&level)?;
+    /// let corner = MapPoint { x: 100.0, y: 100.0 };
+    /// assert!(player.teleport_to(&level, corner, 90));
+    /// // Half inside the wall is no room to stand.
+    /// let wall = MapPoint { x: 0.0, y: 128.0 };
+    /// assert!(!player.teleport_to(&level, wall, 90));
+    /// assert_eq!(player.position(), corner);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn teleport_to(
         &mut self,
         level: &RuntimeLevel,

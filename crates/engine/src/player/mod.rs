@@ -106,6 +106,43 @@ pub struct PlayerCommand {
 }
 
 /// A physically simulated player body. Coordinates are Doom map coordinates.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::{DoomPlayerNumber, MapPoint, PlayerBody};
+/// use redlink_engine::{PlayerSpawnError, WeaponType};
+///
+/// let level = room::level()?;
+/// let mut player = PlayerBody::spawn(&level)?;
+/// let center = MapPoint { x: 0.0, y: 0.0 };
+/// assert_eq!((player.position(), player.feet_z()), (center, 0.0));
+/// assert_eq!(player.player_number(), DoomPlayerNumber::One);
+/// assert!(player.is_alive() && player.grounded());
+/// // Eyes are 41 units above the feet.
+/// assert_eq!(player.eye_position(), (center, 41.0));
+/// assert_eq!((player.yaw_radians(), player.aim_slope()), (0.0, 0.0));
+///
+/// // The weapon change starts with the next tic.
+/// player.select_weapon_slot(1);
+/// assert_eq!(player.inventory().pending_weapon(), Some(WeaponType::Fist));
+/// player.hold_attack(true);
+/// assert!(player.attack_held());
+///
+/// // An imp at `claws` scratches the player.
+/// let claws = MapPoint { x: -40.0, y: 0.0 };
+/// assert_eq!(player.apply_damage_from(10, Some(claws)), 10);
+/// assert_eq!((player.damage_count(), player.attacker()), (10, Some(claws)));
+///
+/// // Into the next level with what the player carries.
+/// let carried = player.inventory_for_next_level();
+/// let next = PlayerBody::spawn_with_inventory(&level, carried)?;
+/// assert_eq!(next.inventory().health(), 90);
+/// let two = DoomPlayerNumber::Two;
+/// let missing = Err(PlayerSpawnError::MissingStart);
+/// assert_eq!(PlayerBody::spawn_for_player(&level, two), missing);
+/// assert_eq!(PlayerBody::spawn_with_inventory_for_player(&level, carried, two), missing);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlayerBody {
     player_number: DoomPlayerNumber,
@@ -171,6 +208,7 @@ pub struct PlayerBody {
 
 impl PlayerBody {
     /// Builds player one at the level's player-one start.
+    /// See the [example](Self).
     ///
     /// # Errors
     ///
@@ -181,6 +219,7 @@ impl PlayerBody {
     }
 
     /// Builds a player at the start matching the selected Doom player slot.
+    /// See the [example](Self).
     ///
     /// # Errors
     ///
@@ -199,6 +238,7 @@ impl PlayerBody {
 
     /// Builds a player at the level start with inventory carried from the
     /// preceding map. Map-local keys and movement state start fresh.
+    /// See the [example](Self).
     ///
     /// # Errors
     ///
@@ -216,7 +256,7 @@ impl PlayerBody {
     }
 
     /// Builds a selected Doom player with inventory carried from the previous
-    /// map.
+    /// map. See the [example](Self).
     ///
     /// # Errors
     ///
@@ -278,30 +318,34 @@ impl PlayerBody {
 
     /// Inventory carried into the next level after level-local power effects
     /// expire. Key cards stay behind, as in `G_PlayerFinishLevel`.
+    /// See the [example](Self).
     #[must_use]
     pub fn inventory_for_next_level(self) -> PlayerInventory {
         self.inventory.for_next_level()
     }
 
     /// Checks the carried cards and skulls against a door lock.
+    /// See the [example](crate::PlayerInventory).
     #[must_use]
     pub fn has_keys_for(&self, lock: KeyLock) -> bool {
         self.keys.opens(lock)
     }
 
     #[must_use]
-    /// Horizontal position in map units.
+    /// Horizontal position in map units. See the [example](Self).
     pub const fn position(self) -> MapPoint {
         self.position
     }
 
     /// Doom player slot used to select this body's map start.
+    /// See the [example](Self).
     #[must_use]
     pub const fn player_number(self) -> DoomPlayerNumber {
         self.player_number
     }
     #[must_use]
     /// Height of the bottom of the player in map units.
+    /// See the [example](Self).
     pub const fn feet_z(self) -> f64 {
         self.feet_z
     }
@@ -317,11 +361,13 @@ impl PlayerBody {
 
     #[must_use]
     /// Facing angle in radians from the positive x-axis.
+    /// See the [example](Self).
     pub const fn yaw_radians(self) -> f64 {
         self.yaw_radians
     }
 
     /// Slope of the view for shots autoaim finds no target for.
+    /// See the [example](Self).
     #[must_use]
     pub const fn aim_slope(&self) -> f64 {
         self.aim_slope
@@ -331,7 +377,7 @@ impl PlayerBody {
         self.yaw_radians = yaw_radians;
     }
     #[must_use]
-    /// Whether the player is standing on the floor.
+    /// Whether the player is standing on the floor. See the [example](Self).
     pub const fn grounded(self) -> bool {
         self.grounded
     }
@@ -359,27 +405,27 @@ impl PlayerBody {
         self.inventory
     }
 
-    /// The weapon in the player's view.
+    /// The weapon in the player's view. See the [example](crate::PlayerWeapon).
     #[must_use]
     pub const fn weapon(&self) -> Option<&PlayerWeapon> {
         self.weapon.as_ref()
     }
 
-    /// Whether attack is held now.
+    /// Whether attack is held now. See the [example](Self).
     #[must_use]
     pub const fn attack_held(&self) -> bool {
         self.attack_held
     }
 
     /// Sets whether attack is held. A press shorter than a world tic still
-    /// fires on the next one.
+    /// fires on the next one. See the [example](Self).
     pub fn hold_attack(&mut self, held: bool) {
         self.attack_held = held;
         self.attack_pressed |= held;
     }
 
-    /// Changes to the weapon in number key `slot`, as classic Doom's keys
-    /// 1 to 7 do.
+    /// Changes to the weapon in number key `slot`, as classic Doom's keys 1 to
+    /// 7 do. See the [example](Self).
     pub fn select_weapon_slot(&mut self, slot: u8) {
         if self.is_alive() {
             self.inventory.select_slot(slot);
@@ -422,13 +468,14 @@ impl PlayerBody {
     }
 
     /// Whether this player still has health and can take part in simulation.
+    /// See the [example](Self).
     #[must_use]
     pub const fn is_alive(self) -> bool {
         self.inventory.health > 0
     }
 
-    /// Toggles god mode, restoring full health when it turns on, and
-    /// returns whether it is now on.
+    /// Toggles god mode, restoring full health when it turns on, and returns
+    /// whether it is now on. See the [example](crate::PlayerInventory).
     pub fn toggle_god_mode(&mut self) -> bool {
         let inventory = &mut self.inventory;
         inventory.god_mode = !inventory.god_mode;
@@ -438,15 +485,17 @@ impl PlayerBody {
         inventory.god_mode
     }
 
-    /// Toggles the `IDCLIP` cheat, under which the player passes through
-    /// walls and things, and returns whether it is now on.
+    /// Toggles the `IDCLIP` cheat, under which the player passes through walls
+    /// and things, and returns whether it is now on.
+    /// See the [example](crate::PlayerInventory).
     pub fn toggle_no_clipping(&mut self) -> bool {
         self.inventory.no_clipping = !self.inventory.no_clipping;
         self.inventory.no_clipping
     }
 
-    /// The `IDFA` cheat, and with `keys` the `IDKFA` cheat: every weapon,
-    /// full ammunition, blue armor and, with `keys`, every key.
+    /// The `IDFA` cheat, and with `keys` the `IDKFA` cheat: every weapon, full
+    /// ammunition, blue armor and, with `keys`, every key.
+    /// See the [example](crate::PlayerInventory).
     pub fn give_all_weapons(&mut self, keys: bool) {
         self.inventory.give_all_weapons();
         if keys {
@@ -455,23 +504,26 @@ impl PlayerBody {
     }
 
     /// The `IDBEHOLD` cheat for `power`.
+    /// See the [example](crate::PlayerPowers).
     pub fn toggle_power(&mut self, power: crate::BeholdPower) {
         self.inventory.toggle_power(power);
     }
 
     /// The `IDCHOPPERS` cheat: the chainsaw and a tic of invulnerability.
+    /// See the [example](crate::PlayerInventory).
     pub fn give_choppers(&mut self) {
         self.inventory.give_choppers();
     }
 
-    /// Where the monster that last hurt the player stood; `None` after
-    /// damage from no monster.
+    /// Where the monster that last hurt the player stood; `None` after damage
+    /// from no monster. See the [example](Self).
     #[must_use]
     pub const fn attacker(&self) -> Option<MapPoint> {
         self.attacker
     }
 
     /// Recent damage that reddens the view, fading by one per tic.
+    /// See the [example](Self).
     #[must_use]
     pub const fn damage_count(&self) -> u8 {
         self.damage_count
