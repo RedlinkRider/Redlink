@@ -81,6 +81,8 @@ impl Session {
         let finish = self.picture("WIF");
         let title_bottom = if let Some(title) = title {
             builder.picture(title, [160.0 - f32::from(title.width) * 0.5, 2.0]);
+            // "Finished!" sits 5/4 of the title's height below its top.
+            // Source: `WI_drawLF`.
             2.0 + f32::from(title.height) * 1.25
         } else {
             let title = self
@@ -97,6 +99,7 @@ impl Session {
                 [160.0 - f32::from(finish.width) * 0.5, title_bottom],
             );
         }
+        // One and a half digits a row. Source: `WI_drawStats`.
         let line_height = self
             .picture("WINUM0")
             .map_or(18.0, |digit| f32::from(digit.height * 3 / 2));

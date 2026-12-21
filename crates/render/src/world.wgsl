@@ -1,7 +1,11 @@
 struct Camera {
     view_projection: mat4x4<f32>,
+    // World-space eye position; w is the light steps added to every sector
+    // light (`extralight`).
     position: vec4<f32>,
+    // Unit vector to the view's right; w is the fixed colormap row, or -1.
     right: vec4<f32>,
+    // Unit view direction; w is unused.
     forward: vec4<f32>,
 };
 
@@ -82,6 +86,8 @@ fn shade(input: VertexOutput) -> vec4<f32> {
     if sample.g < 0.5 {
         discard;
     }
+    // The wall light of `colormap_row` in scene.wgsl, without the contrast of
+    // dark and bright walls.
     let light = clamp((input.light_level >> 4) + i32(camera.position.w), 0, 15);
     let base = (15 - light) * 4;
     let fade = min(i32(2560.0 / max(input.depth, 1.0)), 47) / 2;

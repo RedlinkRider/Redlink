@@ -169,6 +169,8 @@ impl StatusFace {
         }
     }
 
+    /// Picks the face for one tic, strongest reaction first; a reaction gives
+    /// way only to one of higher priority. Source: `ST_updateFaceWidget`.
     fn step(&mut self, input: &FaceInput) {
         let pain_level = pain_level(input.health);
         let expression =
@@ -181,6 +183,8 @@ impl StatusFace {
         if self.priority < 9 && input.weapons & !self.previous_weapons != 0 {
             self.show(expression(Expression::EvilGrin), 8, EVIL_GRIN_TICS);
         }
+        // Redlink keeps the ouch face for its full time. In the original the
+        // next tic of an attacker's hit replaces it with a turned face.
         let ouch_showing = self.priority == 7
             && matches!(
                 self.face,

@@ -100,7 +100,8 @@ pub(crate) fn segment_diagonal_fraction(
     let fixed_delta = |delta: f64| (delta * 65536.0).round() as i32;
     let dx = fixed_delta(end.x - start.x);
     let dy = fixed_delta(end.y - start.y);
-    // QUIRK: the fixed-point XOR chooses the corners, including equal deltas.
+    // QUIRK: the sign of the fixed-point XOR picks the diagonal, as in
+    // PIT_AddThingIntercepts. Equal deltas give zero, so not positive.
     let y = if dx ^ dy > 0 { radius } else { -radius };
     crate::level::line_trace::trace_fraction(
         start,

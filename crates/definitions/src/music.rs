@@ -97,7 +97,8 @@ pub fn classic_cheat_music(
             2 => Some("D_INTRO"),
             3 => Some("D_BUNNY"),
             4 => Some("D_VICTOR"),
-            // QUIRK: The original cheat table's final special entry asks for D_INTROA.
+            // QUIRK: 45 reaches mus_introa, the song after mus_victor, as in
+            // ST_Responder.
             5 => Some("D_INTROA"),
             _ => None,
         },

@@ -208,7 +208,8 @@ impl SectorMovers {
 }
 
 fn stone_move_tic(level: &RuntimeLevel) -> bool {
-    // QUIRK: Doom plays moving stone on every eighth level tic.
+    // QUIRK: moving stone sounds on every eighth level tic, not from the
+    // move's start, as in T_MoveFloor, T_MoveCeiling and T_PlatRaise.
     // Actor processing has already advanced the level counter for this tic.
     level.level_tics().wrapping_sub(1).is_multiple_of(8)
 }

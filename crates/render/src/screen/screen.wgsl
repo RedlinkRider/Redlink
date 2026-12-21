@@ -72,6 +72,8 @@ fn vertex_main(
     return output;
 }
 
+// Turns the menu font's reds, palette 176 to 191 and 45 to 47, into golds 161
+// to 166 and, for the darkest, browns 76 to 79. Bright stays brighter.
 fn gold_translation(index: u32) -> u32 {
     if index >= 176u && index <= 187u {
         return 161u + (index - 176u) / 2u;

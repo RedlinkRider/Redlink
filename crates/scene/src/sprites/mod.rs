@@ -396,6 +396,8 @@ impl WorldThingSprites {
     }
 }
 
+/// Whether a sphere around the sprite reaches into the view. The sphere keeps
+/// the test independent of how the sprite and the camera are turned.
 fn sprite_in_view(
     anchor: [f32; 3],
     width: u32,
@@ -430,9 +432,12 @@ fn sprite_in_view(
     if !depth.is_finite() || !horizontal.is_finite() || !vertical.is_finite() {
         return true;
     }
+    // The near and far planes of `perspective` in the renderer's view.rs.
     if depth + radius < 1.0 || depth - radius > 32_768.0 {
         return false;
     }
+    // A side plane slopes with the depth, so the radius measured across the
+    // view grows by the length of the plane's normal, (tangent, 1).
     let [tangent_x, tangent_y] = view_tangents;
     horizontal <= depth * tangent_x + radius * tangent_x.hypot(1.0)
         && vertical <= depth * tangent_y + radius * tangent_y.hypot(1.0)
