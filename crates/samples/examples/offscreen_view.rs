@@ -37,11 +37,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let flats = resources.decode_flats()?;
     // Decode the named map and the wall textures it uses.
     let loaded = resources.load_map(LumpName::parse(&map_name)?, &palette)?;
+    // Choose the rules the map was made for, such as Doom 1.9 or Boom.
+    let profile =
+        RuntimeLevel::start_profile(&loaded.data, loaded.compat_level);
     // Read this game's switch textures: pressing a line that shows one exchanges it.
-    let switches = resources.decode_switch_pairs(
-        RuntimeLevel::start_profile(&loaded.data),
-        &loaded.textures,
-    )?;
+    let switches = resources.decode_switch_pairs(profile, &loaded.textures)?;
     // Start the map as a new game at the default skill without monsters.
     // The engine reads wall texture heights through the callback; the IWAD profile is not needed here.
     let options = LevelOptions {
@@ -51,6 +51,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let level = RuntimeLevel::start(
         &loaded.data,
+        profile,
         &|name| loaded.textures.side_height(name),
         &switches,
         options,

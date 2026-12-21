@@ -28,7 +28,8 @@ Until further notice, "vanilla" means the Doom and Doom II **1.9**
 executables. Quirks, defaults and compatibility flags follow 1.9; the
 release-specific differences of earlier versions (1.2, 1.666) and of the
 later Ultimate Doom and Final Doom executables are not targeted. The default
-profile's `CompatLevel::Doom19` records this in code. The owner's reference
+profile's `CompatLevel::Doom19` records this in code. Add-on WADs made for
+Boom are detected and run under Boom rules, whose support is partial. The owner's reference
 shareware IWAD is the 1.9 release.
 
 As in Helion, whose "Vanilla" level is likewise 1.9-era behaviour, vanilla

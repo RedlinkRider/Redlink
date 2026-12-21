@@ -3,7 +3,9 @@ use redlink_definitions::{
     MapData, MapFormat, MapLinedef, MapSector, MapSeg, MapSidedef,
     MapSubsector, MapThing, MapVertex,
 };
-use redlink_engine::{LevelOptions, PlayerBody, RuntimeLevel};
+use redlink_engine::{
+    CompatibilityProfile, LevelOptions, PlayerBody, RuntimeLevel,
+};
 use redlink_input::{Action, InputState};
 use winit::keyboard::KeyCode;
 
@@ -77,6 +79,7 @@ fn automap_closes_on_death_and_can_reopen_until_level_restart() {
     for aspect in [4.0 / 3.0, 16.0 / 9.0] {
         let level = RuntimeLevel::start(
             &square_map(),
+            CompatibilityProfile::DEFAULT,
             &|_| None,
             &[],
             LevelOptions::default(),
@@ -132,6 +135,7 @@ fn either_alt_key_strafes_with_the_mouse_without_turning() {
     for key in [KeyCode::AltLeft, KeyCode::AltRight] {
         let level = RuntimeLevel::start(
             &square_map(),
+            CompatibilityProfile::DEFAULT,
             &|_| None,
             &[],
             LevelOptions::default(),

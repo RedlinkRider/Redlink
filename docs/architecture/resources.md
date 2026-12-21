@@ -277,8 +277,9 @@ The implemented WAD loading flow is:
    Redlink adapter does not expose yet.
 5. The app uses `ResourceStore::load_map_with_status` for progress reports. Tools and samples use
    `ResourceStore::load_map`. Both decode the map,
-   its `MapData` and its wall textures with the game palette. The engine’s `RuntimeLevel::start` selects a
-   compatibility profile from map evidence, constructs `RuntimeLevel` from the map's `MapData` and starts the new game.
+   its `MapData` and its wall textures with the game palette, and choose the compatibility level of the map's WAD. The
+   engine’s `RuntimeLevel::start` constructs `RuntimeLevel` from the map's `MapData` under the resulting compatibility
+   profile and starts the new game.
    The app decodes the palettes and flats it draws with. The level derives mutable gameplay geometry and things, and
    copies the few original facts it reads later (the map format, each sector's ceiling flat, each line's front sidedef)
    onto its own state instead of keeping the `DecodedMap`.

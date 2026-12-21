@@ -627,6 +627,7 @@ fn a_level_starts_as_a_new_game_with_its_options() {
 
     let mut level = RuntimeLevel::start(
         &map,
+        CompatibilityProfile::DEFAULT,
         &|name| textures.side_height(name),
         &[],
         options,

@@ -4,20 +4,20 @@
 //! fractional time and pending actions survive until the next tic.
 //!
 //! ```
-//! use redlink_definitions::MapData;
 //! use redlink_engine::{PlayerBody, PlayerCommand, PositionQueryInput, RuntimeLevel,
 //!                      World, query_position};
-//! use redlink_resources::ResourceStore;
+//! use redlink_resources::{LoadedMap, ResourceStore};
 //!
-//! fn start(map: &MapData, resources: &ResourceStore)
+//! fn start(loaded: &LoadedMap, resources: &ResourceStore)
 //!     -> Result<World, Box<dyn std::error::Error>>
 //! {
-//!     let textures = resources.decode_wall_textures()?;
-//!     let profile = RuntimeLevel::start_profile(map);
+//!     let LoadedMap { data, textures, compat_level, .. } = loaded;
+//!     let profile = RuntimeLevel::start_profile(data, *compat_level);
 //!     let level = RuntimeLevel::start(
-//!         map,
+//!         data,
+//!         profile,
 //!         &|name| textures.side_height(name),
-//!         &resources.decode_switch_pairs(profile, &textures)?,
+//!         &resources.decode_switch_pairs(profile, textures)?,
 //!         Default::default(),
 //!         None,
 //!     )?;

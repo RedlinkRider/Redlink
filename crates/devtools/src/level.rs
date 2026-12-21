@@ -28,11 +28,13 @@ pub(crate) fn start_level(
     palette: &Palette,
     options: LevelOptions,
 ) -> Result<LoadedLevel, DevToolError> {
-    let LoadedMap { map, data, textures } = resources.load_map(map, palette)?;
-    let switch_pairs = resources
-        .decode_switch_pairs(RuntimeLevel::start_profile(&data), &textures)?;
+    let LoadedMap { map, data, textures, compat_level } =
+        resources.load_map(map, palette)?;
+    let profile = RuntimeLevel::start_profile(&data, compat_level);
+    let switch_pairs = resources.decode_switch_pairs(profile, &textures)?;
     let level = RuntimeLevel::start(
         &data,
+        profile,
         &|name| textures.side_height(name),
         &switch_pairs,
         options,

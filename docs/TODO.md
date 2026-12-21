@@ -182,9 +182,18 @@ Expand these into smaller tasks only as their prerequisites become active.
   them.
 - [ ] Tabulate Boom and MBF numbered extended specials (85, 142 onwards) and
   MBF21 additions in the semantic special model.
-- [ ] Select the compatibility profile from a `-complevel` option, a
-  `COMPLVL` lump, UMAPINFO or IWAD identification, instead of the fixed
-  default.
+- [ ] Let the player choose the compatibility level, automatic by default,
+  in the menu and the configuration file, with an optional `-complevel`.
+- [ ] Weak spots of the automatic choice (`ResourceStore::compat_level`):
+  - [ ] A vanilla WAD with a stray Boom number runs under Boom rules, and
+    the player cannot override it. The log names the map and record.
+  - [ ] A Boom WAD without Boom specials or a `COMPLVL` lump runs as
+    Doom 1.9, so its `ANIMATED` and `SWITCHES` lumps are ignored.
+  - [ ] Each WAD is judged alone: a `COMPLVL` lump or Boom maps in one
+    add-on do not affect maps in another.
+  - [ ] MBF and MBF21 WADs run under Boom rules, with a warning in the log
+    only, and only when `COMPLVL` names the level.
+  - [ ] UMAPINFO is not considered.
 - [ ] Translucency (not fuzz!!), in a way it will be applicable to everything
       in the future, any sprite, not only walls.
 

@@ -103,10 +103,10 @@ Import count alone says little about these costs. Use these caller workflows in
    resolve the selected map, and decode the content. [Launch request](command-line.md#decision) · [Resource loading
    sequence](resources.md#loading-sequence) · [Startup loader](../../crates/app/src/startup.rs)
 2. The decoded map feeds the engine and renderer. `ResourceStore::load_map` decodes the map, its `MapData` and its wall
-   textures; `RuntimeLevel::start` resolves the compatibility profile from the map's evidence and builds `RuntimeLevel`
-   for gameplay from the `MapData`; the renderer builds `MapScene` for drawing. The renderer turns the scene and decoded
-   resources into its upload format (`SceneAssets::decode`), and the app uploads them with `Renderer::upload_map_scene`
-   when it opens a session. [Runtime ownership](player-movement.md#runtime-ownership-and-data-flow) · [CPU scene
+   textures; `RuntimeLevel::start_profile` turns the WAD's detected level into the compatibility profile;
+   `RuntimeLevel::start` builds `RuntimeLevel` for gameplay from it and the `MapData`; the renderer builds `MapScene`
+   for drawing. The renderer turns the scene and decoded resources into its upload format (`SceneAssets::decode`), and
+   the app uploads them with `Renderer::upload_map_scene` when it opens a session. [Runtime ownership](player-movement.md#runtime-ownership-and-data-flow) · [CPU scene
    builder](../../crates/render/src/scene/mesh/mod.rs) · [Scene assets and
    upload](../../crates/render/src/scene_assets.rs)
 3. The app's event loop maps winit events through its binding and routing adapter into `redlink-input` semantic actions
@@ -137,7 +137,8 @@ ID represents.
 | Movement and collision | `redlink-engine::player` and `level` | [Collision contract](player-movement.md#collision-and-movement-contract) |
 | Special definitions, decoding, and sector behavior | `redlink-engine::specials` | [Typed special translation](sector-movers.md#specials-translate-into-a-typed-semantic-model) · [Compatibility status](sector-movers.md#compatibility-status) |
 | Shared IWAD identity types and compatibility profiles | `redlink-definitions` | [Game content model](game-content.md) |
-| Compatibility selection from decoded map evidence | `redlink-engine::compatibility_for_map` | [Compatibility profiles](sector-movers.md#compatibility-profiles) |
+| Compatibility level of a WAD | `ResourceStore::compat_level` | [Compatibility profiles](sector-movers.md#compatibility-profiles) |
+| Game family from decoded map evidence | `redlink-engine::compatibility_for_map` | [Compatibility profiles](sector-movers.md#compatibility-profiles) |
 | Device-independent actions and camera input values | `redlink-input` | [Platform and rendering architecture](platform-rendering.md#current-scope) |
 | Per-map encoding and action interpretation | `redlink-definitions::MapFormat` and `redlink-engine::specials` | [Map encoding and action dialect](sector-movers.md#map-encoding-action-dialect-and-compatibility-profile) |
 | CPU geometry and surface ownership | `redlink-render::mesh` | [Scene source](../../crates/render/src/scene/mesh/mod.rs) · [Height-dependent wall geometry](classic-rendering.md#decision-an-opening-relative-vertex-form) |

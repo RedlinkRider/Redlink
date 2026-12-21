@@ -7,6 +7,14 @@
 - Replace `ResourceStore::decode_texture_definitions` with `decode_animated_definitions` and
   `decode_switch_pairs`, which returns the switch texture pairs whose textures exist.
 - Pass those switch texture pairs to `RuntimeLevel::start` and `RuntimeLevel::from_map_data`.
+- Pass the compatibility profile to `RuntimeLevel::start`, and the level from `LoadedMap` to
+  `RuntimeLevel::start_profile`.
+
+### Features
+
+- Choose Doom 1.9 or Boom rules for each add-on WAD automatically, from its `COMPLVL` lump or the
+  specials its maps use. Boom support is still partial: generalized doors open when used, and
+  `ANIMATED` and `SWITCHES` lumps apply, but most other Boom line actions do nothing yet.
 
 ### Fixed bugs
 

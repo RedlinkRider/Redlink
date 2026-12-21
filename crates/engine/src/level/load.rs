@@ -3,7 +3,9 @@
 use redlink_definitions::{IwadProfile, LumpName, MapData};
 
 use super::{RuntimeLevel, RuntimeMapError, SkillLevel};
-use crate::compat::{CompatibilityProfile, compatibility_for_map};
+use crate::compat::{
+    CompatLevel, CompatibilityProfile, GameFamily, compatibility_for_map,
+};
 
 /// How a level starts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -19,24 +21,21 @@ pub struct LevelOptions {
 }
 
 impl RuntimeLevel {
-    /// Builds the level from `map`, chooses its compatibility profile and
-    /// starts it as a new game. `texture_height` gives a wall texture's
+    /// Builds the level from `map` under `profile`, usually the one from
+    /// [`Self::start_profile`], and starts it as a new game. `texture_height` gives a wall texture's
     /// height by name and `switch_pairs` the switch textures, as for
     /// [`RuntimeLevel::from_map_data`]; `iwad` names the weapons and things
     /// the base game lacks.
     pub fn start(
         map: &MapData,
+        profile: CompatibilityProfile,
         texture_height: &dyn Fn(Option<LumpName>) -> Option<u16>,
         switch_pairs: &[[LumpName; 2]],
         options: LevelOptions,
         iwad: Option<&IwadProfile>,
     ) -> Result<Self, RuntimeMapError> {
-        let mut level = Self::from_map_data(
-            map,
-            Self::start_profile(map),
-            texture_height,
-            switch_pairs,
-        )?;
+        let mut level =
+            Self::from_map_data(map, profile, texture_height, switch_pairs)?;
         level.set_monsters_enabled(!options.no_monsters);
         level.fast = options.fast;
         level.respawn = options.respawn;
@@ -49,14 +48,15 @@ impl RuntimeLevel {
         Ok(level)
     }
 
-    /// The compatibility profile [`Self::start`] chooses for `map`, which
-    /// decides where the switch pairs to give it come from. See the
-    /// [crate example](crate).
+    /// The profile to start `map` with at `level`, the level its WAD was made
+    /// for. It also decides where the switch pairs for [`Self::start`] come
+    /// from. See the [crate example](crate).
     #[must_use]
-    pub fn start_profile(map: &MapData) -> CompatibilityProfile {
-        // Compatibility selection (complevel and per-map metadata) is future
-        // work. Until then, use vanilla Doom 1.9 action rules for classic
-        // maps. Map-size limits are not part of this compatibility profile.
-        compatibility_for_map(CompatibilityProfile::DEFAULT, map)
+    pub fn start_profile(
+        map: &MapData,
+        level: CompatLevel,
+    ) -> CompatibilityProfile {
+        let profile = CompatibilityProfile::new(GameFamily::Doom, level);
+        compatibility_for_map(profile, map)
     }
 }

@@ -155,8 +155,13 @@ The default is Doom 1.9 in the Vanilla standard. This controls action behavior o
 vanilla map-size limits. The engine's `compatibility_for_map` switches the profile's family to Strife when the decoded
 map identifies Strife data. Runtime conversion rejects unsupported encodings, including Hexen binary and UDMF. MBF,
 MBF21 and ID24 remain named standards without configured action parameters, so runtime conversion rejects those
-profiles. Choosing a map's level from a `-complevel` option, a `COMPLVL` lump, UMAPINFO or IWAD identification is future
-work; none of these is detected yet.
+profiles.
+
+`ResourceStore::compat_level` chooses the level, once for the whole WAD that holds the map. The base IWAD is Doom 1.9.
+For an add-on, its own `COMPLVL` lump decides (`vanilla`, `boom`, `mbf` or `mbf21`; the last two run under Boom rules
+with a warning). Without one, any line or sector special that exists only from Boom on, in any of the WAD's maps, gives
+Boom, and the log names the first one found. Everything else is Doom 1.9. The player cannot override the choice yet, and
+UMAPINFO is not read.
 
 ## Use action
 
