@@ -75,6 +75,14 @@ pub struct AdapterProbe {
 /// Lists the adapters of the backends the renderer would use, honoring the
 /// same `WGPU_BACKEND` environment variable. A window surface can narrow
 /// the choice further, so the running renderer's adapter may differ.
+///
+/// ```no_run
+/// let probe = redlink_render::probe_adapters();
+/// for (index, adapter) in probe.adapters.iter().enumerate() {
+///     let chosen = probe.selected == Some(index);
+///     println!("{adapter:?}{}", if chosen { ", chosen" } else { "" });
+/// }
+/// ```
 #[must_use]
 pub fn probe_adapters() -> AdapterProbe {
     pollster::block_on(async {

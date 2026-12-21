@@ -12,8 +12,9 @@ pub struct CameraPose {
 }
 
 impl CameraPose {
-    /// Converts Doom map coordinates and absolute eye height to a renderer camera.
-    /// Yaw turns counterclockwise from east and positive pitch looks up, both in radians.
+    /// Converts Doom map coordinates and absolute eye height to a renderer
+    /// camera. Yaw turns counterclockwise from east and positive pitch looks
+    /// up, both in radians. See the [example](crate).
     ///
     /// # Errors
     ///

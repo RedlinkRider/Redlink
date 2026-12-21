@@ -14,6 +14,15 @@ use crate::SurfaceKind;
 /// map units of depth, at most 127 bands. Both are the classic lookup
 /// tables for an unscaled 320-pixel-wide view, so shading does not depend
 /// on the window size or field of view.
+///
+/// ```
+/// use redlink_render::{SurfaceKind, classic_colormap_row};
+///
+/// let row = |light, depth| classic_colormap_row(light, 0, SurfaceKind::Wall, depth);
+/// assert_eq!(row(255, 64.0), 0);
+/// assert_eq!(row(0, 4096.0), 31);
+/// assert!(row(128, 64.0) < row(128, 1024.0)); // Darker farther away.
+/// ```
 #[must_use]
 pub fn classic_colormap_row(
     light_level: i32,
@@ -58,6 +67,28 @@ pub fn classic_colormap_row(
 /// screen row of a level view is a constant slope against depth along
 /// `forward`, not against distance, so rows advance uniformly with slope and are straight across
 /// the screen.
+///
+/// The formulas of the other sky modes start from the same direction:
+///
+/// ```
+/// use redlink_render::{SKY_CAP_FADE_ROWS, classic_sky_texel, sky_cap_weight};
+/// use redlink_render::{sky_texture_row, stretched_sky_fade_rows, stretched_sky_row};
+///
+/// // Level and eastward: the horizon, at the first column.
+/// let (east, forward) = ([1.0, 0.0, 0.0], [1.0, 0.0]);
+/// assert_eq!(classic_sky_texel(east, forward), [0.0, 100.0]);
+///
+/// // Far below the sky its last row is held, under the full cap colour.
+/// let edges = [0.0, 128.0];
+/// assert_eq!(sky_texture_row(500.0, edges), 127.5);
+/// assert_eq!(sky_cap_weight(500.0, edges, SKY_CAP_FADE_ROWS), 1.0);
+/// assert_eq!(sky_cap_weight(64.0, edges, SKY_CAP_FADE_ROWS), 0.0);
+///
+/// // Stretched, the sky's middle row lies on the horizon, and a level view
+/// // shows no cap.
+/// assert_eq!(stretched_sky_row(east, forward, edges, 0.75), 64.0);
+/// assert_eq!(stretched_sky_fade_rows(0.0, edges, 0.75), 0.0);
+/// ```
 #[must_use]
 pub fn classic_sky_texel(direction: [f32; 3], forward: [f32; 2]) -> [f32; 2] {
     let [x, _, z] = direction;
@@ -88,6 +119,7 @@ pub fn dynamic_sky_offset(texture_height: u32) -> f32 {
 /// the whole sky, texture rows `edges[0]` to `edges[1]`, spans a level view
 /// whose half height has the view slope `half_height`. This is the reference
 /// for the stretched case of `sky_row` in the shader.
+/// See the [example](classic_sky_texel).
 #[must_use]
 pub fn stretched_sky_row(
     direction: [f32; 3],
@@ -100,10 +132,10 @@ pub fn stretched_sky_row(
     0.5 * (top + bottom) - 0.5 * (bottom - top) * slope / half_height
 }
 
-/// Rows over which a stretched sky fades into its caps, for a view pitched
-/// by the slope `pitch`. A level view shows the sky up to both edges, so
-/// nothing fades; the fade grows with the rows of cap the pitch brings into
-/// view, up to [`SKY_CAP_FADE_ROWS`].
+/// Rows over which a stretched sky fades into its caps, for a view pitched by
+/// the slope `pitch`. A level view shows the sky up to both edges, so nothing
+/// fades; the fade grows with the rows of cap the pitch brings into view, up to
+/// [`SKY_CAP_FADE_ROWS`]. See the [example](classic_sky_texel).
 #[must_use]
 pub fn stretched_sky_fade_rows(
     pitch: f32,
@@ -118,8 +150,9 @@ pub fn stretched_sky_fade_rows(
 /// `edges[0]` to just before `edges[1]`. This is the
 /// reference for `sky_texture_row` in the shader.
 ///
-/// The original could not look past the sky's edges. Beyond them the edge
-/// row is held, under that edge's cap colour (see [`sky_cap_weight`]).
+/// The original could not look past the sky's edges. Beyond them the edge row
+/// is held, under that edge's cap colour (see [`sky_cap_weight`]).
+/// See the [example](classic_sky_texel).
 #[must_use]
 pub fn sky_texture_row(row: f32, edges: [f32; 2]) -> f32 {
     let [top, bottom] = edges;
@@ -135,9 +168,10 @@ pub const SKY_CAP_FADE_ROWS: f32 = 28.0;
 /// rows `edges[0]` to just before `edges[1]`. This is the reference for
 /// `sky_cap_weight` in the shader.
 ///
-/// The weight is 0 farther than `fade_rows` rows inside both edges, rises linearly to 1 at the nearer edge and stays 1 beyond it, as
-/// in Helion. Rows advance without bound toward the zenith and the nadir,
-/// so the caps fill a view pitched far up or down.
+/// The weight is 0 farther than `fade_rows` rows inside both edges, rises
+/// linearly to 1 at the nearer edge and stays 1 beyond it, as in Helion. Rows
+/// advance without bound toward the zenith and the nadir, so the caps fill a
+/// view pitched far up or down. See the [example](classic_sky_texel).
 #[must_use]
 pub fn sky_cap_weight(row: f32, edges: [f32; 2], fade_rows: f32) -> f32 {
     let inside = (row - edges[0]).min(edges[1] - row);

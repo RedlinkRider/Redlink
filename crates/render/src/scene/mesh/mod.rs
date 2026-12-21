@@ -40,6 +40,7 @@ pub struct TextureRules {
 
 impl TextureRules {
     /// The animated ranges and switch pairs built into classic Doom.
+    /// See the [example](MapScene).
     #[must_use]
     pub fn classic() -> Self {
         Self {
@@ -50,7 +51,7 @@ impl TextureRules {
 
     /// The given switch pairs, and the classic animated ranges unless
     /// `animated` replaces them. `redlink_resources::ResourceStore` decodes
-    /// both.
+    /// both. See the [example](MapScene).
     #[must_use]
     pub fn with_definitions(
         animated: Option<&[AnimatedDefinition]>,
@@ -106,6 +107,7 @@ impl ScenePlane {
     /// Index into a plane-height table holding `[floor, ceiling]` for every
     /// sector in sector order, as written by
     /// `redlink_engine::SectorMovers::interpolated_plane_heights`.
+    /// See the [example](MapScene).
     #[must_use]
     pub const fn height_index(self) -> usize {
         self.sector * 2
@@ -306,7 +308,7 @@ pub struct SceneVertex {
 impl SceneVertex {
     /// Resolves the live height and vertical texture coordinate from a
     /// plane-height table and the eye height. This is the reference for the
-    /// renderer's shader.
+    /// renderer's shader. See the [example](MapScene).
     #[must_use]
     pub fn resolve(&self, heights: &[f32], eye: f32) -> Option<(f32, f32)> {
         if let Some(edge) = self.masked {
@@ -362,6 +364,59 @@ struct SceneFloorBatch {
 }
 
 /// Renderable scene built from a validated map.
+///
+/// ```no_run
+/// use std::collections::{BTreeMap, BTreeSet};
+///
+/// use redlink_render::mesh::{TextureRules, build_map_scene};
+/// use redlink_render::{SceneAssets, SceneSources};
+/// use redlink_resources::{LumpName, ResourceStore};
+///
+/// let (store, _) = ResourceStore::mount_iwad("DOOM1.WAD")?;
+/// let (palettes, palette) = store.decode_game_palettes()?;
+/// let colormaps = store.decode_game_colormaps()?;
+/// let flats = store.decode_flats()?;
+/// let loaded = store.load_map(LumpName::parse("E1M1")?, &palette)?;
+/// let (map, textures) = (&loaded.map, &loaded.textures);
+///
+/// // A map that only stands there: `redlink-engine` lists what moves,
+/// // scrolls and changes in one that is played.
+/// let mut rules = TextureRules::classic();
+/// let scene = build_map_scene(
+///     map, textures, &flats, &BTreeSet::new(), &rules, &BTreeMap::new(), &BTreeSet::new(),
+/// )?;
+/// let sources = SceneSources {
+///     textures, flats: &flats, palette: &palette, palettes: &palettes, colormaps: &colormaps,
+/// };
+/// let assets = SceneAssets::decode(&scene, sources)?;
+/// assert_eq!(assets.materials.len(), scene.materials.len());
+///
+/// // The material of each batch ten seconds into the level.
+/// let mut materials = Vec::new();
+/// let floor = |sector| map.sectors().nth(sector)?.floor_flat;
+/// scene.batch_materials(10.0, |_line| false, floor, &mut materials);
+/// assert_eq!(materials.len(), scene.batches.len());
+///
+/// // Where a vertex is, from the floor and ceiling height of each sector.
+/// let heights: Vec<f32> = map
+///     .sectors()
+///     .flat_map(|sector| [sector.floor_height as f32, sector.ceiling_height as f32])
+///     .collect();
+/// let vertex = scene.vertices.first().ok_or("empty scene")?;
+/// println!("follows height {}", vertex.height.plane.height_index());
+/// println!("height and texture row {:?}", vertex.resolve(&heights, 41.0));
+///
+/// // An add-on WAD's `ANIMATED` list replaces the classic one.
+/// let animated = [redlink_resources::AnimatedDefinition {
+///     wall_texture: false,
+///     first: LumpName::parse("NUKAGE1")?,
+///     last: LumpName::parse("NUKAGE3")?,
+///     tics: 8,
+/// }];
+/// rules = TextureRules::with_definitions(Some(&animated), rules.switches);
+/// assert_eq!(rules.animations.len(), 1);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapScene {
     /// Wall vertices.
@@ -385,10 +440,10 @@ pub struct MapScene {
 }
 
 impl MapScene {
-    /// Writes the material each batch shows `level_seconds` into the level,
-    /// by batch index. Animated textures and flats advance, a switch
-    /// surface whose line `switch_toggled` reports shows its other
-    /// texture, and every other batch keeps its own material.
+    /// Writes the material each batch shows `level_seconds` into the level, by
+    /// batch index. Animated textures and flats advance, a switch surface whose
+    /// line `switch_toggled` reports shows its other texture, and every other
+    /// batch keeps its own material. See the [example](Self).
     pub fn batch_materials(
         &self,
         level_seconds: f64,
@@ -508,8 +563,15 @@ struct SceneInputs<'a> {
 /// lower and upper spans only where adjacent sector heights differ, preserving
 /// the opening between them. Classic texture offsets and upper/lower pegging
 /// flags determine repeating UV coordinates. A middle texture on a two-sided
-/// line is drawn once in the opening. Planes whose flat is `F_SKY1`, and
-/// upper spans between two such ceilings, become sky surfaces.
+/// line is drawn once in the opening. Planes whose flat is `F_SKY1`, and upper
+/// spans between two such ceilings, become sky surfaces.
+/// See the [example](MapScene).
+///
+/// # Errors
+///
+/// Returns [`SceneError`] for a map that is not in Doom's format, or whose
+/// coordinates, subsectors or number of vertices the scene cannot take.
+/// Undefined wall textures are no error: they count as none.
 pub fn build_map_scene(
     map: &DecodedMap,
     textures: &WallTextureCatalog,

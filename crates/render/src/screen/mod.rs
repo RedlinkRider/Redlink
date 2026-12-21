@@ -477,6 +477,20 @@ fn page_frame(width: u32, height: u32) -> PixelRect {
 
 /// Logical width and height that fill the complete surface while retaining
 /// Doom's classic pixel aspect ratio for WAD pictures.
+///
+/// ```
+/// use redlink_render::{screen_ndc_position, screen_position, screen_space_size};
+///
+/// // The classic screen, and more room to the sides on a wide one.
+/// assert_eq!(screen_space_size(1600, 1200), [320.0, 200.0]);
+/// let [width, height] = screen_space_size(1920, 1080);
+/// assert!(width > 426.0 && height == 200.0);
+///
+/// // The pointer in the lower right corner, and the middle of the frame.
+/// assert_eq!(screen_position([1600.0, 1200.0], 1600, 1200), [320.0, 200.0]);
+/// let [x, y] = screen_ndc_position([0.0, 0.0], 1600, 1200);
+/// assert!((x - 160.0).abs() < 0.01 && (y - 100.0).abs() < 0.01);
+/// ```
 #[must_use]
 pub fn screen_space_size(width: u32, height: u32) -> [f32; 2] {
     let aspect = width.max(1) as f32 / height.max(1) as f32;
@@ -484,6 +498,7 @@ pub fn screen_space_size(width: u32, height: u32) -> [f32; 2] {
 }
 
 /// Converts physical pixel coordinates of a frame to viewport logical units.
+/// See the [example](screen_space_size).
 #[must_use]
 pub fn screen_position(device: [f32; 2], width: u32, height: u32) -> [f32; 2] {
     let [screen_width, screen_height] = screen_space_size(width, height);
@@ -494,6 +509,7 @@ pub fn screen_position(device: [f32; 2], width: u32, height: u32) -> [f32; 2] {
 }
 
 /// Converts normalized device coordinates to viewport logical coordinates.
+/// See the [example](screen_space_size).
 #[must_use]
 pub fn screen_ndc_position(ndc: [f32; 2], width: u32, height: u32) -> [f32; 2] {
     let transform = transform(width, height);

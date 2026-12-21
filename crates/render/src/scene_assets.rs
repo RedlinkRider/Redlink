@@ -61,6 +61,22 @@ impl MaterialTexels {
 }
 
 /// One PLAYPAL palette's colours, plain and under every colormap row.
+///
+/// ```no_run
+/// use redlink_render::{ViewPalette, lit_palette, plain_palette};
+/// use redlink_resources::ResourceStore;
+///
+/// let (store, _) = ResourceStore::mount_iwad("DOOM1.WAD")?;
+/// let (palettes, palette) = store.decode_game_palettes()?;
+/// let colormaps = store.decode_game_colormaps()?;
+/// let views = ViewPalette::all(&palettes, &colormaps);
+/// assert_eq!(views.len(), 14); // Red, gold and green follow the plain one.
+///
+/// // One palette by itself.
+/// assert_eq!(views[0].plain, plain_palette(&palette));
+/// assert_eq!(views[0].lit, lit_palette(&palette, &colormaps));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ViewPalette {
     /// Plain 256-colour RGBA8 palette.
@@ -71,6 +87,7 @@ pub struct ViewPalette {
 
 impl ViewPalette {
     /// Every palette of `palettes`, plain and lit by `colormaps`.
+    /// See the [example](Self).
     #[must_use]
     pub fn all(palettes: &PaletteSet, colormaps: &ColormapSet) -> Vec<Self> {
         palettes
@@ -84,7 +101,7 @@ impl ViewPalette {
     }
 }
 
-/// A palette's 256 colours as RGBA8.
+/// A palette's 256 colours as RGBA8. See the [example](ViewPalette).
 #[must_use]
 pub fn plain_palette(palette: &Palette) -> Vec<u8> {
     (0..=u8::MAX)
@@ -96,6 +113,7 @@ pub fn plain_palette(palette: &Palette) -> Vec<u8> {
 }
 
 /// Colours every palette index takes under every colormap, as RGBA8 rows.
+/// See the [example](ViewPalette).
 #[must_use]
 pub fn lit_palette(palette: &Palette, colormaps: &ColormapSet) -> Vec<u8> {
     colormaps
@@ -138,8 +156,14 @@ pub struct SceneSources<'a> {
 }
 
 impl SceneAssets {
-    /// Gathers the texels of every material `scene` uses and the palette
-    /// and light rows it draws with.
+    /// Gathers the texels of every material `scene` uses and the palette and
+    /// light rows it draws with. See the [example](crate::mesh::MapScene).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SceneError::MissingWallTexture`] or
+    /// [`SceneError::MissingFlat`] for a material the sources lack, as when
+    /// they are not the ones the scene was built from.
     pub fn decode(
         scene: &MapScene,
         sources: SceneSources<'_>,
@@ -179,6 +203,39 @@ impl SceneAssets {
 impl Renderer<'_> {
     /// Uploads `scene` and its assets with the current plane heights and
     /// sector lights.
+    ///
+    /// Later frames send only what changed, with tables of the same lengths:
+    /// See the [example](crate).
+    ///
+    /// ```no_run
+    /// use redlink_render::{CameraPose, RenderError, Renderer};
+    ///
+    /// /// What moves in a level.
+    /// struct Moment<'a> {
+    ///     heights: &'a [f32],
+    ///     lights: &'a [i32],
+    ///     materials: &'a [usize],
+    ///     camera: CameraPose,
+    ///     level_tics: u32,
+    /// }
+    ///
+    /// fn next_frame(renderer: &mut Renderer<'_>, now: &Moment<'_>) -> Result<(), RenderError> {
+    ///     renderer.set_plane_heights(now.heights)?;
+    ///     renderer.set_sector_lights(now.lights)?;
+    ///     renderer.set_batch_materials(now.materials)?;
+    ///     renderer.set_camera_pose(now.camera, now.level_tics)?;
+    ///     renderer.draw(|| {})?;
+    ///     Ok(())
+    /// }
+    ///
+    /// fn leave_level(renderer: &mut Renderer<'_>) {
+    ///     renderer.clear_scene();
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`Self::set_scene`] does.
     pub fn upload_map_scene(
         &mut self,
         scene: &MapScene,

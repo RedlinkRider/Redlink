@@ -4,6 +4,14 @@
 //! about as small as the map: line `i` is `2i`, subsector `i` is `2i + 1`.
 
 /// The map element a scene vertex belongs to.
+///
+/// ```
+/// use redlink_render::mesh::SurfaceOwner;
+///
+/// let id = SurfaceOwner::Line(7).id().ok_or("too large")?;
+/// assert_eq!(SurfaceOwner::from_id(id), SurfaceOwner::Line(7));
+/// # Ok::<(), &str>(())
+/// ```
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum SurfaceOwner {
     /// A wall or masked middle texture of this linedef.
@@ -13,8 +21,8 @@ pub enum SurfaceOwner {
 }
 
 impl SurfaceOwner {
-    /// The renderer surface ID, or `None` when the index does not fit
-    /// below the reserved `u32::MAX`.
+    /// The renderer surface ID, or `None` when the index does not fit below the
+    /// reserved `u32::MAX`. See the [example](Self).
     #[must_use]
     pub fn id(self) -> Option<u32> {
         let (index, tag) = match self {
@@ -25,7 +33,7 @@ impl SurfaceOwner {
         (id != u32::MAX).then_some(id)
     }
 
-    /// The owner a surface ID was made from.
+    /// The owner a surface ID was made from. See the [example](Self).
     #[must_use]
     pub fn from_id(id: u32) -> Self {
         let index = (id / 2) as usize;
