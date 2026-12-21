@@ -31,6 +31,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install ALSA development files
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev
+
       - name: Install MinGW
         if: matrix.target == 'x86_64-pc-windows-gnu'
         run: |

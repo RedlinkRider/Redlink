@@ -37,6 +37,9 @@ and prioritized as in classic Doom.
 
 ### Fixed bugs
 
+- Install the ALSA development files on the Linux CI runners, so the version tag build of the
+  Linux package succeeds.
+
 - Play the title music and the bunny scroll music once instead of looping, start the title
   music over each time the title picture returns, and fire a pistol as "THE END" spells out.
 

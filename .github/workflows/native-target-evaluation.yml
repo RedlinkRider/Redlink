@@ -78,11 +78,20 @@ jobs:
           rustc +"$toolchain" -vV | grep -Fx "host: $RUST_HOST"
           rustup target add --toolchain "$toolchain" "$RUST_TARGET"
 
-      - name: Install 32-bit Linux linker
-        if: matrix.setup == 'multilib'
+      - name: Install ALSA development files
+        if: runner.os == 'Linux' && matrix.target == matrix.host
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-multilib
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev
+
+      - name: Install 32-bit Linux linker and ALSA development files
+        if: matrix.setup == 'multilib'
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-multilib pkg-config libasound2-dev:i386
+          echo PKG_CONFIG_PATH=/usr/lib/i386-linux-gnu/pkgconfig >> "$GITHUB_ENV"
+          echo PKG_CONFIG_ALLOW_CROSS=1 >> "$GITHUB_ENV"
 
       - name: Install Windows GNU linker
         if: matrix.setup == 'mingw'

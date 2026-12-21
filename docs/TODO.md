@@ -287,6 +287,8 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Establish renderer performance budgets from the repeatable suite and
   optimize scene construction, culling, batching and uploads against those
   representative workloads.
+- [ ] Above ~15k monsters, performance starts degrading. Start conceiving
+  a way, or ways, to prevent this too.
 
 ## Parking lot
 
