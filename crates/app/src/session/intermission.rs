@@ -57,7 +57,7 @@ impl IntermissionState {
 
 #[derive(Clone, Copy)]
 struct IntermissionPictures {
-    backdrop: Option<ScreenPicture>,
+    background: Option<ScreenPicture>,
     finale_flat: Option<ScreenPicture>,
     finale_art: Option<ScreenPicture>,
 }
@@ -126,14 +126,14 @@ impl Session {
         // Rebirth on the next map clears the player, the secret exit with it.
         self.did_secret &= body.is_alive();
         let picture = |name| self.screen_pictures.as_ref()?.get(name);
-        let backdrop =
+        let background =
             map_progression::intermission_background(naming_scheme, map)
                 .and_then(picture);
-        if backdrop.is_none() {
+        if background.is_none() {
             tracing::warn!(?map, "the intermission background is unavailable");
         }
         let pictures = IntermissionPictures {
-            backdrop,
+            background,
             finale_flat: redlink_definitions::finale_text(
                 map.as_str(),
                 mission,
@@ -145,7 +145,7 @@ impl Session {
                 map,
             )
             .and_then(picture)
-            .or(backdrop),
+            .or(background),
         };
         let Some(ui) = self.build_page_ui(&intermission, map, pictures) else {
             return;
@@ -207,17 +207,17 @@ impl Session {
         finished: LumpName,
         pictures: IntermissionPictures,
     ) -> Option<ScreenUi> {
-        let IntermissionPictures { backdrop, finale_flat, finale_art } =
+        let IntermissionPictures { background, finale_flat, finale_art } =
             pictures;
         let episode_map = intermission.episode_map();
         match intermission.page() {
             IntermissionPage::Stats(stats) => {
-                self.build_stats_ui(finished, stats, backdrop, episode_map)
+                self.build_stats_ui(finished, stats, background, episode_map)
             }
             IntermissionPage::NextLocation { destination, pointer_on } => self
                 .build_next_location_ui(
                     destination,
-                    backdrop,
+                    background,
                     episode_map,
                     pointer_on,
                 ),

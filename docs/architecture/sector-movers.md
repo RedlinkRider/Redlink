@@ -452,7 +452,7 @@ maps, and loads destinations from the already mounted resource stack. IWAD profi
 episode maps or numbered maps; Freedoom Phase 2 keeps its distinct profile while using the numbered-map layout. The
 engine's `Intermission` runs the stats, next location and finale in tics and names the next map; the app draws the page
 it shows. The 320×200 composition scales per axis to fill the viewport, including the original 50/320 left and right
-margins. Pages use IWAD backdrops, labels, fonts and number patches.
+margins. Pages use IWAD backgrounds, labels, fonts and number patches.
 
 The stats page counts kills, items and secrets up by 2% a tic and the time and par time by three seconds a tic, pausing
 a second before each, as `WI_updateStats` does; Attack or Use shows them in full, and a second press advances. Par times

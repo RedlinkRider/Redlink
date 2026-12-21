@@ -53,7 +53,7 @@ pub(super) fn picture_names(
     if naming_scheme == MapNamingScheme::Numbered
         && current.as_str() == CAST_MAP
     {
-        names.push(LumpName::parse(CAST_BACKDROP).ok());
+        names.push(LumpName::parse(CAST_BACKGROUND).ok());
         names.extend(cast_picture_names(resources).map(Some));
     }
     let mut names: Vec<_> = names
@@ -183,7 +183,7 @@ pub(super) fn map_exit_route(
 }
 
 /// The picture behind the cast call. Source: `F_CastDrawer`.
-pub(super) const CAST_BACKDROP: &str = "BOSSBACK";
+pub(super) const CAST_BACKGROUND: &str = "BOSSBACK";
 
 /// The front view of every frame the cast walks, attacks and dies in.
 fn cast_picture_names(

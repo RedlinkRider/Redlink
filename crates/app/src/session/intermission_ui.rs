@@ -33,10 +33,10 @@ fn flat_tiles(width: u16, height: u16) -> impl Iterator<Item = [f32; 2]> {
     })
 }
 
-/// Centres a backdrop in the 320-wide frame; wider art overhangs both
+/// Centres a background in the 320-wide frame; wider art overhangs both
 /// sides to fill a wide screen.
-fn backdrop_origin(backdrop: ScreenPicture) -> [f32; 2] {
-    [(320.0 - f32::from(backdrop.width)) * 0.5, 0.0]
+fn background_origin(background: ScreenPicture) -> [f32; 2] {
+    [(320.0 - f32::from(background.width)) * 0.5, 0.0]
 }
 
 /// Draws the first picture that fits the page at a level's spot. Source:
@@ -65,13 +65,13 @@ impl Session {
         &self,
         map: LumpName,
         stats: &StatsCount,
-        backdrop: Option<ScreenPicture>,
+        background: Option<ScreenPicture>,
         episode_map: Option<&IntermissionMap>,
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font.clone());
-        if let Some(backdrop) = backdrop {
-            builder.picture(backdrop, backdrop_origin(backdrop));
+        if let Some(background) = background {
+            builder.picture(background, background_origin(background));
         }
         if let Some(map) = episode_map {
             self.add_animations(&mut builder, map);
@@ -196,14 +196,14 @@ impl Session {
     pub(super) fn build_next_location_ui(
         &self,
         destination: Option<LumpName>,
-        backdrop: Option<ScreenPicture>,
+        background: Option<ScreenPicture>,
         episode_map: Option<&IntermissionMap>,
         pointer_on: bool,
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
-        if let Some(backdrop) = backdrop {
-            builder.picture(backdrop, backdrop_origin(backdrop));
+        if let Some(background) = background {
+            builder.picture(background, background_origin(background));
         }
         if let Some(map) = episode_map {
             self.add_animations(&mut builder, map);
@@ -237,7 +237,7 @@ impl Session {
         Some(builder.build())
     }
 
-    /// Draws the episode map's animations over the backdrop.
+    /// Draws the episode map's animations over the background.
     fn add_animations(
         &self,
         builder: &mut ScreenUiBuilder,
@@ -270,13 +270,13 @@ impl Session {
 
     pub(super) fn build_finale_ui(
         &self,
-        backdrop: Option<ScreenPicture>,
+        background: Option<ScreenPicture>,
         endgame: bool,
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
-        if let Some(backdrop) = backdrop {
-            builder.picture(backdrop, backdrop_origin(backdrop));
+        if let Some(background) = background {
+            builder.picture(background, background_origin(background));
         }
         if endgame {
             builder.centered_text("THE END", [160.0, 12.0]);
@@ -335,13 +335,14 @@ impl Session {
         Some(builder.build())
     }
 
-    /// The cast member over its backdrop, front on, its name beneath.
+    /// The cast member over its background, front on, its name beneath.
     /// Source: `F_CastDrawer`.
     pub(super) fn build_cast_ui(&self, cast: &CastCall) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
-        if let Some(backdrop) = self.picture(map_progression::CAST_BACKDROP) {
-            builder.picture(backdrop, backdrop_origin(backdrop));
+        if let Some(background) = self.picture(map_progression::CAST_BACKGROUND)
+        {
+            builder.picture(background, background_origin(background));
         }
         let rotation = cast.sprite_frame().and_then(|(sprite, frame)| {
             self.resources.as_ref()?.sprite_rotation(sprite, frame, 1)
