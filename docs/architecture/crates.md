@@ -192,7 +192,7 @@ ID represents.
   tree](../../crates/engine/src/level/runtime/bsp.rs), and
   [actor records](../../crates/engine/src/level/runtime/actor/mod.rs) with their
   [storage](../../crates/engine/src/level/runtime/actor/arena.rs).
-- The [actor rules](../../crates/engine/src/level/runtime/actors/mod.rs) move actors, run their states and deal damage.
+- The [actor rules](../../crates/engine/src/actors/mod.rs) move actors, run their states and deal damage.
   They change the level through its operations, not its fields, and leave hits, crossed lines and boss deaths in the
   tic's [events](../../crates/engine/src/level/runtime/events.rs) for the movers and the player.
 - The [position queries](../../crates/engine/src/level/position.rs) say whether a player or monster fits somewhere, and

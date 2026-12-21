@@ -14,7 +14,6 @@ use std::ops::Range;
 use thiserror::Error;
 
 mod actor;
-mod actors;
 mod blockmap;
 mod bsp;
 mod events;
@@ -37,7 +36,6 @@ pub use actor::{
     RuntimeActorSpawn,
 };
 pub(crate) use actor::{MoveDirection, StateTic, spawn_angle_degrees};
-pub(crate) use actors::CORPSE_SLIDE_SPEED;
 pub(crate) use events::PlayerHit;
 use events::TicEvents;
 pub use sight::SightBody;

@@ -9,9 +9,10 @@ use super::{
     PLAYER_EYE_HEIGHT, PlayerBody, PlayerCommand, PlayerVector, TIC_RATE,
     add_point, slide,
 };
+use crate::actors::CORPSE_SLIDE_SPEED;
 use crate::level::{
-    CORPSE_SLIDE_SPEED, MapPoint, PLAYER_HEIGHT, PositionCheck, RuntimeLevel,
-    check_position, sector_position,
+    MapPoint, PLAYER_HEIGHT, PositionCheck, RuntimeLevel, check_position,
+    sector_position,
 };
 use crate::tic_command::{TicCommand, clamp_move};
 

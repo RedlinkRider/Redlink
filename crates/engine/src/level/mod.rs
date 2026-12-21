@@ -37,6 +37,6 @@ pub use runtime::{
     SoundEvent, SoundOrigin,
 };
 pub(crate) use runtime::{
-    CORPSE_SLIDE_SPEED, LineCandidates, MoveDirection, Opening, PlayerHit,
-    StateTic, spawn_angle_degrees,
+    LineCandidates, MoveDirection, Opening, PlayerHit, StateTic,
+    spawn_angle_degrees,
 };

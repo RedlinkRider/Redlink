@@ -60,6 +60,7 @@
     rustdoc::private_intra_doc_links
 )]
 
+mod actors;
 mod automap;
 mod cheats;
 mod clock;
