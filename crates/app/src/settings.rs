@@ -271,6 +271,8 @@ pub(crate) struct RedlinkSettings {
     pub accessibility: Accessibility,
     pub dev: DevSettings,
     pub player_name: String,
+    /// How many quicksaves F6 keeps before it replaces the oldest.
+    pub quicksave_slots: u8,
 }
 
 impl Default for RedlinkSettings {
@@ -290,6 +292,7 @@ impl Default for RedlinkSettings {
             accessibility: Accessibility::default(),
             dev: DevSettings::default(),
             player_name: "Player".to_owned(),
+            quicksave_slots: 5,
         }
     }
 }

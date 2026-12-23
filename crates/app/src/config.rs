@@ -11,6 +11,7 @@ use redlink_render::ColorBlindFilter;
 use tracing::warn;
 
 use crate::accessibility::MAX_EXTRA_LIGHT;
+use crate::saved_game::MAX_QUICKSAVE_SLOTS;
 use crate::settings::{RedlinkSettings, Settings, WindowSize, player_name};
 
 const FILE_NAME: &str = "redlink.cfg";
@@ -184,6 +185,8 @@ impl Config {
             "redlink_dev_show_world_tics" => {
                 set_flag(&mut self.redlink.dev.show_world_tics)
             }
+            "redlink_quicksave_slots" => number(1..=MAX_QUICKSAVE_SLOTS)
+                .map(|slots| self.redlink.quicksave_slots = slots),
             "redlink_player_name" => value
                 .strip_prefix('"')
                 .and_then(|value| value.strip_suffix('"'))
@@ -279,6 +282,10 @@ impl Config {
             (
                 "redlink_color_blind_filter",
                 (accessibility.color_blind_filter as u8).to_string(),
+            ),
+            (
+                "redlink_quicksave_slots",
+                self.redlink.quicksave_slots.to_string(),
             ),
             (
                 "redlink_player_name",
@@ -412,6 +419,7 @@ mod tests {
             show_world_tics: true,
         };
         config.redlink.player_name = "Doom \"guy\" # 1".to_owned();
+        config.redlink.quicksave_slots = 12;
         config.screen_blocks = 7;
         config.gamma = 3;
         config.ghost_monsters = false;

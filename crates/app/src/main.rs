@@ -17,6 +17,12 @@ mod loading;
 mod map_progression;
 mod menu;
 mod presentation_sounds;
+#[cfg(not(target_arch = "wasm32"))]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "loading and the quicksave keys come next")
+)]
+mod saved_game;
 mod screen;
 mod session;
 mod settings;

@@ -66,6 +66,8 @@ redlink_extra_light 0
 redlink_invulnerability_colors 1
 # Shift colors that are hard to tell apart: 0 off, 1 protanopia, 2 deuteranopia, 3 tritanopia.
 redlink_color_blind_filter 0
+# How many quicksaves F6 keeps before it replaces the oldest, 1 to 99.
+redlink_quicksave_slots 5
 # The player's name, in quotes and up to 20 characters long.
 redlink_player_name "Player"
 # Player action keys. Separate up to four keys with commas; use "none" to clear.

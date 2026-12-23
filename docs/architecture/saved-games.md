@@ -1,7 +1,7 @@
 # Saved games
 
 This is the design for saving and loading. So far the engine can save a `World` and go on from it, with `World::save`
-and `World::restore`; the file and the keys are planned. Quicksave and quickload come first. The Load Game and Save Game
+and `World::restore`, and the app can write and read quicksave files; loading into play and the keys are planned. Quicksave and quickload come first. The Load Game and Save Game
 menus wait for a design of their own.
 
 ## What a save holds
@@ -17,6 +17,8 @@ A save holds what play can change in one `World`, and what it takes to load the 
 | Movers | doors, floors, platforms, ceilings, lights, switches, tics played | the part of a tic already elapsed |
 | Things | which are picked up, keys still there | positions, types, flags |
 | Player | body, inventory, keys, weapon, mouse clicks counted | sounds not played yet, weapons the game lacks |
+| Automap | lines already shown | marks, zoom |
+| View | how far the player looks up or down | free-flight camera |
 | Random numbers | position in the sequence and count drawn | |
 
 Loading starts the map as a new game does, through the campaign's background loader, and then puts the saved state over
@@ -58,7 +60,8 @@ with an added music WAD, the save loads with a notice.
 
 ## Quicksave and quickload
 
-F6 saves to the next quicksave slot and F9 loads the newest quicksave. There are five slots by default. F6 takes a free
+F6 saves to the next quicksave slot and F9 loads the newest quicksave. There are five slots by default, and
+`redlink_quicksave_slots` sets their number, from 1 to 99. F6 takes a free
 slot first and then replaces the oldest quicksave. By default both keys ask Y/N first, as in the original; a setting
 makes them act at once. With fewer slots than before, the files above the new number stay, and F9 still finds them.
 
