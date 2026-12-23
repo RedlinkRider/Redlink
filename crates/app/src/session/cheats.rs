@@ -119,6 +119,7 @@ impl Session {
             inventory: None,
             show_loading_message: true,
             did_secret: false,
+            saved: None,
         });
     }
 }

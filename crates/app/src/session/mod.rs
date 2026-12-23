@@ -9,16 +9,12 @@ mod intermission_ui;
 mod messages;
 mod music;
 mod overlay_text;
-#[cfg(not(target_arch = "wasm32"))]
 mod saved;
 mod setup;
 mod title;
 
 pub(crate) use music::MusicSelection;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) use saved::SavedPlay;
-#[cfg(test)]
-pub(crate) use saved::SavedSession;
+pub(crate) use saved::{SavedPlay, SavedSession};
 
 #[cfg(feature = "devtools")]
 use glam::Vec3;
@@ -135,6 +131,8 @@ pub(super) struct CampaignTransition {
     pub(super) show_loading_message: bool,
     /// Whether the player took a secret exit this episode.
     pub(super) did_secret: bool,
+    /// The saved game to go on from, made with the same `options`.
+    pub(super) saved: Option<SavedPlay>,
 }
 
 impl Session {
@@ -274,8 +272,8 @@ impl Session {
     }
 
     /// Keeps the secret exit taken on the previous map of the campaign.
-    pub(super) fn set_did_secret(&mut self, did_secret: bool) {
-        self.did_secret = did_secret;
+    pub(super) fn keep_did_secret(&mut self, did_secret: bool) {
+        self.did_secret |= did_secret;
     }
 
     pub(super) fn take_campaign_transition(

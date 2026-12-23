@@ -34,10 +34,7 @@ impl WindowLoop {
         session.carried_did_secret = transition.did_secret;
         let mut phases = StartupPhases::new(Instant::now());
         let startup = crate::startup::load_campaign_scene(
-            transition.resources,
-            transition.map,
-            transition.options,
-            transition.inventory,
+            transition,
             &mut phases,
             &mut |_| {},
         )?;
@@ -84,10 +81,7 @@ impl WindowLoop {
                     let _ = status_proxy.send_event(());
                 };
                 let result = crate::startup::load_campaign_scene(
-                    transition.resources,
-                    transition.map,
-                    transition.options,
-                    transition.inventory,
+                    transition,
                     &mut phases,
                     &mut emit_status,
                 )
@@ -223,6 +217,7 @@ impl WindowLoop {
         };
         request.warp = crate::startup::new_game_warp(episode);
         request.skill = Some(skill.number());
+        request.load_game = None;
         let Some(sender) = self.load_sender.as_ref().cloned() else {
             return Ok(());
         };

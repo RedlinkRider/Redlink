@@ -158,11 +158,9 @@ impl RuntimeController {
     }
 
     pub(super) fn new(
-        level: RuntimeLevel,
-        body: PlayerBody,
+        world: Box<World>,
         noclip: bool,
     ) -> Result<Self, RenderError> {
-        let world = Box::new(World::new(level, body));
         let initial_view = camera_from_player(&world, 0.0, 1.0)
             .ok_or(RenderError::InvalidCamera)?;
         let player = PlayerController { world, view: initial_view, pitch: 0.0 };
@@ -272,6 +270,12 @@ impl RuntimeController {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) const fn view_pitch(&self) -> f32 {
         self.player.pitch
+    }
+
+    /// Looks up by `pitch` radians, as when the game was saved.
+    pub(super) fn restore_view_pitch(&mut self, pitch: f32) {
+        self.player.pitch = next_pitch(0.0, pitch, true);
+        self.refresh_player_view();
     }
 
     /// Shows a changed setting in the player's view at once, even while a

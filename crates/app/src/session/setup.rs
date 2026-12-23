@@ -56,6 +56,7 @@ struct SessionSetup {
     map_naming_scheme: Option<MapNamingScheme>,
     view_palettes: Vec<ViewPalette>,
     title: bool,
+    did_secret: bool,
     ui: SessionUiSetup,
 }
 
@@ -124,6 +125,7 @@ impl SessionSetup {
             map_naming_scheme: None,
             view_palettes: Vec::new(),
             title: false,
+            did_secret: false,
             ui: SessionUiSetup::default(),
         }
     }
@@ -134,17 +136,21 @@ impl SessionSetup {
         aspect: f64,
         renderer: &mut Renderer<'_>,
     ) -> Result<Self, AppError> {
-        let level_options = startup.level.options();
+        let level_options = startup.world.level().options();
         let resources = startup.resources.clone();
         let map_name = startup.map_name;
         let edition = startup.iwad_profile.id;
         let map_naming_scheme = startup.iwad_profile.map_naming_scheme;
         let episodes = startup.episodes;
 
-        let sector_lights =
-            startup.level.sectors().map(|sector| sector.light_level).collect();
-        let runtime =
-            RuntimeController::new(startup.level, startup.player, noclip)?;
+        let sector_lights = startup
+            .world
+            .level()
+            .sectors()
+            .map(|sector| sector.light_level)
+            .collect();
+        let mut runtime = RuntimeController::new(startup.world, noclip)?;
+        runtime.restore_view_pitch(startup.saved.view_pitch);
         let mut plane_heights = Vec::new();
         runtime.plane_heights(&mut plane_heights);
         let art = ScreenArt {
@@ -163,9 +169,12 @@ impl SessionSetup {
                 .ok()
                 .and_then(|name| ui.screen_pictures.as_ref()?.get(name))
         });
-        let automap = runtime.player().and_then(|(level, body)| {
+        let mut automap = runtime.player().and_then(|(level, body)| {
             AutomapController::new(level, body, aspect, digits)
         });
+        if let Some(automap) = &mut automap {
+            automap.restore_mapped(&startup.saved.mapped_lines);
+        }
 
         let view_palettes = std::mem::take(&mut startup.assets.view_palettes);
         Ok(Self {
@@ -183,6 +192,7 @@ impl SessionSetup {
             map_naming_scheme: Some(map_naming_scheme),
             view_palettes,
             title: false,
+            did_secret: startup.saved.did_secret,
             ui,
         })
     }
@@ -256,6 +266,7 @@ impl SessionSetup {
             ui,
             view_palettes,
             title,
+            did_secret,
             ..
         } = self;
         let SessionUiSetup {
@@ -313,7 +324,7 @@ impl SessionSetup {
             cheat_input: Default::default(),
             screen_pictures,
             screen_art,
-            did_secret: false,
+            did_secret,
             scene,
             runtime,
             world_things,

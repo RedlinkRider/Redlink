@@ -183,6 +183,7 @@ impl Session {
                 inventory: Some(state.inventory),
                 show_loading_message: false,
                 did_secret: self.did_secret,
+                saved: None,
             });
         }
         if outcome.page_changed {

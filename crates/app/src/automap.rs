@@ -163,6 +163,12 @@ impl AutomapController {
         self.state.mapped_lines().collect()
     }
 
+    /// Maps the lines a saved game had shown.
+    pub(crate) fn restore_mapped(&mut self, lines: &[usize]) {
+        self.state.mark_visible_lines(lines.iter().copied());
+        self.dirty = true;
+    }
+
     /// Restores per-level map knowledge and view when restarting a level.
     pub(super) fn reset_for_new_game(
         &mut self,

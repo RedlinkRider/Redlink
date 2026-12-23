@@ -4,7 +4,7 @@ use redlink_definitions::IwadProfile;
 #[cfg(target_arch = "wasm32")]
 use redlink_engine::SkillLevel;
 use redlink_engine::{
-    DoomPlayerNumber, LevelOptions, PlayerBody, RuntimeLevel,
+    DoomPlayerNumber, LevelOptions, PlayerBody, RuntimeLevel, World,
 };
 use redlink_render::mesh::MapScene;
 use std::sync::Arc;
@@ -24,6 +24,9 @@ use crate::automap::MARK_DIGITS;
 use crate::cli::LaunchRequest;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::loading::{LoadingComposition, doom};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::saved_game::{MapMatch, SavedGame};
+use crate::session::{CampaignTransition, SavedPlay, SavedSession};
 use crate::timing::StartupPhases;
 use crate::{AppError, screen};
 
@@ -39,6 +42,25 @@ pub(super) fn load_startup_scene(
     }
     on_status("Mounting resources");
     let (resources, iwad_profile) = mount_request_resources(request)?;
+    if let Some(path) = &request.load_game {
+        let game = SavedGame::read(path)?;
+        let map = game.map.name;
+        if let Some(artwork) =
+            doom::load(&resources, iwad_profile.mission, Some(map))
+        {
+            on_composition(artwork);
+        }
+        if game.map.compare(&resources) != MapMatch::Same {
+            let wads: Vec<_> =
+                game.map.wads.iter().map(|wad| &wad.file_name).collect();
+            warn!(%map, ?wads, "the game was saved with other WADs");
+        }
+        let resources = Arc::new(resources);
+        let transition =
+            CampaignTransition::to_saved(resources, map, game.play);
+        let scene = load_campaign_scene(transition, phases, on_status)?;
+        return Ok(Some(Startup::Level(Box::new(scene))));
+    }
     if request.starts_at_title() {
         if let Some(artwork) =
             doom::load(&resources, iwad_profile.mission, None)
@@ -63,7 +85,10 @@ pub(super) fn load_startup_scene(
         &resources,
         iwad_profile,
         map_name,
-        StartupGameOptions { level: request.level_options(), inventory: None },
+        StartupGameOptions {
+            level: request.level_options(),
+            ..StartupGameOptions::default()
+        },
         phases,
         on_status,
     )
@@ -240,7 +265,7 @@ pub(super) fn load_startup_scene_from_bytes(
         &resources,
         iwad_profile,
         map_name,
-        StartupGameOptions { level: LevelOptions::default(), inventory: None },
+        StartupGameOptions::default(),
         phases,
         &mut |_| {},
     )?
@@ -267,7 +292,7 @@ pub(super) fn load_new_game_from_resources(
         map_name,
         StartupGameOptions {
             level: LevelOptions { skill, ..LevelOptions::default() },
-            inventory: None,
+            ..StartupGameOptions::default()
         },
         phases,
         &mut |_| {},
@@ -276,9 +301,11 @@ pub(super) fn load_new_game_from_resources(
     .ok_or(AppError::MissingStartupScene)
 }
 
+#[derive(Default)]
 struct StartupGameOptions {
     level: LevelOptions,
     inventory: Option<redlink_engine::PlayerInventory>,
+    saved: Option<SavedPlay>,
 }
 
 fn load_mounted_startup_scene(
@@ -327,13 +354,22 @@ fn load_mounted_startup_scene(
     ));
     let pictures =
         screen::DecodedPictures::load(resources, &picture_names, &palette);
-    let world_things = WorldThingSprites::decode(resources, &level, &palette);
+    let mut world = Box::new(World::new(level, player));
+    let saved = match options.saved {
+        Some(play) => {
+            world.restore(play.world)?;
+            play.session
+        }
+        None => SavedSession::default(),
+    };
+    let world_things =
+        WorldThingSprites::decode(resources, world.level(), &palette);
     phases.mark("assets", Instant::now());
     Ok(Some(StartupScene {
         scene,
         assets,
-        level,
-        player,
+        world,
+        saved,
         episodes,
         palette,
         pictures,
@@ -363,13 +399,18 @@ fn screen_picture_names(
 }
 
 pub(super) fn load_campaign_scene(
-    resources: Arc<ResourceStore>,
-    map_name: LumpName,
-    options: LevelOptions,
-    inventory: Option<redlink_engine::PlayerInventory>,
+    transition: CampaignTransition,
     phases: &mut StartupPhases,
     on_status: &mut dyn FnMut(&'static str),
 ) -> Result<StartupScene, AppError> {
+    let CampaignTransition {
+        resources,
+        map: map_name,
+        options,
+        inventory,
+        saved,
+        ..
+    } = transition;
     let profile = resources
         .base_iwad_profile()
         .ok_or_else(|| AppError::MissingMap(map_name.as_str().to_owned()))?;
@@ -377,7 +418,7 @@ pub(super) fn load_campaign_scene(
         &resources,
         profile,
         map_name,
-        StartupGameOptions { level: options, inventory },
+        StartupGameOptions { level: options, inventory, saved },
         phases,
         on_status,
     )?
@@ -456,8 +497,9 @@ fn report_scene(scene: &MapScene) {
 pub(super) struct StartupScene {
     pub(super) scene: MapScene,
     pub(super) assets: SceneAssets,
-    pub(super) level: RuntimeLevel,
-    pub(super) player: PlayerBody,
+    pub(super) world: Box<World>,
+    /// What the session goes on from; a new level starts with the default.
+    pub(super) saved: SavedSession,
     /// Episodic map sets expose their available episode start maps here.
     pub(super) episodes: Vec<u8>,
     pub(super) palette: Palette,

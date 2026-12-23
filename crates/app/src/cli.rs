@@ -66,7 +66,7 @@ pub(super) struct Cli {
     #[arg(long, global = true, value_name = "FILE")]
     pub(super) play_demo: Option<PathBuf>,
 
-    /// Load a savegame file.
+    /// Go on from a saved game file, on the map it names.
     #[arg(long, global = true, value_name = "FILE")]
     pub(super) load_game: Option<PathBuf>,
 
@@ -238,7 +238,6 @@ impl LaunchRequest {
         report_option(self.response.is_some(), "--response");
         report_option(self.record.is_some(), "--record");
         report_option(self.play_demo.is_some(), "--play-demo");
-        report_option(self.load_game.is_some(), "--load-game");
     }
 }
 

@@ -97,8 +97,9 @@ would reject it. It reports the detected profile on standard output and can be c
 and map numbers. With `--skill` alone, Redlink prefers `E1M1` when present and otherwise selects `MAP01`. The shareware
 IWAD refuses `--file`, as the original does. `--no-sound` suppresses audio device output, `--no-sfx` suppresses
 sound effects, and `--no-music` suppresses music. The Doom spellings `-nosound`, `-nosfx` and `-nomusic` are accepted.
-The other options (`--save-dir`, `--deh`,
-`--response`, `--record`, `--play-demo` and `--load-game`) are placeholders that only log a warning. Supplying one must
+`--load-game FILE` goes on from a [saved game](saved-games.md) on the map it names, before `--warp` and `--skill`. The
+original's `-loadgame` takes a slot number instead. The other options (`--save-dir`, `--deh`, `--response`, `--record`
+and `--play-demo`) are placeholders that only log a warning. Supplying one must
 produce an explicit diagnostic rather than silently pretending that its behavior exists. Each option should be activated
 only with the subsystem implementation and tests that establish its semantics.
 

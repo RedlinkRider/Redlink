@@ -1,7 +1,7 @@
 # Saved games
 
 This is the design for saving and loading. So far the engine can save a `World` and go on from it, with `World::save`
-and `World::restore`, and the app can write and read quicksave files; loading into play and the keys are planned. Quicksave and quickload come first. The Load Game and Save Game
+and `World::restore`, and the app can write and read quicksave files and start from one with `--load-game`; the keys are planned. Quicksave and quickload come first. The Load Game and Save Game
 menus wait for a design of their own.
 
 ## What a save holds
@@ -22,7 +22,11 @@ A save holds what play can change in one `World`, and what it takes to load the 
 | Random numbers | position in the sequence and count drawn | |
 
 Loading starts the map as a new game does, through the campaign's background loader, and then puts the saved state over
-it. The save stays small, the lookup grids are always right, and no second way of starting a level is needed.
+it, still in the background. The save stays small, the lookup grids are always right, and no second way of starting a
+level is needed.
+
+A save that does not fit ends the load there, as with any map that cannot be loaded, so the running game goes on.
+`--load-game` has no running game to keep: Redlink ends with the error. It logs a warning when the WADs differ.
 
 A save is taken between tics. Hits, line uses and boss deaths are queued and taken within one tic, so none of them has
 to be saved. Actor IDs keep their slot and generation, because targets, missiles and the boss brain refer to them.

@@ -818,7 +818,7 @@ impl WindowSession {
         self.session.set_ghost_monsters(self.ghost_monsters);
         self.session.set_compatibility_flags(self.compatibility);
         self.session
-            .set_did_secret(std::mem::take(&mut self.carried_did_secret));
+            .keep_did_secret(std::mem::take(&mut self.carried_did_secret));
         self.apply_settings();
         // Keys held or pressed on the screen before do nothing in the new
         // level. Source: `G_DoLoadLevel` clearing `gamekeydown`.

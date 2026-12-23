@@ -4,7 +4,7 @@ use redlink_definitions::{
     MapSubsector, MapThing, MapVertex,
 };
 use redlink_engine::{
-    CompatibilityProfile, LevelOptions, PlayerBody, RuntimeLevel,
+    CompatibilityProfile, LevelOptions, PlayerBody, RuntimeLevel, World,
 };
 use redlink_input::{Action, InputState};
 use winit::keyboard::KeyCode;
@@ -88,7 +88,9 @@ fn automap_closes_on_death_and_can_reopen_until_level_restart() {
         .unwrap();
         let mut body = PlayerBody::spawn(&level).unwrap();
         assert_eq!(body.apply_damage(99), 99);
-        let runtime = RuntimeController::new(level, body, false).unwrap();
+        let runtime =
+            RuntimeController::new(Box::new(World::new(level, body)), false)
+                .unwrap();
         let automap = {
             let (level, body) = runtime.player().unwrap();
             AutomapController::new(
@@ -144,8 +146,10 @@ fn either_alt_key_strafes_with_the_mouse_without_turning() {
         .unwrap();
         let body = PlayerBody::spawn(&level).unwrap();
         let mut setup = SessionSetup::empty();
-        setup.runtime =
-            Some(RuntimeController::new(level, body, false).unwrap());
+        setup.runtime = Some(
+            RuntimeController::new(Box::new(World::new(level, body)), false)
+                .unwrap(),
+        );
         let mut session = setup.into_session();
         let mut input = crate::window::input::WindowInput::default();
         input.set_key(key, true);
@@ -160,7 +164,7 @@ fn either_alt_key_strafes_with_the_mouse_without_turning() {
 }
 
 #[test]
-fn a_session_is_saved_only_in_a_level() {
+fn a_session_goes_on_where_it_was_saved() {
     let level = RuntimeLevel::start(
         &square_map(),
         CompatibilityProfile::DEFAULT,
@@ -171,13 +175,30 @@ fn a_session_is_saved_only_in_a_level() {
     )
     .unwrap();
     let body = PlayerBody::spawn(&level).unwrap();
+    let mut automap =
+        AutomapController::new(&level, &body, 1.0, [None; MARK_DIGITS.len()])
+            .unwrap();
+    // A line the map lacks is left out.
+    automap.restore_mapped(&[1, 3, 99]);
+    let world = Box::new(World::new(level, body));
+    let mut runtime = RuntimeController::new(world, false).unwrap();
+    runtime.restore_view_pitch(9.0);
+    let highest = 89_f32.to_radians();
+    assert_eq!(runtime.view_pitch(), highest);
+
     let mut setup = SessionSetup::empty();
-    setup.automap =
-        AutomapController::new(&level, &body, 1.0, [None; MARK_DIGITS.len()]);
-    setup.runtime = Some(RuntimeController::new(level, body, false).unwrap());
+    setup.runtime = Some(runtime);
+    setup.automap = Some(automap);
+    setup.did_secret = true;
     let mut session = setup.into_session();
-    session.did_secret = true;
+    let input = &mut InputState::default();
+    let camera = session.advance_level(input, 0.0, true).unwrap();
+    assert!((camera.forward.y - highest.sin()).abs() < 1.0e-6);
+
     let saved = session.save_play().unwrap().session;
-    assert!(saved.did_secret && saved.mapped_lines.is_empty());
+    assert_eq!(saved.mapped_lines, [1, 3]);
+    assert_eq!(saved.view_pitch, highest);
+    assert!(saved.did_secret);
+    // Outside a level there is nothing to save.
     assert!(SessionSetup::empty().into_session().save_play().is_none());
 }

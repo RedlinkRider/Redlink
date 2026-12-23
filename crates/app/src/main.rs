@@ -20,7 +20,7 @@ mod presentation_sounds;
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "loading and the quicksave keys come next")
+    expect(dead_code, reason = "the quicksave keys come next")
 )]
 mod saved_game;
 mod screen;
@@ -96,6 +96,11 @@ enum AppError {
     ScenePreparation(#[from] redlink_scene::ScenePreparationError),
     #[error(transparent)]
     RuntimeMap(#[from] RuntimeMapError),
+    #[error("the saved game does not fit the map: {0}")]
+    RestoreGame(#[from] redlink_engine::RestoreError),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error("could not read the saved game: {0}")]
+    SavedGame(#[from] saved_game::SavedGameError),
     #[error("could not spawn player one: {0}")]
     PlayerSpawn(#[source] PlayerSpawnError),
     #[cfg(feature = "devtools")]
