@@ -242,3 +242,53 @@ fn a_save_tells_a_changed_map_from_changed_files() {
     assert_eq!(with(&[("a.wad", wad(2))]), MapMatch::OtherMap);
     assert_eq!(with(&[]), MapMatch::OtherMap);
 }
+
+#[test]
+fn a_question_names_the_map_and_age_of_the_quicksave() {
+    let map = LumpName::parse("MAP07").unwrap();
+    let minute = 60_000;
+    for (minutes, text) in [
+        (0, "MAP07, just now"),
+        (59, "MAP07, 59 min ago"),
+        (60, "MAP07, 1 h ago"),
+        (24 * 60, "MAP07, 1 day ago"),
+        (49 * 60, "MAP07, 2 days ago"),
+    ] {
+        assert_eq!(describe(map, now() - minutes * minute), text);
+    }
+    // A clock set back does not make a save older than time.
+    assert_eq!(describe(map, now() + 5 * minute), "MAP07, just now");
+    let saved = game(now() - 120 * minute);
+    assert_eq!(saved.description(), "MAP01, 2 h ago");
+
+    let folder = TestFolder::new("replaced");
+    assert_eq!(folder.0.replaced_quicksave(1), None);
+    folder.save(now() - 5 * minute, 1);
+    let replaced = Some("MAP01, 5 min ago".to_owned());
+    assert_eq!(folder.0.replaced_quicksave(1), replaced);
+    assert_eq!(folder.0.replaced_quicksave(2), None);
+    std::fs::write(folder.0.quicksave_path(0), "cut sho").unwrap();
+    let file = Some("quicksave0.json".to_owned());
+    assert_eq!(folder.0.replaced_quicksave(1), file);
+}
+
+#[test]
+fn a_long_list_of_wads_fits_the_screen() {
+    let wad = |number| SavedWad {
+        file_name: format!("{number}{}", "W".repeat(40)),
+        md5: String::new(),
+    };
+    let map = |count| SavedMap {
+        name: LumpName::parse("MAP01").unwrap(),
+        checksum: String::new(),
+        wads: (0..count).map(wad).collect(),
+    };
+    assert_eq!(map(6).wad_names().len(), 6);
+    let names = map(9).wad_names();
+    assert_eq!(names.len(), 7);
+    assert_eq!(names[6], "and 3 more");
+    assert!(names.iter().all(|name| name.len() <= 30));
+    let text = redlink_definitions::menu_text::changed_map_message(&names);
+    // 200 rows hold 25 lines of the font's 8.
+    assert!(text.lines().count() <= 20, "{}", text.lines().count());
+}

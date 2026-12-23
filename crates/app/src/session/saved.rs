@@ -3,10 +3,16 @@
 use std::sync::Arc;
 
 use redlink_engine::SavedWorld;
+#[cfg(not(target_arch = "wasm32"))]
+use redlink_resources::ResourceError;
 use redlink_resources::{LumpName, ResourceStore};
 use serde::{Deserialize, Serialize};
 
-use super::{CampaignTransition, Session};
+use super::CampaignTransition;
+#[cfg(not(target_arch = "wasm32"))]
+use super::Session;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::saved_game::{SavedGame, SavedMap};
 
 /// What play has changed since the map was loaded.
 #[derive(Debug, Deserialize, Serialize)]
@@ -47,11 +53,31 @@ impl CampaignTransition {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Session {
+    /// The game in progress with its map, or `None` outside a level.
+    #[expect(dead_code, reason = "the quicksave keys come next")]
+    pub(crate) fn save_game(&self) -> Result<Option<SavedGame>, ResourceError> {
+        let (Some(resources), Some(name), Some(play)) =
+            (&self.resources, self.map_name, self.save_play())
+        else {
+            return Ok(None);
+        };
+        let map = SavedMap::identify(resources, name)?;
+        Ok(Some(SavedGame::new(map, play)))
+    }
+
+    /// Has the campaign loader go on from `game`.
+    #[expect(dead_code, reason = "the quicksave keys come next")]
+    pub(crate) fn load_game(&mut self, game: SavedGame) {
+        self.pending_campaign = self.resources.as_ref().map(|resources| {
+            CampaignTransition::to_saved(
+                Arc::clone(resources),
+                game.map.name,
+                game.play,
+            )
+        });
+    }
+
     /// The level in progress, or `None` outside a level.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the quicksave keys come next")
-    )]
     pub(crate) fn save_play(&self) -> Option<SavedPlay> {
         let runtime = self.runtime.as_ref()?;
         let automap = self.automap.as_ref();

@@ -29,6 +29,8 @@ pub(crate) enum SavedGameError {
     OtherFormat(u32),
     #[error("the save is damaged: {0}")]
     Damaged(#[source] serde_json::Error),
+    #[error(transparent)]
+    Map(#[from] ResourceError),
 }
 
 /// A level in progress, and what it takes to load its map again.
@@ -70,6 +72,31 @@ struct Header {
     format: u32,
     #[serde(default)]
     saved_at: u64,
+    map: Option<HeaderMap>,
+}
+
+#[derive(Deserialize)]
+struct HeaderMap {
+    name: LumpName,
+}
+
+/// What a question calls a save: its map and its age.
+fn describe(map: LumpName, saved_at: u64) -> String {
+    let minutes = now().saturating_sub(saved_at) / 60_000;
+    let age = match minutes {
+        0 => "just now".to_owned(),
+        1..60 => format!("{minutes} min ago"),
+        60..1440 => format!("{} h ago", minutes / 60),
+        1440..2880 => "1 day ago".to_owned(),
+        _ => format!("{} days ago", minutes / 1440),
+    };
+    format!("{map}, {age}")
+}
+
+/// Milliseconds since the Unix epoch.
+fn now() -> u64 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    now.map_or(0, |time| time.as_millis() as u64)
 }
 
 impl SavedMap {
@@ -91,6 +118,23 @@ impl SavedMap {
         Ok(Self { name, checksum, wads })
     }
 
+    /// The WADs' names, few and short enough to list on the screen.
+    pub(crate) fn wad_names(&self) -> Vec<String> {
+        const LISTED: usize = 6;
+        const LENGTH: usize = 30;
+        let mut names: Vec<String> = self
+            .wads
+            .iter()
+            .take(LISTED)
+            .map(|wad| wad.file_name.chars().take(LENGTH).collect())
+            .collect();
+        let more = self.wads.len().saturating_sub(LISTED);
+        if more > 0 {
+            names.push(format!("and {more} more"));
+        }
+        names
+    }
+
     /// Compares this map and its WADs with those in `resources`.
     pub(crate) fn compare(&self, resources: &ResourceStore) -> MapMatch {
         match Self::identify(resources, self.name) {
@@ -107,9 +151,12 @@ impl SavedMap {
 impl SavedGame {
     /// A save of `play` on `map`, made now.
     pub(crate) fn new(map: SavedMap, play: SavedPlay) -> Self {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH);
-        let saved_at = now.map_or(0, |time| time.as_millis() as u64);
-        Self { format: FORMAT, saved_at, map, play }
+        Self { format: FORMAT, saved_at: now(), map, play }
+    }
+
+    /// The map and the age, as in `MAP07, 5 min ago`.
+    pub(crate) fn description(&self) -> String {
+        describe(self.map.name, self.saved_at)
     }
 
     pub(crate) fn read(path: &Path) -> Result<Self, SavedGameError> {
@@ -159,12 +206,27 @@ impl SaveFolder {
         slots: u8,
     ) -> Result<(), SavedGameError> {
         std::fs::create_dir_all(&self.path)?;
+        game.write(&self.next_path(slots))
+    }
+
+    /// What the quicksave holds that the next one replaces, if any.
+    pub(crate) fn replaced_quicksave(&self, slots: u8) -> Option<String> {
+        let path = self.next_path(slots);
+        if !path.exists() {
+            return None;
+        }
+        let described = read_header(&path).and_then(|header| {
+            Some(describe(header.map?.name, header.saved_at))
+        });
+        described.or_else(|| Some(path.file_name()?.display().to_string()))
+    }
+
+    fn next_path(&self, slots: u8) -> PathBuf {
         let paths = || (0..slots.max(1)).map(|slot| self.quicksave_path(slot));
-        let path = paths()
+        paths()
             .find(|path| !path.exists())
             .or_else(|| paths().min_by_key(|path| saved_at(path)))
-            .unwrap_or_else(|| self.quicksave_path(0));
-        game.write(&path)
+            .unwrap_or_else(|| self.quicksave_path(0))
     }
 
     /// The newest quicksave, also from slots no longer in use.
@@ -182,15 +244,21 @@ impl SaveFolder {
 
 /// When the save at `path` was made, or 0, the oldest, if that is unreadable.
 fn saved_at(path: &Path) -> u64 {
+    read_header(path).map_or(0, |header| header.saved_at)
+}
+
+/// The header of the save at `path`, or `None` if that is unreadable.
+fn read_header(path: &Path) -> Option<Header> {
     let header =
         std::fs::read(path).map_err(SavedGameError::File).and_then(|file| {
             serde_json::from_slice::<Header>(&file)
                 .map_err(SavedGameError::Damaged)
         });
-    header.map(|header| header.saved_at).unwrap_or_else(|error| {
-        warn!(path = %path.display(), %error, "could not read a quicksave");
-        0
-    })
+    header
+        .inspect_err(|error| {
+            warn!(path = %path.display(), %error, "could not read a quicksave");
+        })
+        .ok()
 }
 
 #[cfg(test)]
