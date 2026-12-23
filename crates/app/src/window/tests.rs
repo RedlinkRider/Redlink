@@ -306,3 +306,24 @@ fn the_keybindings_page_lists_every_key_the_window_takes_in_a_game() {
         assert_eq!(listed.contains(&code), taken, "{code:?}");
     }
 }
+
+#[test]
+fn the_quicksave_keys_work_in_a_level_between_levels_and_at_the_title() {
+    let game = keyboard_context(true, None, false, true);
+    let mut intermission = keyboard_context(false, None, false, false);
+    intermission.intermission = true;
+    let mut title = keyboard_context(false, None, false, false);
+    title.title = true;
+    for context in [game, intermission, title] {
+        for (code, route) in [
+            (KeyCode::F6, KeyboardRoute::Quicksave),
+            (KeyCode::F9, KeyboardRoute::Quickload),
+        ] {
+            let press = keyboard_event(Some(code), true);
+            assert_eq!(classify_keyboard_route(press, context), route);
+            let held = KeyboardEvent { repeat: true, ..press };
+            let ignored = classify_keyboard_route(held, context);
+            assert_eq!(ignored, KeyboardRoute::Ignore);
+        }
+    }
+}

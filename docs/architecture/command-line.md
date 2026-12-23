@@ -92,16 +92,16 @@ Normal startup
 requires a base IWAD recognized by a supported adapter. `redlink dev iwad` can inspect a readable WAD even when startup
 would reject it. It reports the detected profile on standard output and can be combined with verbosity flags.
 
-`--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, `--fast`, `--respawn`, `--config` and
-`--renderer` are active. `--warp` accepts an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate episode
-and map numbers. With `--skill` alone, Redlink prefers `E1M1` when present and otherwise selects `MAP01`. The shareware
-IWAD refuses `--file`, as the original does. `--no-sound` suppresses audio device output, `--no-sfx` suppresses
-sound effects, and `--no-music` suppresses music. The Doom spellings `-nosound`, `-nosfx` and `-nomusic` are accepted.
-`--load-game FILE` goes on from a [saved game](saved-games.md) on the map it names, before `--warp` and `--skill`. The
-original's `-loadgame` takes a slot number instead. The other options (`--save-dir`, `--deh`, `--response`, `--record`
-and `--play-demo`) are placeholders that only log a warning. Supplying one must
-produce an explicit diagnostic rather than silently pretending that its behavior exists. Each option should be activated
-only with the subsystem implementation and tests that establish its semantics.
+`--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, `--fast`, `--respawn`, `--config`, `--save-dir`
+and `--renderer` are active. `--warp` accepts an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate
+episode and map numbers. With `--skill` alone, Redlink prefers `E1M1` when present and otherwise selects `MAP01`. The
+shareware IWAD refuses `--file`, as the original does. `--no-sound` suppresses audio device output, `--no-sfx`
+suppresses sound effects, and `--no-music` suppresses music. The Doom spellings `-nosound`, `-nosfx` and `-nomusic` are
+accepted. `--load-game FILE` goes on from a [saved game](saved-games.md) on the map it names, before `--warp` and
+`--skill`. The original's `-loadgame` takes a slot number instead. The other options (`--deh`, `--response`, `--record`
+and `--play-demo`) are placeholders that only log a warning. Supplying one must produce an explicit diagnostic rather
+than silently pretending that its behavior exists. Each option should be activated only with the subsystem
+implementation and tests that establish its semantics.
 
 Ordered resource arguments must retain user-supplied order because later mounts can override earlier mounts. Paths are
 represented with `PathBuf`; they must not be forced through UTF-8 conversion.

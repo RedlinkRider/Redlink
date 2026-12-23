@@ -139,7 +139,7 @@ impl WindowLoop {
                 {
                     if session.loading_for_new_game {
                         warn!(%error, "could not finish loading the selected new game");
-                        session.cancel_new_game_loading();
+                        session.cancel_loading(&error);
                         return;
                     }
                     self.error = Some(error);
@@ -151,8 +151,8 @@ impl WindowLoop {
                 if let Some(session) = self.session.as_mut()
                     && session.loading_for_new_game
                 {
-                    warn!(%error, "could not start the selected new game");
-                    session.cancel_new_game_loading();
+                    warn!(%error, "could not start the selected game");
+                    session.cancel_loading(&error);
                     return;
                 }
                 self.error = Some(*error);

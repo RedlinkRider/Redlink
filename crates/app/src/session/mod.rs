@@ -47,6 +47,8 @@ use crate::accessibility::Accessibility;
 use crate::automap::AutomapController;
 use crate::controls::{Camera, RuntimeController};
 use crate::frame_value::FrameValue;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::menu::SaveMessage;
 use crate::menu::{
     MenuAction, MenuController, MenuKind, MenuShortcut, next_gamma,
 };
@@ -341,6 +343,14 @@ impl Session {
         }
     }
 
+    /// Shows `text` in the open menu, as a message or question about saves.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn show_save_message(&mut self, page: SaveMessage, text: &str) {
+        if let Some(menu) = &mut self.menu {
+            menu.show_save_message(page, text);
+        }
+    }
+
     /// Leaves the level, intermission or finale for the title screen, with
     /// a wipe. Source: `M_EndGameResponse`, `D_StartTitle`.
     pub(super) fn end_game(
@@ -443,6 +453,11 @@ impl Session {
         if let Some(menu) = &mut self.menu {
             menu.show_compatibility(flags);
         }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn announce(&mut self, message: GameMessage) {
+        self.messages.push(message);
     }
 
     /// Reports messages turned on or off; the report shows either way.

@@ -23,7 +23,7 @@ use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
 use redlink_ui::{
     MainMenu, MainMenuContents, MainMenuItem, MenuMessage, MenuPage,
-    SkullCursor, message_hit,
+    MessageText, SkullCursor, message_hit,
 };
 use winit::keyboard::KeyCode;
 
@@ -80,6 +80,32 @@ pub(super) enum MenuShortcut {
     EndGame,
 }
 
+/// What a message about saved games waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(dead_code, reason = "browser builds have no saved games")
+)]
+pub(super) enum SaveMessage {
+    /// Any key. Source: `M_StartMessage` without input.
+    Notice,
+    /// Y to save. Source: `M_QuickSaveResponse`.
+    Quicksave,
+    /// Y to load. Source: `M_QuickLoadResponse`.
+    Quickload,
+}
+
+impl SaveMessage {
+    /// Does what `answer` asks for, and returns to the game.
+    const fn answered(self, answer: bool) -> MenuAction {
+        match self {
+            Self::Quicksave if answer => MenuAction::Quicksave,
+            Self::Quickload if answer => MenuAction::Quickload,
+            _ => MenuAction::Resume,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum MenuAction {
     Resume,
@@ -133,6 +159,8 @@ pub(super) enum MenuAction {
     },
     /// Leaves the game for the title screen.
     EndGame,
+    Quicksave,
+    Quickload,
     Quit,
 }
 
@@ -331,6 +359,13 @@ impl MenuController {
         }
     }
 
+    /// Shows `text` on the open classic menu, over any page.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn show_save_message(&mut self, page: SaveMessage, text: &str) {
+        self.doom.message = self.doom.main_menu.message_text(text);
+        self.doom.page = DoomMenuPage::Save(page);
+    }
+
     /// Tells the menu whether a game is being played.
     pub(super) fn set_in_game(&mut self, in_game: bool) {
         self.doom.in_game = in_game;
@@ -457,6 +492,8 @@ struct DoomMenu {
     selected: usize,
     skill_selected: usize,
     page: DoomMenuPage,
+    /// The text of a [`DoomMenuPage::Save`] page.
+    message: MessageText,
     /// Whether a function key opened the quit message from the game, so
     /// answering no returns there.
     from_game: bool,
@@ -474,6 +511,7 @@ impl DoomMenuPage {
                 | Self::EpisodeUnavailable
                 | Self::QuitConfirm
                 | Self::EndGameConfirm
+                | Self::Save(_)
         )
     }
 }
@@ -487,6 +525,7 @@ enum DoomMenuPage {
     EpisodeUnavailable,
     QuitConfirm,
     EndGameConfirm,
+    Save(SaveMessage),
     ReadThis,
     Options,
 }
@@ -568,6 +607,7 @@ impl DoomMenu {
             selected: 0,
             skill_selected: 2,
             page: DoomMenuPage::Main,
+            message: MessageText::default(),
             from_game: false,
             in_game: false,
         }
@@ -596,6 +636,7 @@ impl DoomMenu {
             DoomMenuPage::EndGameConfirm => {
                 MenuPage::Message(MenuMessage::EndGame)
             }
+            DoomMenuPage::Save(_) => MenuPage::Text(&self.message),
             DoomMenuPage::ReadThis => MenuPage::Help(self.help_page),
             DoomMenuPage::Options => return None,
         })
@@ -644,6 +685,12 @@ impl DoomMenu {
             }
             DoomMenuPage::QuitConfirm => return self.quit_key(key),
             DoomMenuPage::EndGameConfirm => return self.end_game_key(key),
+            DoomMenuPage::Save(SaveMessage::Notice) => {
+                return Some(MenuAction::Resume);
+            }
+            DoomMenuPage::Save(page) => {
+                return Some(page.answered(message_answer(key)?));
+            }
             DoomMenuPage::ReadThis => return self.read_this_key(key),
             DoomMenuPage::Options => return self.options_key(key),
             DoomMenuPage::Main => {}
@@ -705,6 +752,10 @@ impl DoomMenu {
                 }
                 self.leave_end_game_confirm()
             }
+            DoomMenuPage::Save(page) => {
+                let hit = page == SaveMessage::Notice || message_hit(point);
+                hit.then(|| page.answered(false))
+            }
             DoomMenuPage::ReadThis => {
                 self.turn_help_page();
                 None
@@ -741,6 +792,7 @@ impl DoomMenu {
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
             | DoomMenuPage::EndGameConfirm
+            | DoomMenuPage::Save(_)
             | DoomMenuPage::ReadThis => {}
         }
     }
@@ -754,6 +806,7 @@ impl DoomMenu {
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
             | DoomMenuPage::EndGameConfirm
+            | DoomMenuPage::Save(_)
             | DoomMenuPage::ReadThis
             | DoomMenuPage::Options => return,
         };
@@ -765,6 +818,7 @@ impl DoomMenu {
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
             | DoomMenuPage::EndGameConfirm
+            | DoomMenuPage::Save(_)
             | DoomMenuPage::ReadThis
             | DoomMenuPage::Options => return,
         };
@@ -789,6 +843,7 @@ impl DoomMenu {
             | DoomMenuPage::EpisodeUnavailable
             | DoomMenuPage::QuitConfirm
             | DoomMenuPage::EndGameConfirm
+            | DoomMenuPage::Save(_)
             | DoomMenuPage::ReadThis => None,
         }
     }

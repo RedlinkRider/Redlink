@@ -170,6 +170,13 @@ impl WindowSession {
                 self.open_menu_shortcut(shortcut);
             }
             KeyboardRoute::ToggleDetail => self.session.toggle_detail(),
+            // Browser builds have no folder to save in.
+            #[cfg(target_arch = "wasm32")]
+            KeyboardRoute::Quicksave | KeyboardRoute::Quickload => {}
+            #[cfg(not(target_arch = "wasm32"))]
+            KeyboardRoute::Quicksave => self.ask_quicksave(),
+            #[cfg(not(target_arch = "wasm32"))]
+            KeyboardRoute::Quickload => self.ask_quickload(),
             KeyboardRoute::CycleGamma => {
                 self.session.cycle_gamma(&mut self.renderer);
                 self.window.request_redraw();
@@ -500,6 +507,18 @@ impl WindowSession {
                 self.close_menu_and_release_mouse();
                 self.session.end_game(&mut self.renderer)?;
             }
+            #[cfg(target_arch = "wasm32")]
+            MenuAction::Quicksave | MenuAction::Quickload => {}
+            #[cfg(not(target_arch = "wasm32"))]
+            MenuAction::Quicksave => {
+                self.close_menu_and_resume();
+                self.quicksave();
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            MenuAction::Quickload => {
+                self.close_menu_and_resume();
+                self.quickload();
+            }
             // Handled by the caller, which closes the window.
             MenuAction::Quit => {}
             MenuAction::ToggleNoclip => self.session.toggle_noclip(),
@@ -669,7 +688,7 @@ impl WindowSession {
         self.session.open_menu_shortcut(shortcut);
     }
 
-    fn open_menu(&mut self, kind: MenuKind) {
+    pub(super) fn open_menu(&mut self, kind: MenuKind) {
         self.input.clear_gameplay();
         if let Some(automap) = self.session.automap.as_mut() {
             automap.clear_held_keys();

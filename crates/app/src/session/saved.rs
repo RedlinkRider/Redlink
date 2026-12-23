@@ -54,7 +54,6 @@ impl CampaignTransition {
 #[cfg(not(target_arch = "wasm32"))]
 impl Session {
     /// The game in progress with its map, or `None` outside a level.
-    #[expect(dead_code, reason = "the quicksave keys come next")]
     pub(crate) fn save_game(&self) -> Result<Option<SavedGame>, ResourceError> {
         let (Some(resources), Some(name), Some(play)) =
             (&self.resources, self.map_name, self.save_play())
@@ -66,7 +65,6 @@ impl Session {
     }
 
     /// Has the campaign loader go on from `game`.
-    #[expect(dead_code, reason = "the quicksave keys come next")]
     pub(crate) fn load_game(&mut self, game: SavedGame) {
         self.pending_campaign = self.resources.as_ref().map(|resources| {
             CampaignTransition::to_saved(

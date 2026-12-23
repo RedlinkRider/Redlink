@@ -52,12 +52,16 @@ mod events;
 mod frame_report;
 pub(super) mod input;
 mod loading;
+#[cfg(not(target_arch = "wasm32"))]
+mod saves;
 mod session_events;
 
 pub(super) struct WindowOptions {
     pub(super) flags: LaunchFlags,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) config: Option<crate::config::ConfigFile>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) saves: Option<crate::saved_game::SaveFolder>,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) loader: Option<StartupLoader>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -83,6 +87,8 @@ pub(super) fn run_window(
         startup: Some((startup, phases)),
         #[cfg(not(target_arch = "wasm32"))]
         config: options.config,
+        #[cfg(not(target_arch = "wasm32"))]
+        saves: options.saves,
         #[cfg(not(target_arch = "wasm32"))]
         loader: options.loader,
         #[cfg(not(target_arch = "wasm32"))]
@@ -128,6 +134,8 @@ struct WindowLoop {
     startup: Option<(Option<Startup>, StartupPhases)>,
     #[cfg(not(target_arch = "wasm32"))]
     config: Option<crate::config::ConfigFile>,
+    #[cfg(not(target_arch = "wasm32"))]
+    saves: Option<crate::saved_game::SaveFolder>,
     #[cfg(not(target_arch = "wasm32"))]
     loader: Option<StartupLoader>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -215,6 +223,7 @@ impl ApplicationHandler for WindowLoop {
                 match result {
                     Ok(mut session) => {
                         session.attach_config(self.config.take());
+                        session.saves.folder = self.saves.take();
                         self.session = Some(session);
                         if self.loader.is_some() {
                             phases.mark("window", Instant::now());
@@ -390,10 +399,10 @@ impl ApplicationHandler for WindowLoop {
         if let Some(transition) = campaign_transition
             && let Err(error) = self.start_campaign_transition(transition)
         {
-            if let Some(session) = self.session.as_mut() {
-                session.cancel_new_game_loading();
-            }
             warn!(%error, "could not load the next campaign map");
+            if let Some(session) = self.session.as_mut() {
+                session.cancel_loading(&error);
+            }
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some((episode, skill)) = pending_new_game
@@ -527,6 +536,8 @@ struct WindowSession {
     /// The configuration file and what it last held.
     #[cfg(not(target_arch = "wasm32"))]
     config: Option<(crate::config::ConfigFile, crate::config::Config)>,
+    #[cfg(not(target_arch = "wasm32"))]
+    saves: saves::Saves,
     melt: Option<crate::wipe::Melt>,
     /// The secret exit a loading campaign map keeps; new games clear it.
     carried_did_secret: bool,
@@ -664,6 +675,8 @@ impl WindowSession {
             requested_window_size: None,
             #[cfg(not(target_arch = "wasm32"))]
             config: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            saves: saves::Saves::default(),
             melt: None,
             carried_did_secret: false,
             random: fastrand::Rng::with_seed(0),
@@ -827,6 +840,8 @@ impl WindowSession {
         self.loading = None;
         self.loading_for_new_game = false;
         self.loading_started_at = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        self.announce_loaded_game();
         self.freeze = flags.freeze;
         #[cfg(not(target_arch = "wasm32"))]
         if self.session.has_scene() && self.focused {
@@ -872,6 +887,16 @@ impl WindowSession {
         self.loading_started_at = Some(Instant::now());
         self.window.set_title("Redlink — Loading");
         self.window.request_redraw();
+    }
+
+    /// Gives up a load that failed with `error`, and says so for a saved
+    /// game.
+    fn cancel_loading(&mut self, error: &AppError) {
+        self.cancel_new_game_loading();
+        #[cfg(target_arch = "wasm32")]
+        let _ = error;
+        #[cfg(not(target_arch = "wasm32"))]
+        self.report_failed_load(error);
     }
 
     fn cancel_new_game_loading(&mut self) {

@@ -21,6 +21,11 @@
   specials its maps use. Boom support is still partial: generalized doors open when used, and
   `ANIMATED` and `SWITCHES` lumps apply, but most other Boom line actions do nothing yet.
 
+- Quicksave with F6 and quickload with F9. F6 keeps five quicksaves and then replaces the oldest,
+  which `redlink_quicksave_slots` changes, and F9 loads the newest. A save made on a different
+  version of the map lists its WADs and asks before it loads. `--save-dir` names another folder, and
+  `--load-game` starts from a file.
+
 - Use doors and switches with a double click of the mouse button bound to forward or strafe, as in
   the original. Options > Mouse Controls > Double Click to Use turns it on.
 

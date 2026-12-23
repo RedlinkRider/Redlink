@@ -183,7 +183,8 @@ A successful build does not establish that a layout is readable or free of colli
   unset. The menu also opens over the intermission and finale, which wait while it is
   open. In the game, the function keys work as in `M_Responder`: F1 opens Read This, F4 Sound Volume, F5 toggles the detail level, F8
   messages, F11 gamma, and F10 asks to quit, where N returns straight to the game. F7 asks to end the game in the same
-  way. F2, F3, F6 and F9 wait for saving. F12 opens a separate Redlink developer menu during a level.
+  way. F6 quicksaves and F9 quickloads after a question; see [Saved games](saved-games.md). F2 and F3 wait for the Load
+  Game and Save Game menus. F12 opens a separate Redlink developer menu during a level.
   `--dev-double-escape-quits` restores quitting on a second Escape press while the classic menu is open. Doom menu
   artwork remains centered as the viewport expands; developer labels and mouse hit testing use the full viewport
   transform, including widescreen area beyond the classic 4:3 layout reference.

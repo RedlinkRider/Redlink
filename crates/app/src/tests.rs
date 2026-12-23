@@ -4,7 +4,9 @@ use std::path::PathBuf;
 use super::controls::{Camera, CameraViews, NoclipController, tic_input};
 use super::startup::select_map_name;
 use super::*;
-use crate::menu::{MenuAction, MenuController, MenuKind, MenuShortcut};
+use crate::menu::{
+    MenuAction, MenuController, MenuKind, MenuShortcut, SaveMessage,
+};
 use crate::screen::ScreenPictures;
 use crate::window::input::WindowInput;
 use glam::Vec3;
@@ -513,6 +515,33 @@ fn f7_asks_to_end_the_game_and_no_returns_to_it() {
     menu.close();
     menu.open_shortcut(MenuShortcut::EndGame);
     assert_eq!(menu.key(KeyCode::KeyY), Some(MenuAction::EndGame));
+}
+
+#[test]
+fn a_save_question_does_what_y_asks_for_and_otherwise_returns_to_the_game() {
+    let mut menu = MenuController::new(
+        &ScreenPictures::default(),
+        vec![1],
+        MapNamingScheme::Episodes,
+        320.0,
+    );
+    let mut answer = |page, key| {
+        menu.open(MenuKind::Doom);
+        menu.show_save_message(page, "message");
+        menu.key(key)
+    };
+    let (save, load) = (SaveMessage::Quicksave, SaveMessage::Quickload);
+    assert_eq!(answer(save, KeyCode::KeyY), Some(MenuAction::Quicksave));
+    assert_eq!(answer(load, KeyCode::KeyY), Some(MenuAction::Quickload));
+    for page in [save, load] {
+        for key in [KeyCode::KeyN, KeyCode::Space, KeyCode::Escape] {
+            assert_eq!(answer(page, key), Some(MenuAction::Resume));
+        }
+        assert_eq!(answer(page, KeyCode::KeyX), None);
+    }
+    for key in [KeyCode::KeyY, KeyCode::KeyX, KeyCode::Escape] {
+        assert_eq!(answer(SaveMessage::Notice, key), Some(MenuAction::Resume));
+    }
 }
 
 #[test]

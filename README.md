@@ -21,7 +21,7 @@ Redlink is an independent, modern Doom engine written in Rust, built from first 
 - Custom options menu for an extended set of settings, persisted in a CFG file.
   - Compatibility flags for imitating engine quirks.
 - [Developer tools](docs/developer-tools/README.md) for things like profiling and automated screenshots. Available via `redlink dev`.
-- **Important note**: load/save is fully missing right now.
+- Quicksave with F6 and quickload with F9. The Load Game and Save Game menus are still missing.
 
 Redlink has been playtested thoroughly but discrepancies may remain here and there. In addition, certain extra features (most notably settings and devtools) may be lackluster so far.
 

@@ -1,8 +1,11 @@
 //! What every menu page draws, compared with `src/testdata/menu.txt`.
 
-use super::{MAIN_ITEM_NAMES, MenuController, MenuKind, MenuShortcut, options};
+use super::{
+    MAIN_ITEM_NAMES, MenuController, MenuKind, MenuShortcut, SaveMessage,
+    options,
+};
 use crate::screen::recording::{Fixture, assert_recorded};
-use redlink_definitions::MapNamingScheme;
+use redlink_definitions::{MapNamingScheme, menu_text};
 use winit::keyboard::KeyCode;
 
 const NO_KEYS: &[KeyCode] = &[];
@@ -91,6 +94,10 @@ impl Book<'_> {
         self.page("quit message", &mut doom, &[KeyQ], 0.0);
         doom.open_shortcut(MenuShortcut::EndGame);
         self.page("End Game message", &mut doom, NO_KEYS, 0.0);
+        let wads = ["DOOM2.WAD".to_owned(), "MUSIC.WAD".to_owned()];
+        let question = menu_text::changed_map_message(&wads);
+        doom.show_save_message(SaveMessage::Quickload, &question);
+        self.page("changed map question", &mut doom, NO_KEYS, 0.0);
         let mut doom = self.menu(MapNamingScheme::Episodes, &[1, 2, 3, 4]);
         self.page("four episodes", &mut doom, &[KeyN], 0.0);
         let mut doom2 = self.menu(MapNamingScheme::Numbered, &[]);

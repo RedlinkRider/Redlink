@@ -27,6 +27,10 @@ pub(super) enum KeyboardRoute {
     EndGameRefused,
     /// Toggles the detail level (F5).
     ToggleDetail,
+    /// F6.
+    Quicksave,
+    /// F9.
+    Quickload,
     ForwardGameplayKey {
         code: KeyCode,
         pressed: bool,
@@ -125,6 +129,8 @@ pub(super) fn classify_keyboard_route(
                 return KeyboardRoute::MenuShortcut(MenuShortcut::SoundVolume);
             }
             Some(KeyCode::F5) => return KeyboardRoute::ToggleDetail,
+            Some(KeyCode::F6) => return KeyboardRoute::Quicksave,
+            Some(KeyCode::F9) => return KeyboardRoute::Quickload,
             Some(KeyCode::F10) => {
                 return KeyboardRoute::MenuShortcut(MenuShortcut::Quit);
             }

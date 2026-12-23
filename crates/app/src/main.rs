@@ -18,10 +18,6 @@ mod map_progression;
 mod menu;
 mod presentation_sounds;
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the quicksave keys come next")
-)]
 mod saved_game;
 mod screen;
 mod session;
@@ -138,6 +134,10 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
     let config = (!measure_frames.enabled())
         .then(|| config::ConfigFile::locate(request.config.clone()))
         .flatten();
+    let saves = saved_game::SaveFolder::locate(
+        request.save_dir.clone(),
+        config.as_ref(),
+    );
     let has_iwad = request.iwad.is_some();
     let new_game_request = has_iwad.then(|| request.clone());
     let startup_loader: Option<window::StartupLoader> = has_iwad.then(|| {
@@ -162,6 +162,7 @@ fn run(request: LaunchRequest) -> Result<(), AppError> {
         None,
         window::WindowOptions {
             config,
+            saves,
             loader: startup_loader,
             new_game_request,
             loading_screen_min_seconds,

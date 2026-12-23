@@ -233,7 +233,6 @@ impl LaunchRequest {
     }
 
     pub(super) fn report_placeholders(&self) {
-        report_option(self.save_dir.is_some(), "--save-dir");
         report_count(self.deh.len(), "--deh");
         report_option(self.response.is_some(), "--response");
         report_option(self.record.is_some(), "--record");
