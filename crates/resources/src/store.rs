@@ -9,6 +9,7 @@ use crustywad::map::MapGroup;
 use thiserror::Error;
 use tracing::{debug, info};
 
+use crate::checksum::{WadIdentity, checksum};
 use crate::graphics::{SpriteRotation, SpriteRotations};
 use crate::iwad::{self, IwadProfile};
 use crate::{LumpName, LumpNameError};
@@ -208,6 +209,8 @@ struct Mount {
     id: MountId,
     kind: WadKind,
     source_label: String,
+    /// Checksum of the whole file.
+    md5: String,
     wad: Wad,
     profile: Option<IwadProfile>,
     entries: Vec<Entry>,
@@ -284,6 +287,27 @@ impl ResourceStore {
         self.mounts.iter().map(|mount| mount.id)
     }
 
+    /// The file name and checksum of every mounted WAD, in mount order.
+    ///
+    /// ```
+    /// use redlink_resources::ResourceStore;
+    ///
+    /// let mut store = ResourceStore::new();
+    /// let empty = [&b"PWAD"[..], &[0; 4], &12_i32.to_le_bytes()].concat();
+    /// store.mount_wad_bytes("wads/empty.wad", empty)?;
+    /// let wad = store.mounted_wads().next().ok_or("no WAD")?;
+    /// assert_eq!((wad.file_name, wad.md5.len()), ("empty.wad", 32));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn mounted_wads(
+        &self,
+    ) -> impl ExactSizeIterator<Item = WadIdentity<'_>> {
+        self.mounts.iter().map(|mount| WadIdentity {
+            file_name: file_name(&mount.source_label),
+            md5: &mount.md5,
+        })
+    }
+
     fn mount(&self, id: MountId) -> Option<&Mount> {
         self.mounts.get(id.0 as usize).filter(|mount| mount.id == id)
     }
@@ -352,21 +376,20 @@ impl ResourceStore {
     ) -> Result<MountId, ResourceError> {
         let source_label = source_label.into();
         let bytes = bytes.into();
-        let checksum =
-            bytes.starts_with(b"IWAD").then(|| iwad::checksum(&bytes));
+        let md5 = checksum(&bytes);
         let wad =
             Wad::from_bytes(bytes).map_err(|error| ResourceError::Parse {
                 source_label: source_label.clone(),
                 error: Box::new(error),
             })?;
-        self.mount_wad(source_label, wad, checksum.as_deref())
+        self.mount_wad(source_label, wad, md5)
     }
 
     fn mount_wad(
         &mut self,
         source_label: String,
         wad: Wad,
-        checksum: Option<&str>,
+        md5: String,
     ) -> Result<MountId, ResourceError> {
         let mount = MountId(
             u32::try_from(self.mounts.len())
@@ -376,7 +399,7 @@ impl ResourceStore {
         let map_groups = wad.map_groups();
         let kind = WadKind::from(wad.kind());
         let profile = if kind == WadKind::Iwad {
-            identify_iwad(&source_label, &wad, &map_groups, checksum)
+            identify_iwad(&source_label, &wad, &map_groups, &md5)
         } else {
             None
         };
@@ -414,6 +437,7 @@ impl ResourceStore {
             id: mount,
             kind,
             source_label,
+            md5,
             wad,
             profile,
             entries,
@@ -672,17 +696,22 @@ impl ResourceStore {
     }
 }
 
+/// The file name at the end of a source label.
+fn file_name(source_label: &str) -> &str {
+    Path::new(source_label)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default()
+}
+
 fn identify_iwad(
     source_label: &str,
     wad: &Wad,
     map_groups: &[MapGroup],
-    checksum: Option<&str>,
+    md5: &str,
 ) -> Option<IwadProfile> {
-    let file_name = Path::new(source_label)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or_default();
-    match iwad::identify(checksum, file_name, wad, map_groups) {
+    let file_name = file_name(source_label);
+    match iwad::identify(Some(md5), file_name, wad, map_groups) {
         Ok(Some((profile, method))) => {
             info!(
                 source = %source_label,

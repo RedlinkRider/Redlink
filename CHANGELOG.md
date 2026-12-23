@@ -35,6 +35,9 @@
   level start with its rules and size. Given twice, it also lists changed settings and the numbers
   in a map that have no effect.
 
+- Tell WADs and maps apart with `ResourceStore::mounted_wads`, which lists each file name and MD5
+  checksum, and `DecodedMap::checksum`, which stays the same when a map's nodes are built again.
+
 - Save a running `World` with `World::save` and go on from it with `World::restore`, in the library.
   `SavedWorld` is written and read with Serde and names definitions such as actor classes, so
   `LumpName`, `ActorClass`, `StateLabel` and `WeaponType` are too.

@@ -1,7 +1,6 @@
 //! Identity metadata for known base game archives.
 
 use crustywad::{Wad, map::MapGroup};
-use md5::{Digest, Md5};
 pub use redlink_definitions::{IwadProfile, MapNamingScheme};
 
 mod doom_ii;
@@ -47,11 +46,6 @@ pub(crate) enum IdentifiedBy {
     Checksum,
     FileName,
     Contents,
-}
-
-/// The MD5 checksum of a whole IWAD, as lowercase hexadecimal.
-pub(crate) fn checksum(bytes: &[u8]) -> String {
-    Md5::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Identifies an IWAD by its checksum, then by the file name the original
@@ -120,7 +114,7 @@ fn contents_match(adapter: &Adapter, wad: &Wad, maps: &[MapGroup]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{IdentifiedBy, checksum, identify};
+    use super::{IdentifiedBy, identify};
     use crustywad::Wad;
 
     fn empty_iwad() -> Wad {
@@ -128,11 +122,6 @@ mod tests {
         bytes.extend_from_slice(&0_i32.to_le_bytes());
         bytes.extend_from_slice(&12_i32.to_le_bytes());
         Wad::from_bytes(bytes).unwrap()
-    }
-
-    #[test]
-    fn checksums_are_lowercase_md5() {
-        assert_eq!(checksum(b"abc"), "900150983cd24fb0d6963f7d28e17f72");
     }
 
     #[test]

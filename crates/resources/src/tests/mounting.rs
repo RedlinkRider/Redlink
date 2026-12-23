@@ -92,3 +92,17 @@ fn numbered_ranges_nest_inside_an_enclosing_marker_range() {
             .is_some()
     );
 }
+
+#[test]
+fn mounted_wads_are_listed_with_file_name_and_checksum() {
+    let mut store = ResourceStore::new();
+    let (base, patch) = (wad(&[("A", b"1")]), wad(&[("A", b"2")]));
+    store.mount_wad_bytes("wads/base.wad", base.clone()).unwrap();
+    store.mount_wad_bytes("patch.wad", patch).unwrap();
+    store.mount_wad_bytes("other/copy.wad", base).unwrap();
+    let wads: Vec<_> = store.mounted_wads().collect();
+    let names: Vec<_> = wads.iter().map(|wad| wad.file_name).collect();
+    assert_eq!(names, ["base.wad", "patch.wad", "copy.wad"]);
+    assert_eq!(wads[0].md5, wads[2].md5);
+    assert_ne!(wads[0].md5, wads[1].md5);
+}

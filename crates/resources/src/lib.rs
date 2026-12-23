@@ -30,6 +30,7 @@
 )]
 
 mod audio;
+mod checksum;
 mod compat_level;
 mod definitions;
 mod genmidi;
@@ -44,6 +45,7 @@ mod png;
 mod store;
 
 pub use audio::{DmxSound, MusEvent, MusEventKind, MusScore};
+pub use checksum::WadIdentity;
 pub use definitions::{AnimatedDefinition, SwitchDefinition};
 pub use genmidi::{
     GenmidiBank, GenmidiInstrument, GenmidiOperator, GenmidiVoice,

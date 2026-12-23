@@ -11,8 +11,8 @@ Every adapter declares the same three kinds of evidence. The detector tries them
 exactly one adapter decides; a step that matches none falls through to the next; a step that matches several is reported
 as ambiguous.
 
-1. **Checksum.** The MD5 of the whole file, compared with the adapter's known releases. Only files whose header says
-   `IWAD` are hashed.
+1. **Checksum.** The MD5 of the whole file, compared with the adapter's known releases. Add-on WADs are hashed too, for
+   [saved games](saved-games.md), but only files whose header says `IWAD` are identified.
 2. **File name.** The name the original executable looks for (`D_IdentifyVersion`), compared case-insensitively.
 3. **Contents.** Maps and lumps the edition must have and must not have.
 

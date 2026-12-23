@@ -400,3 +400,52 @@ fn load_map_decodes_the_map_its_data_and_textures_in_stages() {
         Err(ResourceError::MissingMap(name)) if name == missing
     ));
 }
+
+/// The checksum of a map of one line, its lumps changed by `change`.
+fn checksum_of(change: impl Fn(&mut [(&str, Vec<u8>)])) -> String {
+    let le = |values: &[i16]| -> Vec<u8> {
+        values.iter().flat_map(|value| value.to_le_bytes()).collect()
+    };
+    let mut side = le(&[0, 0]);
+    side.extend([b'-', 0, 0, 0, 0, 0, 0, 0].repeat(3));
+    side.extend(le(&[0]));
+    let mut sector = le(&[0, 128]);
+    sector.extend(b"FLAT\0\0\0\0FLAT\0\0\0\0");
+    sector.extend(le(&[160, 0, 0]));
+    let mut lumps = [
+        ("E1M1", Vec::new()),
+        ("THINGS", le(&[0, 0, 0, 1, 7])),
+        ("LINEDEFS", le(&[0, 1, 1, 0, 0, 0, -1])),
+        ("SIDEDEFS", side),
+        ("VERTEXES", le(&[0, 0, 64, 0])),
+        ("SEGS", Vec::new()),
+        ("SSECTORS", Vec::new()),
+        ("NODES", Vec::new()),
+        ("SECTORS", sector),
+        ("REJECT", Vec::new()),
+        ("BLOCKMAP", Vec::new()),
+    ];
+    change(&mut lumps);
+    let lumps: Vec<_> =
+        lumps.iter().map(|(name, bytes)| (*name, &bytes[..])).collect();
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("map.wad", wad(&lumps)).unwrap();
+    let id = store.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
+    store.decode_map(id).unwrap().checksum()
+}
+
+#[test]
+fn a_map_checksum_changes_with_the_map_but_not_with_its_nodes() {
+    let original = checksum_of(|_| {});
+    assert_eq!(original.len(), 32);
+    for (lump, byte) in [(1, 0), (2, 6), (3, 0), (4, 4), (8, 0)] {
+        let changed = checksum_of(|lumps| lumps[lump].1[byte] ^= 1);
+        assert_ne!(changed, original, "lump {lump}");
+    }
+    let rebuilt = checksum_of(|lumps| {
+        // Node builders append the vertices where they split lines.
+        lumps[4].1.extend([32, 0, 0, 0]);
+        lumps[9].1.push(0);
+    });
+    assert_eq!(rebuilt, original);
+}
