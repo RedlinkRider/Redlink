@@ -1,8 +1,10 @@
 //! One running level: the level, its sector movers and its player, advanced
 //! together.
 
+mod saved;
 mod tic;
 
+pub use saved::SavedWorld;
 pub use tic::TicOutcome;
 
 use tic::MouseButtons;

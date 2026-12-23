@@ -37,6 +37,6 @@ pub use runtime::{
     SkillLevel, SoundEvent, SoundOrigin,
 };
 pub(crate) use runtime::{
-    LineCandidates, MoveDirection, Opening, PlayerHit, StateTic,
+    LineCandidates, MoveDirection, Opening, PlayerHit, SavedLevel, StateTic,
     spawn_angle_degrees,
 };

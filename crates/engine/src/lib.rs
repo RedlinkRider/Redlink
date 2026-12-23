@@ -99,7 +99,7 @@ pub use level::{
     ActorTracePoint, DoomPlayerNumber, LevelOptions, LineCrossing,
     MAX_STEP_HEIGHT, MapExitRoute, MapPoint, PLAYER_HEIGHT, PLAYER_RADIUS,
     PlayerStart, PositionCheck, PositionQueryInput, PositionQueryResult,
-    RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
+    RestoreError, RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
     RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
     RuntimeThing, RuntimeThingId, SightBody, SkillLevel, SoundEvent,
     SoundOrigin, check_position, line_crossings, query_position, trace_actors,
@@ -126,4 +126,4 @@ pub use things::{
     doom_pickup_kind, doom_thing_appearance,
 };
 pub use tic_command::{TicCommand, TicCommandBuilder, TicInput};
-pub use world::{TicOutcome, World};
+pub use world::{SavedWorld, TicOutcome, World};

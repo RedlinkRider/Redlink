@@ -1,6 +1,8 @@
 //! The player's classic per-tic command: move amounts and turning built from
 //! held keys, the way the original gathers them once per tic.
 
+use serde::{Deserialize, Serialize};
+
 /// Forward move per tic while walking and running. Source: `forwardmove`.
 const FORWARD_MOVE: (i16, i16) = (25, 50);
 /// Side move per tic while walking and running. Source: `sidemove`.
@@ -60,7 +62,9 @@ pub struct TicCommand {
 }
 
 /// Builds tic commands, remembering how long a turn key has been held.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize,
+)]
 pub struct TicCommandBuilder {
     turn_held_tics: u32,
 }
@@ -126,7 +130,9 @@ impl TicCommandBuilder {
 
 /// Counts the clicks of one mouse button, once per tic. Source:
 /// `dclickstate`, `dclicks` and `dclicktime` in `G_BuildTiccmd`.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize,
+)]
 pub(crate) struct DoubleClick {
     /// The button's last counted state.
     held: bool,

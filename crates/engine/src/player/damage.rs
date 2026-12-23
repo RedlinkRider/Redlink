@@ -4,6 +4,7 @@ use super::PlayerBody;
 use crate::level::{MapPoint, RuntimeLevel};
 use crate::specials::{SectorDamage, SuitProtection};
 use redlink_definitions::SoundEffect;
+use serde::{Deserialize, Serialize};
 
 /// Most damage the pain flash remembers. Source: `100` in `P_DamageMobj`.
 const MAX_DAMAGE_COUNT: u8 = 100;
@@ -29,7 +30,7 @@ const GIB_HEALTH: i32 = -100;
 const HIGH_DEATH_SOUND_HEALTH: i32 = -50;
 
 /// A player death sound waiting for its death state to start.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub(crate) struct DeathSound {
     /// Level tics left before the sound plays.
     tics_left: u8,

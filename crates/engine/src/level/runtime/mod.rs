@@ -27,6 +27,7 @@ mod sight;
 mod spatial;
 pub(crate) use line_candidates::LineCandidates;
 pub use saved::RestoreError;
+pub(crate) use saved::SavedLevel;
 
 #[cfg(test)]
 use bsp::validate_bsp;
@@ -326,7 +327,9 @@ pub struct PlayerStart {
 }
 
 /// One of Doom's four cooperative player slots.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize,
+)]
 #[repr(u8)]
 pub enum DoomPlayerNumber {
     /// Player one map thing (type 1).

@@ -1,6 +1,8 @@
 //! What the player carries: health, armor, ammunition and weapons, and
 //! the pickups that give them.
 
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
 use crate::cheats::BeholdPower;
 use crate::level::SkillLevel;
 use crate::things::DoomPickupKind;
@@ -44,7 +46,7 @@ pub use redlink_definitions::actors::{AmmoType, WeaponType};
 /// assert_eq!(next.powers().invulnerability_tics(), 0);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct PlayerInventory {
     pub(super) health: u16,
     pub(super) armor: u16,
@@ -52,6 +54,10 @@ pub struct PlayerInventory {
     ammo: Ammunition,
     backpack: bool,
     /// One bit per [`WeaponType`] the player owns. Source: `weaponowned`.
+    #[serde(
+        serialize_with = "save_weapons",
+        deserialize_with = "load_weapons"
+    )]
     weapons: u16,
     /// The weapon in hand. Source: `readyweapon`.
     ready_weapon: WeaponType,
@@ -59,6 +65,8 @@ pub struct PlayerInventory {
     /// `pendingweapon`.
     pending_weapon: Option<WeaponType>,
     /// One bit per [`WeaponType`] the game lacks, never selected.
+    /// Not saved: it comes from the game the level belongs to.
+    #[serde(skip)]
     missing_weapons: u16,
     pub(super) powers: PlayerPowers,
     /// Whether damage is ignored. Source: `CF_GODMODE`.
@@ -74,6 +82,24 @@ const fn weapon_bit(weapon: WeaponType) -> u16 {
 
 fn weapon_bits(weapons: &[WeaponType]) -> u16 {
     weapons.iter().fold(0, |bits, &weapon| bits | weapon_bit(weapon))
+}
+
+/// Saves weapon bits as the names of the weapons.
+fn save_weapons<S: Serializer>(
+    bits: &u16,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(
+        WeaponType::ALL
+            .iter()
+            .filter(|&&weapon| bits & weapon_bit(weapon) != 0),
+    )
+}
+
+fn load_weapons<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<u16, D::Error> {
+    Ok(weapon_bits(&Vec::deserialize(deserializer)?))
 }
 
 /// `amount` of ammunition, doubled on the easiest and hardest skills.
@@ -101,7 +127,7 @@ const fn clip_ammo(kind: AmmoType) -> u16 {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 struct Ammunition {
     bullets: u16,
     shells: u16,

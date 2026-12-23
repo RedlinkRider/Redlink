@@ -7,6 +7,7 @@ use crate::random::GameplayRandom;
 use crate::specials::KeyLock;
 use crate::tic_command::{TicCommandBuilder, TicInput};
 use redlink_definitions::SoundEffect;
+use serde::{Deserialize, Serialize};
 
 mod contact;
 mod damage;
@@ -34,7 +35,7 @@ pub const PLAYER_EYE_HEIGHT: f64 = 41.0;
 const TIC_RATE: f64 = 35.0;
 
 /// A two-dimensional simulation vector in Doom map coordinates.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct PlayerVector {
     /// Eastward component.
     pub x: f64,
@@ -127,7 +128,7 @@ pub struct PlayerCommand {
 /// assert_eq!(PlayerBody::spawn_with_inventory_for_player(&level, carried, two), missing);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 pub struct PlayerBody {
     player_number: DoomPlayerNumber,
     position: MapPoint,
@@ -157,6 +158,8 @@ pub struct PlayerBody {
     /// Where the last tic began and how far it turned the player, so a view
     /// between tics can be drawn.
     tic_start_position: MapPoint,
+    /// Not saved: every tic takes them.
+    #[serde(skip)]
     blocked_moves: slide::BlockedMoves,
     tic_start_view_z: f64,
     tic_start_view_bob: f64,
@@ -177,6 +180,8 @@ pub struct PlayerBody {
     /// `attacker`.
     attacker: Option<MapPoint>,
     /// The pain sound queued by damage, drained once per world tic.
+    /// Not saved: a loaded game starts silent.
+    #[serde(skip)]
     pending_sound: Option<SoundEffect>,
     /// The death sound waiting for its death state to start.
     death_sound: Option<damage::DeathSound>,
@@ -298,6 +303,11 @@ impl PlayerBody {
             attack_pressed: false,
             just_attacked: false,
         })
+    }
+
+    /// Sets the weapons the game lacks, which are never selected.
+    pub(crate) fn set_missing_weapons(&mut self, weapons: &[WeaponType]) {
+        self.inventory.set_missing_weapons(weapons);
     }
 
     /// Inventory carried into the next level after level-local power effects

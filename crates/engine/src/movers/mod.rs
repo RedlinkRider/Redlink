@@ -123,10 +123,6 @@ impl SectorMovers {
 
     /// Checks that every sector and line these saved movers act on is in
     /// `level`.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the whole world is saved in a later step")
-    )]
     pub(crate) fn check_restored(
         &self,
         level: &RuntimeLevel,

@@ -1,6 +1,8 @@
 //! The part of a level a saved game keeps: what play can change. The rest
 //! comes from the map, which is loaded again first.
 
+use std::collections::BTreeSet;
+
 use redlink_definitions::LumpName;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -15,6 +17,7 @@ use crate::random::GameplayRandom;
 use crate::specials::SectorSpecial;
 
 /// Why a saved game cannot go on in the loaded map.
+/// See the [example](crate::SavedWorld).
 #[derive(Clone, Debug, Eq, Error, PartialEq)]
 pub enum RestoreError {
     /// The save refers to something the map does not have.
@@ -82,22 +85,22 @@ impl SavedSector {
 /// What play has changed in a level.
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct SavedLevel {
-    options: LevelOptions,
+    pub(crate) options: LevelOptions,
     level_tics: u32,
     kills: u32,
     found_secrets: u32,
     sectors: Vec<SavedSector>,
     /// Lines whose special play has used up.
     used_lines: Vec<usize>,
+    /// Map things picked up.
+    collected_things: BTreeSet<RuntimeThingId>,
+    /// Keys not picked up yet.
+    keys: Vec<RuntimeThingId>,
     random: GameplayRandom,
     actors: SavedActors,
     brain: BossBrain,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the whole world is saved in a later step")
-)]
 impl RuntimeLevel {
     /// What play has changed, taken between two tics.
     pub(crate) fn save(&self) -> SavedLevel {
@@ -113,6 +116,8 @@ impl RuntimeLevel {
                 .map(|(sector, initial)| SavedSector::of(sector, initial))
                 .collect(),
             used_lines: self.used_lines(),
+            collected_things: self.collected_things.clone(),
+            keys: self.keys.iter().map(|key| key.id).collect(),
             random: self.random.clone(),
             actors: self.actors.save(),
             brain: self.brain.clone(),
@@ -132,6 +137,8 @@ impl RuntimeLevel {
             found_secrets,
             sectors,
             used_lines,
+            collected_things,
+            keys,
             random,
             actors,
             brain,
@@ -147,6 +154,11 @@ impl RuntimeLevel {
             self.check_line(line)?;
             self.clear_line_special(line);
         }
+        for &thing in collected_things.iter().chain(&keys) {
+            self.check_thing(thing)?;
+        }
+        self.collected_things = collected_things;
+        self.keys.retain(|key| keys.contains(&key.id));
         self.actors.restore(actors)?;
         self.check_actors()?;
         if brain.next != 0 && brain.next >= brain.targets.len() {

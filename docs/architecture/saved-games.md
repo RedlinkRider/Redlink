@@ -1,8 +1,8 @@
 # Saved games
 
-This is the design for saving and loading, decided before the code. So far the engine can save a level and its movers,
-but not the player; the rest is planned. Quicksave and quickload come first. The Load Game and Save Game menus wait for
-a design of their own.
+This is the design for saving and loading. So far the engine can save a `World` and go on from it, with `World::save`
+and `World::restore`; the file and the keys are planned. Quicksave and quickload come first. The Load Game and Save Game
+menus wait for a design of their own.
 
 ## What a save holds
 
@@ -15,7 +15,8 @@ A save holds what play can change in one `World`, and what it takes to load the 
 | Sectors | heights, floor flat, light, special, sound target | tags, bounding boxes, starting state |
 | Actors | every record, with the slot and generation of its ID | blockmap links |
 | Movers | doors, floors, platforms, ceilings, lights, switches, tics played | the part of a tic already elapsed |
-| Player | body, inventory, keys, weapon | sounds not played yet |
+| Things | which are picked up, keys still there | positions, types, flags |
+| Player | body, inventory, keys, weapon, mouse clicks counted | sounds not played yet, weapons the game lacks |
 | Random numbers | position in the sequence and count drawn | |
 
 Loading starts the map as a new game does, through the campaign's background loader, and then puts the saved state over

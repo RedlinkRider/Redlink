@@ -7,6 +7,7 @@ use redlink_definitions::actors::{
 };
 
 use redlink_definitions::SoundEffect;
+use serde::{Deserialize, Serialize};
 
 use super::inventory::PlayerInventory;
 use crate::level::{ActorState, StateTic};
@@ -98,7 +99,7 @@ pub enum WeaponAttack {
 /// println!("{:?}, {:?}", fired.offset(0.5), fired.offset_with_bob(0.5, 0.0));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 pub struct PlayerWeapon {
     weapon: ActorState,
     flash: Option<ActorState>,
@@ -122,7 +123,11 @@ pub struct PlayerWeapon {
     /// Light added to the view while the flash shows. Source: `extralight`.
     extra_light: u8,
     /// Set when the weapon starts an attack, for the world's noise alert.
+    /// Not saved: every tic takes it.
+    #[serde(skip)]
     noise: bool,
+    /// Not saved: a loaded game starts silent.
+    #[serde(skip)]
     sound: Option<SoundEffect>,
 }
 

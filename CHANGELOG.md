@@ -35,8 +35,9 @@
   level start with its rules and size. Given twice, it also lists changed settings and the numbers
   in a map that have no effect.
 
-- Write and read `LumpName`, `ActorClass`, `StateLabel` and `WeaponType` by name with Serde, in
-  preparation for saved games.
+- Save a running `World` with `World::save` and go on from it with `World::restore`, in the library.
+  `SavedWorld` is written and read with Serde and names definitions such as actor classes, so
+  `LumpName`, `ActorClass`, `StateLabel` and `WeaponType` are too.
 
 - Find an example for every operation of the definitions, resources, engine, render and scene
   libraries in their API documentation, and the errors of every one that can fail.

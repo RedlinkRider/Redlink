@@ -1,5 +1,7 @@
 //! Power-ups the player holds, each running down by itself.
 
+use serde::{Deserialize, Serialize};
+
 pub(super) const INVULNERABILITY_TICS: u16 = 30 * 35;
 pub(super) const INVISIBILITY_TICS: u16 = 60 * 35;
 pub(super) const RADIATION_SUIT_TICS: u16 = 60 * 35;
@@ -43,7 +45,9 @@ pub(super) const LIGHT_AMPLIFICATION_TICS: u16 = 120 * 35;
 /// assert_eq!(player.view_palette_with(none), 13);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize,
+)]
 pub struct PlayerPowers {
     pub(super) invulnerability_tics: u16,
     pub(super) invisibility_tics: u16,

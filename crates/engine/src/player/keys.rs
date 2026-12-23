@@ -1,9 +1,13 @@
 //! The key cards and skull keys a player holds, and the locks they open.
 
+use serde::{Deserialize, Serialize};
+
 use crate::specials::{KeyColor, KeyItem, KeyLock};
 
 /// The keys held in one colour.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize,
+)]
 struct ColorKeys {
     card: bool,
     skull: bool,
@@ -22,7 +26,9 @@ impl ColorKeys {
 }
 
 /// The keys a player holds. Source: `cards`.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize,
+)]
 pub(super) struct PlayerKeys {
     red: ColorKeys,
     blue: ColorKeys,
