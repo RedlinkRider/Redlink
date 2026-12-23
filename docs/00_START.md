@@ -30,6 +30,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Developer tools](developer-tools/README.md) for the `redlink dev` tools, the `--dev-*` switches and
   their rules; its documents wrap at 100 columns.
 * [Automap architecture](architecture/automap.md) for automap state, line classification, the map view and GPU-assisted line mapping.
+* [Saved games](architecture/saved-games.md) for what a save holds, its format, and quicksave and quickload.
 * [Resource throttling](resource-throttling.md) for the local Linux launch helper and its CPU and memory limits.
 * [Compatibility status](compatibility-status.md) for the evidence required to describe
   IWAD, map, gameplay, renderer, and mod-support behavior accurately.

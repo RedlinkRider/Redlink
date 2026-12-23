@@ -24,6 +24,8 @@
 //! # Ok::<(), &'static str>(())
 //! ```
 
+use serde::{Deserialize, Serialize};
+
 mod actions;
 mod boss_death;
 mod doom;
@@ -61,7 +63,18 @@ pub use weapons::{
 /// assert!(demon.sight_variants().is_empty());
 /// assert!(ActorClass::Cyberdemon.sounds_at_full_volume());
 /// ```
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Deserialize,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+    Serialize,
+)]
 pub enum ActorClass {
     /// Former human armed with a pistol.
     ZombieMan,

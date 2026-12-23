@@ -436,6 +436,10 @@ for a classic or community concept.
 * **Mover.** A thinker that moves a sector's floor or ceiling: a door,
   lift (platform), moving floor, moving ceiling or crusher. Source:
   `vldoor_t`, `plat_t`, `floormove_t`, `ceiling_t`; ZDoom: `DMover`.
+* **Saved game (savegame, save).** A level in progress kept in a file, to
+  play on from later. Source: `G_DoSaveGame`, `G_DoLoadGame`.
+* **Quicksave, quickload.** Saving and loading with one key, without the
+  menus. Source: `M_QuickSave`, `M_QuickLoad`.
 
 ## Resources
 

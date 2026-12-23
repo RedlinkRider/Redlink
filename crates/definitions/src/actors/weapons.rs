@@ -1,5 +1,7 @@
 //! Weapons, their ammunition and the states they show in the player's view.
 
+use serde::{Deserialize, Serialize};
+
 use super::{ActorClass, StateSequence};
 
 /// Ammunition a weapon uses and the states it shows in the player's view.
@@ -43,7 +45,7 @@ pub enum AmmoType {
 /// assert_eq!(states.sequences().next(), Some(&states.select));
 /// # Ok::<(), &'static str>(())
 /// ```
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 pub enum WeaponType {
     /// Fist weapon.
     Fist,

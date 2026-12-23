@@ -1,5 +1,7 @@
 //! State sequences, as DECORATE writes them.
 
+use serde::{Deserialize, Serialize};
+
 use super::{ActionFunction, doom};
 
 /// State sequences by state label. Absent labels mean the actor has no such
@@ -56,7 +58,7 @@ impl ActorStates {
 }
 
 /// State labels a sequence can jump to.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum StateLabel {
     /// Initial state.
     Spawn,
