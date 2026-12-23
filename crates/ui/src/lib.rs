@@ -19,9 +19,9 @@ pub use hud::{
 pub use layout::{ScreenAnchor, ScreenColumn};
 pub use menu::{
     ClassicOptionsContents, ClassicOptionsPage, ClassicOptionsRows, MainMenu,
-    MainMenuContents, MainMenuItem, MenuMessage, MenuPage, OptionsContents,
-    OptionsLayout, OptionsPage, OptionsRow, SkullCursor, Thermometer,
-    main_menu_picture_names, message_hit,
+    MainMenuContents, MainMenuItem, MenuMessage, MenuPage, MessageText,
+    OptionsContents, OptionsLayout, OptionsPage, OptionsRow, SkullCursor,
+    Thermometer, main_menu_picture_names, message_hit,
 };
 pub use screen::{ScreenFont, ScreenPicture, ScreenPictures};
 pub use ui::{ScreenAnimationPhase, ScreenUi, ScreenUiBuilder, ScreenUiId};

@@ -9,7 +9,7 @@ pub use classic_options::{
 };
 pub use main_menu::{
     MainMenu, MainMenuContents, MainMenuItem, MenuMessage, MenuPage,
-    main_menu_picture_names,
+    MessageText, main_menu_picture_names,
 };
 pub use options::{OptionsContents, OptionsLayout, OptionsPage, OptionsRow};
 

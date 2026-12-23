@@ -174,6 +174,10 @@ pub enum GameMessage {
     DetailHigh,
     /// Message shown when low detail is enabled.
     DetailLow,
+    /// Message shown when the game is saved.
+    GameSaved,
+    /// Message that a loaded game was saved with other WADs mounted.
+    SavedWithOtherWads,
 }
 
 impl GameMessage {
@@ -259,6 +263,8 @@ impl GameMessage {
         Self::MessagesOff,
         Self::DetailHigh,
         Self::DetailLow,
+        Self::GameSaved,
+        Self::SavedWithOtherWads,
     ];
 
     /// The message as shown; a marked spot adds its slot number. Source:
@@ -299,6 +305,7 @@ impl GameMessage {
             Self::NeedAnyKey => "You need a key to open this door",
             Self::NeedThreeKeys => "You need all three keys to open this door",
             Self::NeedSixKeys => "You need all six keys to open this door",
+            Self::SavedWithOtherWads => "This game was saved with other WADs",
             Self::Position { .. } => "",
             other => return Err(other.source_name()),
         })
@@ -370,6 +377,7 @@ impl GameMessage {
             Self::MessagesOff => "MSGOFF",
             Self::DetailHigh => "DETAILHI",
             Self::DetailLow => "DETAILLO",
+            Self::GameSaved => "GGSAVED",
             Self::Gamma(0) => "GAMMALVL0",
             Self::Gamma(1) => "GAMMALVL1",
             Self::Gamma(2) => "GAMMALVL2",

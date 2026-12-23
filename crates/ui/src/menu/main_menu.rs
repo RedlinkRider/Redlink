@@ -62,6 +62,8 @@ pub enum MenuPage<'a> {
         selected: usize,
     },
     Message(MenuMessage),
+    /// A message made while playing, by [`MainMenu::message_text`].
+    Text(&'a MessageText),
     Help(usize),
 }
 
@@ -77,6 +79,10 @@ pub enum MenuMessage {
 
 /// Wrapped lines and where each starts, centred on the screen.
 type Lines = Vec<(String, [f32; 2])>;
+
+/// A message laid out for the menu, made by [`MainMenu::message_text`].
+#[derive(Clone, Debug, Default)]
+pub struct MessageText(Lines);
 
 /// The original menu's pictures and texts.
 pub struct MainMenu {
@@ -144,6 +150,11 @@ impl MainMenu {
         }
     }
 
+    /// Lays out `text`, wrapped and centred, for [`MenuPage::Text`].
+    pub fn message_text(&self, text: &str) -> MessageText {
+        MessageText(centered_lines(&self.font, text))
+    }
+
     /// How many help pages the WAD has.
     pub const fn help_page_count(&self) -> usize {
         self.help_pages.len()
@@ -179,9 +190,10 @@ impl MainMenu {
                 skull.draw(&mut drawn, CHOICES, selected);
             }
             MenuPage::Message(message) => {
-                for (line, position) in self.message(message) {
-                    drawn.text(line, *position);
-                }
+                draw_lines(&mut drawn, self.message(message));
+            }
+            MenuPage::Text(MessageText(lines)) => {
+                draw_lines(&mut drawn, lines);
             }
             MenuPage::Help(page) => {
                 let Some(&(picture, cursor)) = self.help_pages.get(page) else {
@@ -262,7 +274,9 @@ impl MainMenu {
                 .iter()
                 .enumerate()
                 .position(|(row, label)| label.hit(point, choice(row)[1])),
-            MenuPage::Message(_) | MenuPage::Help(_) => None,
+            MenuPage::Message(_) | MenuPage::Text(_) | MenuPage::Help(_) => {
+                None
+            }
         }
     }
 }
@@ -270,6 +284,12 @@ impl MainMenu {
 /// Where row `row` of the episode or skill menu is drawn.
 fn choice(row: usize) -> [f32; 2] {
     [CHOICES[0], CHOICES[1] + row as f32 * ITEM_STEP]
+}
+
+fn draw_lines(page: &mut Page<'_>, lines: &Lines) {
+    for (line, position) in lines {
+        page.text(line, *position);
+    }
 }
 
 fn centered_lines(font: &ScreenFont, message: &str) -> Lines {

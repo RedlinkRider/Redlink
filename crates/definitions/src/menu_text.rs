@@ -36,6 +36,64 @@ pub fn end_game_message() -> &'static str {
     common_string("ENDGAME").unwrap_or_default()
 }
 
+/// The quicksave question: whether to save, or to save over the quicksave
+/// `replaced` describes. Source: `QSPROMPT`.
+///
+/// ```
+/// use redlink_definitions::menu_text;
+///
+/// assert!(menu_text::quicksave_message(None).starts_with("quicksave your game?"));
+/// assert!(menu_text::quicksave_message(Some("MAP07")).contains("'MAP07'"));
+/// assert!(menu_text::quickload_message("MAP07").contains("'MAP07'"));
+/// let changed = menu_text::changed_map_message(&["DOOM2.WAD".to_owned()]);
+/// assert!(changed.contains("DOOM2.WAD") && changed.contains("are you sure?"));
+/// assert!(menu_text::no_quicksave_message().ends_with("press a key."));
+/// assert!(menu_text::save_error_message("disk full").contains("disk full"));
+/// ```
+#[must_use]
+pub fn quicksave_message(replaced: Option<&str>) -> String {
+    match replaced {
+        Some(name) => {
+            let prompt = common_string("QSPROMPT").unwrap_or_default();
+            prompt.replace("%s", name)
+        }
+        None => "quicksave your game?\n\npress y or n.".to_owned(),
+    }
+}
+
+/// The question whether to load the quicksave `name` describes. Source:
+/// `QLPROMPT`. See the [example](quicksave_message).
+#[must_use]
+pub fn quickload_message(name: &str) -> String {
+    common_string("QLPROMPT").unwrap_or_default().replace("%s", name)
+}
+
+/// The question whether to load a game saved on another version of its map,
+/// with the WADs it was saved with. See the [example](quicksave_message).
+#[must_use]
+pub fn changed_map_message(wads: &[String]) -> String {
+    let wads = wads.join("\n");
+    format!(
+        "this game was saved on a different\nversion of the map, with\n\n\
+         {wads}\n\nare you sure?\n\npress y or n."
+    )
+}
+
+/// What quickload says without a quicksave. The original asks to pick a slot
+/// first (`QSAVESPOT`), which Redlink does itself.
+/// See the [example](quicksave_message).
+#[must_use]
+pub const fn no_quicksave_message() -> &'static str {
+    "there is no quicksave yet!\n\npress a key."
+}
+
+/// Says that a game could not be saved or loaded, and why.
+/// See the [example](quicksave_message).
+#[must_use]
+pub fn save_error_message(reason: &str) -> String {
+    format!("{reason}\n\npress a key.")
+}
+
 /// The shareware refusal of a later episode. Source: `SWSTRING`.
 /// See the [example](self).
 #[must_use]

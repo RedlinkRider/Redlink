@@ -1,6 +1,6 @@
 use crate::{
-    DebugMenu, DebugMenuAction, DebugMenuInput, ScreenFont, ScreenPicture,
-    ScreenPictures,
+    DebugMenu, DebugMenuAction, DebugMenuInput, MainMenu, MainMenuContents,
+    MenuPage, ScreenFont, ScreenPicture, ScreenPictures, SkullCursor,
 };
 
 fn font() -> ScreenFont {
@@ -265,4 +265,34 @@ fn wrapping_keeps_lines_inside_the_width_and_empty_lines() {
     let lines = font.wrap("A LONG WARNING\n\nPRESS Y OR N.", 32.0);
     assert_eq!(lines, ["A LONG", "WARNING", "", "PRESS Y", "OR N."]);
     assert!(lines.iter().all(|line| font.measure_width(line) <= 32.0));
+}
+
+#[test]
+fn a_message_made_while_playing_is_centred_line_by_line() {
+    let contents = MainMenuContents {
+        items: Vec::new(),
+        top: 0.0,
+        help_pages: &[],
+        nightmare_message: "",
+        end_game_message: "",
+        unavailable_message: "",
+        quit_messages: &[],
+    };
+    let pictures = ScreenPictures::default();
+    let menu = MainMenu::new(&pictures, font(), &contents);
+    let text = menu.message_text("AAA\n\nA");
+    let page = MenuPage::Text(&text);
+    assert_eq!(menu.row_at(page, [160.0, 100.0]), None);
+
+    let mut sprites = Vec::new();
+    let skull = SkullCursor::new(&pictures);
+    menu.append_sprites(page, &skull, 320.0, &mut sprites);
+    let drawn: Vec<_> = sprites.iter().map(|sprite| sprite.position).collect();
+    let height = f32::from(font().line_height());
+    let top = 100.0 - 1.5 * height;
+    let last = top + 2.0 * height;
+    assert_eq!(
+        drawn,
+        [[154.0, top], [158.0, top], [162.0, top], [158.0, last]]
+    );
 }
