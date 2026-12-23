@@ -15,6 +15,7 @@ mod doors;
 mod floors;
 mod keys;
 mod monsters;
+mod saved;
 mod switches;
 mod teleports;
 

@@ -22,8 +22,12 @@ mod world_tic;
 
 use std::collections::BTreeMap;
 
+use serde::{Deserialize, Serialize};
+
 use crate::clock::{FixedStepClock, SimulationRate};
-use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
+use crate::level::{
+    RestoreError, RuntimeLevel, RuntimeSector, RuntimeSectorId,
+};
 use crate::specials::ExitKind;
 use door::{Door, timed_doors};
 use floor::FloorMover;
@@ -75,8 +79,10 @@ pub use use_line::USE_RANGE;
 /// assert!(flickering.is_empty());
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct SectorMovers {
+    /// Not saved: a restored level starts at the beginning of a tic.
+    #[serde(skip)]
     clock: FixedStepClock,
     doors: BTreeMap<RuntimeSectorId, Door>,
     ceilings: BTreeMap<RuntimeSectorId, ceiling::CeilingMover>,
@@ -84,10 +90,14 @@ pub struct SectorMovers {
     platforms: BTreeMap<RuntimeSectorId, platform::PlatformMover>,
     lights: SectorLights,
     switches: Switches,
+    /// Not saved: every tic takes it.
+    #[serde(skip)]
     exit: Option<ExitKind>,
     /// Fixed steps taken since the level started.
     steps: u64,
     /// `[floor, ceiling]` for every sector before the latest step.
+    /// Not saved: until the next step, planes are drawn where they are.
+    #[serde(skip)]
     previous_planes: Vec<[f64; 2]>,
 }
 
@@ -109,6 +119,28 @@ impl SectorMovers {
             steps: 0,
             previous_planes: level.sectors().map(plane_heights).collect(),
         }
+    }
+
+    /// Checks that every sector and line these saved movers act on is in
+    /// `level`.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the whole world is saved in a later step")
+    )]
+    pub(crate) fn check_restored(
+        &self,
+        level: &RuntimeLevel,
+    ) -> Result<(), RestoreError> {
+        let moved = self.doors.keys().chain(self.ceilings.keys());
+        let moved =
+            moved.chain(self.floors.keys()).chain(self.platforms.keys());
+        for sector in moved.copied().chain(self.lights.sectors()) {
+            level.check_sector(sector)?;
+        }
+        for line in self.switches.lines() {
+            level.check_line(line)?;
+        }
+        Ok(())
     }
 
     #[must_use]

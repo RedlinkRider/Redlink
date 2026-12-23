@@ -67,7 +67,7 @@ impl Default for SimulationRate {
 }
 
 /// Converts elapsed frame time into whole fixed steps plus a remainder.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct FixedStepClock {
     rate: SimulationRate,
     accumulated: f64,

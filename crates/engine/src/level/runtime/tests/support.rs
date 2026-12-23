@@ -211,6 +211,12 @@ impl RuntimeLevel {
         );
     }
 
+    /// Makes the level as it is now the one its map starts with.
+    pub(crate) fn set_test_start(&mut self) {
+        self.initial_lines.clone_from(&self.lines);
+        self.initial_sectors.clone_from(&self.sectors);
+    }
+
     /// Puts a switch texture on the front side of a test line.
     #[cfg(test)]
     pub(crate) fn set_test_switch_texture(&mut self, line: usize) {

@@ -58,8 +58,6 @@ fn restore(saved: Value) -> Result<RuntimeLevel, RestoreError> {
     let saved: SavedLevel = from_value(saved).unwrap();
     let mut level = room();
     level.restore(saved)?;
-    // The sectors are not saved yet, and one remembers the noise.
-    level.noise_alert(PLAYER);
     Ok(level)
 }
 

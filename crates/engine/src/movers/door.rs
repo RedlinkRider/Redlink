@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use redlink_definitions::SoundEffect;
+use serde::{Deserialize, Serialize};
 
 use super::occupants::{MoverOccupant, actors_fit_sector};
 use super::{SectorMovers, UseOutcome};
@@ -16,7 +17,7 @@ use crate::specials::{
 const DOOR_LIP: f64 = 4.0;
 
 /// Current motion of an active door.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum DoorPhase {
     /// Move the ceiling upward toward the fully open height.
     Opening,
@@ -38,7 +39,7 @@ pub enum DoorPhase {
 }
 
 /// One active door. The sector ceiling is the only state it moves.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 pub(crate) struct Door {
     pub(crate) action: DoorAction,
     /// Ceiling height at which the door is fully open.

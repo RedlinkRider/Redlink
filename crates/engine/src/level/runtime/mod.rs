@@ -26,6 +26,7 @@ mod saved;
 mod sight;
 mod spatial;
 pub(crate) use line_candidates::LineCandidates;
+pub use saved::RestoreError;
 
 #[cfg(test)]
 use bsp::validate_bsp;

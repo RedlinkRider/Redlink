@@ -12,11 +12,12 @@ use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
 use crate::specials::{FloorAction, SectorSpecial, StairAction};
 use redlink_definitions::LumpName;
+use serde::{Deserialize, Serialize};
 
 /// Classic floors move one map unit per tic.
 pub(super) const FLOOR_SPEED: f64 = 35.0;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub(super) struct FloorMover {
     destination: f64,
     speed: f64,
@@ -33,7 +34,7 @@ pub(super) enum PlaneStepResult {
     Arrived,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 struct FloorSurface {
     flat: Option<LumpName>,
     special: SectorSpecial,

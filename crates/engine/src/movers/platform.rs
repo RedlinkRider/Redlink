@@ -1,6 +1,7 @@
 //! Fixed-step classic platform movers for tagged sectors.
 
 use redlink_definitions::SoundEffect;
+use serde::{Deserialize, Serialize};
 
 use super::floor::{
     FLOOR_SPEED, FloorMover, PlaneStepResult, next_higher_floor,
@@ -14,7 +15,7 @@ use crate::specials::{PlatformAction, SectorSpecial};
 const PLATFORM_WAIT_SECONDS: f64 = 3.0;
 
 /// Motion phase of a classic platform.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum PlatformPhase {
     /// Move the platform floor toward its upper destination.
     Up,
@@ -29,14 +30,14 @@ pub enum PlatformPhase {
     InStasis,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 enum Cycle {
     DownWaitUpStay,
     Perpetual,
     RaiseAndChange,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub(super) struct PlatformMover {
     tag: i32,
     low: f64,

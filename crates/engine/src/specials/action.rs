@@ -5,6 +5,8 @@
 //! and triggers act on this model only, so one effect implementation serves
 //! every scheme that can express it.
 
+use serde::{Deserialize, Serialize};
+
 /// How a line special is activated.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Activation {
@@ -87,7 +89,7 @@ impl Trigger {
 }
 
 /// Sectors an action affects.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum SectorTarget {
     /// The sector behind the activated line.
     BackSector,
@@ -96,7 +98,7 @@ pub enum SectorTarget {
 }
 
 /// What a door does once activated.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum DoorKind {
     /// Opens, waits, then closes.
     OpenWaitClose,
@@ -109,7 +111,7 @@ pub enum DoorKind {
 }
 
 /// Key colour of a lock.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum KeyColor {
     /// The red key color.
     Red,
@@ -120,7 +122,7 @@ pub enum KeyColor {
 }
 
 /// Which key items of a colour satisfy a lock.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum KeyItem {
     /// The matching key card.
     Card,
@@ -131,7 +133,7 @@ pub enum KeyItem {
 }
 
 /// Keys a locked action requires.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum KeyLock {
     /// A lock requiring an item of one color.
     Color {
@@ -150,7 +152,7 @@ pub enum KeyLock {
 }
 
 /// What an active door does when its manual line is used again.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum ActiveDoorUse {
     /// A closing door reopens; an opening or waiting door closes.
     Reverse,
@@ -161,7 +163,7 @@ pub enum ActiveDoorUse {
 }
 
 /// A vertical door acting on sector ceilings.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 pub struct DoorAction {
     /// Sector or sectors affected by the door.
     pub target: SectorTarget,
@@ -198,7 +200,7 @@ pub enum PlatformAction {
 }
 
 /// A classic tagged-sector ceiling action.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum CeilingAction {
     /// Raise the ceiling first, then attempt to lower the floor.
     RaiseToHighestAndLowerFloor,
@@ -374,7 +376,7 @@ impl LineSpecial {
 }
 
 /// Animated sector lighting.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum LightEffect {
     /// Random flicker.
     Flicker,
@@ -393,7 +395,7 @@ pub enum LightEffect {
 }
 
 /// Protection a radiation suit gives against sector damage.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum SuitProtection {
     /// Apply full suit protection against sector damage.
     Full,
@@ -404,7 +406,7 @@ pub enum SuitProtection {
 }
 
 /// Periodic damage to players standing on the floor.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct SectorDamage {
     /// Hit points per damage interval.
     pub amount: u16,
@@ -415,7 +417,7 @@ pub struct SectorDamage {
 }
 
 /// A door that a sector schedules for itself at level start.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum TimedDoor {
     /// Closes 30 seconds into the level.
     CloseAfter30Seconds,
@@ -424,7 +426,7 @@ pub enum TimedDoor {
 }
 
 /// A translated sector special.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 pub struct SectorSpecial {
     /// Original sector special number.
     pub raw: i32,

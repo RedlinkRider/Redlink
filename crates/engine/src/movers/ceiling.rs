@@ -10,6 +10,7 @@ use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 use crate::specials::{CeilingAction, FloorAction};
 use redlink_definitions::SoundEffect;
+use serde::{Deserialize, Serialize};
 
 const CEILING_SPEED: f64 = 35.0;
 /// How fast a ceiling goes on down once a body is in its way. Fast crushers
@@ -18,7 +19,7 @@ const SQUEEZING_SPEED: f64 = CEILING_SPEED / 8.0;
 /// The gap a crusher leaves between floor and ceiling.
 pub(super) const CRUSHER_CLEARANCE: f64 = 8.0;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub(super) struct CeilingMover {
     tag: i32,
     action: CeilingAction,

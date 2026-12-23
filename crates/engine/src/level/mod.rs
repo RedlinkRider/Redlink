@@ -31,10 +31,10 @@ pub(crate) use position::{
 pub(crate) use runtime::TWO_SIDED;
 pub use runtime::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, DoomPlayerNumber,
-    MapPoint, PlayerStart, RuntimeActor, RuntimeActorSpawn, RuntimeLevel,
-    RuntimeLine, RuntimeLookupError, RuntimeMapError, RuntimeSector,
-    RuntimeSectorId, RuntimeThing, RuntimeThingId, SightBody, SkillLevel,
-    SoundEvent, SoundOrigin,
+    MapPoint, PlayerStart, RestoreError, RuntimeActor, RuntimeActorSpawn,
+    RuntimeLevel, RuntimeLine, RuntimeLookupError, RuntimeMapError,
+    RuntimeSector, RuntimeSectorId, RuntimeThing, RuntimeThingId, SightBody,
+    SkillLevel, SoundEvent, SoundOrigin,
 };
 pub(crate) use runtime::{
     LineCandidates, MoveDirection, Opening, PlayerHit, StateTic,

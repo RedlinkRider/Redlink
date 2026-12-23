@@ -5,6 +5,8 @@
 //! Classic values come from id Software's released Doom source
 //! (`p_lights.c`, GPL-2.0); only the facts are used.
 
+use serde::{Deserialize, Serialize};
+
 use super::SectorMovers;
 use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
@@ -29,7 +31,7 @@ const FIRE_INTERVAL_TICS: u32 = 4;
 /// darkest neighbour.
 const FIRE_STEP: i32 = 16;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 enum Behavior {
     /// Random flicker between the sector's light and its darkest
     /// neighbour's.
@@ -43,7 +45,7 @@ enum Behavior {
 }
 
 /// One sector's active light effect.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 struct SectorLight {
     sector: RuntimeSectorId,
     behavior: Behavior,
@@ -55,7 +57,7 @@ struct SectorLight {
 }
 
 /// Light effects of one level.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub(crate) struct SectorLights {
     lights: Vec<SectorLight>,
 }
@@ -78,6 +80,11 @@ impl SectorLights {
             })
             .collect();
         Self { lights }
+    }
+
+    /// The sector of every effect.
+    pub(super) fn sectors(&self) -> impl Iterator<Item = RuntimeSectorId> + '_ {
+        self.lights.iter().map(|light| light.sector)
     }
 
     /// The sectors whose light flickers, strobes or burns like fire, with

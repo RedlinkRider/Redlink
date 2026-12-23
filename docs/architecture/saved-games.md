@@ -1,8 +1,8 @@
 # Saved games
 
-This is the design for saving and loading, decided before the code. So far the engine can save actors and random
-numbers; the rest is planned. Quicksave and quickload come first. The Load Game and Save Game menus wait for a design of
-their own.
+This is the design for saving and loading, decided before the code. So far the engine can save a level and its movers,
+but not the player; the rest is planned. Quicksave and quickload come first. The Load Game and Save Game menus wait for
+a design of their own.
 
 ## What a save holds
 
@@ -14,7 +14,7 @@ A save holds what play can change in one `World`, and what it takes to load the 
 | Lines | which specials are used up | geometry, flags, tags, sides |
 | Sectors | heights, floor flat, light, special, sound target | tags, bounding boxes, starting state |
 | Actors | every record, with the slot and generation of its ID | blockmap links |
-| Movers | doors, floors, platforms, ceilings, lights, switches, clock | |
+| Movers | doors, floors, platforms, ceilings, lights, switches, tics played | the part of a tic already elapsed |
 | Player | body, inventory, keys, weapon | sounds not played yet |
 | Random numbers | position in the sequence and count drawn | |
 

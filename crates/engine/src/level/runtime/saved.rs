@@ -1,13 +1,18 @@
 //! The part of a level a saved game keeps: what play can change. The rest
 //! comes from the map, which is loaded again first.
 
+use redlink_definitions::LumpName;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::actor::SavedActors;
-use super::{BossBrain, RuntimeLevel};
+use super::{
+    ActorTarget, BossBrain, RuntimeLevel, RuntimeSector, RuntimeSectorId,
+    RuntimeThingId,
+};
 use crate::level::LevelOptions;
 use crate::random::GameplayRandom;
+use crate::specials::SectorSpecial;
 
 /// Why a saved game cannot go on in the loaded map.
 #[derive(Clone, Debug, Eq, Error, PartialEq)]
@@ -20,6 +25,14 @@ pub enum RestoreError {
         /// Its number in the map.
         index: usize,
     },
+    /// The save is of a map with another number of sectors.
+    #[error("the save has {saved} sectors, but the map has {map}")]
+    SectorCount {
+        /// Sectors in the save.
+        saved: usize,
+        /// Sectors in the loaded map.
+        map: usize,
+    },
     /// An actor's record contradicts itself or the other actors.
     #[error("actor {0} of the save is damaged")]
     DamagedActor(usize),
@@ -28,12 +41,54 @@ pub enum RestoreError {
     DamagedBossBrain,
 }
 
+/// What play can change in a sector.
+#[derive(Debug, Deserialize, Serialize)]
+struct SavedSector {
+    floor_height: f64,
+    floor_flat: Option<LumpName>,
+    ceiling_height: f64,
+    light_level: i32,
+    /// The sector's special if play changed it, else that of the map.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    changed_special: Option<SectorSpecial>,
+    sound_target: Option<ActorTarget>,
+}
+
+impl SavedSector {
+    fn of(sector: &RuntimeSector, initial: &RuntimeSector) -> Self {
+        let changed = sector.special != initial.special;
+        Self {
+            floor_height: sector.floor_height,
+            floor_flat: sector.floor_flat,
+            ceiling_height: sector.ceiling_height,
+            light_level: sector.light_level,
+            changed_special: changed.then_some(sector.special),
+            sound_target: sector.sound_target,
+        }
+    }
+
+    fn apply(self, sector: &mut RuntimeSector) {
+        sector.floor_height = self.floor_height;
+        sector.floor_flat = self.floor_flat;
+        sector.ceiling_height = self.ceiling_height;
+        sector.light_level = self.light_level;
+        if let Some(special) = self.changed_special {
+            sector.special = special;
+        }
+        sector.sound_target = self.sound_target;
+    }
+}
+
 /// What play has changed in a level.
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct SavedLevel {
     options: LevelOptions,
     level_tics: u32,
     kills: u32,
+    found_secrets: u32,
+    sectors: Vec<SavedSector>,
+    /// Lines whose special play has used up.
+    used_lines: Vec<usize>,
     random: GameplayRandom,
     actors: SavedActors,
     brain: BossBrain,
@@ -50,6 +105,14 @@ impl RuntimeLevel {
             options: self.options(),
             level_tics: self.level_tics,
             kills: self.kills,
+            found_secrets: self.found_secrets,
+            sectors: self
+                .sectors
+                .iter()
+                .zip(&self.initial_sectors)
+                .map(|(sector, initial)| SavedSector::of(sector, initial))
+                .collect(),
+            used_lines: self.used_lines(),
             random: self.random.clone(),
             actors: self.actors.save(),
             brain: self.brain.clone(),
@@ -62,8 +125,28 @@ impl RuntimeLevel {
         &mut self,
         saved: SavedLevel,
     ) -> Result<(), RestoreError> {
-        let SavedLevel { options, level_tics, kills, random, actors, brain } =
-            saved;
+        let SavedLevel {
+            options,
+            level_tics,
+            kills,
+            found_secrets,
+            sectors,
+            used_lines,
+            random,
+            actors,
+            brain,
+        } = saved;
+        let (saved, map) = (sectors.len(), self.sectors.len());
+        if saved != map {
+            return Err(RestoreError::SectorCount { saved, map });
+        }
+        for (sector, saved) in self.sectors.iter_mut().zip(sectors) {
+            saved.apply(sector);
+        }
+        for line in used_lines {
+            self.check_line(line)?;
+            self.clear_line_special(line);
+        }
         self.actors.restore(actors)?;
         self.check_actors()?;
         if brain.next != 0 && brain.next >= brain.targets.len() {
@@ -75,6 +158,7 @@ impl RuntimeLevel {
         self.respawn = options.respawn;
         self.level_tics = level_tics;
         self.kills = kills;
+        self.found_secrets = found_secrets;
         self.random = random;
         self.brain = brain;
         self.events.clear();
@@ -83,23 +167,51 @@ impl RuntimeLevel {
         Ok(())
     }
 
+    fn used_lines(&self) -> Vec<usize> {
+        self.lines
+            .iter()
+            .zip(&self.initial_lines)
+            .enumerate()
+            .filter(|(_, (line, initial))| line.special != initial.special)
+            .map(|(index, _)| index)
+            .collect()
+    }
+
     /// Checks that what the actors refer to is in the map.
     fn check_actors(&self) -> Result<(), RestoreError> {
         for actor in self.actors.iter() {
-            if let Some(thing) = actor.map_thing
-                && self.thing(thing).is_none()
-            {
-                let index = thing.index();
-                return Err(RestoreError::NotInMap { kind: "thing", index });
-            }
-            if let Some(sector) = actor.shot_sector
-                && self.sector(sector).is_none()
-            {
-                let index = sector.index();
-                return Err(RestoreError::NotInMap { kind: "sector", index });
-            }
+            actor.map_thing.map_or(Ok(()), |id| self.check_thing(id))?;
+            actor.shot_sector.map_or(Ok(()), |id| self.check_sector(id))?;
         }
         Ok(())
+    }
+
+    fn check_thing(&self, id: RuntimeThingId) -> Result<(), RestoreError> {
+        in_map("thing", id.index(), self.things.len())
+    }
+
+    pub(crate) fn check_sector(
+        &self,
+        id: RuntimeSectorId,
+    ) -> Result<(), RestoreError> {
+        in_map("sector", id.index(), self.sectors.len())
+    }
+
+    pub(crate) fn check_line(&self, index: usize) -> Result<(), RestoreError> {
+        in_map("line", index, self.lines.len())
+    }
+}
+
+/// Fails unless the map has more than `index` of `kind`.
+fn in_map(
+    kind: &'static str,
+    index: usize,
+    count: usize,
+) -> Result<(), RestoreError> {
+    if index < count {
+        Ok(())
+    } else {
+        Err(RestoreError::NotInMap { kind, index })
     }
 }
 

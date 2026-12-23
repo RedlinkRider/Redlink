@@ -7,13 +7,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::{Deserialize, Serialize};
+
 use crate::clock::SimulationRate;
 
 /// A repeatable switch shows its pressed texture for 35 tics.
 const BUTTON_SECONDS: f64 = 1.0;
 
 /// A pending change back to the texture shown before a press.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 struct Button {
     remaining_steps: u32,
     /// Whether the line was toggled before the press that started this.
@@ -21,7 +23,7 @@ struct Button {
 }
 
 /// Lines whose switch texture is exchanged, and pending changes back.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub(crate) struct Switches {
     toggled: BTreeSet<usize>,
     buttons: BTreeMap<usize, Button>,
@@ -31,6 +33,11 @@ impl Switches {
     /// Whether `line` currently shows its other switch texture.
     pub(crate) fn is_toggled(&self, line: usize) -> bool {
         self.toggled.contains(&line)
+    }
+
+    /// Every line with a changed texture or a pending change.
+    pub(super) fn lines(&self) -> impl Iterator<Item = usize> + '_ {
+        self.toggled.iter().chain(self.buttons.keys()).copied()
     }
 
     /// Exchanges the texture of `line`. A repeatable switch returns to
