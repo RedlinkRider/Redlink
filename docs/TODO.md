@@ -79,13 +79,13 @@ Expand these into smaller tasks only as their prerequisites become active.
     Helion.
   - [ ] The original's map 8 exception to the sound hearing range.
   - [ ] Multiplayer chat cues.
-  - [ ] Save and load cues on F2, F3, F6 and F9, once saving exists.
+  - [ ] Save and load cues on F2 and F3, with their menus.
   - [ ] Integrate FluidSynth or something like that with a SoundFont if feasible.
 - [ ] Implement compatibility with notable engine bugs (on/off):
   - [ ] any other later proven to be matter of interest.
   - [ ] Also do a more thorough research for neede compatibility options.
-- [ ] Versioned, validated save and load support, with the Load and Save
-  menus and the quicksave and quickload keys (F2, F3, F6, F9).
+- [ ] The Load Game and Save Game menus (F2, F3), with a design of their own.
+  Quicksave and quickload are done; see [Saved games](architecture/saved-games.md).
 - [ ] Screenshots: Print Screen saves the finished frame as a numbered PNG,
   as the original's `M_ScreenShot` saves PCX files (Helion saves PNGs under
   its user-data folder). Parked by the owner as unimportant.
@@ -160,6 +160,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Lock simulation and user input of opened map when another would be opened.
   - [ ] maybe not a setting and enforce loading screen on IDCLEV too?
 - [ ] Fullscreen HUD requires fine-tuning.
+- [ ] Minor: find out whether players prefer quicksaves that ask first or act at once (`redlink_confirm_quicksave`).
 - [ ] For invisible monster fuzz, the algorithm should use the original solution primarily. Keep the current one, presumably from Helion, as an adjustable option for fuzz rendering with a config/setting param.
 - [ ] May worth trying to support this: <https://github.com/lizzieshinkicker/Cacoco>
 - [ ] Adjustable background flat for settings.
@@ -183,6 +184,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 
 - [ ] Examine the idea of a preferably localized PWAD database.
   - [ ] Naturally it involves IWAD/PWAD detection via md5 hash. is this the best approach?
+  - [ ] Show the player which WADs are mounted, from the MD5s `ResourceStore::mounted_wads` already gives.
 - [ ] Have an on-the-fly generated in-engine WAD browser.
 - [ ] When the "detected map name" is identical to that of the IWAD, or there's no other
       specification, get the actual name from somewhere and display that. Not sure if
@@ -244,6 +246,8 @@ These are directions, not scheduled work. Move an item upward only when a
 concrete need and its prerequisites justify design work.
 
 - [ ] Add Woof as technical reference.
+- [ ] Decide whether a saved game keeps the compatibility flags and ghost monsters it was played with. A game would go on
+  under its own rules, but loading would override the player's choice. It needs a new save format number.
 - [ ] PK3 and directory resources.
 - [ ] Build nodes at load time for maps that lack them, such as
   planisf2.wad, whose map has only its five data lumps. crustywad's
@@ -364,6 +368,7 @@ concrete need and its prerequisites justify design work.
   - [ ] Reading data of other games like Qud-in-Doom
   - [ ] Spotify?
 - [ ] Be the base for actual game development
+- [ ] A save file format setting: plain JSON as now, or a compact format yet to be chosen.
 - [ ] If possible and makes any sense, have first-order support for Jimmy's Jukebox.
 
 ## Questions to resolve when relevant

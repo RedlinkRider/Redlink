@@ -31,6 +31,11 @@ impl WindowSession {
             }
             return;
         }
+        if !self.redlink_settings.confirm_quicksave {
+            self.session.queue_presentation_sound(SoundEffect::Switch);
+            self.quicksave();
+            return;
+        }
         let slots = self.redlink_settings.quicksave_slots;
         let folder = self.saves.folder.as_ref();
         let replaced =
@@ -79,12 +84,19 @@ impl WindowSession {
         };
         let Some(resources) = self.session.resource_store() else { return };
         let map_match = game.map.compare(&resources);
+        // A changed map is asked about whatever the setting.
         let text = if map_match == MapMatch::OtherMap {
-            menu_text::changed_map_message(&game.map.wad_names())
+            Some(menu_text::changed_map_message(&game.map.wad_names()))
         } else {
-            menu_text::quickload_message(&game.description())
+            let asks = self.redlink_settings.confirm_quicksave;
+            asks.then(|| menu_text::quickload_message(&game.description()))
         };
         self.saves.asked = Some((game, map_match));
+        let Some(text) = text else {
+            self.session.queue_presentation_sound(SoundEffect::Switch);
+            self.quickload();
+            return;
+        };
         self.show_save_message(SaveMessage::Quickload, &text);
     }
 

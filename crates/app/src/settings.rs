@@ -273,6 +273,8 @@ pub(crate) struct RedlinkSettings {
     pub player_name: String,
     /// How many quicksaves F6 keeps before it replaces the oldest.
     pub quicksave_slots: u8,
+    /// Whether F6 and F9 ask before they save and load.
+    pub confirm_quicksave: bool,
 }
 
 impl Default for RedlinkSettings {
@@ -293,6 +295,7 @@ impl Default for RedlinkSettings {
             dev: DevSettings::default(),
             player_name: "Player".to_owned(),
             quicksave_slots: 5,
+            confirm_quicksave: true,
         }
     }
 }

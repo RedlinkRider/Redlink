@@ -23,7 +23,8 @@
 
 - Quicksave with F6 and quickload with F9. F6 keeps five quicksaves and then replaces the oldest,
   which `redlink_quicksave_slots` changes, and F9 loads the newest. A save made on a different
-  version of the map lists its WADs and asks before it loads. `--save-dir` names another folder, and
+  version of the map lists its WADs and asks before it loads. Both keys ask first unless Options >
+  General Settings > Confirm Quicksave is off. `--save-dir` names another folder, and
   `--load-game` starts from a file.
 
 - Use doors and switches with a double click of the mouse button bound to forward or strafe, as in

@@ -66,8 +66,9 @@ with an added music WAD, the save loads with a notice.
 
 F6 saves to the next quicksave slot and F9 loads the newest quicksave. There are five slots by default, and
 `redlink_quicksave_slots` sets their number, from 1 to 99. F6 takes a free slot first and then replaces the oldest
-quicksave. Both keys ask Y/N first, as in the original. With fewer slots than before, the files above the new number
-stay, and F9 still finds them.
+quicksave. Both keys ask Y/N first, as in the original; with Options > General Settings > Confirm Quicksave off
+(`redlink_confirm_quicksave 0`) they act at once. With fewer slots than before, the files above the new number stay, and
+F9 still finds them.
 
 The question before a save names the quicksave it replaces, by map and age. F9 reads the file before it asks, so a
 changed map brings one question, not two. While a saved game loads, the running one goes on, as with `IDCLEV`; if the

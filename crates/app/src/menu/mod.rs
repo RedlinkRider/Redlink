@@ -122,6 +122,7 @@ pub(super) enum MenuAction {
     ToggleMouselook,
     ToggleLookstrafe,
     ToggleDoubleClickUse,
+    ToggleConfirmQuicksave,
     ToggleInvertMouse,
     ToggleScreenMelt,
     ToggleVsync,
@@ -282,6 +283,7 @@ impl MenuController {
         options.shown_text = settings.shown_text;
         options.stretch_sky = settings.stretch_sky;
         options.dynamic_sky = settings.dynamic_sky;
+        options.confirm_quicksave = settings.confirm_quicksave;
         options.accessibility = settings.accessibility;
         options.dev = settings.dev;
         options.player_name.clone_from(&settings.player_name);

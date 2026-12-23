@@ -68,6 +68,8 @@ redlink_invulnerability_colors 1
 redlink_color_blind_filter 0
 # How many quicksaves F6 keeps before it replaces the oldest, 1 to 99.
 redlink_quicksave_slots 5
+# Ask before F6 saves and F9 loads. When off, both act at once, and only a changed map still asks.
+redlink_confirm_quicksave 1
 # The player's name, in quotes and up to 20 characters long.
 redlink_player_name "Player"
 # Player action keys. Separate up to four keys with commas; use "none" to clear.

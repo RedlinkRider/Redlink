@@ -73,6 +73,7 @@ enum Setting {
     Mouselook,
     Lookstrafe,
     DoubleClickUse,
+    ConfirmQuicksave,
     InvertMouse,
     Messages,
     ScreenMelt,
@@ -206,6 +207,8 @@ const MOUSE_SPEED: Entry =
 const LOOKSTRAFE: Entry = Entry::Setting("Lookstrafe", Setting::Lookstrafe);
 const DOUBLE_CLICK_USE: Entry =
     Entry::Setting("Double Click to Use", Setting::DoubleClickUse);
+const CONFIRM_QUICKSAVE: Entry =
+    Entry::Setting("Confirm Quicksave", Setting::ConfirmQuicksave);
 const MOUSELOOK: Entry = Entry::Setting("Mouselook", Setting::Mouselook);
 const INVERT_MOUSE: Entry =
     Entry::Setting("Invert Mouse", Setting::InvertMouse);
@@ -241,7 +244,7 @@ const SOUND_VOLUME: Entry = Entry::Category(
 );
 
 const CATEGORIES: &[Entry] = &[
-    Entry::Category("General Settings", &[SHOW_MESSAGES]),
+    Entry::Category("General Settings", &[SHOW_MESSAGES, CONFIRM_QUICKSAVE]),
     Entry::Category(keybindings::LABEL, keybindings::ROWS),
     Entry::Category(
         "Mouse Controls",
@@ -284,6 +287,7 @@ pub(super) struct OptionsMenu {
     pub(super) mouselook: bool,
     pub(super) lookstrafe: bool,
     pub(super) double_click_use: bool,
+    pub(super) confirm_quicksave: bool,
     pub(super) invert_mouse: bool,
     pub(super) screen_melt: bool,
     pub(super) vsync: bool,
@@ -341,6 +345,7 @@ impl OptionsMenu {
             mouselook: true,
             lookstrafe: false,
             double_click_use: false,
+            confirm_quicksave: true,
             invert_mouse: false,
             screen_melt: true,
             vsync: true,
@@ -443,6 +448,9 @@ impl OptionsMenu {
             }
             Setting::DoubleClickUse => {
                 (self.double_click_use, MenuAction::ToggleDoubleClickUse)
+            }
+            Setting::ConfirmQuicksave => {
+                (self.confirm_quicksave, MenuAction::ToggleConfirmQuicksave)
             }
             Setting::Lookstrafe => {
                 (self.lookstrafe, MenuAction::ToggleLookstrafe)
@@ -794,6 +802,9 @@ fn description(setting: Setting) -> Option<&'static str> {
         Setting::WindowSize => Some(
             "Choose a preset size. Use the title bar to maximize or restore.",
         ),
+        Setting::ConfirmQuicksave => {
+            Some("Quicksave (F6) and quickload (F9) ask before they act.")
+        }
         Setting::Compatibility(option) => {
             Some(compatibility_description(option))
         }

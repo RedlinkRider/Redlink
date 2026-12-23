@@ -578,6 +578,11 @@ impl WindowSession {
                 });
                 self.set_vsync(self.redlink_settings.vsync);
             }
+            MenuAction::ToggleConfirmQuicksave => {
+                self.change_redlink_settings(|settings| {
+                    settings.confirm_quicksave = !settings.confirm_quicksave;
+                });
+            }
             MenuAction::ToggleDynamicSky => {
                 self.change_redlink_settings(|settings| {
                     settings.dynamic_sky = !settings.dynamic_sky;

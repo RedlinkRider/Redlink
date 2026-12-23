@@ -112,6 +112,7 @@ fn settings_appear_once_in_each_of_their_categories() {
         ("Sound Volume", Setting::Volume(crate::settings::Volume::Music)),
         ("Sound Volume", Setting::Volume(crate::settings::Volume::Effects)),
         ("General Settings", Setting::Messages),
+        ("General Settings", Setting::ConfirmQuicksave),
         ("Mouse Controls", Setting::MouseSensitivity),
         ("Mouse Controls", Setting::Mouselook),
         ("Mouse Controls", Setting::Lookstrafe),

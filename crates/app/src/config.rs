@@ -187,6 +187,9 @@ impl Config {
             }
             "redlink_quicksave_slots" => number(1..=MAX_QUICKSAVE_SLOTS)
                 .map(|slots| self.redlink.quicksave_slots = slots),
+            "redlink_confirm_quicksave" => {
+                set_flag(&mut self.redlink.confirm_quicksave)
+            }
             "redlink_player_name" => value
                 .strip_prefix('"')
                 .and_then(|value| value.strip_suffix('"'))
@@ -287,6 +290,7 @@ impl Config {
                 "redlink_quicksave_slots",
                 self.redlink.quicksave_slots.to_string(),
             ),
+            ("redlink_confirm_quicksave", flag(self.redlink.confirm_quicksave)),
             (
                 "redlink_player_name",
                 format!("\"{}\"", self.redlink.player_name),
@@ -420,6 +424,7 @@ mod tests {
         };
         config.redlink.player_name = "Doom \"guy\" # 1".to_owned();
         config.redlink.quicksave_slots = 12;
+        config.redlink.confirm_quicksave = false;
         config.screen_blocks = 7;
         config.gamma = 3;
         config.ghost_monsters = false;
