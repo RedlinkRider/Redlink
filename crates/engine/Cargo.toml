@@ -13,9 +13,11 @@ workspace = true
 [dependencies]
 fastrand.workspace = true
 redlink-definitions = { path = "../definitions" }
+serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
 redlink-resources = { path = "../resources" }
+serde_json.workspace = true
 stats_alloc.workspace = true

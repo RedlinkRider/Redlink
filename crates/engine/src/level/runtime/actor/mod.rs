@@ -8,6 +8,7 @@ use super::{
 };
 use crate::level::PositionQueryInput;
 use redlink_definitions::actors::{ActorDefinition, StateLabel, doom_actor};
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 mod arena;
@@ -15,7 +16,7 @@ mod blocklinks;
 mod direction;
 mod states;
 
-pub(in crate::level::runtime) use arena::ActorArena;
+pub(in crate::level::runtime) use arena::{ActorArena, SavedActors};
 pub(crate) use direction::MoveDirection;
 pub use states::ActorState;
 pub(crate) use states::StateTic;
@@ -29,7 +30,18 @@ pub(crate) use states::StateTic;
 /// Keep the full ID and resolve it with [`RuntimeLevel::actor`] after any
 /// action that may remove the actor, even within the same tic. Discard IDs
 /// when replacing the level. Different levels can issue identical IDs.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Deserialize,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+    Serialize,
+)]
 pub struct ActorId {
     slot: usize,
     generation: u32,
@@ -52,7 +64,7 @@ impl ActorId {
 }
 
 /// What an actor is chasing or attacking.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum ActorTarget {
     /// The player body, which is stored separately from dynamic actors.
     Player,
@@ -132,7 +144,7 @@ impl RuntimeActorSpawn {
 /// println!("slot {}, sound key {:#x}", id.index(), id.sound_origin_key());
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 pub struct RuntimeActor {
     id: ActorId,
     position: MapPoint,

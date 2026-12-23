@@ -1,6 +1,7 @@
 //! Starting a level built from map data as a new game.
 
 use redlink_definitions::{IwadProfile, LumpName, MapData};
+use serde::{Deserialize, Serialize};
 
 use super::{RuntimeLevel, RuntimeMapError, SkillLevel};
 use crate::compat::{
@@ -46,7 +47,9 @@ use crate::compat::{
 /// level.set_compatibility_flags(flags);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize,
+)]
 pub struct LevelOptions {
     /// Difficulty used to filter things and apply skill-specific rules.
     pub skill: SkillLevel,

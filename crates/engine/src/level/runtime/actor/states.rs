@@ -1,9 +1,10 @@
 //! Actor state sequences advanced once per tic.
 
 use redlink_definitions::actors::{
-    ActionFunction, ActorDefinition, FlowControl, StateLabel, StateSequence,
-    States,
+    ActionFunction, ActorClass, ActorDefinition, FlowControl, StateLabel,
+    StateSequence, States,
 };
+use serde::{Deserialize, Serialize};
 
 /// The state an actor is in and the tics left in it.
 ///
@@ -22,7 +23,8 @@ use redlink_definitions::actors::{
 /// println!("{} tics left", state.tics());
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(into = "SavedState", try_from = "SavedState")]
 pub struct ActorState {
     definition: &'static ActorDefinition,
     label: StateLabel,
@@ -32,6 +34,34 @@ pub struct ActorState {
     tics: i16,
     /// Whether fast states last half as long, as with fast monsters.
     fast: bool,
+}
+
+/// An actor's state in a saved game, which names the class.
+#[derive(Deserialize, Serialize)]
+struct SavedState {
+    class: ActorClass,
+    label: StateLabel,
+    index: u8,
+    tics: i16,
+    fast: bool,
+}
+
+impl From<ActorState> for SavedState {
+    fn from(state: ActorState) -> Self {
+        let ActorState { definition, label, index, tics, fast } = state;
+        Self { class: definition.class, label, index, tics, fast }
+    }
+}
+
+impl TryFrom<SavedState> for ActorState {
+    type Error = String;
+
+    fn try_from(saved: SavedState) -> Result<Self, Self::Error> {
+        let SavedState { class, label, index, tics, fast } = saved;
+        Self::enter(class.definition(), label, index)
+            .map(|state| Self { tics, fast, ..state })
+            .ok_or_else(|| format!("{class:?} has no state {label:?} {index}"))
+    }
 }
 
 /// What a tic of an actor's state did.

@@ -1,14 +1,37 @@
 //! Gameplay randomness: one seeded byte stream per level.
 
+use serde::{Deserialize, Serialize};
+
 /// Seed of a new game, so each new game draws the same sequence.
 const NEW_GAME_SEED: u64 = 0x5245_444C_494E_4B00;
 
 /// Gameplay random bytes `0..=255`, drawn where classic `P_Random` is.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(from = "SavedRandom", into = "SavedRandom")]
 pub(crate) struct GameplayRandom {
     rng: fastrand::Rng,
     /// Bytes drawn so far, kept across [`Self::restart`].
     draws: u64,
+}
+
+/// The generator in a saved game: its state is a seed that goes on with the
+/// same sequence.
+#[derive(Deserialize, Serialize)]
+struct SavedRandom {
+    seed: u64,
+    draws: u64,
+}
+
+impl From<GameplayRandom> for SavedRandom {
+    fn from(random: GameplayRandom) -> Self {
+        Self { seed: random.rng.get_seed(), draws: random.draws }
+    }
+}
+
+impl From<SavedRandom> for GameplayRandom {
+    fn from(SavedRandom { seed, draws }: SavedRandom) -> Self {
+        Self { rng: fastrand::Rng::with_seed(seed), draws }
+    }
 }
 
 impl GameplayRandom {
@@ -67,5 +90,20 @@ mod tests {
         random.restart();
         assert_eq!(random.byte(), first);
         assert_eq!(random.draws(), 2);
+    }
+
+    #[test]
+    fn a_saved_sequence_goes_on_the_same() {
+        let mut random = GameplayRandom::new_game();
+        for _ in 0..10 {
+            random.byte();
+        }
+        let saved = serde_json::to_string(&random).unwrap();
+        let mut restored: GameplayRandom =
+            serde_json::from_str(&saved).unwrap();
+        assert_eq!(restored.draws(), 10);
+        for _ in 0..1_000 {
+            assert_eq!(restored.byte(), random.byte());
+        }
     }
 }

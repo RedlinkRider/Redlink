@@ -9,6 +9,7 @@ use redlink_definitions::actors::{
     ActorClass, BossDeathSpecial, WeaponType, doom_actor,
 };
 use redlink_definitions::{GameMission, LumpName, MapFormat, MapNodeChild};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use thiserror::Error;
@@ -21,6 +22,7 @@ mod grid;
 mod line_candidates;
 mod map_data;
 mod parts;
+mod saved;
 mod sight;
 mod spatial;
 pub(crate) use line_candidates::LineCandidates;
@@ -46,7 +48,7 @@ const DOOM_THING_AMBUSH: u32 = 0x0008;
 const DOOM_THING_SKILL_FLAGS: u32 = 0x0007;
 const DOOM_THING_NOT_SINGLE_PLAYER: u32 = 0x0010;
 /// A horizontal position in Doom map coordinates.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 pub struct MapPoint {
     /// Horizontal map coordinate in Doom units.
     pub x: f64,
@@ -76,7 +78,18 @@ impl MapPoint {
 }
 
 /// An index into [`RuntimeLevel`]'s mutable sector state.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Deserialize,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+    Serialize,
+)]
 pub struct RuntimeSectorId(usize);
 
 impl RuntimeSectorId {
@@ -88,7 +101,18 @@ impl RuntimeSectorId {
 }
 
 /// A stable index for a thing in decoded map order.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Deserialize,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+    Serialize,
+)]
 pub struct RuntimeThingId(usize);
 
 impl RuntimeThingId {
@@ -100,7 +124,9 @@ impl RuntimeThingId {
 }
 
 /// Classic Doom skill selection used to filter map things.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize,
+)]
 #[repr(u8)]
 pub enum SkillLevel {
     /// Easy skill, admitting things marked for either easy level.
@@ -481,7 +507,7 @@ pub struct RuntimeLevel {
 }
 
 /// The boss brain's spit cycle.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub(crate) struct BossBrain {
     /// The boss targets the spits cycle through. Source: `braintargets`.
     pub(crate) targets: Vec<ActorId>,

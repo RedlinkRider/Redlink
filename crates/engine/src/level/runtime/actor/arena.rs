@@ -6,6 +6,9 @@ use super::{
     ActorId, ActorSpawnError, MoveDirection, RuntimeActor, RuntimeActorSpawn,
 };
 use crate::level::MapPoint;
+use crate::level::runtime::saved::RestoreError;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 /// Live actors, each linked to every blockmap block its box touches, as
 /// Helion links them, so a query visits only the blocks its own box
@@ -29,6 +32,21 @@ struct ActorSlot {
     actor: Option<RuntimeActor>,
     /// The blocks the actor is linked to, which hold its box or more.
     links: BlockRange,
+}
+
+/// Every actor in a saved game, with the slots its ID and those of its
+/// targets refer to.
+#[derive(Debug, Deserialize, Serialize)]
+pub(in crate::level::runtime) struct SavedActors {
+    slots: Vec<SavedSlot>,
+    /// Empty slots in the order they are used again, last first.
+    free: Vec<usize>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct SavedSlot {
+    generation: u32,
+    actor: Option<RuntimeActor>,
 }
 
 /// The blocks from `min` to `max`, both included.
@@ -68,6 +86,61 @@ impl ActorArena {
             free: Vec::new(),
             blocks: blocklinks::BlockLinks::new(origin, extent),
         }
+    }
+
+    pub(in crate::level::runtime) fn save(&self) -> SavedActors {
+        let slots = self
+            .slots
+            .iter()
+            .map(|&ActorSlot { generation, actor, .. }| SavedSlot {
+                generation,
+                actor,
+            })
+            .collect();
+        SavedActors { slots, free: self.free.clone() }
+    }
+
+    /// Replaces every actor with the saved ones and links them again.
+    pub(in crate::level::runtime) fn restore(
+        &mut self,
+        saved: SavedActors,
+    ) -> Result<(), RestoreError> {
+        for slot in 0..self.slots.len() {
+            self.unlink(slot);
+        }
+        self.slots.clear();
+        for (slot, SavedSlot { generation, actor }) in
+            saved.slots.into_iter().enumerate()
+        {
+            let links = actor
+                .map(|actor| self.actor_blocks(actor.position, actor.radius));
+            let fits = actor.is_none_or(|actor| {
+                actor.id == ActorId { slot, generation }
+                    && actor.radius >= 0.0
+                    && actor.angle_degrees <= 360
+            });
+            if !fits || !links.is_none_or(BlockRange::is_bounded) {
+                return Err(RestoreError::DamagedActor(slot));
+            }
+            self.slots.push(ActorSlot {
+                generation,
+                actor,
+                links: BlockRange::default(),
+            });
+            if let Some(links) = links {
+                self.link(slot, links);
+            }
+        }
+        let mut unused = BTreeSet::new();
+        for &slot in &saved.free {
+            let empty =
+                self.slots.get(slot).is_some_and(|slot| slot.actor.is_none());
+            if !empty || !unused.insert(slot) {
+                return Err(RestoreError::DamagedActor(slot));
+            }
+        }
+        self.free = saved.free;
+        Ok(())
     }
 
     fn block(&self, position: MapPoint) -> (i64, i64) {

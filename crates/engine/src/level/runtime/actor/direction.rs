@@ -1,10 +1,12 @@
 //! The eight directions a monster walks in.
 
+use serde::{Deserialize, Serialize};
+
 /// Per-axis step of a diagonal move, from the classic tables (47000/65536).
 const DIAGONAL: f64 = 47_000.0 / 65_536.0;
 
 /// One of the eight directions a monster walks in. Source: `movedir`.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub(crate) enum MoveDirection {
     East,
     NorthEast,
