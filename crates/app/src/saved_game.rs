@@ -5,13 +5,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use redlink_engine::SavedWorld;
 use redlink_resources::{LumpName, ResourceError, ResourceStore};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tracing::warn;
 
 use crate::config::ConfigFile;
+use crate::session::SavedPlay;
 
 /// The layout of the file. Any change to the saved types needs another number.
 const FORMAT: u32 = 1;
@@ -39,18 +39,6 @@ pub(crate) struct SavedGame {
     saved_at: u64,
     pub(crate) map: SavedMap,
     pub(crate) play: SavedPlay,
-}
-
-/// What play has changed.
-#[derive(Debug, Deserialize, Serialize)]
-pub(crate) struct SavedPlay {
-    /// Source: `didsecret`.
-    pub(crate) did_secret: bool,
-    /// How far the player looks up, in radians.
-    pub(crate) view_pitch: f32,
-    /// The lines the automap has shown. Source: `ML_MAPPED`.
-    pub(crate) mapped_lines: Vec<usize>,
-    pub(crate) world: SavedWorld,
 }
 
 /// The map a game was saved on and the WADs mounted then.

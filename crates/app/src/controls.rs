@@ -263,6 +263,17 @@ impl RuntimeController {
         self.flickering_lights = shown;
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn save(&self) -> redlink_engine::SavedWorld {
+        self.player.world.save()
+    }
+
+    /// How far the player looks up, in radians.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) const fn view_pitch(&self) -> f32 {
+        self.player.pitch
+    }
+
     /// Shows a changed setting in the player's view at once, even while a
     /// menu stops the world.
     fn refresh_player_view(&mut self) {

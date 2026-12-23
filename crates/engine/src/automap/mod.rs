@@ -100,6 +100,7 @@ impl AutomapCheat {
 /// assert!(!map.mark_visible_lines([1])); // Nothing new.
 /// map.mark_mapped(3);
 /// assert!(map.is_mapped(3) && !map.is_mapped(4));
+/// assert_eq!(map.mapped_lines().last(), Some(3));
 /// let styles: Vec<_> = map.lines(&level).map(|line| line.style).collect();
 /// assert_eq!(styles.len(), 4);
 /// assert_eq!(styles[2], AutomapLineStyle::CeilingStep); // The door.
@@ -187,6 +188,11 @@ impl AutomapState {
         self.mapped
             .get(line / 64)
             .is_some_and(|word| word & (1 << (line % 64)) != 0)
+    }
+
+    /// The lines seen so far, by number. See the [example](Self).
+    pub fn mapped_lines(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..self.line_count).filter(|&line| self.is_mapped(line))
     }
 
     /// Lines to draw for `level`, classified against its current sector

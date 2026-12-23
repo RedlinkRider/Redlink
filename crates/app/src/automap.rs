@@ -157,6 +157,12 @@ impl AutomapController {
         self.keys = PanKeys::default();
     }
 
+    /// The lines shown so far, for a saved game.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn mapped_lines(&self) -> Vec<usize> {
+        self.state.mapped_lines().collect()
+    }
+
     /// Restores per-level map knowledge and view when restarting a level.
     pub(super) fn reset_for_new_game(
         &mut self,

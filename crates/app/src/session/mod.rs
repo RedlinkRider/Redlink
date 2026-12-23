@@ -9,10 +9,16 @@ mod intermission_ui;
 mod messages;
 mod music;
 mod overlay_text;
+#[cfg(not(target_arch = "wasm32"))]
+mod saved;
 mod setup;
 mod title;
 
 pub(crate) use music::MusicSelection;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use saved::SavedPlay;
+#[cfg(test)]
+pub(crate) use saved::SavedSession;
 
 #[cfg(feature = "devtools")]
 use glam::Vec3;

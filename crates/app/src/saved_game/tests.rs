@@ -4,6 +4,7 @@ use redlink_engine::PlayerCommand;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::session::SavedSession;
 
 mod room {
     include!("../../../engine/tests/support/room.rs");
@@ -73,9 +74,11 @@ fn fight() -> SavedGame {
         }],
     };
     let play = SavedPlay {
-        did_secret: true,
-        view_pitch: 0.25,
-        mapped_lines: vec![0, 2, 3],
+        session: SavedSession {
+            did_secret: true,
+            view_pitch: 0.25,
+            mapped_lines: vec![0, 2, 3],
+        },
         world: world.save(),
     };
     SavedGame { saved_at: 1_800_000_000_000, ..SavedGame::new(map, play) }
@@ -115,7 +118,8 @@ fn damaged_saves_are_refused() {
         *file = serde_json::from_str(&text).unwrap();
     });
     assert!(matches!(unknown, SavedGameError::Damaged(_)));
-    let negative = changed(|file| file["play"]["mapped_lines"] = json!([-1]));
+    let negative =
+        changed(|file| file["play"]["session"]["mapped_lines"] = json!([-1]));
     assert!(matches!(negative, SavedGameError::Damaged(_)));
     // Another format is named, whatever else the file holds.
     let other = changed(|file| *file = json!({ "format": 7, "new": true }));

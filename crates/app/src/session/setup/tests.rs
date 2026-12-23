@@ -158,3 +158,26 @@ fn either_alt_key_strafes_with_the_mouse_without_turning() {
         assert_eq!(player.position().y, -0.5);
     }
 }
+
+#[test]
+fn a_session_is_saved_only_in_a_level() {
+    let level = RuntimeLevel::start(
+        &square_map(),
+        CompatibilityProfile::DEFAULT,
+        &|_| None,
+        &[],
+        LevelOptions::default(),
+        None,
+    )
+    .unwrap();
+    let body = PlayerBody::spawn(&level).unwrap();
+    let mut setup = SessionSetup::empty();
+    setup.automap =
+        AutomapController::new(&level, &body, 1.0, [None; MARK_DIGITS.len()]);
+    setup.runtime = Some(RuntimeController::new(level, body, false).unwrap());
+    let mut session = setup.into_session();
+    session.did_secret = true;
+    let saved = session.save_play().unwrap().session;
+    assert!(saved.did_secret && saved.mapped_lines.is_empty());
+    assert!(SessionSetup::empty().into_session().save_play().is_none());
+}
