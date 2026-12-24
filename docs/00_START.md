@@ -4,7 +4,8 @@ Redlink strives for architectural clarity and excellent engineering practices. H
 
 All implementation work must also follow the concrete coding, testing, verification, dependency, and documentation requirements in [Engineering standards](engineering-standards.md).
 
-Name concepts with the original-source and community terms in the [Glossary](glossary.md); do not invent Redlink-specific terms for them.
+Follow the [glossary](glossary.md) for Doom and source-port terms, compatibility concepts and important shared
+architecture. Ordinary programming terms and local implementation details need no entry.
 
 The [Rust crate architecture guide](architecture/crates.md) describes the workspace dependency graph and traces how the crates work together at runtime.
 
@@ -112,6 +113,7 @@ Preserve the coherence of Redlink as a single evolving engine.
 
 Respect existing project decisions while remaining willing to revisit them when justified.
 
-When requirements are ambiguous, distinguish between decisions that can safely be made autonomously and consequential decisions that require project-owner input.
+Follow [Resolving ambiguity](../AGENTS.md#resolving-ambiguity) when a choice remains open. Ask the owner about
+consequential design decisions, externally observable behavior and choices that would be expensive to reverse.
 
 The objective is not merely to produce code, but to collaboratively build a technically sound, extensible and sustainable Doom engine.

@@ -240,6 +240,60 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Above ~15k monsters, performance starts degrading. Start conceiving
   a way, or ways, to prevent this too.
 
+## Documentation maintenance
+
+Record unrelated stale claims here with a link and evidence or a question to
+resolve. Remove each item once corrected. See [Keeping documents true](engineering-standards.md#keeping-documents-true).
+
+- [ ] The [public crate list](../public/docs/README.md#crates) calls the app
+  `redlink-app`. Its [manifest](../crates/app/Cargo.toml) names it `redlink`.
+  Flag this for the owner who maintains the public docs.
+
+## Contributor workflow proposals
+
+These are follow-up tasks. Current verification, review and commit rules still apply.
+
+- [ ] Define verification tiers by affected subsystem and regression risk in
+  [Verification methodology](verification.md). Specify what each check proves,
+  when to broaden coverage and how to report missing inputs or skipped checks.
+  A documentation edit needs link and claim checks. A local fix needs a focused
+  regression test. Rendering changes need frame evidence at 4:3 and widescreen.
+  Changes to shared simulation order can affect every map and warrant
+  [recorded baselines](verification.md#recorded-baselines) across both Freedoom
+  campaigns. Rebuilding that probe for a local change costs time and may miss
+  the actual risk. Keep the full staged check separate from these targeted checks.
+  - [ ] Evaluate moving recurring probes into `redlink-devtools` behind
+    `devtools`. Reuse fixed seeds, scripted movement, special activation from
+    both sides and per-map state fingerprints. Check repeatability before
+    comparing revisions and identify the first divergence. Keep one-off probes
+    temporary and use contributor-supplied WADs. Matching baselines establish
+    unchanged behavior, which can include old bugs.
+- [ ] Automate repetitive steps in the [commit workflow](../AGENTS.md#commits).
+  Preview selected paths and hunks, preserve existing staged and unstaged work,
+  and support intermediate file content. Report additions plus deletions by
+  [bucket](engineering-standards.md#measuring-staged-loc), file counts and
+  applicable limits. Export the exact index with `git checkout-index`, run
+  `cargo xtask check` with a separate target directory and report failures.
+  This reduces counting errors and catches dependencies on uncommitted changes.
+  Test with mixed edits in one file. Stop for owner review at every boundary.
+  Only the owner commits and confirms when the next change can begin.
+- [ ] Shorten distant TODO entries to the outcome, prerequisites and a link.
+  Review the node builder notes, demo synchronization plan and scripting
+  proposals first. Move investigations to records linked from the
+  [research index](research.md), preserving sources, revisions, measurements,
+  unresolved questions and any local work needed to resume. Keep accepted
+  designs in the relevant architecture guide. This keeps the queue scannable
+  and prevents speculative implementation details becoming requirements.
+- [ ] Separate the [engineering standards](engineering-standards.md) by how
+  often the guidance changes and who uses it. Keep durable correctness,
+  architecture, performance and quality rules there. Put staging, review,
+  verification procedures and handover instructions in contributor guidance
+  linked from AGENTS.md. Give the active milestone its own scope, exclusions,
+  supported targets, acceptance evidence, blockers and archive trigger.
+  Preserve the existing cutoff and owner approvals during the move. Link to
+  one authoritative copy of each rule from the start guide and update inbound
+  anchors so future milestone changes cannot leave conflicting instructions.
+
 ## Parking lot
 
 These are directions, not scheduled work. Move an item upward only when a

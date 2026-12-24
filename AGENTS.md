@@ -44,9 +44,9 @@ blocks play, name the original routine that does it; if there is none, leave it 
 
 ## Stale documentation
 
-Always correct stale documentation: in the same commit for what a change makes untrue, and in the same task for
-anything stale you come across, whoever caused it. Follow
-[Keeping documents true](docs/engineering-standards.md#keeping-documents-true).
+Correct documentation affected by a change in the same commit. Record unrelated
+findings in the [documentation maintenance queue](docs/TODO.md#documentation-maintenance).
+Follow [Keeping documents true](docs/engineering-standards.md#keeping-documents-true).
 
 ## Configuration file
 
@@ -64,12 +64,13 @@ Read and follow `docs/00_START.md` before undertaking any work on Redlink. Consu
 
 ## Terminology
 
-Name code, documentation and commit messages with the terms in
-`docs/glossary.md`, which follow the original source and community usage.
-Do not invent Redlink-specific names for concepts that already have one. When
-a concept is missing from the glossary, add its source or community term
-before using it. When existing code uses a non-glossary name, rename it in a
-dedicated mechanical commit or park the rename in `docs/TODO.md`.
+Use the [glossary](docs/glossary.md) in code, documentation and commit messages
+for Doom and source-port terms, compatibility concepts and important architectural
+concepts shared across Redlink. Add missing terms before using them. Cite the
+source or community usage for established terms. Ordinary programming vocabulary
+and local implementation details need no entry. If existing code uses a different
+name for a covered concept, rename it in a dedicated mechanical commit or park
+the rename in `docs/TODO.md`.
 
 Keep Redlink's own terms apart from classic Doom terms and consensus
 source-port and compatibility terms: the glossary keeps them in separate parts.
@@ -177,11 +178,11 @@ Run the full `cargo xtask check` after the narrow check is green.
 
 ## Resolving ambiguity
 
-When a requirement or design choice is ambiguous and there is no one clearly
-best option under the project's architecture and coding rules, agents MUST
-ask the project owner a focused question before choosing among the viable
-options. State the competing choices and their practical consequences. Work
-that does not depend on the answer may continue, but do not implement the
-dependent choice until the owner responds. If the architecture and coding
-rules do establish a clear best option, proceed with it and explain the
-reasoning in the handover.
+Use the owner's instructions, architecture and coding rules to settle choices
+where possible. If an unresolved choice affects a consequential design decision,
+externally observable behavior or something expensive to reverse, ask the owner
+a focused question. Explain the viable options and their practical consequences.
+Continue independent work while waiting for the answer.
+
+Resolve other small, reversible implementation choices autonomously. Explain
+material assumptions in the handover. Explicit approval requirements still apply.

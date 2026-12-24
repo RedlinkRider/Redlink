@@ -415,18 +415,17 @@ tags as development milestones, so “scope cutoff” is the term for this rule.
 
 ### Keeping documents true
 
-A stale document MUST always be corrected, whoever made it stale and whatever the task is.
-
-* A change MUST update, in the same commit, every document and doc comment it makes untrue. Before handing over, search
-  `docs/`, `README.md` and the code comments for the names, files, settings, numbers and behavior the change touched.
+* A change MUST correct affected documentation and doc comments in the same commit, including pre-existing errors
+  about the behavior being changed. Before handover, search `docs/`, `README.md` and code comments for the names,
+  files, settings, numbers and behavior the change touched.
 * Implementing something MUST also remove the statements that it is missing: "not implemented", "yet", "for now",
   "future work", and finished TODO items.
-* A stale statement found along the way, in a document read for any reason, MUST be corrected in the same task, in a
-  commit of its own when it has nothing to do with the change.
-* Correct a statement from the code, the original source or a test run, never from memory. If it can't be settled, put
-  it in the [working TODO](TODO.md) and say so.
-* When the code is wrong and the document describes the right behavior, do not bend the document to the code. Note the
-  difference and put the fix in the TODO.
+* Record unrelated stale claims in the [documentation maintenance queue](TODO.md#documentation-maintenance).
+  Link the passage and note the evidence or open question. Leave the correction for a separate task.
+* Verify corrections against code, original sources or a test run. If a claim remains uncertain, record the
+  question in the queue and flag it in the handover.
+* If the document describes intended behavior and the code is wrong, keep the requirement and record the bug
+  in the [working TODO](TODO.md#bugs).
 * Measurements and log entries are dated evidence. Keep them, and mark what has changed since.
 * Documents the owner writes by hand (`public/docs`) are not edited without asking; report what is stale there.
 
