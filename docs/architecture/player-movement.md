@@ -84,9 +84,9 @@ Alternatives considered:
   latency.
 * **A separate actor clock beside the mover clock.** Exact, but two clocks leave the order of events within a frame
   arbitrary.
-* **Doom's original 256-entry random table.** Its exact sequence matters for demo playback, which Redlink does not aim
-  for, and play cannot distinguish it from another byte stream with the same distribution. Its licensing route into a
-  GPL-3.0-only project is unclear, so it is left out.
+* **Doom's original 256-entry random table.** Synchronizing historical demos requires the original sequence
+  and draw order. The current generator does not reproduce them. Revisit this choice for demo playback after
+  resolving the table's provenance.
 * **A generator written for Redlink.** The standard library has none, and `fastrand` is small, dependency-free, MIT or
   Apache-2.0 licensed and seedable; nothing here needs more.
 * **A generator split into named streams**, as UZDoom uses behind 0–255 outputs. The single entry point keeps this
@@ -278,7 +278,8 @@ The `IDCLIP` and `IDSPISPOPD` cheats are separate from free flight: the physical
 taking damage, but its moves skip every wall and thing test, cross no special lines and pick nothing up, taking the
 floor and ceiling of the sector under its centre (`CF_NOCLIP`, `MF_NOCLIP` in `P_CheckPosition` and `P_TryMove`).
 
-It excludes jumping, crouching, slopes, 3D floors, portals, polyobjects and historical demo synchronization. Monsters
+The current implementation excludes jumping, crouching, slopes, 3D floors, portals, polyobjects and historical demo
+synchronization. Monsters
 and weapons are described in [Actor architecture](actors.md), and the specials that movement triggers in [Line specials
 and sector movers](sector-movers.md). Free flight is a developer mode, not the normal player controller.
 

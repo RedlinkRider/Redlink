@@ -1,11 +1,14 @@
-# Web build and run
+# Archived browser build notes
 
-> **Experimental and not working:** The WebAssembly target does not compile at
-> present, and its browser runtime has never been verified. The errors are >
-listed in the [working TODO](TODO.md#parking-lot). This build is >
-not required for the `v1.0.0` release. The current threading model must be >
-reconsidered before the browser build can work. Native builds remain the >
-supported release targets. The steps below are for whoever restores it.
+The experimental `wasm32-unknown-unknown` build failed to compile and its
+runtime remains unverified. The [parking lot](TODO.md#parking-lot) records
+the errors and threading work to revisit. The browser is outside the
+[supported targets](../README.md#build-targets) and v1.0.0 acceptance criteria.
+
+## Restoration notes
+
+These commands and expected behaviors document the original experiment.
+Recheck the tool versions, build and threading assumptions when work resumes.
 
 Install the wasm target and wasm-bindgen CLI once. Keep the CLI version in
 sync with the `wasm-bindgen` crate version in `Cargo.lock`:

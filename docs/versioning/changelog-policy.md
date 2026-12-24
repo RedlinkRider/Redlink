@@ -17,8 +17,8 @@ owner direction.
 Each version series ends with a dedicated version-step commit after its
 feature, fix and documentation commits. That final commit updates the version
 metadata, lockfile, user-facing version display and dated changelog entry. Its
-commit message is only the target version (for example, `v0.1.0`). Tag that
-commit with the matching `vX.Y.Z` name after the owner commits it. Redlink uses
+commit message is only the target version (for example, `v0.1.0`). The owner
+tags that commit with the matching `vX.Y.Z` name. Redlink uses
 version tags instead of GitHub Release entries.
 
 During each version step, add a row to the authoritative

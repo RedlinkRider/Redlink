@@ -350,15 +350,14 @@ window-relative pointer coordinates into that size before menu hit testing.
 
 ## WebAssembly browser target
 
-Redlink has an experimental browser build for `wasm32-unknown-unknown`. It does not compile at present, and its browser
-runtime has never been verified; see [Web build and run](../web-build.md). This section describes its design. The
+The experimental `wasm32-unknown-unknown` build is [archived](../web-build.md) after compilation failures.
+Its runtime remains unverified. This section describes the intended design. The
 browser path uses winit's canvas and event loop, and wgpu's browser WebGPU backend with a WebGL2 fallback. GPU
 initialization is asynchronous. The app attempts WebGPU first and retries on a fresh canvas after a recoverable
 initialization error, since a canvas can only acquire one context type. The event loop binds to the canvas selected by
 GPU initialization. The renderer uses the canvas as a browser surface without a native display handle. Visible-surface
 sampling requires compute shaders and is unavailable on WebGL2. The launch page accepts an IWAD from a local file picker
-and parses its bytes in memory. Browser controls and the local development commands are in [Web build and
-run](../web-build.md).
+and parses its bytes in memory. The archived notes include browser controls and local build commands.
 
 The browser path is an additional application target. It does not change the native desktop boundary or imply support
 for command-line, filesystem-backed configurations, save files, or every browser and graphics adapter. Verify each

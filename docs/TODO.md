@@ -12,6 +12,8 @@ summarized in the [changelog](../CHANGELOG.md) according to its
 
 ## Mandatory for next release
 
+Track milestone evidence separately in the [v1.0.0 readiness report](versioning/readiness.md).
+
 - [ ] Ship third-party license notices with binary builds. Generate them from
   the dependency tree with `cargo-about`, separately for each build target and
   feature set released, and include the file in every binary package.
@@ -45,6 +47,7 @@ summarized in the [changelog](../CHANGELOG.md) according to its
   additive modulator. See `adjust_level`.
 - [ ] The "Entering" page puts the next level's name at row 34. The original (`WI_drawEL`) puts it at 2 plus 5/4 of the
   name's height, 17 in Doom. Both pages should also drop the fraction, as its integer division does.
+- [ ] Input is not frozen on pressing Y on exit so players can go back when program exit was already queued.
 
 ## Dev features
 
@@ -98,12 +101,21 @@ Expand these into smaller tasks only as their prerequisites become active.
   the [action reference](linedef-action-reference.md).
 - [ ] Prepare early on into the architecture/basics phase for exposing engine
   features for a potential future ZScript implementation.
-- [ ] Have a soft attempt at demo playback.
-  - [ ] Make the cli flag actually initiate with demo playing.
-  - [ ] Add the randomizer table thing from the original source code.
-  - [ ] When the engine detects a demo playback is initiated, switch randomizer 
-        "mode" to that table.
-  - [ ] Do whatever else is required for functional demo playback.
+- [ ] Keep existing demos in sync from start to finish. Start with vanilla
+  IWAD demos, then extend `-playdemo` coverage to community recordings one
+  compatibility level at a time.
+  - [ ] Match the recording's engine version, exact IWAD revision, ordered
+    add-ons and patches. Apply its gameplay rules before spawning anything,
+    including settings the demo header leaves implicit.
+  - [ ] Feed each active player's recorded tic command directly to the
+    simulation. Preserve turn precision, button bits and command timing
+    through intermissions and map changes, independent of input and frame rate.
+  - [ ] Match fixed-point rounding, angle tables, blockmap traversal and
+    thinker order. Reproduce the gameplay random sequence, including when
+    it resets and which actions draw from it, starting at level setup.
+  - [ ] Compare gameplay state and random draws against a matching reference
+    engine every tic. Report the first difference and keep full runs as
+    regression tests, including demos that span maps.
 
 ## Later: scripting and Boom
 
@@ -115,6 +127,10 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] With Boom and MBF support: scrolling and animated sky textures, the
   fire sky and MBF's sky-transfer lines (271 and 272), as Helion supports
   them.
+- [ ] Verify Boom voodoo doll conveyors, walkover triggers and sector mover
+  timing against the original *Going Down* and *Ancient Aliens* releases.
+- [ ] Evaluate `OPTIONS` alongside `COMPLVL`, and `MUSINFO` for in-map
+  music changes.
 - [ ] Tabulate Boom and MBF numbered extended specials (85, 142 onwards) and
   MBF21 additions in the semantic special model.
 - [ ] Let the player choose the compatibility level, automatic by default,
@@ -193,6 +209,8 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Add music selection setting.
 - [ ] More meaningful and live loading of maps.
 - [ ] In menu, apply a shader on selected items that "work on every menu shape or color"
+- [ ] Support for commercial Doom games, potentially to the level of Definitions.
+- [ ] Make on-screen messages from some of the logs, with "press any key to continue/exit..."
 
 ## Later: dangling fixes
 
@@ -206,6 +224,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   - [ ] Is it even feasible?
 - [ ] Ad Mortem, Map18: there's a section with what supposed to be a spinning starry sky (for lack of a better description). It does this in DSDA, Nyan, and Nugget. In Helion, the starry sky texture is there, but it's not spinning/rotating.
 - [ ] HDoom 64 for Doom 2, Map01: Music just doesn't play. Console states "Cannot find music track: MAP01E". The lumpname is D_MAP01E. Again, works in DSDA, Nyan, and Nugget otherwise.
+- [ ] Reevaluate use of #repr(C).
 
 ## Later: distribution
 
@@ -276,7 +295,8 @@ These are follow-up tasks. Current verification, review and commit rules still a
   `cargo xtask check` with a separate target directory and report failures.
   This reduces counting errors and catches dependencies on uncommitted changes.
   Test with mixed edits in one file. Stop for owner review at every boundary.
-  Only the owner commits and confirms when the next change can begin.
+  Stage by default. An agent may commit only with explicit owner approval for
+  that commit. Wait for owner confirmation before starting the next change.
 - [ ] Shorten distant TODO entries to the outcome, prerequisites and a link.
   Review the node builder notes, demo synchronization plan and scripting
   proposals first. Move investigations to records linked from the
@@ -290,7 +310,7 @@ These are follow-up tasks. Current verification, review and commit rules still a
   verification procedures and handover instructions in contributor guidance
   linked from AGENTS.md. Give the active milestone its own scope, exclusions,
   supported targets, acceptance evidence, blockers and archive trigger.
-  Preserve the existing cutoff and owner approvals during the move. Link to
+  Preserve the acceptance criteria, target freeze and approval rules. Link to
   one authoritative copy of each rule from the start guide and update inbound
   anchors so future milestone changes cannot leave conflicting instructions.
 
@@ -326,13 +346,11 @@ concrete need and its prerequisites justify design work.
     no demo-compatible precedent for strictly demo-compatible ports, like DSDA 
     and Woof, to rely on -- on Woof's end we have NanoBSP for the casual 
     (non-demo) use-case scenario. https://doomwiki.org/wiki/Node_builder#Internal_builders
-- [ ] Detect loaded mod map formats and activate the appropriate compatibility
-  path (vanilla, limit-removing, Boom, Hexen or UDMF). The scene builder
-  rejects Hexen-format maps today (Sonic.wad MAP27).
-  - [ ] Verify Boom voodoo doll conveyors, walkover triggers and sector mover
-    timing against the original *Going Down* and *Ancient Aliens* releases.
-  - [ ] Evaluate `OPTIONS` alongside `COMPLVL`, and `MUSINFO` for in-map
-    music changes.
+- [ ] Extend [map support](architecture/game-content.md#current-support-and-failure-behavior)
+  beyond Doom binary maps. Use the detected Hexen encoding or UDMF namespace
+  to select and implement the appropriate action rules (Sonic.wad MAP27 is a
+  Hexen test case). The existing per-WAD Doom 1.9/Boom choice has separate
+  [known gaps](#later-scripting-and-boom).
 - [ ] DeHackEd support, including Freedoom's own strings from its IWAD's
   embedded DEHACKED lump.
   - [ ] Use a small classic patch to verify that two actors referencing the same numbered frame
@@ -346,8 +364,6 @@ concrete need and its prerequisites justify design work.
 - [ ] Evaluate [ID24](https://github.com/doom-cross-port-collab/id24) against
   *Legacy of Rust*. Track `ID24HACKED`, `GAMECONF`, mapping additions,
   `SBARDEF`, `SKYDEFS`, and intermission and finale definitions.
-- [ ] UDMF and extended map formats. Verify Hexen binary maps and individual
-  UDMF namespaces, including their action semantics.
 - [ ] Evaluate ZDoom resource definitions alongside PK3 support. Cover
   `SNDINFO` and `SNDSEQ` for sound, `TEXTURES` and `ANIMDEFS` for images,
   `LANGUAGE` for strings, `GLDEFS` for lighting, and `SBARINFO` and `MENUDEF`
@@ -384,21 +400,11 @@ concrete need and its prerequisites justify design work.
   - [ ] EDGE-Classic DDF, RTS, Lua and legacy COAL. Use *Operation: Arctic
     Wolf Revisited* as a reference.
   - [ ] Doom Legacy FraggleScript for mods such as *Nimrod*.
-- [ ] Align contributor instructions on commit permissions: agents may commit
-  only after explicit user approval; without it, they stage changes for the
-  project owner to commit.
 - [ ] Controller and accessibility expansion.
 - [ ] Multiplayer after simulation ownership and determinism are established:
   co-op, deathmatch and the chat line.
-- [ ] Redlink-defined demo recording/playback; historical demo compatibility
-  remains out of scope.
-  - [ ] Maybe, just *maybe*, still consider being able to play back demos.
-  - [ ] Maybe don't introduce a custom demo format either, nobody would use it.
-  - [ ] This would require original Doom random generator though...
-    `GameplayRandom::byte` in `crates/engine/src/random.rs` is the only
-    source of gameplay random numbers, so a sequence can be swapped in there.
-    The original's table must not be copied from its source; demos would
-    also need the original's fixed-point maths.
+- [ ] Revisit demo recording separately once playback of existing demos
+  is reliable. Prefer an existing format if it can represent the game.
 - [ ] Support press release versions.
 - [ ] Implement Doom-focused UMAPINFO support in stages. Start with map
   titles, labels and normal/secret route overrides; add intermission, finale,

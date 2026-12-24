@@ -2,6 +2,7 @@
 
 This directory holds Redlink's release history and version-step records.
 
+* [v1.0.0 readiness](readiness.md) tracks acceptance evidence and outstanding checks.
 * [Version history](versions.md) is the authoritative source for release dates
   and LOC changes.
 * The root [changelog](../../CHANGELOG.md) summarizes meaningful user-facing

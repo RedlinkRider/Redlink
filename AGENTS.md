@@ -8,7 +8,9 @@ Secondary goal: compatibility with the advanced feature set commonly supported b
 
 Redlink aims to be very performant. GPU optimizations are strongly warranted; follow the "Performance" section of `docs/engineering-standards.md`.
 
-Reproduction of historical engine quirks and limitations is preferred but not strived for. Demo playback compatibility is not intended.
+Reproduction of historical engine quirks and limitations is preferred but not strived for.
+Historical demo playback compatibility is a long-term goal. Work on it and other advanced features may proceed
+without making their completion a condition of `v1.0.0`.
 
 Full-on compatibility with every IWAD is in order of preference as the order of their release date. Strife compatibility has the lowest preference.
 
@@ -92,7 +94,8 @@ rule.
 Agents MUST follow the commit-size rules in
 `docs/engineering-standards.md` ("Commit size") and this workflow:
 
-1. **Never commit.** Agents stage changes only. The project owner commits.
+1. **Stage by default.** Agents may commit only with explicit project-owner
+   approval for that commit. Approval does not carry over to later commits.
 2. **Plan before coding.** For any task likely to exceed one commit, state
    the planned commit series (one concern and rough size per commit) before
    writing code. Follow the [commit shape rules](docs/engineering-standards.md#shape-of-a-commit)
@@ -104,9 +107,9 @@ Agents MUST follow the commit-size rules in
    MUST contain only the target version (for example, `v0.1.0`), with no
    prefix or body.
 4. **Use tags, not GitHub Releases.** Every version-step commit receives a
-   matching Git tag (`vX.Y.Z`). The owner creates the tag after committing;
-   agents do not commit. Do not create GitHub Release entries. Tags must not
-   be pushed without explicit owner direction.
+   matching Git tag (`vX.Y.Z`). The owner creates the tag after the commit.
+   Do not create GitHub Release entries. Tags must not be pushed without
+   explicit owner direction.
 5. **Stop at every commit boundary.** When a planned commit is complete, or
    uncommitted production LOC approaches the 800-line work-in-progress
    budget, stop implementing. Then:
@@ -158,15 +161,11 @@ workflow.
 
 Agents MUST keep each task within its requested outcome. Park optional
 adjacent features and cleanup in `docs/TODO.md`; expand scope only when
-necessary to deliver the requested result or when the owner directs it. Once
-the owner defines a version series' scope, agents MUST apply a scope cutoff:
-no new features in that series. Put new feature ideas and unrelated fixes in
-the TODO for later work. Until `v1.0.0`, agents MUST NOT add build targets to
-Redlink's supported-target set; fixes for existing supported targets remain in
-scope. Only the owner may revise that target freeze. Follow the active
-milestone cutoff in the `Scope control` section of
-`docs/engineering-standards.md`; it is a temporary record to archive after
-`v1.0.0` is tagged.
+necessary to deliver the requested result or when the owner directs it.
+Follow the [v1.0.0 acceptance criteria](docs/engineering-standards.md#v100-acceptance-criteria).
+Development remains open unless the owner explicitly freezes a series. Until
+`v1.0.0`, only the owner may expand the supported build targets. Fixes for
+existing targets remain in scope. Publication requires a separate owner decision.
 
 ## Iterative debugging workflow
 

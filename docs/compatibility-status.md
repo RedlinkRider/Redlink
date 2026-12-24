@@ -77,9 +77,13 @@ machine context, and workload; unmeasured claims must remain unproven.
 For cross-port features, consult the applicable specification and record its
 revision. Compare named port versions using reproducible inputs; treat existing
 implementations, including DSDA Doom and demo recordings for Boom-lineage
-behavior, as evidence rather than universal authority. Redlink does not target
-historical demo compatibility, so demo behavior alone does not define its
-compatibility requirements.
+behavior, as evidence rather than universal authority.
+
+Historical demo playback is a long-term goal. Limit synchronization claims to
+the recording, engine version, compatibility rules, IWAD revision and ordered
+add-ons tested. Compare gameplay state with a matching reference through the
+end of the recording and report the first divergence. A synchronized demo
+alone cannot establish general gameplay compatibility.
 
 ## Where to record evidence
 
