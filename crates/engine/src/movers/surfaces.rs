@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{floor, target_sectors};
 use crate::level::{RuntimeLevel, RuntimeLine, RuntimeSectorId};
 use crate::specials::{
-    Activation, CeilingAction, FloorAction, LineAction, PlatformAction,
-    SectorTarget,
+    Activation, CeilingAction, CeilingMove, FloorAction, LineAction,
+    PlatformAction, SectorTarget,
 };
 
 /// Sectors an implemented action can move, by sector index.
@@ -17,12 +17,15 @@ use crate::specials::{
 ///
 /// ```
 /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
-/// use redlink_engine::{changing_floor_surfaces, movable_sectors, scrolling_sides};
+/// use redlink_engine::{
+///     changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors, scrolling_sides,
+/// };
 ///
 /// let level = room::level()?;
-/// // Only the door moves; no floor changes its flat and no wall scrolls.
+/// // Only the door moves; no flat changes and no wall scrolls.
 /// assert!(movable_sectors(&level).into_iter().eq([1]));
 /// assert!(changing_floor_surfaces(&level).is_empty());
+/// assert!(changing_ceiling_surfaces(&level).is_empty());
 /// assert!(scrolling_sides(&level).is_empty());
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
@@ -127,4 +130,23 @@ pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
         }
     }
     sectors
+}
+
+/// Sectors whose rendered ceiling flats can change during play.
+/// See the [example](movable_sectors).
+#[must_use]
+pub fn changing_ceiling_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
+    level
+        .lines()
+        .filter(|line| {
+            matches!(
+                line.special.action,
+                LineAction::Ceiling(CeilingAction::Move(CeilingMove {
+                    change: Some(_),
+                    ..
+                }))
+            )
+        })
+        .flat_map(|line| target_indices(level, line))
+        .collect()
 }

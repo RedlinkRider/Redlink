@@ -226,6 +226,19 @@ pub enum CeilingAction {
 pub enum CeilingTarget {
     /// The highest neighboring ceiling.
     HighestCeiling,
+    /// The lowest neighboring ceiling.
+    LowestCeiling,
+    /// The nearest neighboring ceiling in the direction of the move.
+    NextCeiling,
+    /// The highest neighboring floor.
+    HighestFloor,
+    /// The height of the shortest upper texture around, away from the start.
+    UpperTexture,
+    /// A fixed distance from the start.
+    By {
+        /// Distance in map units.
+        units: u16,
+    },
     /// The sector's own floor.
     Floor,
     /// 8 units above [`Self::Floor`]. Source: `lowerAndCrush`.
@@ -243,6 +256,10 @@ pub struct CeilingMove {
     pub speed: f64,
     /// Whether the ceiling slows down once a body stops it.
     pub slows: bool,
+    /// Whether the ceiling damages what it squeezes, rather than wait at it.
+    pub crushing: bool,
+    /// A new surface for the sector, if the move brings one.
+    pub change: Option<SurfaceChange>,
 }
 
 impl CeilingMove {
@@ -256,6 +273,8 @@ impl CeilingMove {
             target,
             speed: Self::CLASSIC_SPEED,
             slows: false,
+            crushing: false,
+            change: None,
         }
     }
 
@@ -478,8 +497,6 @@ pub enum ExitKind {
 /// Effect families recognized but not yet modelled in detail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ActionFamily {
-    /// The action affects sector ceilings.
-    Ceiling,
     /// The action affects sector platforms.
     Lift,
     /// The action builds stairs.

@@ -206,9 +206,10 @@ pub struct RuntimeSector {
     /// Flat currently painted on the sector floor.
     pub floor_flat: Option<LumpName>,
     pub(crate) lower_texture_height: Option<u16>,
+    pub(crate) upper_texture_height: Option<u16>,
     /// Current ceiling height in map units.
     pub ceiling_height: f64,
-    /// Flat on the sector ceiling, as the map sets it.
+    /// Flat currently painted on the sector ceiling.
     pub ceiling_flat: Option<LumpName>,
     /// Light level; classic shading uses `0..=255` and clamps the rest.
     pub light_level: i32,
@@ -228,6 +229,7 @@ impl RuntimeSector {
             floor_height,
             floor_flat: None,
             lower_texture_height: None,
+            upper_texture_height: None,
             ceiling_height,
             ceiling_flat: None,
             light_level: 255,
@@ -436,6 +438,7 @@ struct RuntimeNode {
 /// assert!(level.tagged_sectors(7).eq([behind]));
 /// assert!(level.subsector_lines(1).eq([2, 4, 5, 6]));
 /// assert_eq!(level.floor_flat(behind.index()), None);
+/// assert_eq!(level.ceiling_flat(behind.index()), None);
 /// assert_eq!(level.sectors().len(), 2);
 ///
 /// for thing in level.things() {
@@ -1049,6 +1052,13 @@ impl RuntimeLevel {
     #[must_use]
     pub fn floor_flat(&self, index: usize) -> Option<LumpName> {
         self.sectors.get(index)?.floor_flat
+    }
+
+    /// Returns the live ceiling flat by decoded sector index.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn ceiling_flat(&self, index: usize) -> Option<LumpName> {
+        self.sectors.get(index)?.ceiling_flat
     }
 
     /// Returns one linedef by its stable index in [`Self::lines`] order.

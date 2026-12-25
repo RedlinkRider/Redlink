@@ -3,18 +3,17 @@
 use std::collections::BTreeSet;
 
 use super::ceiling::CRUSHER_CLEARANCE;
+use super::new_surface::{NewSurface, Plane};
 use super::occupants::{
     MoverOccupant, actors_fit_sector, actors_on_floor, carry_actors,
     crusher_damage_due, damage_crushed_occupants, has_crushed_occupants,
 };
 use super::{SectorMovers, target_sectors};
 use crate::clock::SimulationRate;
-use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
+use crate::level::{RuntimeLevel, RuntimeSectorId};
 use crate::specials::{
-    FloorAction, FloorTarget, PlaneDirection, SectorSpecial, SpecialChange,
-    StairAction, SurfaceChange, SurfaceModel,
+    FloorAction, FloorTarget, PlaneDirection, SectorSpecial, StairAction,
 };
-use redlink_definitions::LumpName;
 use serde::{Deserialize, Serialize};
 
 pub(super) const FLOOR_SPEED: f64 = FloorAction::CLASSIC_SPEED;
@@ -27,7 +26,7 @@ pub(super) struct FloorMover {
     destination: f64,
     speed: f64,
     rising: bool,
-    on_arrival: Option<FloorSurface>,
+    on_arrival: Option<NewSurface>,
     crushing: bool,
     damage_tic_remainder: f64,
 }
@@ -37,32 +36,6 @@ pub(super) enum PlaneStepResult {
     Blocked,
     Moving,
     Arrived,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-struct FloorSurface {
-    flat: Option<LumpName>,
-    /// `None` leaves the sector's special alone.
-    special: Option<SectorSpecial>,
-}
-
-impl FloorSurface {
-    /// What `change` takes from `model`.
-    fn of_model(model: &RuntimeSector, change: SpecialChange) -> Self {
-        let special = match change {
-            SpecialChange::Keep => None,
-            SpecialChange::Clear => Some(SectorSpecial::NONE),
-            SpecialChange::Copy => Some(model.special),
-        };
-        Self { flat: model.floor_flat, special }
-    }
-
-    fn apply(self, sector: &mut RuntimeSector) {
-        sector.floor_flat = self.flat;
-        if let Some(special) = self.special {
-            sector.special = special;
-        }
-    }
 }
 
 impl SectorMovers {
@@ -100,19 +73,24 @@ impl SectorMovers {
                 FloorMover::plane(destination, action.speed, rising);
             mover.crushing = action.crushing;
             if let Some(change) = action.change {
-                let surface = new_surface(
+                let target = match action.target {
+                    FloorTarget::LowestCeiling | FloorTarget::Ceiling => {
+                        Plane::Ceiling
+                    }
+                    _ => Plane::Floor,
+                };
+                let surface = NewSurface::find(
                     level,
                     id,
-                    (action.target, destination),
+                    Plane::Floor,
+                    (target, destination),
                     front,
                     change,
                 );
                 if !change.at_start {
                     mover.on_arrival = surface;
-                } else if let (Some(surface), Some(sector)) =
-                    (surface, level.sector_mut(id))
-                {
-                    surface.apply(sector);
+                } else if let Some(surface) = surface {
+                    surface.apply(level, id, Plane::Floor);
                 }
             }
             self.floors.insert(id, mover);
@@ -160,32 +138,6 @@ fn floor_destination(
         FloorTarget::LowerTexture => away(sector.lower_texture_height?),
         FloorTarget::By { units } => away(units),
     })
-}
-
-/// The surface `change` gives sector `id`, whose floor moves to a target at a
-/// height; `None` without a model, which leaves the surface alone. A neighbor
-/// is a model by its ceiling when the target is one. Source:
-/// `P_FindModelFloorSector` and `P_FindModelCeilingSector`.
-fn new_surface(
-    level: &RuntimeLevel,
-    id: RuntimeSectorId,
-    (target, height): (FloorTarget, f64),
-    front: Option<RuntimeSectorId>,
-    change: SurfaceChange,
-) -> Option<FloorSurface> {
-    let model = match change.model {
-        SurfaceModel::LineFront => level.sector(front?)?,
-        SurfaceModel::Neighbour => level.neighbours(id).find(|other| {
-            let other = match target {
-                FloorTarget::LowestCeiling | FloorTarget::Ceiling => {
-                    other.ceiling_height
-                }
-                _ => other.floor_height,
-            };
-            other == height
-        })?,
-    };
-    Some(FloorSurface::of_model(model, change.special))
 }
 
 /// Two-sided links oriented from the front sector to the back sector.
@@ -323,7 +275,7 @@ impl SectorMovers {
             let Some(model) = level.sector(model) else { continue };
             let mut raise =
                 FloorMover::plane(model.floor_height, FLOOR_SPEED / 2., true);
-            raise.on_arrival = Some(FloorSurface {
+            raise.on_arrival = Some(NewSurface {
                 flat: model.floor_flat,
                 special: Some(SectorSpecial::NONE),
             });
@@ -400,11 +352,8 @@ impl FloorMover {
         if held {
             set_floor(level, id, previous);
         }
-        if past_destination
-            && let (Some(surface), Some(sector)) =
-                (self.on_arrival, level.sector_mut(id))
-        {
-            surface.apply(sector);
+        if past_destination && let Some(surface) = self.on_arrival {
+            surface.apply(level, id, Plane::Floor);
         }
         // A final snap ends the move even when clearance rejects the snap.
         if past_destination {

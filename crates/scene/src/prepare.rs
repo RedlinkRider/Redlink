@@ -3,7 +3,8 @@
 use std::collections::BTreeSet;
 
 use redlink_engine::{
-    RuntimeLevel, changing_floor_surfaces, movable_sectors, scrolling_sides,
+    RuntimeLevel, changing_ceiling_surfaces, changing_floor_surfaces,
+    movable_sectors, scrolling_sides,
 };
 use redlink_render::mesh::{
     MapScene, PlaneKind, SceneError, ScenePlane, TextureRules, build_map_scene,
@@ -61,10 +62,13 @@ pub fn build_level_mesh(
 
 /// The planes of a level whose flat can change during play.
 fn changing_planes(level: &RuntimeLevel) -> BTreeSet<ScenePlane> {
-    changing_floor_surfaces(level)
-        .into_iter()
-        .map(|sector| ScenePlane { sector, kind: PlaneKind::Floor })
-        .collect()
+    let of_kind = |sectors: BTreeSet<usize>, kind| {
+        sectors.into_iter().map(move |sector| ScenePlane { sector, kind })
+    };
+    let floors = of_kind(changing_floor_surfaces(level), PlaneKind::Floor);
+    let ceilings =
+        of_kind(changing_ceiling_surfaces(level), PlaneKind::Ceiling);
+    floors.chain(ceilings).collect()
 }
 
 /// Decodes the indexed materials, palettes and colormap for a prepared mesh.

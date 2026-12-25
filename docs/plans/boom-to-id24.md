@@ -31,7 +31,7 @@ Triggers and voodoo dolls:
 Movers:
 
 - [x] **4. Generalized floors.** Targets, speeds, crushing, and texture and type changes with both models.
-- [ ] **5. Generalized ceilings.**
+- [x] **5. Generalized ceilings.**
 - [ ] **6. Door lighting.** Push doors with a tag fade the light of the tagged sectors.
 - [ ] **7. Generalized lifts, stairs and crushers.**
 - [ ] **8. Numbered versions of classic actions.** 78, 142 to 206, 219 to 222, 239 to 241 and 256 to 259, mostly a table

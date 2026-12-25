@@ -39,7 +39,7 @@ impl RuntimeLevel {
         let sidedefs = &map.sidedefs;
         let mut sectors = runtime_sectors(map, profile);
         let lines = runtime_lines(map, sidedefs, sectors.len(), profile)?;
-        set_lower_texture_heights(
+        set_step_texture_heights(
             &mut sectors,
             &lines,
             map,
@@ -109,6 +109,7 @@ fn runtime_sectors(
             floor_height: f64::from(sector.floor_height),
             floor_flat: sector.floor_flat,
             lower_texture_height: None,
+            upper_texture_height: None,
             ceiling_height: f64::from(sector.ceiling_height),
             ceiling_flat: sector.ceiling_flat,
             light_level: sector.light_level,
@@ -184,11 +185,11 @@ fn sector_for_side(
 // QUIRK: Boom starts its search here, so the plane goes as far as it can.
 const NO_SHORTEST_TEXTURE: u16 = 32_000;
 
-/// Notes the shortest lower texture around each sector, which a floor raised
-/// by its lower texture moves up by. A side without one counts as the first
-/// texture in the original and not at all in Boom. Source: `raiseToTexture`
-/// and Boom's `P_FindShortestTextureAround`.
-fn set_lower_texture_heights(
+/// Notes the shortest lower and upper texture around each sector, which a
+/// floor or ceiling can move by. A side without one counts as the first
+/// texture in the original and not at all in Boom. Source: `raiseToTexture`,
+/// and Boom's `P_FindShortestTextureAround` and `P_FindShortestUpperAround`.
+fn set_step_texture_heights(
     sectors: &mut [RuntimeSector],
     lines: &[RuntimeLine],
     map: &MapData,
@@ -200,6 +201,7 @@ fn set_lower_texture_heights(
     if ignores_missing {
         for sector in sectors.iter_mut() {
             sector.lower_texture_height = Some(NO_SHORTEST_TEXTURE);
+            sector.upper_texture_height = Some(NO_SHORTEST_TEXTURE);
         }
     }
     for (line, linedef) in lines.iter().zip(&map.linedefs) {
@@ -209,23 +211,29 @@ fn set_lower_texture_heights(
         if !line.has_two_sided_flag() {
             continue;
         }
-        let shortest = [linedef.front, linedef.back]
-            .into_iter()
-            .flatten()
-            .filter_map(|side| sidedefs.get(side))
-            .map(|side| side.lower)
-            .filter(|name| name.is_some() || !ignores_missing)
-            .filter_map(texture_height)
-            .min();
-        let Some(shortest) = shortest else { continue };
+        let shortest = |texture: fn(&MapSidedef) -> Option<LumpName>| {
+            [linedef.front, linedef.back]
+                .into_iter()
+                .flatten()
+                .filter_map(|side| sidedefs.get(side))
+                .map(texture)
+                .filter(|name| name.is_some() || !ignores_missing)
+                .filter_map(texture_height)
+                .min()
+        };
+        let lower = shortest(|side| side.lower);
+        let upper = shortest(|side| side.upper);
         for id in [front, back] {
             if let Some(sector) = sectors.get_mut(id.index()) {
-                let height = &mut sector.lower_texture_height;
-                *height =
-                    Some(height.map_or(shortest, |known| known.min(shortest)));
+                lower_to(&mut sector.lower_texture_height, lower);
+                lower_to(&mut sector.upper_texture_height, upper);
             }
         }
     }
+}
+
+fn lower_to(known: &mut Option<u16>, height: Option<u16>) {
+    *known = known.iter().copied().chain(height).min();
 }
 
 /// The lines whose front side shows a switch texture. Source:

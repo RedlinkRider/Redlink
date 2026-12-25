@@ -10,6 +10,7 @@ use crate::specials::{
     SectorSpecial,
 };
 
+mod boom_ceilings;
 mod boom_floors;
 mod boom_triggers;
 mod ceilings;

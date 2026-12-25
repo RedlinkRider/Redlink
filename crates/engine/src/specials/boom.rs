@@ -5,10 +5,11 @@
 //! GPL-2.0-or-later). Only the documented facts are used.
 
 use super::{
-    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, FloorAction,
-    FloorTarget, KeyColor, KeyItem, KeyLock, LineAction, LineSpecial,
-    PlaneDirection, SectorDamage, SectorSpecial, SectorTarget, SpecialChange,
-    SuitProtection, SurfaceChange, SurfaceModel, Trigger,
+    ActionFamily, Activation, ActiveDoorUse, CeilingAction, CeilingMove,
+    CeilingTarget, DoorAction, DoorKind, FloorAction, FloorTarget, KeyColor,
+    KeyItem, KeyLock, LineAction, LineSpecial, PlaneDirection, SectorDamage,
+    SectorSpecial, SectorTarget, SpecialChange, SuitProtection, SurfaceChange,
+    SurfaceModel, Trigger,
 };
 use crate::clock::tics;
 
@@ -73,16 +74,8 @@ pub(super) fn line_special(raw: i32) -> LineSpecial {
         LIFT_BASE..LOCKED_BASE => family(ActionFamily::Lift, 0x20),
         LOCKED_BASE..DOOR_BASE => locked_door(raw),
         DOOR_BASE..CEILING_BASE => door(raw),
-        CEILING_BASE..FLOOR_BASE => plane(raw, ActionFamily::Ceiling),
+        CEILING_BASE..FLOOR_BASE => ceiling(raw),
         _ => floor(raw),
-    }
-}
-
-fn plane(raw: i32, family: ActionFamily) -> LineSpecial {
-    LineSpecial {
-        raw,
-        trigger: Some(plane_trigger(raw)),
-        action: LineAction::Recognized(family),
     }
 }
 
@@ -115,6 +108,31 @@ fn surface_change(raw: i32) -> Option<SurfaceChange> {
 
 fn plane_direction(raw: i32) -> PlaneDirection {
     if raw & 0x40 != 0 { PlaneDirection::Up } else { PlaneDirection::Down }
+}
+
+fn ceiling(raw: i32) -> LineSpecial {
+    let target = match (raw >> 7) & 0x7 {
+        0 => CeilingTarget::HighestCeiling,
+        1 => CeilingTarget::LowestCeiling,
+        2 => CeilingTarget::NextCeiling,
+        3 => CeilingTarget::HighestFloor,
+        4 => CeilingTarget::Floor,
+        5 => CeilingTarget::UpperTexture,
+        6 => CeilingTarget::By { units: 24 },
+        _ => CeilingTarget::By { units: 32 },
+    };
+    LineSpecial {
+        raw,
+        trigger: Some(plane_trigger(raw)),
+        action: LineAction::Ceiling(CeilingAction::Move(CeilingMove {
+            direction: plane_direction(raw),
+            target,
+            speed: plane_speed(raw, CeilingMove::CLASSIC_SPEED),
+            slows: false,
+            crushing: raw & 0x1000 != 0,
+            change: surface_change(raw),
+        })),
+    }
 }
 
 fn floor(raw: i32) -> LineSpecial {

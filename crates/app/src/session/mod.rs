@@ -1043,7 +1043,7 @@ impl Session {
                 let (level, _) = runtime.player()?;
                 match plane.kind {
                     PlaneKind::Floor => level.floor_flat(plane.sector),
-                    PlaneKind::Ceiling => None,
+                    PlaneKind::Ceiling => level.ceiling_flat(plane.sector),
                 }
             },
             self.batch_materials.next(),

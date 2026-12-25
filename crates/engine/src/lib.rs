@@ -106,7 +106,8 @@ pub use level::{
 };
 pub use movers::{
     DoorPhase, PlatformPhase, SectorMovers, USE_RANGE, UseOutcome,
-    changing_floor_surfaces, movable_sectors, scrolling_sides,
+    changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors,
+    scrolling_sides,
 };
 pub use player::{
     AmmoType, PLAYER_EYE_HEIGHT, PlayerBody, PlayerCommand, PlayerInventory,

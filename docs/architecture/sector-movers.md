@@ -96,7 +96,7 @@ The compatibility profile and its predicates come from [`redlink-definitions`](.
   repeatable; whether players or monsters may fire it) and a `LineAction`.
 * `LineAction` holds a typed action: door, floor, ceiling, platform, stairs, donut, light, teleport, exit or scrolling
   wall. A `DoorAction`, for example, names its target (back sector or the line's tag), kind, speed in units/s, wait in
-  seconds, key lock, and what using an active door does. Boom's generalized families other than doors and floors are
+  seconds, key lock, and what using an active door does. Boom's generalized crushers, stairs and lifts are
   `Recognized(ActionFamily)` until they are modelled, and numbers the active rules do not define are `Unknown`. Neither
   has an effect.
 * `SectorSpecial` describes light effect, damage (amount, radiation-suit protection, level exit), secret, timed door,
@@ -300,12 +300,13 @@ can change in batches of its own and shows the replacement there. A replacement 
 that plane.
 
 Boom's generalized floors (0x6000 to 0x7FFF) are the same movers with other values. They reach the highest, lowest or
-next neighboring floor, the lowest neighboring ceiling, their own ceiling, the height of the shortest lower texture, or 24
-or 32 units, up or down, at 35, 70, 140 or 280 units per second. A target the wrong way is reached at once, as in Boom's
-`T_MovePlane`. On arrival they can take the flat, and take or clear the sector special, of the activating line's front
-sector or of the first neighbor at the target height; without such a neighbor nothing changes. A pushed line moves the
-sector behind it, and any other the tagged ones. Source: `EV_DoGenFloor`. One case differs from Boom, which counts from a
-height of -32,000 when there is nothing to measure from: a floor without neighbors does not move to its highest one.
+next neighboring floor, the lowest neighboring ceiling, their own ceiling, the height of the shortest lower texture, or
+24 or 32 units, up or down, at 35, 70, 140 or 280 units per second. A target the wrong way is reached at once, as in
+Boom's `T_MovePlane`. On arrival they can take the flat, and take or clear the sector special, of the activating line's
+front sector or of the first neighbor at the target height; without such a neighbor nothing changes. A pushed line moves
+the sector behind it, and any other the tagged ones. Source: `EV_DoGenFloor`. One case differs from Boom, which counts
+from a height of -32,000 when there is nothing to measure from: a floor without neighbors does not move to its highest
+one.
 
 ## Classic platforms
 
@@ -365,6 +366,13 @@ eighth speed on an obstructed descending step. These four leave occupants unharm
 ceiling movers and preserve their slot. Special 40 first starts a raise to the highest neighbouring ceiling, then tries
 to lower the floor. The shared classic slot admits the ceiling only, while a profile with separate slots can admit both.
 
+Boom's generalized ceilings (0x4000 to 0x5FFF) are the same movers with other values. They reach the highest, lowest or
+next neighboring ceiling, the highest neighboring floor, their own floor, the height of the shortest upper texture, or
+24 or 32 units, up or down, at 35, 70, 140 or 280 units per second. On arrival they change their own flat and the sector
+special as generalized floors do, by the neighbors' floors when the target is one. A crushing one comes down on a body
+and damages it; its last step is taken back when the body has no room. The others wait at the body at full speed.
+Source: `EV_DoGenCeiling`. A sector without neighbors keeps its height, where Boom counts from 32,000.
+
 ## Teleports
 
 Player teleports 39 and 97 look up classic type-14 destinations by tagged sector in map order, then by thing order
@@ -402,8 +410,8 @@ message, the gold tint and the keys on the status bar; the pickup sound plays.
 ## Compatibility status
 
 The engine tests named below are in `crates/engine/src/movers`: `tests.rs` holds the shared rooms, and `tests/` one file
-each for ceilings, doors, floors, Boom's triggers and floors, keys, monsters, switches and teleports. Lights, platforms and switches have their own
-`tests.rs`, and so does the decoding in `crates/engine/src/specials`.
+each for ceilings, doors, floors, Boom's triggers, floors and ceilings, keys, monsters, switches and teleports. Lights,
+platforms and switches have their own `tests.rs`, and so does the decoding in `crates/engine/src/specials`.
 
 * **Implemented**: height-based classic floor actions triggered by crossing, switch use or a shot. Engine tests cover
   destination and speed, grounded following at three rates, obstruction and retry, switch completion, and classic versus
@@ -435,8 +443,8 @@ each for ceilings, doors, floors, Boom's triggers and floors, keys, monsters, sw
     sector specials. Every map's scene built with the movable-sector set.
   * Every classic number has a typed action that runs. See the [action inventory](../linedef-action-reference.md).
 * **Partial**: Boom generalized line specials (0x2F80–0x7FFF) and generalized sector bits.
-  * Generalized doors, locked doors and floors decode completely; `tests/boom_floors.rs` covers every floor target,
-    speed and change. Other generalized families decode their trigger and monster permission only.
+  * Generalized doors, locked doors, floors and ceilings decode completely; `tests/boom_floors.rs` and
+    `tests/boom_ceilings.rs` cover every target, speed and change. Other generalized families decode their trigger and monster permission only.
   * Boom's and MBF's numbered extended specials (85 and 142 onwards) are not
     tabulated and translate to `Unknown`. Translating the Ancient Aliens maps
     found them, for example 242, 260, 271 and 272, as its only unknown line
@@ -507,7 +515,7 @@ frame's mirror, with the name beneath.
 
 ## Remaining gaps
 
-* Boom's and MBF's numbered specials, and the generalized families other than doors and floors.
+* Boom's and MBF's numbered specials, and generalized crushers, stairs and lifts.
 * Boom friction and pushers.
 
 ## References and provenance

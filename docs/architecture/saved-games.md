@@ -12,7 +12,7 @@ A save holds what play can change in one `World`, and what it takes to load the 
 |---|---|---|
 | Game | map name and checksum, WADs, time saved, skill and level options, secret exit taken | player settings, compatibility flags |
 | Lines | which specials are used up | geometry, flags, tags, sides |
-| Sectors | heights, floor flat, light, special, sound target | tags, bounding boxes, starting state |
+| Sectors | heights, flats, light, special, sound target | tags, bounding boxes, starting state |
 | Actors | every record, with the slot and generation of its ID | blockmap links |
 | Movers | doors, floors, platforms, ceilings, lights, switches, tics played | the part of a tic already elapsed |
 | Things | which are picked up, keys still there | positions, types, flags |

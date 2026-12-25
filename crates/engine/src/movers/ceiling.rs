@@ -1,11 +1,12 @@
 //! Classic ceiling movement, crushers and stopping them by tag.
 
 use super::door::{occupant_fits, set_ceiling};
+use super::new_surface::{NewSurface, Plane};
 use super::occupants::{
     MoverOccupant, crusher_damage_due, damage_crushed_occupants,
     has_crushed_occupants,
 };
-use super::{SectorMovers, UseOutcome, stone_move_tic};
+use super::{SectorMovers, UseOutcome, stone_move_tic, target_sectors};
 use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 use crate::specials::{
@@ -36,7 +37,7 @@ pub(super) struct CeilingMover {
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 enum Motion {
     /// Goes one way and is done.
-    Once { slows: bool },
+    Once { slows: bool, crushing: bool, on_arrival: Option<NewSurface> },
     /// Turns around at `top` and `bottom`.
     Crusher { action: CrusherAction, top: f64, bottom: f64 },
 }
@@ -48,9 +49,11 @@ impl SectorMovers {
         line: usize,
         action: CeilingAction,
     ) -> UseOutcome {
-        let Some(tag) = level.line(line).map(|line| line.tag) else {
+        let Some(source) = level.line(line) else {
             return UseOutcome::NoEffect { line };
         };
+        let (tag, front) = (source.tag, source.front);
+        let sectors = target_sectors(level, source);
         if action == CeilingAction::Stop {
             let mut count = 0;
             for mover in self
@@ -71,9 +74,10 @@ impl SectorMovers {
             self.restart_stopped_ceilings(tag);
         }
         let mut count = 0;
-        for id in level.tagged_sectors(tag) {
+        for id in sectors {
             if self.ceiling_slot_available(level, id)
-                && let Some(mover) = CeilingMover::start(level, id, tag, action)
+                && let Some(mover) =
+                    CeilingMover::start(level, id, front, action)
             {
                 self.ceilings.insert(id, mover);
                 count += 1;
@@ -97,19 +101,45 @@ impl SectorMovers {
 }
 
 impl CeilingMover {
+    /// `front` is the sector in front of the activating line, for actions
+    /// that copy it.
     fn start(
         level: &RuntimeLevel,
         id: RuntimeSectorId,
-        tag: i32,
+        front: Option<RuntimeSectorId>,
         action: CeilingAction,
     ) -> Option<Self> {
-        let ceiling = level.sector(id)?.ceiling_height;
-        let bottom = level.sector(id)?.floor_height + CRUSHER_CLEARANCE;
+        let sector = level.sector(id)?;
+        let tag = sector.tag;
+        let ceiling = sector.ceiling_height;
+        let bottom = sector.floor_height + CRUSHER_CLEARANCE;
         let once = |movement: CeilingMove| {
+            let destination = ceiling_destination(level, id, movement)?;
+            let target = match movement.target {
+                CeilingTarget::HighestFloor | CeilingTarget::Floor => {
+                    Plane::Floor
+                }
+                _ => Plane::Ceiling,
+            };
+            let on_arrival = movement.change.and_then(|change| {
+                let target = (target, destination);
+                NewSurface::find(
+                    level,
+                    id,
+                    Plane::Ceiling,
+                    target,
+                    front,
+                    change,
+                )
+            });
             Some(Self {
                 tag,
-                motion: Motion::Once { slows: movement.slows },
-                destination: ceiling_destination(level, id, movement)?,
+                motion: Motion::Once {
+                    slows: movement.slows,
+                    crushing: movement.crushing,
+                    on_arrival,
+                },
+                destination,
                 speed: movement.speed,
                 stopped: false,
                 going_up: movement.direction == PlaneDirection::Up,
@@ -154,9 +184,9 @@ impl CeilingMover {
                 self.destination
             };
         let crusher = matches!(self.motion, Motion::Crusher { .. });
-        let slows = match self.motion {
-            Motion::Once { slows } => slows,
-            Motion::Crusher { action, .. } => action.slows,
+        let (slows, crushes) = match self.motion {
+            Motion::Once { slows, crushing, .. } => (slows, crushing),
+            Motion::Crusher { action, .. } => (action.slows, true),
         };
         let step = self.speed * rate.step_seconds();
         let attempted =
@@ -166,13 +196,7 @@ impl CeilingMover {
         set_ceiling(level, id, next);
         let does_not_fit =
             next < current && !occupant_fits(level, id, occupant.as_deref());
-        if does_not_fit && !crusher {
-            set_ceiling(level, id, current);
-            if !arrived && slows {
-                self.speed = SQUEEZING_SPEED;
-            }
-        }
-        let squeezed = crusher
+        let squeezed = crushes
             && next < current
             && has_crushed_occupants(level, id, occupant.as_deref());
         if squeezed && slows {
@@ -182,12 +206,25 @@ impl CeilingMover {
         {
             damage_crushed_occupants(level, id, occupant);
         }
+        // A ceiling that is no crusher ends where the body still fits, even
+        // when it damages it on the way.
+        if does_not_fit && !crusher && (arrived || !crushes) {
+            set_ceiling(level, id, current);
+            if !arrived && slows {
+                self.speed = SQUEEZING_SPEED;
+            }
+        }
         if self.turns_only_are_heard() {
             if arrived {
                 level.emit_sector_sound(id, SoundEffect::PlatformStop);
             }
         } else if stone_move_tic(level) {
             level.emit_sector_sound(id, SoundEffect::StoneMove);
+        }
+        if arrived
+            && let Motion::Once { on_arrival: Some(surface), .. } = self.motion
+        {
+            surface.apply(level, id, Plane::Ceiling);
         }
         !arrived || self.arrive()
     }
@@ -233,12 +270,35 @@ fn ceiling_destination(
     movement: CeilingMove,
 ) -> Option<f64> {
     let sector = level.sector(id)?;
+    let current = sector.ceiling_height;
+    let rising = movement.direction == PlaneDirection::Up;
+    let ceilings = || level.neighbours(id).map(|other| other.ceiling_height);
+    let away = |units: u16| {
+        let distance = f64::from(units);
+        if rising { current + distance } else { current - distance }
+    };
     Some(match movement.target {
-        CeilingTarget::HighestCeiling => level
-            .neighbours(id)
-            .map(|other| other.ceiling_height)
+        CeilingTarget::HighestCeiling => {
+            ceilings().reduce(f64::max).unwrap_or(current)
+        }
+        CeilingTarget::LowestCeiling => {
+            ceilings().reduce(f64::min).unwrap_or(current)
+        }
+        CeilingTarget::NextCeiling if rising => ceilings()
+            .filter(|&height| height > current)
+            .reduce(f64::min)
+            .unwrap_or(current),
+        CeilingTarget::NextCeiling => ceilings()
+            .filter(|&height| height < current)
             .reduce(f64::max)
-            .unwrap_or(sector.ceiling_height),
+            .unwrap_or(current),
+        CeilingTarget::HighestFloor => level
+            .neighbours(id)
+            .map(|other| other.floor_height)
+            .reduce(f64::max)
+            .unwrap_or(sector.floor_height),
+        CeilingTarget::UpperTexture => away(sector.upper_texture_height?),
+        CeilingTarget::By { units } => away(units),
         CeilingTarget::Floor => sector.floor_height,
         CeilingTarget::AboveFloor => sector.floor_height + CRUSHER_CLEARANCE,
     })

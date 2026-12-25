@@ -13,6 +13,7 @@ mod ceiling;
 mod door;
 mod floor;
 mod light;
+mod new_surface;
 mod occupants;
 mod platform;
 mod surfaces;
@@ -37,7 +38,10 @@ use switch::Switches;
 pub use activation::UseOutcome;
 pub use door::DoorPhase;
 pub use platform::PlatformPhase;
-pub use surfaces::{changing_floor_surfaces, movable_sectors, scrolling_sides};
+pub use surfaces::{
+    changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors,
+    scrolling_sides,
+};
 pub use use_line::USE_RANGE;
 
 /// Active sector movers for one level.

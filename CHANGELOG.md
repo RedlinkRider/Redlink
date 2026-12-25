@@ -9,7 +9,8 @@
 - Replace the variants of `CeilingAction` likewise with `Move`, `Crush`, `RaiseAndLowerFloor` and
   `Stop`.
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
-- Remove `ActionFamily::Floor`: Boom's generalized floors are floor actions.
+- Remove `ActionFamily::Floor` and `Ceiling`: Boom's generalized planes are floor and ceiling
+  actions.
 - Pass `build_map_scene` the changing planes, and `MapScene::batch_materials` a flat for each plane,
   rather than for each floor: ceilings may change their flat, too.
 
@@ -19,9 +20,9 @@
   and doors that monsters may open. Under Boom rules, a once-only line stays until it starts
   something, and a line with Boom's pass-through flag lets one press also work the lines behind it.
 
-- Run Boom's generalized floors, with every target, speed, crushing and change of flat or sector type.
-  Under Boom rules, floors and ceilings stop at each other, and a crushing floor waits at the body it
-  damages, and a floor that moves by the shortest lower texture skips sides without one.
+- Run Boom's generalized floors and ceilings, with every target, speed, crushing and change of flat
+  or sector type. Under Boom rules, floors and ceilings stop at each other, a crushing floor waits
+  at the body it damages, and moves by the shortest texture skip sides without one.
 
 - Leave a voodoo doll at each earlier start of the player, as the original does. Dolls move, cross
   lines and teleport as the player would, which many Boom maps use as timers. The player takes

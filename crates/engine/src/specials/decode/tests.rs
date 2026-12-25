@@ -185,7 +185,6 @@ fn generalized_families_decode_triggers_and_monster_permission() {
         (0x2F80, ActionFamily::Crusher),
         (0x3000, ActionFamily::Stairs),
         (0x3400, ActionFamily::Lift),
-        (0x4000, ActionFamily::Ceiling),
     ] {
         assert_eq!(
             line(raw, CompatLevel::Boom).action,

@@ -50,6 +50,7 @@ struct SavedSector {
     floor_height: f64,
     floor_flat: Option<LumpName>,
     ceiling_height: f64,
+    ceiling_flat: Option<LumpName>,
     light_level: i32,
     /// The sector's special if play changed it, else that of the map.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -64,6 +65,7 @@ impl SavedSector {
             floor_height: sector.floor_height,
             floor_flat: sector.floor_flat,
             ceiling_height: sector.ceiling_height,
+            ceiling_flat: sector.ceiling_flat,
             light_level: sector.light_level,
             changed_special: changed.then_some(sector.special),
             sound_target: sector.sound_target,
@@ -74,6 +76,7 @@ impl SavedSector {
         sector.floor_height = self.floor_height;
         sector.floor_flat = self.floor_flat;
         sector.ceiling_height = self.ceiling_height;
+        sector.ceiling_flat = self.ceiling_flat;
         sector.light_level = self.light_level;
         if let Some(special) = self.changed_special {
             sector.special = special;
