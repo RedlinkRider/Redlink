@@ -21,7 +21,7 @@
 
 - Run Boom's generalized floors, with every target, speed, crushing and change of flat or sector type.
   Under Boom rules, floors and ceilings stop at each other, and a crushing floor waits at the body it
-  damages.
+  damages, and a floor that moves by the shortest lower texture skips sides without one.
 
 - Leave a voodoo doll at each earlier start of the player, as the original does. Dolls move, cross
   lines and teleport as the player would, which many Boom maps use as timers. The player takes

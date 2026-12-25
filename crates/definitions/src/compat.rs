@@ -209,6 +209,9 @@ impl Default for CompatibilityFlags {
 /// // A Boom floor stops at the ceiling.
 /// assert!(boom.planes_hold_at_obstacles());
 ///
+/// // A side without a texture has no height for a floor to rise by.
+/// assert!(boom.ignores_missing_textures());
+///
 /// // Boom's pass-through flag lets one use work several lines.
 /// assert!(boom.has_pass_use_flag());
 /// ```
@@ -299,6 +302,15 @@ impl CompatibilityProfile {
     /// that is stuck. Source: `comp_floors`. See the [example](Self).
     #[must_use]
     pub fn planes_hold_at_obstacles(self) -> bool {
+        self.level.standard() != CompatibilityStandard::Vanilla
+    }
+
+    /// Whether only sides with a texture count for the shortest texture that
+    /// a floor or ceiling moves by. Classic engines count a side without one
+    /// as the first texture. Source: Boom's `P_FindShortestTextureAround`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn ignores_missing_textures(self) -> bool {
         self.level.standard() != CompatibilityStandard::Vanilla
     }
 

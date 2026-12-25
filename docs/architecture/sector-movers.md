@@ -156,6 +156,8 @@ at the call site. Implemented predicates are:
   targeting are separate choices.
 * `uses_up_idle_triggers`: a once-only line that is crossed or shot is used up even when it started nothing. Boom keeps
   it for another try.
+* `ignores_missing_textures`: a side without a texture does not count for the shortest texture a floor moves by. Classic
+  engines count it as the first texture.
 * `has_pass_use_flag`: Boom's line flag 512 passes a use on to the lines behind it.
 * `has_texture_definition_lumps`: Boom's `ANIMATED` and `SWITCHES` lumps replace the built-in animated ranges and switch
   pairs; see [Classic scene rendering](classic-rendering.md).
@@ -287,23 +289,23 @@ adjacent sector has no target in Redlink. The source's fixed sentinel is outside
 
 Specials 30 and 96 raise by the shortest lower texture height found on either side of an adjoining two-sided line. Level
 construction caches this height from texture definitions without composing pixels. A missing lower texture uses classic
-texture index zero. If no height is available, no floor starts. Redlink avoids the original fixed-point sentinel in that
-case.
+texture index zero; under Boom rules it does not count (`ignores_missing_textures`), and without any the distance is
+32,000 units, so that the floor rises to its ceiling. If no height is available under classic rules, no floor starts.
+Redlink avoids the original fixed-point sentinel in that case.
 
 Floor specials 59 and 93 copy the triggering front sector's floor flat and sector special when the floor starts.
 Specials 37 and 84 record the first neighbour at the lowest destination height when the floor starts and apply its flat
-and special on completion. The engine owns the live floor flat. The renderer keeps each floor or
-ceiling whose flat can change in batches of its own and shows the replacement there. A replacement sky material selects
-sky projection for that plane.
+and special on completion. The engine owns the live floor flat. The renderer keeps each floor or ceiling whose flat
+can change in batches of its own and shows the replacement there. A replacement sky material selects sky projection for
+that plane.
 
 Boom's generalized floors (0x6000 to 0x7FFF) are the same movers with other values. They reach the highest, lowest or
 next neighboring floor, the lowest neighboring ceiling, their own ceiling, the height of the shortest lower texture, or 24
 or 32 units, up or down, at 35, 70, 140 or 280 units per second. A target the wrong way is reached at once, as in Boom's
 `T_MovePlane`. On arrival they can take the flat, and take or clear the sector special, of the activating line's front
 sector or of the first neighbor at the target height; without such a neighbor nothing changes. A pushed line moves the
-sector behind it, and any other the tagged ones. Source: `EV_DoGenFloor`. Two cases differ from Boom, which counts from a
-height of 32,000 when there is nothing to measure from: a floor without neighbors does not move to its highest one, and a
-floor without a two-sided line around it does not move by its texture.
+sector behind it, and any other the tagged ones. Source: `EV_DoGenFloor`. One case differs from Boom, which counts from a
+height of -32,000 when there is nothing to measure from: a floor without neighbors does not move to its highest one.
 
 ## Classic platforms
 

@@ -3,7 +3,8 @@ mod support;
 use super::parts::{LevelParts, RuntimeSubsectors};
 use super::*;
 use crate::LevelOptions;
-use redlink_definitions::{MapData, MapSidedef};
+use crate::level::TWO_SIDED;
+use redlink_definitions::{CompatLevel, GameFamily, MapData, MapSidedef};
 use redlink_resources::{LumpName, ResourceStore, WallTextureCatalog};
 
 const PLAYER_RADIUS: f64 = 16.0;
@@ -847,4 +848,37 @@ fn sound_origins_report_their_current_position() {
     );
     assert_eq!(level.sound_origin_position(SoundOrigin::Player), None);
     assert_eq!(level.sound_origin_position(SoundOrigin::Anonymous), None);
+}
+
+#[test]
+fn only_classic_rules_count_a_missing_lower_texture_as_the_first() {
+    let (mut map, _) = decode_e1m1(one_sector_map_wad());
+    let name = |name| LumpName::parse(name).unwrap();
+    let plain = map.sidedefs[0];
+    map.linedefs[0].flags = TWO_SIDED;
+    map.linedefs[0].back = Some(1);
+    for (lower, classic, boom) in [
+        (Some(name("STEP24")), 24, 24),
+        (Some(name("TALL128")), 64, 128),
+        // Boom then measures its way from 32,000 units.
+        (None, 64, 32_000),
+    ] {
+        map.sidedefs = vec![MapSidedef { lower, ..plain }, plain];
+        for (rules, height) in
+            [(CompatLevel::Doom19, classic), (CompatLevel::Boom, boom)]
+        {
+            let level = RuntimeLevel::from_map_data(
+                &map,
+                CompatibilityProfile::new(GameFamily::Doom, rules),
+                &|texture| match texture.as_ref().map(LumpName::as_str) {
+                    Some("STEP24") => Some(24),
+                    Some("TALL128") => Some(128),
+                    _ => Some(64),
+                },
+                &[],
+            )
+            .unwrap();
+            assert_eq!(level.sectors[0].lower_texture_height, Some(height));
+        }
+    }
 }

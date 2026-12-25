@@ -45,6 +45,7 @@ impl RuntimeLevel {
             map,
             sidedefs,
             texture_height,
+            profile,
         );
         let subsectors = runtime_subsectors(map, sidedefs)?;
         let nodes: Vec<_> =
@@ -179,16 +180,28 @@ fn sector_for_side(
     Ok(Some(RuntimeSectorId(sidedef.sector)))
 }
 
+/// The shortest texture around a sector that has none, in map units.
+// QUIRK: Boom starts its search here, so the plane goes as far as it can.
+const NO_SHORTEST_TEXTURE: u16 = 32_000;
+
 /// Notes the shortest lower texture around each sector, which a floor raised
 /// by its lower texture moves up by. A side without one counts as the first
-/// texture. Source: `raiseToTexture`.
+/// texture in the original and not at all in Boom. Source: `raiseToTexture`
+/// and Boom's `P_FindShortestTextureAround`.
 fn set_lower_texture_heights(
     sectors: &mut [RuntimeSector],
     lines: &[RuntimeLine],
     map: &MapData,
     sidedefs: &[MapSidedef],
     texture_height: &dyn Fn(Option<LumpName>) -> Option<u16>,
+    profile: CompatibilityProfile,
 ) {
+    let ignores_missing = profile.ignores_missing_textures();
+    if ignores_missing {
+        for sector in sectors.iter_mut() {
+            sector.lower_texture_height = Some(NO_SHORTEST_TEXTURE);
+        }
+    }
     for (line, linedef) in lines.iter().zip(&map.linedefs) {
         let (Some(front), Some(back)) = (line.front, line.back) else {
             continue;
@@ -200,7 +213,9 @@ fn set_lower_texture_heights(
             .into_iter()
             .flatten()
             .filter_map(|side| sidedefs.get(side))
-            .filter_map(|side| texture_height(side.lower))
+            .map(|side| side.lower)
+            .filter(|name| name.is_some() || !ignores_missing)
+            .filter_map(texture_height)
             .min();
         let Some(shortest) = shortest else { continue };
         for id in [front, back] {
