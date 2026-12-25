@@ -283,7 +283,7 @@ impl SectorMovers {
         let Some(tag) = level.line(line).map(|line| line.tag) else {
             return;
         };
-        let targets: Vec<_> = level.tagged_sectors(tag).collect();
+        let targets: Vec<_> = level.sectors_with_tag(tag).collect();
         let mut brightest = 0;
         for id in targets {
             let Some(sector) = level.sector(id) else { continue };

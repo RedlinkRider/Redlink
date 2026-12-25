@@ -27,6 +27,9 @@
   each other, a crushing floor waits at the body it damages, and moves by the shortest texture skip
   sides without one.
 
+- Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
+  does.
+
 - Build stairs by Boom's rules under them: busy sectors add no step, and every tagged sector starts
   its own stairs.
 

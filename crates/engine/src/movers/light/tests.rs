@@ -1,5 +1,6 @@
 use super::*;
-use crate::level::MapPoint;
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
+use crate::level::{LineCrossing, MapPoint};
 use crate::movers::SectorMovers;
 use crate::movers::tests::advance;
 
@@ -242,4 +243,23 @@ fn lights_draw_from_the_levels_random_numbers_and_repeat_in_a_new_game() {
     let mut later = level(200, FLICKER, 100);
     later.random_mut().byte();
     assert_ne!(trace(&mut later, 35.0, 500), expected);
+}
+
+#[test]
+fn a_light_line_without_a_tag_lights_the_sectors_without_one() {
+    for rules in [CompatLevel::Doom19, CompatLevel::Boom] {
+        let mut level = level(160, 0, 96);
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
+        level.set_test_sector_tag(NEIGHBOUR, 5);
+        level.set_test_line_special(0, 13);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        let crossing = LineCrossing { line: 0, from_front: true };
+        movers.cross_line(&mut level, crossing);
+        let lights: Vec<_> =
+            level.sectors().map(|sector| sector.light_level).collect();
+        assert_eq!(lights, [255, 96], "{rules:?}");
+    }
 }

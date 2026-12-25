@@ -150,7 +150,7 @@ at the call site. Implemented predicates are:
 * `has_doom_1666_specials`: 99–141 exist.
 * `has_generalized_specials`: Boom bit-field specials exist.
 * `zero_tag_selects_untagged_sectors`: classic engines apply a tagged action on a tag-0 line to every untagged sector;
-  Boom made such lines inert.
+  Boom made such lines inert, except those that only change light (`P_CheckTag`).
 * `shares_sector_mover_slot`: vanilla floor and ceiling movers share a sector slot. Mover ownership and zero-tag
   targeting are separate choices.
 * `counts_busy_stairs`: stairs grow by a step at each busy sector they pass over and look for further tagged sectors

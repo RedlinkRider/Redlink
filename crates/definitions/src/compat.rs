@@ -263,7 +263,8 @@ impl CompatibilityProfile {
     }
 
     /// Whether a tagged action on a line with tag 0 selects every sector whose
-    /// tag is 0. Classic engines do; Boom made such lines inert.
+    /// tag is 0. Classic engines do; Boom made such lines inert, except those
+    /// that only change light.
     /// See the [example](Self).
     #[must_use]
     pub fn zero_tag_selects_untagged_sectors(self) -> bool {

@@ -1099,10 +1099,19 @@ impl RuntimeLevel {
     ) -> impl Iterator<Item = RuntimeSectorId> + '_ {
         let selects =
             tag != 0 || self.profile.zero_tag_selects_untagged_sectors();
+        self.sectors_with_tag(tag).filter(move |_| selects)
+    }
+
+    /// Sectors with `tag`, those without one too if it is 0. Light actions
+    /// select them so under every profile. Source: Boom's `P_CheckTag`.
+    pub(crate) fn sectors_with_tag(
+        &self,
+        tag: i32,
+    ) -> impl Iterator<Item = RuntimeSectorId> + '_ {
         self.sectors
             .iter()
             .enumerate()
-            .filter(move |(_, sector)| selects && sector.tag == tag)
+            .filter(move |(_, sector)| sector.tag == tag)
             .map(|(index, _)| RuntimeSectorId(index))
     }
 
