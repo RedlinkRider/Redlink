@@ -45,6 +45,7 @@ use events::TicEvents;
 pub use sight::SightBody;
 
 pub(crate) const TWO_SIDED: u32 = 0x0004;
+const SECRET: u32 = 0x0020;
 const SOUND_BLOCK: u32 = 0x0040;
 const DOOM_THING_AMBUSH: u32 = 0x0008;
 const DOOM_THING_SKILL_FLAGS: u32 = 0x0007;
@@ -289,6 +290,12 @@ impl RuntimeLine {
     /// such line. Source: `ML_SOUNDBLOCK`.
     pub(crate) const fn blocks_sound(&self) -> bool {
         self.flags & SOUND_BLOCK != 0
+    }
+
+    /// Whether the line is flagged secret, which also hides it from monsters.
+    /// Source: `ML_SECRET`.
+    pub(crate) const fn has_secret_flag(&self) -> bool {
+        self.flags & SECRET != 0
     }
 
     /// Whether no opening can exist because the line has only one side.

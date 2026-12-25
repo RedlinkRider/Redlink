@@ -28,7 +28,7 @@ use crate::clock::{FixedStepClock, SimulationRate};
 use crate::level::{
     RestoreError, RuntimeLevel, RuntimeSector, RuntimeSectorId,
 };
-use crate::specials::ExitKind;
+use crate::specials::{ExitKind, KeyLock};
 use door::{Door, timed_doors};
 use floor::FloorMover;
 use light::SectorLights;
@@ -93,6 +93,10 @@ pub struct SectorMovers {
     /// Not saved: every tic takes it.
     #[serde(skip)]
     exit: Option<ExitKind>,
+    /// The lock a crossing or shot met without its key. Not saved: every tic
+    /// takes it.
+    #[serde(skip)]
+    refused_lock: Option<KeyLock>,
     /// Fixed steps taken since the level started.
     steps: u64,
     /// `[floor, ceiling]` for every sector before the latest step.
@@ -116,6 +120,7 @@ impl SectorMovers {
             lights: SectorLights::new(level, rate),
             switches: Switches::default(),
             exit: None,
+            refused_lock: None,
             steps: 0,
             previous_planes: level.sectors().map(plane_heights).collect(),
         }
@@ -239,6 +244,11 @@ impl SectorMovers {
     /// Consumes the first exit requested since the last call.
     pub(crate) fn take_exit_request(&mut self) -> Option<ExitKind> {
         self.exit.take()
+    }
+
+    /// Consumes the last lock a crossing or shot met without its key.
+    pub(crate) fn take_refused_lock(&mut self) -> Option<KeyLock> {
+        self.refused_lock.take()
     }
 
     /// Fraction of the next fixed step already elapsed, for drawing between the

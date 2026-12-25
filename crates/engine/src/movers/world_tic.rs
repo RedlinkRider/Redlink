@@ -7,7 +7,7 @@ use super::floor::PlaneStepResult;
 use super::{SectorMovers, plane_heights, stone_move_tic};
 use crate::level::RuntimeLevel;
 use crate::player::{PlayerBody, WeaponAttack};
-use crate::specials::{ExitKind, FloorAction, LineActivator, doom};
+use crate::specials::{ExitKind, FloorAction, doom};
 use redlink_definitions::{SoundEffect, actors::WeaponType};
 
 impl SectorMovers {
@@ -120,7 +120,7 @@ impl SectorMovers {
             None => {}
         }
         for line in level.take_shot_lines() {
-            self.shoot_line(level, line, LineActivator::Player);
+            self.shoot_line(level, line, Some(player));
         }
     }
 
@@ -131,13 +131,13 @@ impl SectorMovers {
             self.start_boss_death(level, effect);
         }
         for line in level.take_monster_line_uses() {
-            self.open_door_for_monster(level, line);
+            self.use_line_by_monster(level, line);
         }
         for crossing in level.take_monster_line_crossings() {
-            self.cross_line_by(level, crossing, LineActivator::Monster);
+            self.cross_line_by(level, crossing, None);
         }
         for line in level.take_monster_shot_lines() {
-            self.shoot_line(level, line, LineActivator::Monster);
+            self.shoot_line(level, line, None);
         }
     }
 

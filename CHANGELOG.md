@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Features
+
+- Open Boom's generalized doors by walking over or shooting their line, too, including locked doors
+  and doors that monsters may open.
+
 ## v0.11.0
 
 Released on 2026-12-25.

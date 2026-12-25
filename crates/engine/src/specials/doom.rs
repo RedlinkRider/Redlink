@@ -8,7 +8,7 @@
 //! follows the Unofficial Doom Specs, which mark 99–141 as new in 1.666.
 //! Only facts are used; no code is copied or translated.
 
-use super::action::{StairAction, TriggerRules};
+use super::action::StairAction;
 use super::{
     Activation, ActiveDoorUse, CeilingAction, DoorAction, DoorKind, ExitKind,
     FloorAction, KeyColor, KeyItem, KeyLock, LightAction, LightEffect,
@@ -51,11 +51,15 @@ const fn trigger(class: Class, monsters: bool) -> Trigger {
         Class::DR => (Activation::Manual, true),
     };
     Trigger {
-        rules: TriggerRules::Classic,
         activation,
         repeatable,
         players: true,
         monsters,
+        // Source: `P_UseSpecialLine`.
+        secret_stops_monsters: matches!(
+            activation,
+            Activation::Manual | Activation::Switch
+        ),
         monsters_stall: false,
     }
 }

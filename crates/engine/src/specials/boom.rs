@@ -4,7 +4,6 @@
 //! as published in the prboom-plus sources (`p_spec.h`, `p_genlin.c`,
 //! GPL-2.0-or-later). Only the documented facts are used.
 
-use super::action::TriggerRules;
 use super::{
     ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
     KeyItem, KeyLock, LineAction, LineSpecial, SectorDamage, SectorSpecial,
@@ -19,6 +18,7 @@ const LOCKED_BASE: i32 = 0x3800;
 const DOOR_BASE: i32 = 0x3C00;
 const CEILING_BASE: i32 = 0x4000;
 const FLOOR_BASE: i32 = 0x6000;
+const DOOR_LINES: std::ops::Range<i32> = DOOR_BASE..CEILING_BASE;
 
 /// Classic door travel per tic, which generalized speeds multiply.
 const DOOR_SPEED_PER_TIC: f64 = 2.0;
@@ -37,11 +37,11 @@ fn trigger(raw: i32, monsters: bool) -> Trigger {
         _ => (Activation::Manual, true),
     };
     Trigger {
-        rules: TriggerRules::BoomGeneralized,
         activation,
         repeatable,
         players: true,
         monsters,
+        secret_stops_monsters: DOOR_LINES.contains(&raw),
         monsters_stall: false,
     }
 }

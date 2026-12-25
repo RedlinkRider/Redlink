@@ -6,10 +6,11 @@ use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{MapPoint, PLAYER_HEIGHT, RuntimeActorSpawn};
 use crate::player::{PlayerBody, PlayerCommand};
 use crate::specials::{
-    Activation, DoorAction, KeyColor, KeyItem, KeyLock, LineAction,
-    LineActivator, LineSpecial, SectorSpecial,
+    Activation, DoorAction, KeyColor, KeyItem, LineAction, LineSpecial,
+    SectorSpecial,
 };
 
+mod boom_triggers;
 mod ceilings;
 mod doors;
 mod floors;
@@ -109,6 +110,18 @@ fn run_steps(
 ) {
     for _ in 0..steps {
         movers.tic(level, body.as_deref_mut());
+    }
+}
+
+impl SectorMovers {
+    /// Crosses a line as a player without keys.
+    pub(crate) fn cross_line(
+        &mut self,
+        level: &mut RuntimeLevel,
+        crossing: crate::LineCrossing,
+    ) {
+        let player = PlayerBody::spawn(level).unwrap();
+        self.cross_line_by(level, crossing, Some(&player));
     }
 }
 

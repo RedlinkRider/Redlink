@@ -38,17 +38,9 @@ pub enum LineActivator {
     Monster,
 }
 
-/// The scheme whose trigger completion rules apply.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum TriggerRules {
-    Classic,
-    BoomGeneralized,
-}
-
 /// When and by whom a line special fires.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Trigger {
-    pub(crate) rules: TriggerRules,
     /// Activation mode that controls when this trigger fires.
     pub activation: Activation,
     /// Whether the special survives activation.
@@ -57,33 +49,29 @@ pub struct Trigger {
     pub players: bool,
     /// Whether monsters may activate it.
     pub monsters: bool,
+    /// Whether a line flagged secret keeps monsters from activating it, as at
+    /// doors they open and Boom's generalized doors.
+    pub secret_stops_monsters: bool,
     /// Whether a monster walking into it uses it to no effect and stops
     /// there, as at classic locked manual doors 32 to 34.
     pub monsters_stall: bool,
 }
 
 impl Trigger {
-    pub(crate) fn by_classic_shot(self, shooter: LineActivator) -> bool {
-        self.rules == TriggerRules::Classic
-            && self.activation == Activation::Gun
-            && match shooter {
+    /// Whether `activator` fires it by `activation`, on a line that may be
+    /// flagged secret.
+    pub(crate) fn fires(
+        self,
+        activation: Activation,
+        activator: LineActivator,
+        secret: bool,
+    ) -> bool {
+        self.activation == activation
+            && match activator {
                 LineActivator::Player => self.players,
-                LineActivator::Monster => self.monsters,
-            }
-    }
-
-    /// Whether this trigger uses classic player crossing rules.
-    pub(crate) fn by_classic_player_crossing(self) -> bool {
-        self.by_classic_crossing(LineActivator::Player)
-    }
-
-    /// Whether `walker` may cross this trigger under classic rules.
-    pub(crate) fn by_classic_crossing(self, walker: LineActivator) -> bool {
-        self.rules == TriggerRules::Classic
-            && self.activation == Activation::Walk
-            && match walker {
-                LineActivator::Player => self.players,
-                LineActivator::Monster => self.monsters,
+                LineActivator::Monster => {
+                    self.monsters && !(secret && self.secret_stops_monsters)
+                }
             }
     }
 }

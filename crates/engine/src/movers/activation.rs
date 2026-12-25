@@ -8,8 +8,8 @@ use super::use_line::{UseTarget, find_use_target};
 use crate::level::{LineCrossing, RuntimeLevel, RuntimeSectorId};
 use crate::player::PlayerBody;
 use crate::specials::{
-    Activation, ExitKind, KeyLock, LineAction, LineActivator, LineSpecial,
-    PlatformAction, SectorTarget, Trigger,
+    Activation, ActiveDoorUse, DoorAction, ExitKind, KeyLock, LineAction,
+    LineActivator, LineSpecial, PlatformAction, SectorTarget, Trigger,
 };
 
 /// Result of one use action.
@@ -132,6 +132,22 @@ impl UseOutcome {
             started => started,
         }
     }
+
+    /// Whether the action did something, which presses a switch and uses up
+    /// a once-only line.
+    const fn did_something(self) -> bool {
+        matches!(
+            self,
+            Self::DoorStarted { .. }
+                | Self::DoorReversed { .. }
+                | Self::DoorsStarted { .. }
+                | Self::FloorsStarted { .. }
+                | Self::CeilingsStarted { .. }
+                | Self::PlatformsStarted { .. }
+                | Self::LightActionTriggered { .. }
+                | Self::ExitRequested { .. }
+        )
+    }
 }
 
 impl SectorMovers {
@@ -189,35 +205,53 @@ impl SectorMovers {
         if !front_side {
             return UseOutcome::WrongSide { line };
         }
-        if let LineAction::Door(door) = special.action
-            && let Some(lock) = door.lock
-            && !body.has_keys_for(lock)
-        {
+        if let Some(lock) = refusing_lock(special, Some(body)) {
             level.emit_player_sound(SoundEffect::Grunt);
             return UseOutcome::Locked { line, lock };
         }
-        let outcome = self.run_action(level, line, special, trigger.activation);
+        let outcome = self.run_action(level, line, special);
         self.finish_use(level, line, trigger, outcome);
         outcome
     }
 
-    /// Runs a classic special struck by a hitscan attack. The caller
-    /// resolves the trace and supplies the impacted linedef.
+    /// Uses `line` as a monster that walked into it, which its trigger
+    /// allows.
+    pub(super) fn use_line_by_monster(
+        &mut self,
+        level: &mut RuntimeLevel,
+        line: usize,
+    ) {
+        let Some(special) = level.line(line).map(|line| line.special) else {
+            return;
+        };
+        let Some(trigger) = special.trigger else { return };
+        if let LineAction::Door(DoorAction {
+            reuse: ActiveDoorUse::Reverse,
+            ..
+        }) = special.action
+        {
+            self.open_door_for_monster(level, line);
+        } else {
+            let outcome = self.run_action(level, line, special);
+            self.finish_use(level, line, trigger, outcome);
+        }
+    }
+
+    /// Runs a special struck by a hitscan attack of the player with `shooter`'s
+    /// keys, or of a monster. The caller resolves the trace and supplies the
+    /// impacted linedef.
     pub(crate) fn shoot_line(
         &mut self,
         level: &mut RuntimeLevel,
         line: usize,
-        shooter: LineActivator,
+        shooter: Option<&PlayerBody>,
     ) -> bool {
-        let Some(special) = level.line(line).map(|line| line.special) else {
-            return false;
-        };
-        let Some(trigger) =
-            special.trigger.filter(|trigger| trigger.by_classic_shot(shooter))
+        let Some((special, trigger)) =
+            self.accepted_trigger(level, line, Activation::Gun, shooter)
         else {
             return false;
         };
-        self.run_action(level, line, special, Activation::Gun);
+        self.run_action(level, line, special);
         // Classic impacts change the switch whether or not a mover started.
         if !trigger.repeatable {
             level.clear_line_special(line);
@@ -226,6 +260,33 @@ impl SectorMovers {
             emit_switch_sound(level, line, SoundEffect::Switch);
         }
         true
+    }
+
+    /// The special of `line` and its trigger, when `activation` by the player
+    /// with `activator`'s keys, or by a monster, sets it off. A missing key
+    /// is remembered for the player's message.
+    fn accepted_trigger(
+        &mut self,
+        level: &mut RuntimeLevel,
+        line: usize,
+        activation: Activation,
+        activator: Option<&PlayerBody>,
+    ) -> Option<(LineSpecial, Trigger)> {
+        let line = level.line(line)?;
+        let special = line.special;
+        let by = match activator {
+            Some(_) => LineActivator::Player,
+            None => LineActivator::Monster,
+        };
+        let trigger = special.trigger.filter(|trigger| {
+            trigger.fires(activation, by, line.has_secret_flag())
+        })?;
+        if let Some(lock) = refusing_lock(special, activator) {
+            level.emit_player_sound(SoundEffect::Grunt);
+            self.refused_lock = Some(lock);
+            return None;
+        }
+        Some((special, trigger))
     }
 
     /// Exchanges the switch texture on the front side of `line` and returns
@@ -260,7 +321,7 @@ impl SectorMovers {
         if line.special.action == LineAction::Teleport {
             return teleport_player(level, body, crossing);
         }
-        self.cross_line(level, crossing);
+        self.cross_line_by(level, crossing, Some(body));
         if self.exit.is_some() {
             ControlFlow::Break(())
         } else {
@@ -268,46 +329,22 @@ impl SectorMovers {
         }
     }
 
-    /// Runs a classic player walk-over action at an accepted crossing.
-    pub(crate) fn cross_line(
+    /// Runs the walk-over action that the player with `walker`'s keys, or a
+    /// monster, triggers at a crossing.
+    pub(crate) fn cross_line_by(
         &mut self,
         level: &mut RuntimeLevel,
         crossing: LineCrossing,
-    ) {
-        self.cross_line_by(level, crossing, LineActivator::Player);
-    }
-
-    /// Runs a classic walk-over action `walker` may trigger at a crossing.
-    pub(super) fn cross_line_by(
-        &mut self,
-        level: &mut RuntimeLevel,
-        crossing: LineCrossing,
-        walker: LineActivator,
+        walker: Option<&PlayerBody>,
     ) {
         let line = crossing.line;
-        let Some(special) = level.line(line).map(|line| line.special) else {
-            return;
-        };
-        let Some(trigger) = special
-            .trigger
-            .filter(|trigger| trigger.by_classic_crossing(walker))
+        let Some((special, trigger)) =
+            self.accepted_trigger(level, line, Activation::Walk, walker)
         else {
             return;
         };
-        match special.action {
-            LineAction::Door(door)
-                if door.target == SectorTarget::Tagged
-                    && door.lock.is_none() => {}
-            LineAction::Light(_)
-            | LineAction::Floor(_)
-            | LineAction::Platform(_)
-            | LineAction::Stairs(_)
-            | LineAction::Ceiling(_)
-            | LineAction::Exit(_) => {}
-            _ => return,
-        }
-        self.run_action(level, line, special, Activation::Walk);
-        // Classic one-shot walking doors clear even when no mover can start.
+        self.run_action(level, line, special);
+        // Classic one-shot walking lines clear even when no mover can start.
         if !trigger.repeatable {
             level.clear_line_special(line);
         }
@@ -318,7 +355,6 @@ impl SectorMovers {
         level: &mut RuntimeLevel,
         line: usize,
         special: LineSpecial,
-        activation: Activation,
     ) -> UseOutcome {
         match special.action {
             LineAction::Floor(action) => {
@@ -352,15 +388,13 @@ impl SectorMovers {
                 self.exit.get_or_insert(kind);
                 UseOutcome::ExitRequested { line, kind }
             }
-            LineAction::Door(door) => match (activation, door.target) {
-                (Activation::Manual, SectorTarget::BackSector) => {
+            LineAction::Door(door) => match door.target {
+                SectorTarget::BackSector => {
                     self.use_manual_door(level, line, door)
                 }
-                (
-                    Activation::Switch | Activation::Walk | Activation::Gun,
-                    SectorTarget::Tagged,
-                ) => self.start_tagged_doors(level, line, door),
-                _ => UseOutcome::Unsupported { line, special: special.raw },
+                SectorTarget::Tagged => {
+                    self.start_tagged_doors(level, line, door)
+                }
             },
             _ => UseOutcome::Unsupported { line, special: special.raw },
         }
@@ -373,17 +407,7 @@ impl SectorMovers {
         trigger: Trigger,
         outcome: UseOutcome,
     ) {
-        let started = matches!(
-            outcome,
-            UseOutcome::DoorStarted { .. }
-                | UseOutcome::DoorReversed { .. }
-                | UseOutcome::DoorsStarted { .. }
-                | UseOutcome::FloorsStarted { .. }
-                | UseOutcome::CeilingsStarted { .. }
-                | UseOutcome::PlatformsStarted { .. }
-                | UseOutcome::LightActionTriggered { .. }
-                | UseOutcome::ExitRequested { .. }
-        );
+        let started = outcome.did_something();
         if started && !trigger.repeatable {
             level.clear_line_special(line);
         }
@@ -413,6 +437,17 @@ pub(super) fn emit_switch_sound(
     }
 }
 
+/// The lock on `special` that the player with `activator`'s keys, or a
+/// monster, does not open. Source: Boom's `P_CanUnlockGenDoor`.
+fn refusing_lock(
+    special: LineSpecial,
+    activator: Option<&PlayerBody>,
+) -> Option<KeyLock> {
+    let LineAction::Door(door) = special.action else { return None };
+    door.lock
+        .filter(|&lock| !activator.is_some_and(|body| body.has_keys_for(lock)))
+}
+
 /// Teleports the player across a teleport line. A successful teleport stops
 /// the current movement update.
 fn teleport_player(
@@ -420,24 +455,30 @@ fn teleport_player(
     body: &mut PlayerBody,
     crossing: LineCrossing,
 ) -> ControlFlow<()> {
-    let Some((trigger, tag)) = level
-        .line(crossing.line)
-        .and_then(|line| Some((line.special.trigger?, line.tag)))
-        .filter(|(trigger, _)| trigger.by_classic_player_crossing())
-    else {
-        return ControlFlow::Continue(());
-    };
-    let destination = level.teleport_destination(tag);
-    if !trigger.repeatable {
-        level.clear_line_special(crossing.line);
-    }
-    let Some(destination) = destination.filter(|_| crossing.from_front) else {
+    let Some((trigger, tag)) = level.line(crossing.line).and_then(|line| {
+        let trigger = line.special.trigger?;
+        let walked = Activation::Walk;
+        let secret = line.has_secret_flag();
+        trigger
+            .fires(walked, LineActivator::Player, secret)
+            .then_some((trigger, line.tag))
+    }) else {
         return ControlFlow::Continue(());
     };
     let from = (body.position(), body.feet_z());
-    level.telefrag_at(destination.position);
-    if !body.teleport_to(level, destination.position, destination.angle_degrees)
-    {
+    let arrived = crossing.from_front
+        && level.teleport_destination(tag).is_some_and(|destination| {
+            level.telefrag_at(destination.position);
+            body.teleport_to(
+                level,
+                destination.position,
+                destination.angle_degrees,
+            )
+        });
+    if !trigger.repeatable {
+        level.clear_line_special(crossing.line);
+    }
+    if !arrived {
         return ControlFlow::Continue(());
     }
     level.spawn_teleport_fogs(

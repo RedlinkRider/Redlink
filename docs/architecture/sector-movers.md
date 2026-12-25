@@ -193,7 +193,10 @@ target was available; a repeatable one stays active. Crossing never presses a sw
 Monsters trigger the few walk-over actions the original allows them: door 4, lifts 10 and 88, and teleports 39, 97, 125
 and 126. The last two refuse players.
 
-Boom's generalized crossing triggers decode but do not run.
+Boom's generalized lines run by the same rule, whichever way they are activated, and say themselves whether monsters may
+activate them. A monster that walks into a generalized push or switch line it may activate uses it. Doors flagged secret
+stay shut to monsters, except classic 4 and 46. Crossing or shooting a locked door without its key grunts and shows the
+same message as using it.
 
 ## Doors
 

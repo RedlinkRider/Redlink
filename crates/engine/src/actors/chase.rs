@@ -5,7 +5,7 @@ use crate::level::{
     RuntimeActor, RuntimeLevel, SightBody, overlapping_solid_thing,
     query_position,
 };
-use crate::specials::{Activation, LineAction, Trigger};
+use crate::specials::{LineActivator, Trigger};
 use redlink_definitions::actors::ActorClass;
 use redlink_definitions::actors::{ActorFlags, StateLabel};
 
@@ -14,7 +14,6 @@ const BLOCKING: u32 = 0x0001;
 /// Line flag that blocks monsters only.
 pub(super) const BLOCK_MONSTERS: u32 = 0x0002;
 /// Line flag that hides a line on the automap; monsters do not use it.
-const SECRET: u32 = 0x0020;
 /// Distance along an axis within which `Chase` does not walk along it.
 const AXIS_DEAD_ZONE: f64 = 10.0;
 /// How far a floating monster rises or sinks per tic. Source: `FLOATSPEED`.
@@ -282,38 +281,45 @@ impl RuntimeLevel {
         if let Some(actor) = self.actor_mut(id) {
             actor.move_direction = None;
         }
-        let doors: Vec<_> = blocked
+        let used: Vec<_> = blocked
             .lines
             .into_iter()
-            .filter(|&line| self.monster_opens_door(line))
+            .filter(|&line| self.monster_activates_line(line))
             .collect();
-        self.queue_monster_line_uses(doors);
+        self.queue_monster_line_uses(used);
         true
     }
 
     /// Whether a monster walking into `line` uses it, as classic
-    /// `P_UseSpecialLine` allows: a manual door special monsters may open
-    /// or stall at, on a two-sided line that neither blocks nor is secret.
+    /// `P_UseSpecialLine` allows: a line it activates, or a locked manual
+    /// door it stalls at.
     fn monster_uses_line(&self, line: usize) -> bool {
-        self.manual_door_trigger(line)
-            .is_some_and(|trigger| trigger.monsters || trigger.monsters_stall)
+        self.monster_use_trigger(line).is_some_and(|(trigger, secret)| {
+            trigger.monsters_stall && !secret
+                || trigger.fires(
+                    trigger.activation,
+                    LineActivator::Monster,
+                    secret,
+                )
+        })
     }
 
-    /// Whether a monster walking into `line` opens its door.
-    fn monster_opens_door(&self, line: usize) -> bool {
-        self.manual_door_trigger(line).is_some_and(|trigger| trigger.monsters)
+    /// Whether a monster walking into `line` starts its action.
+    fn monster_activates_line(&self, line: usize) -> bool {
+        self.monster_use_trigger(line).is_some_and(|(trigger, secret)| {
+            trigger.fires(trigger.activation, LineActivator::Monster, secret)
+        })
     }
 
-    /// The trigger of a manual door special on a two-sided line that neither
-    /// blocks nor is secret.
-    fn manual_door_trigger(&self, line: usize) -> Option<Trigger> {
+    /// The use trigger of a two-sided line that does not block the monster,
+    /// and whether the line is flagged secret.
+    fn monster_use_trigger(&self, line: usize) -> Option<(Trigger, bool)> {
         let line = self.line(line)?;
         let trigger = line.special.trigger?;
         (line.back.is_some()
-            && line.flags & (BLOCKING | BLOCK_MONSTERS | SECRET) == 0
-            && matches!(line.special.action, LineAction::Door(_))
-            && trigger.activation == Activation::Manual)
-            .then_some(trigger)
+            && line.flags & (BLOCKING | BLOCK_MONSTERS) == 0
+            && trigger.activation.by_use())
+        .then_some((trigger, line.has_secret_flag()))
     }
 
     /// Classic `P_TryMove` checks for a monster: blocking lines and bodies,

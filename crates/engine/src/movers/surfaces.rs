@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::floor;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 use crate::specials::{
-    Activation, CeilingAction, FloorAction, LineAction, LineActivator,
-    PlatformAction, SectorTarget, Trigger,
+    Activation, CeilingAction, FloorAction, LineAction, PlatformAction,
+    SectorTarget, Trigger,
 };
 
 /// Sectors an implemented action can move, by sector index.
@@ -76,9 +76,7 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
 }
 
 fn started_by_player(trigger: Trigger) -> bool {
-    trigger.by_classic_player_crossing()
-        || trigger.by_classic_shot(LineActivator::Player)
-        || (trigger.activation == Activation::Switch && trigger.players)
+    trigger.players && trigger.activation != Activation::Manual
 }
 
 fn tagged_indices(

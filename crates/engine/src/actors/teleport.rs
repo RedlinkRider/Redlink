@@ -5,7 +5,7 @@ use crate::level::{
     ActorId, MapPoint, PLAYER_RADIUS, RuntimeLevel, SightBody, SoundOrigin,
     line_trace, spawn_angle_degrees,
 };
-use crate::specials::{LineAction, LineActivator};
+use crate::specials::{Activation, LineAction, LineActivator};
 use redlink_definitions::actors::ActorClass;
 
 /// How far in front of a teleport destination its fog appears. Source:
@@ -33,8 +33,9 @@ impl RuntimeLevel {
         let crossings: Vec<_> = line_trace::crossings(self, from, to).collect();
         for crossing in crossings {
             let Some(line) = self.line(crossing.line) else { continue };
+            let secret = line.has_secret_flag();
             let Some(trigger) = line.special.trigger.filter(|trigger| {
-                trigger.by_classic_crossing(LineActivator::Monster)
+                trigger.fires(Activation::Walk, LineActivator::Monster, secret)
             }) else {
                 continue;
             };
@@ -43,10 +44,12 @@ impl RuntimeLevel {
                 continue;
             }
             let tag = line.tag;
+            let arrived =
+                crossing.from_front && self.teleport_actor(id, tag, player);
             if !trigger.repeatable {
                 self.clear_line_special(crossing.line);
             }
-            if crossing.from_front && self.teleport_actor(id, tag, player) {
+            if arrived {
                 return true;
             }
         }

@@ -66,6 +66,7 @@ impl World {
             messages.push(locked_door_message(lock));
         }
         movers.tic(level, Some(body));
+        messages.extend(movers.take_refused_lock().map(locked_door_message));
         let exit_request = movers.take_exit_request();
         TicOutcome { restart, use_outcome, exit_request, messages }
     }

@@ -207,13 +207,18 @@ impl World {
         line: usize,
         shooter: crate::LineActivator,
     ) -> bool {
-        self.movers.shoot_line(&mut self.level, line, shooter)
+        let player = match shooter {
+            crate::LineActivator::Player => Some(&self.body),
+            crate::LineActivator::Monster => None,
+        };
+        self.movers.shoot_line(&mut self.level, line, player)
     }
 
     /// Applies a player crossing without moving or teleporting the body.
     /// See the [example](Self::use_line).
     pub fn cross_line(&mut self, crossing: crate::LineCrossing) {
-        self.movers.cross_line(&mut self.level, crossing);
+        let player = Some(&self.body);
+        self.movers.cross_line_by(&mut self.level, crossing, player);
     }
 
     /// Applies an accepted crossing to the current player, including teleports.
