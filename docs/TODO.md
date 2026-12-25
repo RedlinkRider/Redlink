@@ -126,6 +126,8 @@ Expand these into smaller tasks only as their prerequisites become active.
 
 ## Later: scripting and Boom
 
+The [long-term target](compatibility-status.md#long-term-target) gives the intended order.
+
 - [ ] Exercise DECORATE inheritance, property overrides and state-label resolution with one
   small actor definition. See [actor architecture](architecture/actors.md#preparing-for-mod-defined-behavior).
   - [ ] Give each actor its own flags, so a single one can be fuzz, for example. The design is in
@@ -390,7 +392,8 @@ concrete need and its prerequisites justify design work.
   available. Pin the specification revision and retain parsed metadata.
 - [ ] Evaluate ZDoom `MAPINFO` and `ZMAPINFO` for campaign and engine settings
   beyond UMAPINFO.
-- [ ] ZScript compatibility is extremely ambitious and far plan, out of question.
+- [ ] ZScript, after ACS and DECORATE: the last and largest step of the
+  [long-term target](compatibility-status.md#long-term-target), for the very far future.
 - [ ] Re-think threading before attempting to make the experimental
   `wasm32-unknown-unknown` browser build work. The current threading model is
   incompatible with the browser target; design and verify a browser worker or

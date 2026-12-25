@@ -463,6 +463,21 @@ for a classic or community concept.
 * **PNAMES.** The lump that lists the patches wall textures are made of. Source:
   `R_InitTextures`.
 
+## Mod formats and scripting
+
+* **DeHackEd (DEHACKED).** A patch format that changes the original's actors,
+  states, weapons and texts by number. BEX is Boom's extension of it; MBF21
+  and ID24 extend it further. Doom Wiki usage.
+* **UMAPINFO.** A lump that describes maps, their order and their
+  intermissions, shared by several source ports. Doom Wiki usage.
+* **UDMF.** The Universal Doom Map Format, which stores a map as text with
+  named fields. Doom Wiki usage.
+* **ACS.** The Action Code Script language for map scripts, introduced by
+  Hexen and extended by ZDoom. Ports run its compiled bytecode. ZDoom usage.
+* **DECORATE.** ZDoom's text format for defining actor classes. ZDoom usage.
+* **ZScript.** ZDoom's object-oriented scripting language, the successor of
+  DECORATE. ZDoom usage.
+
 ## Status bar
 
 * **Status bar.** The panel along the bottom of the view with the ammo, health,

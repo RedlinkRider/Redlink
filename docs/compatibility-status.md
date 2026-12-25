@@ -41,6 +41,30 @@ but emulating them in ordinary play is not a project goal.
 recordings made with 1.9. The rules of other executables may be added later,
 only for playing back their demos.
 
+## Long-term target
+
+The long-term goal is to run mods made for Boom and UZDoom, and for the
+standards source ports share, and to offer the features those mods use. This
+is a direction, not a status: it claims no current support and is not required
+for `v1.0.0`.
+
+The intended order, which may change as prerequisites become clear:
+
+1. Boom line and sector actions.
+2. Actor definitions and states as data that DeHackEd patches can change, from
+   classic patches through BEX and MBF to MBF21.
+3. UMAPINFO and ID24.
+4. UDMF maps, ACS and DECORATE.
+5. ZScript, by far the largest step.
+
+UZDoom's map features, such as slopes, 3D floors and portals, may come
+alongside the later steps. Boom, MBF, MBF21 and ID24 add no scripting language;
+ACS, DECORATE and ZScript come from the ZDoom family.
+
+Boom and UZDoom can play the same map differently. The compatibility profile
+must select such rules, so that support for one does not change play under
+the other.
+
 ## Status vocabulary
 
 Use one of these statuses in compatibility-facing documents and change
