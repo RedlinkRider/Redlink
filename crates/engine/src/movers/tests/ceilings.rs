@@ -507,15 +507,15 @@ fn switch_186_lowers_the_floor_only_when_the_ceiling_is_busy() {
     let door = level.sector_id(DOOR).unwrap();
     level.sector_mut(door).unwrap().floor_height = 40.;
     level.set_test_line_special(WEST_WALL, 186);
-    let body = PlayerBody::spawn(&level).unwrap();
+    let mut body = PlayerBody::spawn(&level).unwrap();
     let floor = |level: &RuntimeLevel| level.sector(door).unwrap().floor_height;
     let count = 1;
     let line = WEST_WALL;
-    let pressed = movers.use_line_from_front(&mut level, line, &body);
+    let pressed = movers.use_line_from_front(&mut level, line, &mut body);
     assert_eq!(pressed, UseOutcome::CeilingsStarted { line, count });
     run_steps(&mut movers, &mut level, None, 1);
     assert_eq!((ceiling(&level), floor(&level)), (101., 40.));
-    let pressed = movers.use_line_from_front(&mut level, line, &body);
+    let pressed = movers.use_line_from_front(&mut level, line, &mut body);
     assert_eq!(pressed, UseOutcome::FloorsStarted { line, count });
     run_steps(&mut movers, &mut level, None, 1);
     assert_eq!((ceiling(&level), floor(&level)), (102., 39.));
@@ -538,8 +538,9 @@ fn a_push_line_moves_the_ceiling_behind_it() {
     level.set_test_line_special(WEST_WALL, 0);
     level.set_test_line_special(WEST_DOOR_LINE, CEILING | PUSH_MANY | BY_24);
     assert_eq!(movable_sectors(&level), [DOOR].into());
-    let body = PlayerBody::spawn(&level).unwrap();
-    let outcome = movers.use_line_from_front(&mut level, WEST_DOOR_LINE, &body);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let outcome =
+        movers.use_line_from_front(&mut level, WEST_DOOR_LINE, &mut body);
     assert_eq!(
         outcome,
         UseOutcome::CeilingsStarted { line: WEST_DOOR_LINE, count: 1 }

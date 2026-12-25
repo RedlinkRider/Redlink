@@ -33,7 +33,7 @@ fn classic_blue_doors_accept_a_blue_skull_collected_during_movement() {
             },
         );
         assert_eq!(
-            movers.use_line(&mut level, &body),
+            movers.use_line(&mut level, &mut body),
             UseOutcome::Locked {
                 line: WEST_DOOR_LINE,
                 lock: KeyLock::Color {
@@ -65,7 +65,7 @@ fn classic_blue_doors_accept_a_blue_skull_collected_during_movement() {
         }));
         assert!(level.keys.is_empty());
         assert!(matches!(
-            movers.use_line(&mut level, &body),
+            movers.use_line(&mut level, &mut body),
             UseOutcome::DoorStarted { .. } | UseOutcome::DoorsStarted { .. }
         ));
         assert_eq!(movers.switch_toggled(WEST_DOOR_LINE), number == 133);
@@ -102,7 +102,7 @@ fn all_classic_card_and_skull_keys_open_their_matching_locked_doors() {
         assert!(body.has_keys_for(KeyLock::Color { color, item }));
         assert_eq!(level.thing_pickup_revision(), 1);
         assert!(matches!(
-            movers.use_line(&mut level, &body),
+            movers.use_line(&mut level, &mut body),
             UseOutcome::DoorStarted { .. }
         ));
     }
@@ -113,11 +113,11 @@ fn every_classic_color_locked_door_rejects_a_missing_key() {
     for special in [26, 27, 28, 32, 33, 34] {
         let mut level = corridor(0., p(-40., 0.), &[]);
         level.set_test_line_special(WEST_DOOR_LINE, special);
-        let body = PlayerBody::spawn(&level).unwrap();
+        let mut body = PlayerBody::spawn(&level).unwrap();
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
 
         assert_eq!(
-            movers.use_line(&mut level, &body),
+            movers.use_line(&mut level, &mut body),
             UseOutcome::Locked {
                 line: WEST_DOOR_LINE,
                 lock: lock_for_classic_special(special)

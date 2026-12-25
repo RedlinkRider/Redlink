@@ -376,8 +376,8 @@ fn a_pushed_boom_lift_is_the_sector_behind_the_line() {
     level.set_test_line_tag(0, 0);
     assert_eq!(movable_sectors(&level), [0].into());
     // Sector 0 is behind the line.
-    let player = PlayerBody::spawn(&level).unwrap();
-    movers.use_line_from_front(&mut level, 0, &player);
+    let mut player = PlayerBody::spawn(&level).unwrap();
+    movers.use_line_from_front(&mut level, 0, &mut player);
     tics_to(&mut level, &mut movers, 8.);
 }
 
@@ -440,7 +440,7 @@ fn a_toggle_switch_is_pressed_even_without_a_sector() {
     let (mut level, mut movers) = toggle();
     level.set_test_line_special(0, 211);
     level.set_test_line_tag(0, 77);
-    let body = PlayerBody::spawn(&level).unwrap();
-    let outcome = movers.use_line_from_front(&mut level, 0, &body);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let outcome = movers.use_line_from_front(&mut level, 0, &mut body);
     assert_eq!(outcome, UseOutcome::PlatformsStarted { line: 0, count: 0 });
 }

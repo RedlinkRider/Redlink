@@ -9,7 +9,7 @@ fn switches_start_doors_in_tagged_sectors_and_are_consumed() {
     let mut body = facing_switch(&mut level, SWITCH_OPEN_STAY, 5);
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     assert_eq!(
-        movers.use_line(&mut level, &body),
+        movers.use_line(&mut level, &mut body),
         UseOutcome::DoorsStarted { line: WEST_WALL, count: 1 }
     );
     assert_eq!(
@@ -27,12 +27,12 @@ fn switches_start_doors_in_tagged_sectors_and_are_consumed() {
 fn a_switch_whose_targets_are_busy_keeps_its_special() {
     let mut level = corridor(0., p(-40., 0.), &[]);
     level.set_test_sector_tag(DOOR, 5);
-    let user = PlayerBody::spawn(&level).unwrap();
+    let mut user = PlayerBody::spawn(&level).unwrap();
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-    movers.use_line(&mut level, &user);
-    let body = facing_switch(&mut level, SWITCH_OPEN_STAY, 5);
+    movers.use_line(&mut level, &mut user);
+    let mut body = facing_switch(&mut level, SWITCH_OPEN_STAY, 5);
     assert_eq!(
-        movers.use_line(&mut level, &body),
+        movers.use_line(&mut level, &mut body),
         UseOutcome::NoEffect { line: WEST_WALL }
     );
     assert_eq!(level.take_sound_events().count(), 0);
@@ -47,7 +47,7 @@ fn a_switch_that_starts_something_changes_its_texture() {
     let mut body = facing_switch(&mut level, SWITCH_OPEN_STAY, 5);
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     assert!(!movers.switch_toggled(WEST_WALL));
-    movers.use_line(&mut level, &body);
+    movers.use_line(&mut level, &mut body);
     run_seconds(&mut movers, &mut level, Some(&mut body), 5.0);
     assert!(movers.switch_toggled(WEST_WALL));
 
@@ -56,7 +56,7 @@ fn a_switch_that_starts_something_changes_its_texture() {
     level.set_test_sector_tag(DOOR, 5);
     let mut body = facing_switch(&mut level, 63, 5);
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-    movers.use_line(&mut level, &body);
+    movers.use_line(&mut level, &mut body);
     run_seconds(&mut movers, &mut level, Some(&mut body), 0.9);
     assert!(movers.switch_toggled(WEST_WALL));
     run_seconds(&mut movers, &mut level, Some(&mut body), 0.2);
@@ -67,10 +67,10 @@ fn a_switch_that_starts_something_changes_its_texture() {
 fn switches_without_effect_and_manual_doors_keep_their_texture() {
     // No sector carries the switch's tag, so nothing starts.
     let mut level = corridor(0., p(-40., 0.), &[]);
-    let body = facing_switch(&mut level, SWITCH_OPEN_STAY, 9);
+    let mut body = facing_switch(&mut level, SWITCH_OPEN_STAY, 9);
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     assert_eq!(
-        movers.use_line(&mut level, &body),
+        movers.use_line(&mut level, &mut body),
         UseOutcome::NoEffect { line: WEST_WALL }
     );
     assert!(!movers.switch_toggled(WEST_WALL));
@@ -78,10 +78,10 @@ fn switches_without_effect_and_manual_doors_keep_their_texture() {
     // A manual door leaves the switch texture on its line alone.
     let mut level = corridor(0., p(-40., 0.), &[]);
     level.set_test_switch_texture(WEST_DOOR_LINE);
-    let body = body_at(0., p(-17., 0.), 0.);
+    let mut body = body_at(0., p(-17., 0.), 0.);
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     assert!(matches!(
-        movers.use_line(&mut level, &body),
+        movers.use_line(&mut level, &mut body),
         UseOutcome::DoorStarted { line: WEST_DOOR_LINE, .. }
     ));
     assert!(!movers.switch_toggled(WEST_DOOR_LINE));
@@ -94,9 +94,9 @@ fn classic_walk_once_clears_on_failed_attempt_but_repeatable_stays() {
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         if busy {
             level.set_test_sector_tag(DOOR, 5);
-            let body = PlayerBody::spawn(&level).unwrap();
+            let mut body = PlayerBody::spawn(&level).unwrap();
             assert!(matches!(
-                movers.use_line(&mut level, &body),
+                movers.use_line(&mut level, &mut body),
                 UseOutcome::DoorStarted { .. }
             ));
         }
@@ -125,7 +125,7 @@ fn classic_light_button_without_a_tagged_sector_still_resets() {
     let mut body = PlayerBody::spawn(&level).unwrap();
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     assert_eq!(
-        movers.use_line(&mut level, &body),
+        movers.use_line(&mut level, &mut body),
         UseOutcome::LightActionTriggered { line }
     );
     assert!(movers.switch_toggled(line));
@@ -140,14 +140,14 @@ fn classic_exit_switch_requests_the_route_and_updates_switch_feedback() {
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         level.set_test_line_special(WEST_DOOR_LINE, number);
         level.set_test_switch_texture(WEST_DOOR_LINE);
-        let body = PlayerBody::spawn(&level).unwrap();
+        let mut body = PlayerBody::spawn(&level).unwrap();
         assert_eq!(
-            movers.activate_use(&mut level, WEST_DOOR_LINE, false, &body),
+            movers.activate_use(&mut level, WEST_DOOR_LINE, false, &mut body),
             UseOutcome::WrongSide { line: WEST_DOOR_LINE },
         );
         assert_eq!(movers.take_exit_request(), None);
         assert_eq!(
-            movers.use_line(&mut level, &body),
+            movers.use_line(&mut level, &mut body),
             UseOutcome::ExitRequested { line: WEST_DOOR_LINE, kind },
         );
         assert!(movers.switch_toggled(WEST_DOOR_LINE));
@@ -254,9 +254,9 @@ fn press_west_wall(
         let player = PlayerBody::spawn(level).unwrap();
         assert!(movers.shoot_line(level, WEST_WALL, Some(&player)));
     } else {
-        let body = body_at(0., p(-100., 0.), 180.);
+        let mut body = body_at(0., p(-100., 0.), 180.);
         assert!(!matches!(
-            movers.use_line(level, &body),
+            movers.use_line(level, &mut body),
             UseOutcome::NoEffect { .. }
         ));
     }

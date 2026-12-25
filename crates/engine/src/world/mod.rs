@@ -190,13 +190,13 @@ impl World {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn use_line(&mut self) -> crate::UseOutcome {
-        self.movers.use_line(&mut self.level, &self.body)
+        self.movers.use_line(&mut self.level, &mut self.body)
     }
 
     /// Activates a line from the front without tracing from the player.
     /// See the [example](Self::use_line).
     pub fn use_line_from_front(&mut self, line: usize) -> crate::UseOutcome {
-        self.movers.use_line_from_front(&mut self.level, line, &self.body)
+        self.movers.use_line_from_front(&mut self.level, line, &mut self.body)
     }
 
     /// Applies a diagnostic hitscan impact at the given linedef index. Returns

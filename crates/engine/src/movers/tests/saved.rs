@@ -106,10 +106,10 @@ fn restored_lights_go_on_the_same() {
 fn a_restored_switch_changes_back_on_time() {
     let mut level = corridor(0., p(-40., 0.), &[]);
     level.set_test_sector_tag(DOOR, 5);
-    let body = facing_switch(&mut level, 63, 5);
+    let mut body = facing_switch(&mut level, 63, 5);
     level.set_test_start();
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-    movers.use_line(&mut level, &body);
+    movers.use_line(&mut level, &mut body);
     run_steps(&mut movers, &mut level, None, 20);
     let mut restored: SectorMovers =
         from_value(to_value(&movers).unwrap()).unwrap();

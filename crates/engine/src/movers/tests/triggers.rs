@@ -169,9 +169,9 @@ fn a_flagged_line_passes_the_use_on_to_the_lines_behind_it() {
         level.set_test_line_special(NEAR_LINE, LIGHT_SWITCH);
         level.set_test_line_tag(NEAR_LINE, 9);
         level.set_test_sector_tag(DOOR, 5);
-        let body = facing_switch(&mut level, SWITCH_OPEN_STAY, 5);
+        let mut body = facing_switch(&mut level, SWITCH_OPEN_STAY, 5);
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-        let outcome = movers.use_line(&mut level, &body);
+        let outcome = movers.use_line(&mut level, &mut body);
         assert_eq!(
             outcome,
             UseOutcome::LightActionTriggered { line: NEAR_LINE }

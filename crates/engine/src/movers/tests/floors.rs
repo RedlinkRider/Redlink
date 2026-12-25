@@ -87,10 +87,10 @@ fn floor_and_door_share_a_slot_only_in_classic_profiles() {
         let line = EAST_DOOR_LINE;
         level.set_test_line_special(line, 58);
         level.set_test_line_tag(line, 5);
-        let body = PlayerBody::spawn(&level).unwrap();
+        let mut body = PlayerBody::spawn(&level).unwrap();
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
         assert!(matches!(
-            movers.use_line(&mut level, &body),
+            movers.use_line(&mut level, &mut body),
             UseOutcome::DoorStarted { .. }
         ));
         movers.cross_line(&mut level, LineCrossing { line, from_front: true });
@@ -145,10 +145,10 @@ fn classic_floor_switch_uses_shared_switch_completion() {
     level.set_test_sector_tag(DOOR, 5);
     let adjacent = level.sector_id(ROOM_B).unwrap();
     level.sector_mut(adjacent).unwrap().floor_height = 24.;
-    let body = facing_switch(&mut level, 18, 5);
+    let mut body = facing_switch(&mut level, 18, 5);
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     assert_eq!(
-        movers.use_line(&mut level, &body),
+        movers.use_line(&mut level, &mut body),
         UseOutcome::FloorsStarted { line: WEST_WALL, count: 1 }
     );
     assert!(!level.line(WEST_WALL).unwrap().special.is_special());
@@ -402,10 +402,10 @@ fn boom_stairs_wait_for_the_whole_chain_and_then_go_the_other_way() {
 #[test]
 fn pushed_boom_stairs_start_behind_the_line_and_keep_their_direction() {
     let (mut level, mut movers) = boom_stairs(PUSH_MANY | STAIRS_UP);
-    let body = PlayerBody::spawn(&level).unwrap();
+    let mut body = PlayerBody::spawn(&level).unwrap();
     assert_eq!(movable_sectors(&level), [1, 2].into());
     for run in [1., 2.] {
-        movers.use_line_from_front(&mut level, 0, &body);
+        movers.use_line_from_front(&mut level, 0, &mut body);
         run_steps(&mut movers, &mut level, None, 100);
         // The second run starts from where the first step now is.
         assert_eq!(floor_heights(&level)[..3], [0., 4. * run, 4. * run + 4.]);
@@ -436,9 +436,9 @@ fn classic_donut_changes_both_heights_and_transfers_the_ring_flat_on_arrival() {
     assert_eq!(changing_floor_surfaces(&level), [1].into());
     let rate = SimulationRate::new(35.).unwrap();
     let mut movers = SectorMovers::new(&mut level, rate);
-    let body = PlayerBody::spawn(&level).unwrap();
+    let mut body = PlayerBody::spawn(&level).unwrap();
     assert_eq!(
-        movers.activate_use(&mut level, 0, true, &body),
+        movers.activate_use(&mut level, 0, true, &mut body),
         UseOutcome::FloorsStarted { line: 0, count: 2 },
     );
     assert!(!level.line(0).unwrap().special.is_special());
@@ -644,8 +644,9 @@ fn a_push_line_moves_the_sector_behind_it() {
     level.set_test_line_special(WEST_WALL, 0);
     level.set_test_line_special(WEST_DOOR_LINE, FLOOR | PUSH_MANY | BY_24);
     assert_eq!(movable_sectors(&level), [DOOR].into());
-    let body = PlayerBody::spawn(&level).unwrap();
-    let outcome = movers.use_line_from_front(&mut level, WEST_DOOR_LINE, &body);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    let outcome =
+        movers.use_line_from_front(&mut level, WEST_DOOR_LINE, &mut body);
     assert_eq!(
         outcome,
         UseOutcome::FloorsStarted { line: WEST_DOOR_LINE, count: 1 }

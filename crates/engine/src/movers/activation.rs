@@ -185,7 +185,7 @@ impl SectorMovers {
     pub(crate) fn use_line(
         &mut self,
         level: &mut RuntimeLevel,
-        body: &PlayerBody,
+        body: &mut PlayerBody,
     ) -> UseOutcome {
         let mut result = UseOutcome::Nothing;
         for target in find_use_targets(level, body) {
@@ -213,7 +213,7 @@ impl SectorMovers {
         &mut self,
         level: &mut RuntimeLevel,
         line: usize,
-        body: &PlayerBody,
+        body: &mut PlayerBody,
     ) -> UseOutcome {
         self.activate_use(level, line, true, body)
     }
@@ -223,7 +223,7 @@ impl SectorMovers {
         level: &mut RuntimeLevel,
         line: usize,
         front_side: bool,
-        body: &PlayerBody,
+        body: &mut PlayerBody,
     ) -> UseOutcome {
         let Some(special) = level.line(line).map(|line| line.special) else {
             return UseOutcome::Nothing;
