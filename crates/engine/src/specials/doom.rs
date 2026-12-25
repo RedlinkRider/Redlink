@@ -26,8 +26,9 @@ pub(crate) const BLAZING_DOOR_SPEED: f64 = 8.0 * 35.0;
 const DOOR_WAIT_TICS: u32 = 150;
 const CLOSE_THEN_OPEN_WAIT_TICS: u32 = 30 * 35;
 
+/// An activation, and whether the line works more than once.
 #[derive(Clone, Copy)]
-enum Class {
+pub(super) enum Class {
     W1,
     WR,
     S1,
@@ -40,7 +41,7 @@ enum Class {
     DR,
 }
 
-const fn trigger(class: Class, monsters: bool) -> Trigger {
+pub(super) const fn trigger(class: Class, monsters: bool) -> Trigger {
     let (activation, repeatable) = match class {
         Class::W1 => (Activation::Walk, false),
         Class::WR => (Activation::Walk, true),

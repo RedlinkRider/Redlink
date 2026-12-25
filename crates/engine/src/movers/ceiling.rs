@@ -87,9 +87,20 @@ impl SectorMovers {
                 count += 1;
             }
         }
-        if action == CeilingAction::RaiseAndLowerFloor {
+        // QUIRK: a switch lowers the floor only when it raised no ceiling,
+        // though it is meant to do both. Source: `P_UseSpecialLine`.
+        let lowers_floor = match action {
+            CeilingAction::RaiseAndLowerFloor => true,
+            CeilingAction::RaiseOrLowerFloor => count == 0,
+            _ => false,
+        };
+        if lowers_floor {
             let lower = FloorAction::lower(FloorTarget::LowestFloor);
-            self.start_tagged_floors(level, line, lower);
+            let floors = self.start_tagged_floors(level, line, lower);
+            if count == 0 {
+                return UseOutcome::FloorsStarted { line, count: floors }
+                    .unless_none();
+            }
         }
         UseOutcome::CeilingsStarted { line, count }.unless_none()
     }
@@ -153,7 +164,8 @@ impl CeilingMover {
         };
         match action {
             CeilingAction::Move(movement) => once(movement),
-            CeilingAction::RaiseAndLowerFloor => {
+            CeilingAction::RaiseAndLowerFloor
+            | CeilingAction::RaiseOrLowerFloor => {
                 once(CeilingMove::raise(CeilingTarget::HighestCeiling))
             }
             CeilingAction::Crush(action) => Some(Self {

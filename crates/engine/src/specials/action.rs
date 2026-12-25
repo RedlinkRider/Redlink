@@ -264,6 +264,9 @@ pub enum CeilingAction {
     /// Raise the ceiling to the highest around it, then try to lower the
     /// floor to the lowest. Source: `raiseToHighest`, special 40.
     RaiseAndLowerFloor,
+    /// Raise the ceiling to the highest around it, or lower the floor to the
+    /// lowest if no ceiling could start. Source: Boom's specials 166 and 186.
+    RaiseOrLowerFloor,
     /// Go up and down between the ceiling's height and 8 units above the
     /// floor, damaging what is squeezed, until stopped.
     Crush(CrusherAction),

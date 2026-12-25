@@ -31,12 +31,13 @@ pub fn decode_line_special(
     if !doom_rules(format, profile) {
         return LineSpecial::unknown(raw);
     }
-    if profile.has_generalized_specials()
-        && GENERALIZED_LINE_SPECIALS.contains(&raw)
-    {
+    let doom = || doom::line_special(raw, profile);
+    if !profile.has_generalized_specials() {
+        doom()
+    } else if GENERALIZED_LINE_SPECIALS.contains(&raw) {
         boom::line_special(raw)
     } else {
-        doom::line_special(raw, profile)
+        boom::numbered_line_special(raw, profile).unwrap_or_else(doom)
     }
 }
 

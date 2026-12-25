@@ -128,6 +128,68 @@ fn classic_doors_carry_their_target_speed_wait_and_lock() {
     assert_eq!(lock(137), either(KeyColor::Yellow));
 }
 
+/// The triggers in Boom's reference (`BOOMREF.TXT`).
+#[test]
+fn numbered_boom_specials_have_the_triggers_of_its_reference() {
+    use Activation::{Switch, Walk};
+    let groups: [(_, _, &[_]); 4] = [
+        (Walk, false, &[40, 142, 143, 144, 145, 146, 199, 200, 219]),
+        (
+            Walk,
+            true,
+            &[
+                147, 148, 149, 150, 151, 152, 155, 156, 157, 201, 202, 220,
+                256, 257,
+            ],
+        ),
+        (
+            Switch,
+            false,
+            &[
+                158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169,
+                170, 171, 172, 173, 175, 203, 204, 221,
+            ],
+        ),
+        (
+            Switch,
+            true,
+            &[
+                176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187,
+                188, 191, 192, 193, 194, 196, 205, 206, 222, 258, 259,
+            ],
+        ),
+    ];
+    for (activation, repeatable, numbers) in groups {
+        for &raw in numbers {
+            let special = line(raw, CompatLevel::Boom);
+            assert_eq!(special.raw, raw);
+            assert_ne!(special.action, LineAction::Unknown, "special {raw}");
+            assert_eq!(trigger(special), (activation, repeatable), "{raw}");
+            assert!(!special.trigger.unwrap().monsters, "special {raw}");
+            if raw > 141 {
+                let doom = line(raw, CompatLevel::Doom19);
+                assert_eq!(doom.action, LineAction::Unknown);
+            }
+        }
+    }
+}
+
+#[test]
+fn numbered_boom_specials_give_dooms_actions_new_triggers() {
+    for (raw, classic) in [
+        (142, 140),
+        (155, 9),
+        (163, 54),
+        (175, 16),
+        (184, 25),
+        (194, 104),
+        (257, 100),
+    ] {
+        let boom = line(raw, CompatLevel::Boom).action;
+        assert_eq!(boom, line(classic, CompatLevel::Doom19).action, "{raw}");
+    }
+}
+
 #[test]
 fn generalized_specials_exist_only_from_boom() {
     // Push-many (DR), fast, open-wait-close, 4 s delay, monsters allowed.

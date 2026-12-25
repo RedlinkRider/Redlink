@@ -1,9 +1,10 @@
-//! Boom generalized line and sector specials.
+//! Boom's line specials, numbered and generalized, and its sector specials.
 //!
 //! Bit layouts and parameters follow Boom's generalized-special definitions
 //! as published in the prboom-plus sources (`p_spec.h`, `p_genlin.c`,
 //! GPL-2.0-or-later). Only the documented facts are used.
 
+use super::doom::{self, Class};
 use super::{
     Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
     CrusherAction, CrusherSound, DoorAction, DoorKind, FloorAction,
@@ -13,6 +14,7 @@ use super::{
     SurfaceChange, SurfaceModel, Trigger,
 };
 use crate::clock::tics;
+use crate::compat::CompatibilityProfile;
 
 const CRUSHER_BASE: i32 = 0x2F80;
 const STAIRS_BASE: i32 = 0x3000;
@@ -60,6 +62,104 @@ fn door_target(trigger: Trigger) -> SectorTarget {
     } else {
         SectorTarget::Tagged
     }
+}
+
+/// Translates a numbered line special that Boom added or changed. `None`
+/// leaves the number to Doom's catalog.
+///
+/// Most give one of Doom's actions a trigger it lacked. Sources:
+/// `P_CrossSpecialLine` and `P_UseSpecialLine` past Doom's own cases, and
+/// Boom's reference (`BOOMREF.TXT`).
+pub(super) fn numbered_line_special(
+    raw: i32,
+    profile: CompatibilityProfile,
+) -> Option<LineSpecial> {
+    use Class::{S1, SR, W1, WR};
+    let doom = |number| doom::line_special(number, profile).action;
+    let raise_to_highest = LineAction::Ceiling(CeilingAction::Move(
+        CeilingMove::raise(CeilingTarget::HighestCeiling),
+    ));
+    let lower = |target| {
+        LineAction::Ceiling(CeilingAction::Move(CeilingMove::lower(target)))
+    };
+    let lower_to_ceiling = lower(CeilingTarget::LowestCeiling);
+    let lower_to_floor = lower(CeilingTarget::HighestFloor);
+    let raise_or_lower = LineAction::Ceiling(CeilingAction::RaiseOrLowerFloor);
+    let floor_to_next =
+        LineAction::Floor(FloorAction::lower(FloorTarget::NextFloor));
+    let (class, action) = match raw {
+        // Doom's floor finds the sector taken by the ceiling, so Boom left
+        // it out.
+        40 => (W1, raise_to_highest),
+        142 => (W1, doom(140)),
+        143 => (W1, doom(15)),
+        144 => (W1, doom(14)),
+        145 => (W1, doom(41)),
+        146 => (W1, doom(9)),
+        147 => (WR, doom(140)),
+        148 => (WR, doom(15)),
+        149 => (WR, doom(14)),
+        150 => (WR, doom(141)),
+        151 => (WR, doom(40)),
+        152 => (WR, doom(41)),
+        155 => (WR, doom(9)),
+        156 => (WR, doom(17)),
+        157 => (WR, doom(104)),
+        158 => (S1, doom(30)),
+        159 => (S1, doom(37)),
+        160 => (S1, doom(59)),
+        161 => (S1, doom(58)),
+        162 => (S1, doom(53)),
+        163 => (S1, doom(54)),
+        164 => (S1, doom(6)),
+        165 => (S1, doom(141)),
+        166 => (S1, raise_or_lower),
+        167 => (S1, doom(44)),
+        168 => (S1, doom(57)),
+        169 => (S1, doom(12)),
+        170 => (S1, doom(35)),
+        171 => (S1, doom(13)),
+        172 => (S1, doom(17)),
+        173 => (S1, doom(104)),
+        175 => (S1, doom(16)),
+        176 => (SR, doom(30)),
+        177 => (SR, doom(37)),
+        178 => (SR, doom(140)),
+        179 => (SR, doom(59)),
+        180 => (SR, doom(58)),
+        181 => (SR, doom(53)),
+        182 => (SR, doom(54)),
+        183 => (SR, doom(6)),
+        184 => (SR, doom(25)),
+        185 => (SR, doom(141)),
+        186 => (SR, raise_or_lower),
+        187 => (SR, doom(44)),
+        188 => (SR, doom(57)),
+        191 => (SR, doom(9)),
+        192 => (SR, doom(12)),
+        193 => (SR, doom(17)),
+        194 => (SR, doom(104)),
+        196 => (SR, doom(16)),
+        199 => (W1, lower_to_ceiling),
+        200 => (W1, lower_to_floor),
+        201 => (WR, lower_to_ceiling),
+        202 => (WR, lower_to_floor),
+        203 => (S1, lower_to_ceiling),
+        204 => (S1, lower_to_floor),
+        205 => (SR, lower_to_ceiling),
+        206 => (SR, lower_to_floor),
+        219 => (W1, floor_to_next),
+        220 => (WR, floor_to_next),
+        221 => (S1, floor_to_next),
+        222 => (SR, floor_to_next),
+        256 => (WR, doom(7)),
+        257 => (WR, doom(100)),
+        258 => (SR, doom(7)),
+        259 => (SR, doom(100)),
+        _ => return None,
+    };
+    let trigger = Some(doom::trigger(class, false));
+    Some(LineSpecial { raw, trigger, action })
 }
 
 /// Translates a special already known to be in the generalized range.

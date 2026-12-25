@@ -42,7 +42,8 @@ translated values, and gameplay systems consume those values.
 | Scope | Decoder catalog | Semantic result | Current boundary |
 |---|---|---|---|
 | Classic Doom linedef specials | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Typed door, plane, crusher, stair, donut, lighting, scrolling, teleport, and exit actions | All 139 defined numbers translate and run. [Known deviations](#redlink-runtime-coverage) are listed below. |
-| Boom generalized linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Trigger and decoded door, floor, ceiling, crusher, lift or stair parameters | All run when used, crossed or shot, by players and by the monsters they admit. Numbered Boom and MBF additions are not tabulated. |
+| Boom generalized linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Trigger and decoded door, floor, ceiling, crusher, lift or stair parameters | All run when used, crossed or shot, by players and by the monsters they admit. |
+| Boom numbered linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Mostly Doom's actions with another trigger | The numbers [listed below](#boom-numbered-linedefs) run. The others do nothing yet. |
 | Classic Doom sector types | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Light, damage, secret, timed door, or unrecognized marker | Types 1–17 are decoded, with unused values remaining unrecognized. All their effects run. |
 | Boom generalized sector types | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | Light, damage and secrets run. Friction and pushers do not yet have runtime behavior. |
 
@@ -198,6 +199,54 @@ of the inventory; discrepancies are resolved against the pinned Doom source.
 [room-p-spec-c]: https://github.com/sunsided/room/blob/ef803d00f3dd5b2aad93648f65efbaa625f303a9/vendor/doomgeneric/p_spec.c
 [room-p-spec-rs]: https://github.com/sunsided/room/blob/ef803d00f3dd5b2aad93648f65efbaa625f303a9/room/src/doom/p_spec.rs
 [room-p-switch-rs]: https://github.com/sunsided/room/blob/ef803d00f3dd5b2aad93648f65efbaa625f303a9/room/src/doom/p_switch.rs
+
+## Boom numbered linedefs
+
+These numbers exist under Boom rules and later ones. Boom gave most of Doom's actions the triggers they lacked, so each
+row names Doom's number for the same action. Players alone set them off.
+
+| Same action as | `W1` | `WR` | `S1` | `SR` |
+|---|---|---|---|---|
+| 140 raise floor 512 | 142 | 147 | | 178 |
+| 58 raise floor 24 | | | 161 | 180 |
+| 59 raise floor 24 and change | | | 160 | 179 |
+| 30 raise floor by shortest lower texture | | | 158 | 176 |
+| 37 lower floor to lowest and change | | | 159 | 177 |
+| 15 raise platform 24 and change | 143 | 148 | | |
+| 14 raise platform 32 and change | 144 | 149 | | |
+| 53 perpetual lift | | | 162 | 181 |
+| 54 stop lifts | | | 163 | 182 |
+| 9 donut | 146 | 155 | | 191 |
+| 7 build stairs | | 256 | | 258 |
+| 100 turbo stairs | | 257 | | 259 |
+| 41 lower ceiling to floor | 145 | 152 | | |
+| 44 lower ceiling to 8 above floor | | | 167 | 187 |
+| 6 fast crusher | | | 164 | 183 |
+| 25 crusher | | | | 184 |
+| 141 silent crusher | | 150 | 165 | 185 |
+| 57 stop ceilings | | | 168 | 188 |
+| 16 close door, open after 30 seconds | | | 175 | 196 |
+| 12 brightest neighboring light | | | 169 | 192 |
+| 13 full light | | | 171 | |
+| 35 light 35 | | | 170 | |
+| 17 start strobing | | 156 | 172 | 193 |
+| 104 darkest neighboring light | | 157 | 173 | 194 |
+
+These have no counterpart in Doom:
+
+| Action | `W1` | `WR` | `S1` | `SR` |
+|---|---|---|---|---|
+| Lower floor to the next lower neighboring floor | 219 | 220 | 221 | 222 |
+| Lower ceiling to the lowest neighboring ceiling | 199 | 201 | 203 | 205 |
+| Lower ceiling to the highest neighboring floor | 200 | 202 | 204 | 206 |
+| Raise ceiling to the highest and lower floor to the lowest | | 151 | 166 | 186 |
+
+Two of Doom's own combinations differ here. Special 40 only raises the ceiling, as its floor half never worked. Switches
+166 and 186 lower the floor only when no ceiling could start, although Boom's reference says they do both.
+
+Sources: `P_CrossSpecialLine` in `p_spec.c` and `P_UseSpecialLine` in `p_switch.c` of
+[PrBoom+](https://github.com/coelckers/prboom-plus), checked against Team TNT's
+[BOOMREF.TXT](https://github.com/fragglet/boomref/blob/trunk/boomref.txt).
 
 ## Verification
 

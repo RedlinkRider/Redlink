@@ -4,11 +4,13 @@ use redlink_definitions::actors::ActorClass;
 use redlink_definitions::{LumpName, SoundEffect};
 
 #[test]
-fn compound_ceiling_action_reserves_the_classic_slot_before_trying_the_floor() {
+fn only_a_boom_line_raises_the_ceiling_and_lowers_the_floor_at_once() {
     let boundaries = [(p(64., -64.), p(64., 64.), Some(0), Some(1), 4)];
-    for (profile, expected) in
-        [(CompatLevel::Doom19, 32.), (CompatLevel::Boom, 31.)]
-    {
+    for (profile, special, expected) in [
+        (CompatLevel::Doom19, 40, 32.),
+        (CompatLevel::Boom, 40, 32.),
+        (CompatLevel::Boom, 151, 31.),
+    ] {
         let mut level = RuntimeLevel::test_level(
             &[(32., 128.), (0., 160.)],
             &boundaries,
@@ -20,12 +22,13 @@ fn compound_ceiling_action_reserves_the_classic_slot_before_trying_the_floor() {
         ));
         level.set_test_sector_tag(0, 5);
         level.set_test_line_tag(0, 5);
-        level.set_test_line_special(0, 40);
+        level.set_test_line_special(0, special);
         let rate = SimulationRate::new(35.).unwrap();
         let mut movers = SectorMovers::new(&mut level, rate);
         movers
             .cross_line(&mut level, LineCrossing { line: 0, from_front: true });
-        assert!(!level.line(0).unwrap().special.is_special());
+        let left = level.line(0).unwrap().special.is_special();
+        assert_eq!(left, special == 151);
         run_steps(&mut movers, &mut level, None, 1);
         let sector = level.sectors().next().unwrap();
         assert_eq!(sector.ceiling_height, 129.);
@@ -483,6 +486,39 @@ fn ceilings_reach_every_target_in_both_directions() {
             assert_eq!(movers.active_count(), 0);
         }
     }
+}
+
+#[test]
+fn numbered_boom_lines_lower_the_ceiling_to_a_neighbour() {
+    for (special, destination) in [(201, 96.), (202, 24.)] {
+        let (mut level, mut movers) = stepped_corridor(0);
+        level.set_test_line_special(WEST_WALL, special);
+        walk(&mut level, &mut movers);
+        run_steps(&mut movers, &mut level, None, 1);
+        assert_eq!(ceiling(&level), 99.);
+        run_steps(&mut movers, &mut level, None, 80);
+        assert_eq!(ceiling(&level), destination);
+    }
+}
+
+#[test]
+fn switch_186_lowers_the_floor_only_when_the_ceiling_is_busy() {
+    let (mut level, mut movers) = stepped_corridor(0);
+    let door = level.sector_id(DOOR).unwrap();
+    level.sector_mut(door).unwrap().floor_height = 40.;
+    level.set_test_line_special(WEST_WALL, 186);
+    let body = PlayerBody::spawn(&level).unwrap();
+    let floor = |level: &RuntimeLevel| level.sector(door).unwrap().floor_height;
+    let count = 1;
+    let line = WEST_WALL;
+    let pressed = movers.use_line_from_front(&mut level, line, &body);
+    assert_eq!(pressed, UseOutcome::CeilingsStarted { line, count });
+    run_steps(&mut movers, &mut level, None, 1);
+    assert_eq!((ceiling(&level), floor(&level)), (101., 40.));
+    let pressed = movers.use_line_from_front(&mut level, line, &body);
+    assert_eq!(pressed, UseOutcome::FloorsStarted { line, count });
+    run_steps(&mut movers, &mut level, None, 1);
+    assert_eq!((ceiling(&level), floor(&level)), (102., 39.));
 }
 
 #[test]

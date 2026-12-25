@@ -386,7 +386,8 @@ Existing animated effects and linedef lighting both write the live sector light.
 Classic ceiling specials 41 and 43 lower to the floor. Specials 44 and 72 stop eight units above it and slow to one
 eighth speed on an obstructed descending step. These four leave occupants unharmed. Stops 57 and 74 suspend matching
 ceiling movers and preserve their slot. Special 40 first starts a raise to the highest neighbouring ceiling, then tries
-to lower the floor. The shared classic slot admits the ceiling only, while a profile with separate slots can admit both.
+to lower the floor. The shared classic slot admits the ceiling only. Boom's special 40 only raises the ceiling, its
+walk-over 151 does both, and its switches 166 and 186 lower the floor only when no ceiling could start.
 
 Boom's generalized ceilings (0x4000 to 0x5FFF) are the same movers with other values. They reach the highest, lowest or
 next neighboring ceiling, the highest neighboring floor, their own floor, the height of the shortest upper texture, or
@@ -466,10 +467,12 @@ platforms and switches have their own `tests.rs`, and so does the decoding in `c
 * **Partial**: Boom generalized line specials (0x2F80–0x7FFF) and generalized sector bits.
   * Every generalized family decodes and runs. `tests/doors.rs`, `tests/floors.rs`, `tests/ceilings.rs` and
     `platform/tests.rs` cover every target, speed and change.
-  * Boom's and MBF's numbered extended specials (85 and 142 onwards) are not
-    tabulated and translate to `Unknown`. Translating the Ancient Aliens maps
-    found them, for example 242, 260, 271 and 272, as its only unknown line
-    specials.
+* **Partial**: Boom's numbered line specials.
+  * The [action reference](../linedef-action-reference.md#boom-numbered-linedefs) lists the numbers that run.
+    `specials/decode/tests.rs` checks their triggers against Boom's reference; `tests/ceilings.rs` and
+    `tests/floors.rs` cover the actions Doom lacks.
+  * The others, and MBF's 271 and 272, translate to `Unknown`. Translating the Ancient Aliens maps found, for example,
+    242, 260, 271 and 272.
 * **Partial**: manual, switch-activated, and classic walk-over doors as listed above.
   * Evidence: `tests/doors.rs`, `tests/switches.rs`, `tests/keys.rs` and `tests/monsters.rs` cover target height, cycle
     timing at three rates, frame-partition independence, reopening on an occupant, an undone downward snap onto an

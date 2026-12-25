@@ -607,6 +607,19 @@ fn floors_reach_every_target_in_both_directions() {
 }
 
 #[test]
+fn a_numbered_boom_line_lowers_the_floor_to_the_next() {
+    let (mut level, mut movers) = stepped_corridor(0);
+    let room_b = level.sector_id(ROOM_B).unwrap();
+    level.sector_mut(room_b).unwrap().floor_height = 30.;
+    level.set_test_line_special(WEST_WALL, 220);
+    for destination in [30., 16.] {
+        walk(&mut level, &mut movers);
+        run_steps(&mut movers, &mut level, None, 30);
+        assert_eq!(floor(&level), destination);
+    }
+}
+
+#[test]
 fn a_target_the_wrong_way_is_reached_at_once() {
     let (mut level, mut movers) = stepped_corridor(WALK_MANY | HIGHEST_FLOOR);
     walk(&mut level, &mut movers);

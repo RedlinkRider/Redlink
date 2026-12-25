@@ -6,8 +6,8 @@
 
 - Replace the variants of `FloorAction` with a direction, a `FloorTarget`, a speed, crushing and an
   optional `SurfaceChange`, which can describe Boom's floors, too.
-- Replace the variants of `CeilingAction` likewise with `Move`, `Crush`, `RaiseAndLowerFloor` and
-  `Stop`.
+- Replace the variants of `CeilingAction` likewise with `Move`, `Crush`, `RaiseAndLowerFloor`,
+  `RaiseOrLowerFloor` and `Stop`.
 - Replace the lifts of `PlatformAction` with `Lift`, a `LiftAction` with a `LiftTarget`, speed and
   wait.
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
@@ -26,6 +26,9 @@
   wait, crushing and change of flat or sector type. Under Boom rules, floors and ceilings stop at
   each other, a crushing floor waits at the body it damages, and moves by the shortest texture skip
   sides without one.
+
+- Run the numbered lines Boom added for Doom's floors, ceilings, crushers, lifts, stairs, donuts,
+  doors and lights, and lower floors and ceilings to new heights by 199 to 206 and 219 to 222.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.
