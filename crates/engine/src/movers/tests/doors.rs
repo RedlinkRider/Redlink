@@ -772,3 +772,72 @@ fn a_closing_door_crushes_a_corpse_even_when_a_monster_stops_it() {
     let label = level.actor(corpse).unwrap().state().unwrap().label();
     assert_eq!(label, redlink_definitions::actors::StateLabel::Crush);
 }
+
+#[test]
+fn a_boom_door_lights_the_sectors_its_line_tags_as_it_opens() {
+    const RAISE_DOOR: i32 = 1;
+    /// A generalized door that opens at 2 units a tic and stays.
+    const BOOM_DOOR: i32 = 0x3C00 | 7 | (1 << 5);
+    const TAG: i32 = 9;
+    let light =
+        |level: &RuntimeLevel| level.sectors().nth(DOOR).unwrap().light_level;
+    for (rules, special, by_monster, lit) in [
+        (CompatLevel::Boom, RAISE_DOOR, false, true),
+        (CompatLevel::Boom, RAISE_DOOR, true, true),
+        (CompatLevel::Boom, BOOM_DOOR, false, true),
+        (CompatLevel::Doom19, RAISE_DOOR, false, false),
+    ] {
+        let mut level = corridor(0., p(-40., 0.), &[]);
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
+        level.set_test_line_special(WEST_DOOR_LINE, special);
+        level.set_test_line_tag(WEST_DOOR_LINE, TAG);
+        level.set_test_sector_tag(DOOR, TAG);
+        for (index, light) in [(DOOR, 120), (ROOM_A, 40), (ROOM_B, 200)] {
+            level.set_test_sector_light(index, light, 0);
+        }
+        let body = PlayerBody::spawn(&level).unwrap();
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        if by_monster {
+            movers.open_door_for_monster(&level, WEST_DOOR_LINE);
+        } else {
+            movers.use_line(&mut level, &body);
+        }
+        // The door has opened 24 of its 92 units.
+        run_steps(&mut movers, &mut level, None, 12);
+        let partway = 40 + (200 - 40) * 24 / 92;
+        assert_eq!(light(&level), if lit { partway } else { 120 });
+        run_steps(&mut movers, &mut level, None, 40);
+        assert_eq!(light(&level), if lit { 200 } else { 120 });
+        // The raised doors close after a wait of 150 tics.
+        run_steps(&mut movers, &mut level, None, 200);
+        let end = match (lit, special) {
+            (false, _) => 120,
+            (true, BOOM_DOOR) => 200,
+            (true, _) => 40,
+        };
+        assert_eq!(light(&level), end);
+    }
+}
+
+#[test]
+fn a_door_opened_by_its_tag_lights_nothing() {
+    const SWITCH_RAISE_DOOR: i32 = 63;
+    let mut level = corridor(0., p(-40., 0.), &[]);
+    level.set_test_profile(CompatibilityProfile::new(
+        GameFamily::Doom,
+        CompatLevel::Boom,
+    ));
+    level.set_test_line_special(WEST_DOOR_LINE, SWITCH_RAISE_DOOR);
+    level.set_test_line_tag(WEST_DOOR_LINE, 9);
+    level.set_test_sector_tag(DOOR, 9);
+    level.set_test_sector_light(DOOR, 40, 0);
+    let body = PlayerBody::spawn(&level).unwrap();
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    movers.use_line(&mut level, &body);
+    run_steps(&mut movers, &mut level, None, 60);
+    assert_eq!(door_ceiling(&level), DOOR_OPEN_HEIGHT);
+    assert_eq!(level.sectors().nth(DOOR).unwrap().light_level, 40);
+}

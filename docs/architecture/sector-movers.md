@@ -158,6 +158,7 @@ at the call site. Implemented predicates are:
   it for another try.
 * `ignores_missing_textures`: a side without a texture does not count for the shortest texture a floor moves by. Classic
   engines count it as the first texture.
+* `doors_light_tagged_sectors`: a door opened through its own line lights the sectors its tag selects.
 * `has_pass_use_flag`: Boom's line flag 512 passes a use on to the lines behind it.
 * `has_texture_definition_lumps`: Boom's `ANIMATED` and `SWITCHES` lumps replace the built-in animated ranges and switch
   pairs; see [Classic scene rendering](classic-rendering.md).
@@ -230,6 +231,11 @@ A closing door that would leave a body less than its height of room restores its
 hold; every other kind reopens. Doors never crush. Using an active manual door does what its source rules say: classic
 raise doors reverse, and Boom generalized doors ignore the use. A classic open-and-stay use restarts the active door as
 an open-and-stay door, where classic engines start a second, competing mover.
+
+Under Boom rules (`doors_light_tagged_sectors`, Boom's `comp_doorlight`) the tag of a manual door's line selects sectors to
+light: at each step they get a light between the darkest and brightest around them, as far as the door is open. This is
+MBF's gradual form, `EV_LightTurnOnPartway`, for Boom maps too; Boom itself switches the light when the door arrives. A
+tagged sector's own current light counts as one around it, so without a darker neighbor it does not dim again.
 
 ## Sector light effects
 

@@ -363,6 +363,26 @@ fn darkest_neighbour(
     neighbour_lights(level, sector).fold(light, i32::min)
 }
 
+/// Lights every sector tagged `tag` between the darkest and the brightest
+/// light around it: `amount` is 0 for the first and 1 for the second. Source:
+/// MBF's `EV_LightTurnOnPartway`.
+pub(super) fn light_partway(level: &mut RuntimeLevel, tag: i32, amount: f64) {
+    let amount = amount.clamp(0.0, 1.0);
+    let tagged: Vec<_> = level.tagged_sectors(tag).collect();
+    for id in tagged {
+        let Some(sector) = level.sector(id) else { continue };
+        // QUIRK: the light the sector has now counts as one around it, so a
+        // sector darker than its neighbors keeps its own as the darkest.
+        let darkest = darkest_neighbour(level, id, sector.light_level);
+        let brightest = neighbour_lights(level, id).fold(0, i32::max);
+        let light =
+            f64::from(brightest) * amount + f64::from(darkest) * (1.0 - amount);
+        if let Some(sector) = level.sector_mut(id) {
+            sector.light_level = light as i32;
+        }
+    }
+}
+
 fn neighbour_lights(
     level: &RuntimeLevel,
     sector: RuntimeSectorId,

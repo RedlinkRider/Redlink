@@ -6,7 +6,7 @@ use redlink_definitions::SoundEffect;
 use serde::{Deserialize, Serialize};
 
 use super::occupants::{MoverOccupant, actors_fit_sector};
-use super::{SectorMovers, UseOutcome};
+use super::{SectorMovers, UseOutcome, light};
 use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 use crate::specials::{
@@ -46,6 +46,8 @@ pub(crate) struct Door {
     pub(crate) open_height: f64,
     pub(crate) phase: DoorPhase,
     motion_announced: bool,
+    /// The sectors that brighten as the door opens, or 0 for none.
+    light_tag: i32,
 }
 
 /// Whether a door remains active after a step.
@@ -78,7 +80,24 @@ impl Door {
             open_height,
             phase: first_phase(action.kind),
             motion_announced: false,
+            light_tag: 0,
         })
+    }
+
+    /// A door started through its own line, which also lights the sectors
+    /// that the line's tag selects under rules that have such doors. Source:
+    /// `EV_VerticalDoor` and `EV_DoGenDoor`.
+    fn start_manual(
+        level: &RuntimeLevel,
+        line: usize,
+        sector: RuntimeSectorId,
+        action: DoorAction,
+    ) -> Option<Self> {
+        let light_tag = level
+            .line(line)
+            .filter(|_| level.profile().doors_light_tagged_sectors())
+            .map_or(0, |line| line.tag);
+        Some(Self { light_tag, ..Self::start(level, sector, action)? })
     }
 
     /// Schedules the door a sector special starts at level start, an
@@ -104,7 +123,13 @@ impl Door {
         };
         let remaining_steps = rate.steps_for(seconds).max(1);
         let phase = DoorPhase::Delayed { remaining_steps, opens };
-        Some(Self { action, open_height, phase, motion_announced: false })
+        Some(Self {
+            action,
+            open_height,
+            phase,
+            motion_announced: false,
+            light_tag: 0,
+        })
     }
 
     /// Advances one fixed step. An occupant can stop a closing door.
@@ -149,6 +174,9 @@ impl Door {
                 self.close(level, sector, floor, ceiling, occupant, rate)
             }
         };
+        if matches!(phase, DoorPhase::Opening | DoorPhase::Closing) {
+            self.light_sectors(level, sector);
+        }
         // A closing door that turns back up has announced its reopening
         // already, in `close`.
         if self.phase != phase
@@ -158,6 +186,19 @@ impl Door {
             self.motion_announced = false;
         }
         status
+    }
+
+    /// Lights the tagged sectors as far as the door is open.
+    fn light_sectors(&self, level: &mut RuntimeLevel, sector: RuntimeSectorId) {
+        if self.light_tag == 0 {
+            return;
+        }
+        let Some(state) = level.sector(sector) else { return };
+        let height = self.open_height - state.floor_height;
+        if height != 0.0 {
+            let open = (state.ceiling_height - state.floor_height) / height;
+            light::light_partway(level, self.light_tag, open);
+        }
     }
 
     fn announce_motion(
@@ -320,7 +361,7 @@ impl SectorMovers {
             }
             return UseOutcome::DoorReversed { line, sector };
         }
-        let Some(door) = Door::start(level, sector, action) else {
+        let Some(door) = Door::start_manual(level, line, sector, action) else {
             return UseOutcome::InvalidDoor { line };
         };
         self.doors.insert(sector, door);
@@ -335,9 +376,9 @@ impl SectorMovers {
         level: &RuntimeLevel,
         line: usize,
     ) {
-        let Some(line) = level.line(line) else { return };
+        let Some(source) = level.line(line) else { return };
         let (LineAction::Door(action), Some(sector)) =
-            (line.special.action, line.back)
+            (source.special.action, source.back)
         else {
             return;
         };
@@ -350,7 +391,7 @@ impl SectorMovers {
         if self.door_slot_conflicts(level, sector) {
             return;
         }
-        if let Some(door) = Door::start(level, sector, action) {
+        if let Some(door) = Door::start_manual(level, line, sector, action) {
             self.doors.insert(sector, door);
         }
     }

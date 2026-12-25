@@ -212,6 +212,9 @@ impl Default for CompatibilityFlags {
 /// // A side without a texture has no height for a floor to rise by.
 /// assert!(boom.ignores_missing_textures());
 ///
+/// // A door may light other sectors as it opens.
+/// assert!(boom.doors_light_tagged_sectors());
+///
 /// // Boom's pass-through flag lets one use work several lines.
 /// assert!(boom.has_pass_use_flag());
 /// ```
@@ -311,6 +314,14 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn ignores_missing_textures(self) -> bool {
+        self.level.standard() != CompatibilityStandard::Vanilla
+    }
+
+    /// Whether the tag of a door that is opened through its own line selects
+    /// sectors that brighten with it. Source: `comp_doorlight`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn doors_light_tagged_sectors(self) -> bool {
         self.level.standard() != CompatibilityStandard::Vanilla
     }
 

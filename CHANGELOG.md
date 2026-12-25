@@ -24,6 +24,8 @@
   or sector type. Under Boom rules, floors and ceilings stop at each other, a crushing floor waits
   at the body it damages, and moves by the shortest texture skip sides without one.
 
+- Light the sectors that a Boom door's line tags as the door opens, and dim them as it closes.
+
 - Leave a voodoo doll at each earlier start of the player, as the original does. Dolls move, cross
   lines and teleport as the player would, which many Boom maps use as timers. The player takes
   the damage done to them and gets the items they touch.
