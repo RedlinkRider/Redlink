@@ -454,8 +454,9 @@ platforms and switches have their own `tests.rs`, and so does the decoding in `c
     sector specials. Every map's scene built with the movable-sector set.
   * Every classic number has a typed action that runs. See the [action inventory](../linedef-action-reference.md).
 * **Partial**: Boom generalized line specials (0x2F80–0x7FFF) and generalized sector bits.
-  * Generalized doors, locked doors, floors and ceilings decode completely; `tests/boom_floors.rs` and
-    `tests/boom_ceilings.rs` cover every target, speed and change. Other generalized families decode their trigger and monster permission only.
+  * Generalized doors, locked doors, floors, ceilings and crushers decode completely; `tests/floors.rs` and
+    `tests/ceilings.rs` cover every target, speed and change. Other generalized families decode their trigger and
+    monster permission only.
   * Boom's and MBF's numbered extended specials (85 and 142 onwards) are not
     tabulated and translate to `Unknown`. Translating the Ancient Aliens maps
     found them, for example 242, 260, 271 and 272, as its only unknown line

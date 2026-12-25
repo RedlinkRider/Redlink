@@ -10,9 +10,6 @@ use crate::specials::{
     SectorSpecial,
 };
 
-mod boom_ceilings;
-mod boom_floors;
-mod boom_triggers;
 mod ceilings;
 mod doors;
 mod floors;
@@ -21,6 +18,7 @@ mod monsters;
 mod saved;
 mod switches;
 mod teleports;
+mod triggers;
 
 type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
 
