@@ -126,6 +126,7 @@ pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
                 PlatformAction::RaiseByAndChange { .. }
                     | PlatformAction::RaiseToNextAndChange
             ) | LineAction::Floor(FloorAction { change: Some(_), .. })
+                | LineAction::ChangeFloor(_)
         ) {
             sectors.extend(target_indices(level, line));
         }

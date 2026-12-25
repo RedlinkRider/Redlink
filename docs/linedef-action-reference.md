@@ -239,7 +239,12 @@ These have no counterpart in Doom:
 | Lower floor to the next lower neighboring floor | 219 | 220 | 221 | 222 |
 | Lower ceiling to the lowest neighboring ceiling | 199 | 201 | 203 | 205 |
 | Lower ceiling to the highest neighboring floor | 200 | 202 | 204 | 206 |
+| Copy the flat and special of the sector in front of the line to the floor | 153 | 154 | 189 | 190 |
+| Copy the flat and special of a neighbor level with the floor | 239 | 240 | 241 | 78 |
 | Raise ceiling to the highest and lower floor to the lowest | | 151 | 166 | 186 |
+
+The copying lines move nothing. Without a level neighbor, 78 and 239 to 241 leave the sector alone, but still press
+their switch.
 
 Two of Doom's own combinations differ here. Special 40 only raises the ceiling, as its floor half never worked. Switches
 166 and 186 lower the floor only when no ceiling could start, although Boom's reference says they do both.

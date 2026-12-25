@@ -699,6 +699,39 @@ fn a_change_takes_its_surface_from_the_line_or_the_neighbour_at_the_end() {
 }
 
 #[test]
+fn change_only_lines_copy_the_line_or_a_level_neighbour_at_once() {
+    let [old, room_a, room_b] =
+        ["OLD", "FLATA", "FLATB"].map(|name| LumpName::parse(name).ok());
+    const LIKE_LINE: i32 = 153;
+    const LIKE_NEIGHBOUR: i32 = 239;
+    // The line fronts on room A at 16, and room B is at 64.
+    for (number, height, flat, special) in [
+        (LIKE_LINE, 40., room_a, SECRET),
+        (LIKE_NEIGHBOUR, 64., room_b, 0),
+        (LIKE_NEIGHBOUR, 40., old, DAMAGE),
+    ] {
+        let (mut level, mut movers) = stepped_corridor(0);
+        for (index, flat, special) in
+            [(DOOR, old, DAMAGE), (ROOM_A, room_a, SECRET), (ROOM_B, room_b, 0)]
+        {
+            level.set_test_sector_light(index, 0, special);
+            let id = level.sector_id(index).unwrap();
+            level.sector_mut(id).unwrap().floor_flat = flat;
+        }
+        let door = level.sector_id(DOOR).unwrap();
+        level.sector_mut(door).unwrap().floor_height = height;
+        level.set_test_line_special(WEST_WALL, number);
+        assert_eq!(changing_floor_surfaces(&level), [DOOR].into());
+        walk(&mut level, &mut movers);
+        let sector = level.sector(door).unwrap();
+        assert_eq!((sector.floor_flat, sector.special.raw), (flat, special));
+        assert_eq!(sector.floor_height, height);
+        // A tagged sector uses the line up, even one that stays as it is.
+        assert!(!level.line(WEST_WALL).unwrap().special.is_special());
+    }
+}
+
+#[test]
 fn a_boom_floor_stops_at_its_ceiling_and_a_classic_one_does_not() {
     const RAISE_BY_24: i32 = 92;
     for (rules, destination) in

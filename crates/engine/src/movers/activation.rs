@@ -4,6 +4,7 @@ use redlink_definitions::SoundEffect;
 use std::ops::ControlFlow;
 
 use super::SectorMovers;
+use super::new_surface::change_floors;
 use super::use_line::{UseTarget, find_use_targets};
 use crate::level::{LineCrossing, RuntimeLevel, RuntimeSectorId};
 use crate::player::PlayerBody;
@@ -48,6 +49,14 @@ pub enum UseOutcome {
         /// Index of the linedef encountered by the use trace.
         line: usize,
         /// Number of sectors where movement started.
+        count: usize,
+    },
+    /// An action applied to the floor surfaces of `count` tagged sectors,
+    /// which it leaves alone where it finds nothing to copy.
+    FloorsChanged {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Number of tagged sectors.
         count: usize,
     },
     /// An action started ceilings in `count` tagged sectors.
@@ -132,6 +141,7 @@ impl UseOutcome {
         match self {
             Self::DoorsStarted { line, count: 0 }
             | Self::FloorsStarted { line, count: 0 }
+            | Self::FloorsChanged { line, count: 0 }
             | Self::CeilingsStarted { line, count: 0 }
             | Self::PlatformsStarted { line, count: 0 } => {
                 Self::NoEffect { line }
@@ -149,6 +159,7 @@ impl UseOutcome {
                 | Self::DoorReversed { .. }
                 | Self::DoorsStarted { .. }
                 | Self::FloorsStarted { .. }
+                | Self::FloorsChanged { .. }
                 | Self::CeilingsStarted { .. }
                 | Self::PlatformsStarted { .. }
                 | Self::MoversStopped { .. }
@@ -386,6 +397,10 @@ impl SectorMovers {
             LineAction::Floor(action) => {
                 let count = self.start_tagged_floors(level, line, action);
                 UseOutcome::FloorsStarted { line, count }.unless_none()
+            }
+            LineAction::ChangeFloor(model) => {
+                let count = change_floors(level, line, model);
+                UseOutcome::FloorsChanged { line, count }.unless_none()
             }
             LineAction::Stairs(action) => {
                 let count = self.start_stairs(level, line, action);

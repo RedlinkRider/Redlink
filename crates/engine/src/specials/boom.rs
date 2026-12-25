@@ -87,10 +87,13 @@ pub(super) fn numbered_line_special(
     let raise_or_lower = LineAction::Ceiling(CeilingAction::RaiseOrLowerFloor);
     let floor_to_next =
         LineAction::Floor(FloorAction::lower(FloorTarget::NextFloor));
+    let from_line = LineAction::ChangeFloor(SurfaceModel::LineFront);
+    let from_neighbour = LineAction::ChangeFloor(SurfaceModel::Neighbour);
     let (class, action) = match raw {
         // Doom's floor finds the sector taken by the ceiling, so Boom left
         // it out.
         40 => (W1, raise_to_highest),
+        78 => (SR, from_neighbour),
         142 => (W1, doom(140)),
         143 => (W1, doom(15)),
         144 => (W1, doom(14)),
@@ -102,6 +105,8 @@ pub(super) fn numbered_line_special(
         150 => (WR, doom(141)),
         151 => (WR, doom(40)),
         152 => (WR, doom(41)),
+        153 => (W1, from_line),
+        154 => (WR, from_line),
         155 => (WR, doom(9)),
         156 => (WR, doom(17)),
         157 => (WR, doom(104)),
@@ -135,6 +140,8 @@ pub(super) fn numbered_line_special(
         186 => (SR, raise_or_lower),
         187 => (SR, doom(44)),
         188 => (SR, doom(57)),
+        189 => (S1, from_line),
+        190 => (SR, from_line),
         191 => (SR, doom(9)),
         192 => (SR, doom(12)),
         193 => (SR, doom(17)),
@@ -152,6 +159,9 @@ pub(super) fn numbered_line_special(
         220 => (WR, floor_to_next),
         221 => (S1, floor_to_next),
         222 => (SR, floor_to_next),
+        239 => (W1, from_neighbour),
+        240 => (WR, from_neighbour),
+        241 => (S1, from_neighbour),
         256 => (WR, doom(7)),
         257 => (WR, doom(100)),
         258 => (SR, doom(7)),

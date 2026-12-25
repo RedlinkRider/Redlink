@@ -600,6 +600,10 @@ pub enum LineAction {
     Ceiling(CeilingAction),
     /// Start a floor action.
     Floor(FloorAction),
+    /// Give the floor another flat and the sector another special without a
+    /// move. [`SurfaceModel::Neighbour`] is the first neighbor level with the
+    /// floor. Source: Boom's `EV_DoChange`.
+    ChangeFloor(SurfaceModel),
     /// Start a stair action.
     Stairs(StairAction),
     /// Start the donut floor action.

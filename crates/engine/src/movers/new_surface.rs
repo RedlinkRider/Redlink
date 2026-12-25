@@ -1,6 +1,7 @@
 //! The flat and sector special that a moving floor or ceiling takes from
 //! another sector.
 
+use super::target_sectors;
 use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
 use crate::specials::{
     SectorSpecial, SpecialChange, SurfaceChange, SurfaceModel,
@@ -82,4 +83,29 @@ impl NewSurface {
             sector.special = special;
         }
     }
+}
+
+/// Gives each tagged floor the surface of `model` where it is, and returns how
+/// many sectors `line` selects, changed or not. Source:
+/// `EV_DoChange`.
+pub(super) fn change_floors(
+    level: &mut RuntimeLevel,
+    line: usize,
+    model: SurfaceModel,
+) -> usize {
+    let Some(line) = level.line(line) else { return 0 };
+    let (sectors, front) = (target_sectors(level, line), line.front);
+    let change =
+        SurfaceChange { model, special: SpecialChange::Copy, at_start: true };
+    let floor = Plane::Floor;
+    for &id in &sectors {
+        let surface = level.sector(id).and_then(|sector| {
+            let target = (floor, sector.floor_height);
+            NewSurface::find(level, id, floor, target, front, change)
+        });
+        if let Some(surface) = surface {
+            surface.apply(level, id, floor);
+        }
+    }
+    sectors.len()
 }
