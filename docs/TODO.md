@@ -127,21 +127,13 @@ Expand these into smaller tasks only as their prerequisites become active.
 ## Later: scripting and Boom
 
 The [long-term target](compatibility-status.md#long-term-target) gives the intended order.
+The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for Boom, DeHackEd, UMAPINFO and ID24; do not repeat
+them here.
 
 - [ ] Exercise DECORATE inheritance, property overrides and state-label resolution with one
   small actor definition. See [actor architecture](architecture/actors.md#preparing-for-mod-defined-behavior).
-  - [ ] Give each actor its own flags, so a single one can be fuzz, for example. The design is in
-    [the same document](architecture/actors.md#fuzz-and-other-flags-on-a-single-actor).
-- [ ] Prepare map metadata handling for UMAPINFO.
-- [ ] With Boom and MBF support: scrolling and animated sky textures, the
-  fire sky and MBF's sky-transfer lines (271 and 272), as Helion supports
-  them.
-- [ ] Verify Boom voodoo doll conveyors, walkover triggers and sector mover
-  timing against the original *Going Down* and *Ancient Aliens* releases.
 - [ ] Evaluate `OPTIONS` alongside `COMPLVL`, and `MUSINFO` for in-map
   music changes.
-- [ ] Tabulate Boom and MBF numbered extended specials (85, 142 onwards) and
-  MBF21 additions in the semantic special model.
 - [ ] Let the player choose the compatibility level, automatic by default,
   in the menu and the configuration file, with an optional `-complevel`.
   - [ ] Let compatibility profiles set ghost monsters. They stay on by default.
@@ -331,25 +323,14 @@ concrete need and its prerequisites justify design work.
   to select and implement the appropriate action rules (Sonic.wad MAP27 is a
   Hexen test case). The existing per-WAD Doom 1.9/Boom choice has separate
   [known gaps](#later-scripting-and-boom).
-- [ ] DeHackEd support, including Freedoom's own strings from its IWAD's
-  embedded DEHACKED lump.
-  - [ ] Use a small classic patch to verify that two actors referencing the same numbered frame
-    both observe an edit to it; record the expected state sequence before choosing storage.
-  - [ ] Cover BEX and MBF code pointers, MBF21 parameterized actions,
-    DEHEXTRA's additional slots and DSDHacked's extensible tables. Use
-    *Eviternity II* as an MBF21 compatibility target and DECOHack-generated
-    patches as fixtures.
-  - [ ] Track the [MBF2y draft](https://github.com/doom-cross-port-collab/mbf2y)
-    and revisit it when mods require it.
-- [ ] Evaluate [ID24](https://github.com/doom-cross-port-collab/id24) against
-  *Legacy of Rust*. Track `ID24HACKED`, `GAMECONF`, mapping additions,
-  `SBARDEF`, `SKYDEFS`, and intermission and finale definitions.
+- [ ] Track the [MBF2y draft](https://github.com/doom-cross-port-collab/mbf2y)
+  and revisit it when mods require it.
 - [ ] Evaluate ZDoom resource definitions alongside PK3 support. Cover
   `SNDINFO` and `SNDSEQ` for sound, `TEXTURES` and `ANIMDEFS` for images,
   `LANGUAGE` for strings, `GLDEFS` for lighting, and `SBARINFO` and `MENUDEF`
   for HUDs and menus. Verify individual features before using *MyHouse.pk3*
   as an end-to-end target.
-- [ ] Data-driven actors, weapons, states and game definitions.
+- [ ] Data-driven game definitions.
 - [ ] Additional game families in release-order preference.
 - [ ] Slopes, 3D floors, portals and polyobjects.
 - [ ] Colored lights.
@@ -386,10 +367,6 @@ concrete need and its prerequisites justify design work.
 - [ ] Revisit demo recording separately once playback of existing demos
   is reliable. Prefer an existing format if it can represent the game.
 - [ ] Support press release versions.
-- [ ] Implement Doom-focused UMAPINFO support in stages. Start with map
-  titles, labels and normal/secret route overrides; add intermission, finale,
-  episode, sky/music and boss-action metadata as their owning systems become
-  available. Pin the specification revision and retain parsed metadata.
 - [ ] Evaluate ZDoom `MAPINFO` and `ZMAPINFO` for campaign and engine settings
   beyond UMAPINFO.
 - [ ] ZScript, after ACS and DECORATE: the last and largest step of the
