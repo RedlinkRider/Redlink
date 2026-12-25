@@ -65,6 +65,18 @@ Boom and UZDoom can play the same map differently. The compatibility profile
 must select such rules, so that support for one does not change play under
 the other.
 
+## Boom and MBF features
+
+**Partial.** Add-on WADs made for Boom, MBF or MBF21 run under Boom rules. What works, with its evidence in the
+[sector mover record](architecture/sector-movers.md#compatibility-status):
+
+* choosing the rules from `COMPLVL` or the specials the maps use;
+* `ANIMATED` and `SWITCHES` lumps;
+* generalized doors, locked ones included, when used; and
+* generalized sector types: light, damage and secrets.
+
+Every other Boom action does nothing yet. The [working plan](plans/boom-to-id24.md) lists the steps.
+
 ## Status vocabulary
 
 Use one of these statuses in compatibility-facing documents and change

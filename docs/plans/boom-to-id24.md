@@ -16,31 +16,55 @@ can start at any time, while `ID24HACKED` needs Plan 2.
 
 ## Plan 1: Boom line and sector actions
 
-About 10 to 14 commits and 2,500 lines.
+About 23 commits and 5,000 lines. The numbers come from Boom's own [mapping
+reference](https://github.com/fragglet/boomref/blob/trunk/boomref.txt), and every extended number in it belongs to one
+step. What already works is in the [compatibility status](../compatibility-status.md#boom-and-mbf-features).
 
-**Today:** generalized doors run when used. The other generalized families decode only their trigger and monster
-permission, generalized crossing and shot triggers do not run, and the numbered specials (78, 85 and 142 onwards) decode
-to `Unknown`. See [line specials and sector movers](../architecture/sector-movers.md#compatibility-status).
+Triggers and voodoo dolls:
 
-- [ ] **1. Generalized triggers.** Run crossing and shot triggers, starting with the doors that already work.
-- [ ] **2. Generalized floors and ceilings.** Targets, speeds, crushing, and texture and type changes with both models.
-- [ ] **3. Generalized lifts, stairs and crushers.**
-- [ ] **4. Numbered versions of classic actions.** The added trigger forms of Doom's own actions, and the new floor and
-  type changes among them, such as 153, 219 and 221. Mostly a table over actions that exist by now.
-- [ ] **5. Elevators, teleports and exits.** Elevators (227 to 238), silent teleports (207 to 210), line-to-line
-  teleports (243, 244 and 262 to 269), and the shot exits (197 and 198).
-- [ ] **6. Scrolling.** Walls, floors and ceilings, and carried things (85, 214 to 218 and 245 to 255), including the
-  forms driven by a sector's height change. Two commits: simulation, then drawing.
-- [ ] **7. Friction and pushers.** Friction (223), wind (224), current (225) and point pushers (226), with their sector
-  bits.
-- [ ] **8. Light and translucency.** Floor and ceiling light transfer (213 and 261), and translucent lines (260). Build
-  translucency so that sprites can use it later; the general item stays in the
-  [TODO](../TODO.md#later-scripting-and-boom).
-- [ ] **9. Sky transfer.** MBF's 271 and 272 with scrolling skies. The fire sky and animated skies belong here too if
-  they stay small; Helion is the reference.
-- [ ] **10. Deep water, simulation (242).** The control sector's heights, light and colormaps.
-- [ ] **11. Deep water, drawing.** The riskiest step: one sector shows different planes above, below and inside the
-  water. Decide how it is drawn before writing code. It must not drop geometry.
+- [ ] **1. One trigger rule for every numbering scheme.** Generalized crossing and shot triggers, locked walk-over doors,
+  and once-only lines that Boom uses up only when they start something.
+- [ ] **2. Pass-through use.** A line flag lets one press work the line and the ones behind it.
+- [ ] **3. Voodoo dolls.** Extra player starts become bodies that move, cross lines and pass damage on to the player.
+  Original behavior, so it applies under Doom 1.9 too.
+
+Movers:
+
+- [ ] **4. Generalized floors.** Targets, speeds, crushing, and texture and type changes with both models.
+- [ ] **5. Generalized ceilings.**
+- [ ] **6. Door lighting.** Push doors with a tag fade the light of the tagged sectors.
+- [ ] **7. Generalized lifts, stairs and crushers.**
+- [ ] **8. Numbered versions of classic actions.** 78, 142 to 206, 219 to 222, 239 to 241 and 256 to 259, mostly a table
+  over actions that exist by then.
+- [ ] **9. Elevators and instant toggles.** 227 to 238, 211 and 212.
+- [ ] **10. Teleports and exits.** 174, 195, 207 to 210, 243, 244 and 262 to 269, and the shot exits 197 and 198.
+
+Things that keep moving:
+
+- [ ] **11. Scrolling, simulation.** Walls, floors, ceilings and carried things: 85, 214 to 218 and 245 to 255.
+- [ ] **12. Scrolling, drawing.**
+- [ ] **13. Friction.** 223 and its sector bit.
+- [ ] **14. Wind, current and point pushers.** 224 to 226, their sector bit, and things 5001 and 5002.
+
+Light, translucency and sky:
+
+- [ ] **15. Light transfer.** 213 and 261.
+- [ ] **16. Translucent lines.** 260 at a fixed opacity. Build it so that sprites can use it later; the general item stays
+  in the [TODO](../TODO.md#later-scripting-and-boom).
+- [ ] **17. Sky transfer.** MBF's 271 and 272.
+
+Deep water, 242:
+
+- [ ] **18. Simulation.** The control sector's effect on sight, carrying, friction and wind.
+- [ ] **19. Drawing.** The riskiest step: one sector shows different planes above, below and inside the water. It must not
+  drop geometry. Two commits.
+- [ ] **20. Colormaps.** Named colormaps, and a generated `WATERMAP`.
+
+Closing:
+
+- [ ] **21. Rules Boom changed for all play.** The "Fewer Bugs" list of
+  [boom.txt](https://github.com/coelckers/prboom-plus/blob/master/prboom2/doc/boom.txt).
+- [ ] **22. Audit.** Decode every special in the test maps, and complete the compatibility status.
 
 **Test maps.** WADs in the owner's collection that use these actions, from a scan of their `LINEDEFS` and `SECTORS`
 lumps on 2026-12-25. Never commit them.
@@ -80,11 +104,34 @@ them, without numbers. `--deh` is a reserved option.
 - [ ] **4. Classic patches.** Things, frames, weapons, ammunition, sounds, cheats and texts, from `--deh` files and
   `DEHACKED` lumps, including Freedoom's own strings. Two or three commits.
 - [ ] **5. BEX.** Named action functions, strings, par times and flag names.
-- [ ] **6. MBF.** Its action functions and the actors it adds.
+- [ ] **6. MBF.** Its action functions, the actors it adds, and the rules it changes: see [what MBF
+  changes](#what-mbf-changes). Friendly monsters, monster behavior and falling off ledges are likely a commit each.
 - [ ] **7. MBF21.** Action functions with arguments, the new thing, frame and weapon properties, and its line and sector
   additions. Actors need [their own flags](../architecture/actors.md#fuzz-and-other-flags-on-a-single-actor), since
   MBF21 can change them on one actor. MBF and MBF21 WADs then get their own rules instead of Boom's.
 - [ ] **8. More slots.** DEHEXTRA's additional slots and DSDHacked's extensible tables.
+
+### What MBF changes
+
+From [MBF.txt](https://github.com/coelckers/prboom-plus/blob/master/prboom2/doc/MBF.txt) and
+[mbfedit.txt](https://github.com/fragglet/boomref/blob/trunk/mbfedit.txt). Boom and MBF share one implementation. Where MBF
+only fixes a Boom defect, both use the fixed form, and Plan 1 covers it. Where the rules differ, the compatibility level
+decides, and that belongs to this plan.
+
+| Subject | Boom 2.02 | MBF |
+|---|---|---|
+| Fixed defects, in Plan 1 | Friction on players only, wind on some actors, door light that jumps, view bob from conveyors, sprite defects in deep water | Corrected; Redlink uses these forms for both |
+| Sky per sector, in Plan 1 | One sky per map | Lines 271 and 272 |
+| Tag 0, stairs, god mode, endless cheats | Boom's own rules | Options that restore Doom's |
+| Telefrags | Doom's | Any monster on MAP30; boss cubes only there |
+| Dead players leaving a level | Stay "zombies" | Fixed |
+| Monsters | Doom's, less stuck at door tracks | Return to an earlier enemy, avoid crushers, stay on a lift with their target, recover at ledges; optionally back away from melee and climb steep stairs; friends help the player |
+| Objects on ledges | Stay | Tip over and fall in an arc |
+| Actor flags | None new | `FRIEND`, `BOUNCES`, `TOUCHY` |
+| Actors | 5001 and 5002 | Also dogs (888) |
+| Action functions | Doom's, named in BEX | Adds `Detonate`, `Mushroom`, `Spawn`, `Turn`, `Face`, `Scratch`, `PlaySound`, `RandomJump`, `LineEffect`, `Die` |
+| Thing flags | 32 and 64 | Also 128 for friends; 256 set clears every flag newer than Doom |
+| Rules set by a WAD | None | The `OPTIONS` lump |
 
 **Open decisions**
 
