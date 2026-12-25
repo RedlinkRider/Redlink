@@ -118,10 +118,7 @@ pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
             LineAction::Platform(
                 PlatformAction::RaiseByAndChange { .. }
                     | PlatformAction::RaiseToNextAndChange
-            ) | LineAction::Floor(
-                FloorAction::RaiseByAndCopyFront { .. }
-                    | FloorAction::LowerToLowestAndCopyNeighbour
-            )
+            ) | LineAction::Floor(FloorAction { change: Some(_), .. })
         ) {
             sectors.extend(tagged_indices(level, line.tag));
         }

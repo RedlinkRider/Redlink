@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- Replace the variants of `FloorAction` with a direction, a `FloorTarget`, a speed, crushing and an
+  optional `SurfaceChange`, which can describe Boom's floors, too.
+
 ### Features
 
 - Open Boom's generalized doors by walking over or shooting their line, too, including locked doors

@@ -7,7 +7,7 @@ use super::floor::PlaneStepResult;
 use super::{SectorMovers, plane_heights, stone_move_tic};
 use crate::level::RuntimeLevel;
 use crate::player::{PlayerBody, WeaponAttack};
-use crate::specials::{ExitKind, FloorAction, doom};
+use crate::specials::{ExitKind, FloorAction, FloorTarget, doom};
 use redlink_definitions::{SoundEffect, actors::WeaponType};
 
 /// Damage past the player's health that gibs a voodoo doll: the spawn health.
@@ -171,12 +171,12 @@ impl SectorMovers {
     ) {
         match effect {
             BossDeathEffect::LowerFloorToLowest { tag } => {
-                let action = FloorAction::LowerToLowest;
-                self.start_floors_by_tag(level, tag.into(), action);
+                let action = FloorAction::lower(FloorTarget::LowestFloor);
+                self.start_floors(level, tag.into(), None, action);
             }
             BossDeathEffect::RaiseFloorByLowerTexture { tag } => {
-                let action = FloorAction::RaiseByLowerTexture;
-                self.start_floors_by_tag(level, tag.into(), action);
+                let action = FloorAction::raise(FloorTarget::LowerTexture);
+                self.start_floors(level, tag.into(), None, action);
             }
             BossDeathEffect::OpenDoor { tag } => {
                 let action = doom::keen_death_door();

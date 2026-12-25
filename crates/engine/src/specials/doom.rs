@@ -11,9 +11,10 @@
 use super::action::StairAction;
 use super::{
     Activation, ActiveDoorUse, CeilingAction, DoorAction, DoorKind, ExitKind,
-    FloorAction, KeyColor, KeyItem, KeyLock, LightAction, LightEffect,
-    LineAction, LineSpecial, PlatformAction, SectorDamage, SectorSpecial,
-    SectorTarget, SuitProtection, TimedDoor, Trigger,
+    FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LightAction,
+    LightEffect, LineAction, LineSpecial, PlatformAction, SectorDamage,
+    SectorSpecial, SectorTarget, SuitProtection, SurfaceModel, TimedDoor,
+    Trigger,
 };
 use crate::clock::tics;
 use crate::compat::CompatibilityProfile;
@@ -160,14 +161,16 @@ pub(super) fn line_special(
         return LineSpecial::unknown(raw);
     }
     use Class::{D1, DR, G1, GR, S1, SR, W1, WR};
-    use FloorAction::{
-        LowerToHighest, LowerToLowest, RaiseBy, RaiseToCeiling,
-        RaiseToNextFloor,
+    use FloorTarget::{
+        AboveHighestFloor, BelowLowestCeiling, By, HighestFloor, LowerTexture,
+        LowestCeiling, LowestFloor, NextFloor,
     };
     use KeyColor::{Blue, Red, Yellow};
     use LightAction::{
         BrightestNeighbour, DarkestNeighbour, Set, StartSlowStrobe,
     };
+    use SurfaceModel::{LineFront, Neighbour};
+    let (raise, lower) = (FloorAction::raise, FloorAction::lower);
     let floor = |class, action| {
         special(raw, trigger(class, false), LineAction::Floor(action))
     };
@@ -237,41 +240,41 @@ pub(super) fn line_special(
         136 => door(raw, SR, Door::Open, true, Some(Yellow)),
         137 => door(raw, S1, Door::Open, true, Some(Yellow)),
         // Floor planes with destinations derived from height alone.
-        5 => floor(W1, RaiseToCeiling),
-        91 => floor(WR, RaiseToCeiling),
-        101 => floor(S1, RaiseToCeiling),
-        64 => floor(SR, RaiseToCeiling),
-        24 => floor(G1, RaiseToCeiling),
-        119 => floor(W1, RaiseToNextFloor { turbo: false }),
-        128 => floor(WR, RaiseToNextFloor { turbo: false }),
-        18 => floor(S1, RaiseToNextFloor { turbo: false }),
-        69 => floor(SR, RaiseToNextFloor { turbo: false }),
-        130 => floor(W1, RaiseToNextFloor { turbo: true }),
-        129 => floor(WR, RaiseToNextFloor { turbo: true }),
-        131 => floor(S1, RaiseToNextFloor { turbo: true }),
-        132 => floor(SR, RaiseToNextFloor { turbo: true }),
-        58 => floor(W1, RaiseBy { units: 24 }),
-        92 => floor(WR, RaiseBy { units: 24 }),
-        140 => floor(S1, RaiseBy { units: 512 }),
-        38 => floor(W1, LowerToLowest),
-        82 => floor(WR, LowerToLowest),
-        23 => floor(S1, LowerToLowest),
-        60 => floor(SR, LowerToLowest),
-        19 => floor(W1, LowerToHighest { turbo: false }),
-        83 => floor(WR, LowerToHighest { turbo: false }),
-        102 => floor(S1, LowerToHighest { turbo: false }),
-        45 => floor(SR, LowerToHighest { turbo: false }),
-        36 => floor(W1, LowerToHighest { turbo: true }),
-        98 => floor(WR, LowerToHighest { turbo: true }),
-        71 => floor(S1, LowerToHighest { turbo: true }),
-        70 => floor(SR, LowerToHighest { turbo: true }),
+        5 => floor(W1, raise(LowestCeiling)),
+        91 => floor(WR, raise(LowestCeiling)),
+        101 => floor(S1, raise(LowestCeiling)),
+        64 => floor(SR, raise(LowestCeiling)),
+        24 => floor(G1, raise(LowestCeiling)),
+        119 => floor(W1, raise(NextFloor)),
+        128 => floor(WR, raise(NextFloor)),
+        18 => floor(S1, raise(NextFloor)),
+        69 => floor(SR, raise(NextFloor)),
+        130 => floor(W1, raise(NextFloor).turbo()),
+        129 => floor(WR, raise(NextFloor).turbo()),
+        131 => floor(S1, raise(NextFloor).turbo()),
+        132 => floor(SR, raise(NextFloor).turbo()),
+        58 => floor(W1, raise(By { units: 24 })),
+        92 => floor(WR, raise(By { units: 24 })),
+        140 => floor(S1, raise(By { units: 512 })),
+        38 => floor(W1, lower(LowestFloor)),
+        82 => floor(WR, lower(LowestFloor)),
+        23 => floor(S1, lower(LowestFloor)),
+        60 => floor(SR, lower(LowestFloor)),
+        19 => floor(W1, lower(HighestFloor)),
+        83 => floor(WR, lower(HighestFloor)),
+        102 => floor(S1, lower(HighestFloor)),
+        45 => floor(SR, lower(HighestFloor)),
+        36 => floor(W1, lower(AboveHighestFloor).turbo()),
+        98 => floor(WR, lower(AboveHighestFloor).turbo()),
+        71 => floor(S1, lower(AboveHighestFloor).turbo()),
+        70 => floor(SR, lower(AboveHighestFloor).turbo()),
         // Remaining floors and platforms requiring crushing or texture data.
-        30 => floor(W1, FloorAction::RaiseByLowerTexture),
-        96 => floor(WR, FloorAction::RaiseByLowerTexture),
-        37 => floor(W1, FloorAction::LowerToLowestAndCopyNeighbour),
-        84 => floor(WR, FloorAction::LowerToLowestAndCopyNeighbour),
-        59 => floor(W1, FloorAction::RaiseByAndCopyFront { units: 24 }),
-        93 => floor(WR, FloorAction::RaiseByAndCopyFront { units: 24 }),
+        30 => floor(W1, raise(LowerTexture)),
+        96 => floor(WR, raise(LowerTexture)),
+        37 => floor(W1, lower(LowestFloor).copying(Neighbour, false)),
+        84 => floor(WR, lower(LowestFloor).copying(Neighbour, false)),
+        59 => floor(W1, raise(By { units: 24 }).copying(LineFront, true)),
+        93 => floor(WR, raise(By { units: 24 }).copying(LineFront, true)),
         // Platforms that replace their flat at activation.
         14 => {
             platform(S1, PlatformAction::RaiseByAndChange { units: 32 }, false)
@@ -290,10 +293,10 @@ pub(super) fn line_special(
         47 => platform(G1, PlatformAction::RaiseToNextAndChange, false),
         68 => platform(SR, PlatformAction::RaiseToNextAndChange, false),
         95 => platform(WR, PlatformAction::RaiseToNextAndChange, false),
-        56 => floor(W1, FloorAction::RaiseToLowestCeilingCrush),
-        55 => floor(S1, FloorAction::RaiseToLowestCeilingCrush),
-        65 => floor(SR, FloorAction::RaiseToLowestCeilingCrush),
-        94 => floor(WR, FloorAction::RaiseToLowestCeilingCrush),
+        56 => floor(W1, raise(BelowLowestCeiling).crushing()),
+        55 => floor(S1, raise(BelowLowestCeiling).crushing()),
+        65 => floor(SR, raise(BelowLowestCeiling).crushing()),
+        94 => floor(WR, raise(BelowLowestCeiling).crushing()),
         // Classic down-wait-up, perpetual, and stop platform actions.
         10 => platform(W1, PlatformAction::DownWaitUpStay, true),
         88 => platform(WR, PlatformAction::DownWaitUpStay, true),

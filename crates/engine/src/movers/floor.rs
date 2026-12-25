@@ -10,12 +10,17 @@ use super::occupants::{
 };
 use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
-use crate::specials::{FloorAction, SectorSpecial, StairAction};
+use crate::specials::{
+    FloorAction, FloorTarget, PlaneDirection, SectorSpecial, SpecialChange,
+    StairAction, SurfaceChange, SurfaceModel,
+};
 use redlink_definitions::LumpName;
 use serde::{Deserialize, Serialize};
 
-/// Classic floors move one map unit per tic.
-pub(super) const FLOOR_SPEED: f64 = 35.0;
+pub(super) const FLOOR_SPEED: f64 = FloorAction::CLASSIC_SPEED;
+/// How far above the highest neighbor a turbo floor stops. Source:
+/// `turboLower`.
+const TURBO_CLEARANCE: f64 = 8.0;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub(super) struct FloorMover {
@@ -37,17 +42,26 @@ pub(super) enum PlaneStepResult {
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 struct FloorSurface {
     flat: Option<LumpName>,
-    special: SectorSpecial,
+    /// `None` leaves the sector's special alone.
+    special: Option<SectorSpecial>,
 }
 
 impl FloorSurface {
-    fn from_sector(sector: &RuntimeSector) -> Self {
-        Self { flat: sector.floor_flat, special: sector.special }
+    /// What `change` takes from `model`.
+    fn of_model(model: &RuntimeSector, change: SpecialChange) -> Self {
+        let special = match change {
+            SpecialChange::Keep => None,
+            SpecialChange::Clear => Some(SectorSpecial::NONE),
+            SpecialChange::Copy => Some(model.special),
+        };
+        Self { flat: model.floor_flat, special }
     }
 
     fn apply(self, sector: &mut RuntimeSector) {
         sector.floor_flat = self.flat;
-        sector.special = self.special;
+        if let Some(special) = self.special {
+            sector.special = special;
+        }
     }
 }
 
@@ -59,53 +73,106 @@ impl SectorMovers {
         action: FloorAction,
     ) -> usize {
         let Some(line) = level.line(line) else { return 0 };
-        let front = line
-            .front
-            .and_then(|id| level.sector(id))
-            .map(FloorSurface::from_sector);
-        self.start_floors(level, line.tag, front, action)
-    }
-
-    /// Starts `action` in every idle sector tagged `tag`, for specials
-    /// without an activating line.
-    pub(super) fn start_floors_by_tag(
-        &mut self,
-        level: &mut RuntimeLevel,
-        tag: i32,
-        action: FloorAction,
-    ) -> usize {
-        self.start_floors(level, tag, None, action)
+        let (tag, front) = (line.tag, line.front);
+        self.start_floors(level, tag, front, action)
     }
 
     /// Starts `action` in every idle sector tagged `tag`. `front` is the
-    /// activating line's front sector surface, for actions that copy it.
-    fn start_floors(
+    /// sector in front of the activating line, if there is one, for actions
+    /// that copy it.
+    pub(super) fn start_floors(
         &mut self,
         level: &mut RuntimeLevel,
         tag: i32,
-        front: Option<FloorSurface>,
+        front: Option<RuntimeSectorId>,
         action: FloorAction,
     ) -> usize {
         let mut count = 0;
         let sectors: Vec<_> = level.tagged_sectors(tag).collect();
-        for sector in sectors {
-            if !self.floor_slot_available(level, sector) {
+        for id in sectors {
+            if !self.floor_slot_available(level, id) {
                 continue;
             }
-            let Some(mover) = FloorMover::start(level, sector, action) else {
+            let Some(destination) = floor_destination(level, id, action) else {
                 continue;
             };
-            if matches!(action, FloorAction::RaiseByAndCopyFront { .. })
-                && let (Some(surface), Some(target)) =
-                    (front, level.sector_mut(sector))
-            {
-                surface.apply(target);
+            let rising = action.direction == PlaneDirection::Up;
+            let mut mover =
+                FloorMover::plane(destination, action.speed, rising);
+            mover.crushing = action.crushing;
+            if let Some(change) = action.change {
+                let surface =
+                    new_surface(level, id, destination, front, change);
+                if !change.at_start {
+                    mover.on_arrival = surface;
+                } else if let (Some(surface), Some(sector)) =
+                    (surface, level.sector_mut(id))
+                {
+                    surface.apply(sector);
+                }
             }
-            self.floors.insert(sector, mover);
+            self.floors.insert(id, mover);
             count += 1;
         }
         count
     }
+}
+
+/// The height `action` moves the floor of sector `id` to. `None` when what it
+/// is measured from is missing, which starts no move.
+fn floor_destination(
+    level: &RuntimeLevel,
+    id: RuntimeSectorId,
+    action: FloorAction,
+) -> Option<f64> {
+    let sector = level.sector(id)?;
+    let current = sector.floor_height;
+    let floors = || level.neighbours(id).map(|other| other.floor_height);
+    let rising = action.direction == PlaneDirection::Up;
+    let away = |units: u16| {
+        let distance = f64::from(units);
+        if rising { current + distance } else { current - distance }
+    };
+    let lowest_ceiling = || {
+        level
+            .neighbours(id)
+            .map(|other| other.ceiling_height)
+            .fold(sector.ceiling_height, f64::min)
+    };
+    Some(match action.target {
+        FloorTarget::HighestFloor => floors().reduce(f64::max)?,
+        FloorTarget::AboveHighestFloor => {
+            let highest = floors().reduce(f64::max)?;
+            if highest == current { highest } else { highest + TURBO_CLEARANCE }
+        }
+        FloorTarget::LowestFloor => floors().fold(current, f64::min),
+        FloorTarget::NextFloor if rising => {
+            next_higher_floor(level, id, current)
+        }
+        FloorTarget::NextFloor => next_lower_floor(level, id, current),
+        FloorTarget::LowestCeiling => lowest_ceiling(),
+        FloorTarget::BelowLowestCeiling => lowest_ceiling() - CRUSHER_CLEARANCE,
+        FloorTarget::LowerTexture => away(sector.lower_texture_height?),
+        FloorTarget::By { units } => away(units),
+    })
+}
+
+/// The surface `change` gives sector `id`, whose floor moves to
+/// `destination`; `None` without a model, which leaves the surface alone.
+fn new_surface(
+    level: &RuntimeLevel,
+    id: RuntimeSectorId,
+    destination: f64,
+    front: Option<RuntimeSectorId>,
+    change: SurfaceChange,
+) -> Option<FloorSurface> {
+    let model = match change.model {
+        SurfaceModel::LineFront => level.sector(front?)?,
+        SurfaceModel::Neighbour => level
+            .neighbours(id)
+            .find(|other| other.floor_height == destination)?,
+    };
+    Some(FloorSurface::of_model(model, change.special))
 }
 
 /// Two-sided links oriented from the front sector to the back sector.
@@ -245,7 +312,7 @@ impl SectorMovers {
                 FloorMover::plane(model.floor_height, FLOOR_SPEED / 2., true);
             raise.on_arrival = Some(FloorSurface {
                 flat: model.floor_flat,
-                special: SectorSpecial::NONE,
+                special: Some(SectorSpecial::NONE),
             });
             let lower =
                 FloorMover::plane(model.floor_height, FLOOR_SPEED / 2., false);
@@ -271,74 +338,6 @@ impl FloorMover {
             crushing: false,
             damage_tic_remainder: 0.0,
         }
-    }
-
-    fn start(
-        level: &RuntimeLevel,
-        id: RuntimeSectorId,
-        action: FloorAction,
-    ) -> Option<Self> {
-        let sector = level.sector(id)?;
-        let current = sector.floor_height;
-        let neighbours = || level.neighbours(id);
-        let (destination, rising, turbo) = match action {
-            FloorAction::RaiseBy { units }
-            | FloorAction::RaiseByAndCopyFront { units } => {
-                (current + f64::from(units), true, false)
-            }
-            FloorAction::RaiseByLowerTexture => {
-                (current + f64::from(sector.lower_texture_height?), true, false)
-            }
-            FloorAction::RaiseToCeiling
-            | FloorAction::RaiseToLowestCeilingCrush => {
-                let ceiling = neighbours()
-                    .map(|other| other.ceiling_height)
-                    .fold(sector.ceiling_height, f64::min);
-                let clearance =
-                    if action == FloorAction::RaiseToLowestCeilingCrush {
-                        CRUSHER_CLEARANCE
-                    } else {
-                        0.0
-                    };
-                (ceiling - clearance, true, false)
-            }
-            FloorAction::RaiseToNextFloor { turbo } => {
-                (next_higher_floor(level, id, current), true, turbo)
-            }
-            FloorAction::LowerToLowest
-            | FloorAction::LowerToLowestAndCopyNeighbour => {
-                let destination = neighbours()
-                    .map(|other| other.floor_height)
-                    .fold(current, f64::min);
-                (destination, false, false)
-            }
-            FloorAction::LowerToHighest { turbo } => {
-                // A missing neighbour provides no target height.
-                let mut destination = neighbours()
-                    .map(|other| other.floor_height)
-                    .reduce(f64::max)?;
-                if turbo && destination != current {
-                    destination += 8.;
-                }
-                (destination, false, turbo)
-            }
-        };
-        let on_arrival = if action == FloorAction::LowerToLowestAndCopyNeighbour
-        {
-            neighbours()
-                .find(|other| other.floor_height == destination)
-                .map(FloorSurface::from_sector)
-        } else {
-            None
-        };
-        Some(Self {
-            destination,
-            speed: if turbo { 4. * FLOOR_SPEED } else { FLOOR_SPEED },
-            rising,
-            on_arrival,
-            crushing: action == FloorAction::RaiseToLowestCeilingCrush,
-            damage_tic_remainder: 0.0,
-        })
     }
 
     pub(super) fn step(
@@ -450,5 +449,20 @@ pub(super) fn next_higher_floor(
         .map(|other| other.floor_height)
         .filter(|&floor| floor > current)
         .reduce(f64::min)
+        .unwrap_or(current)
+}
+
+/// The highest neighbouring floor below `current`, or `current` when there is
+/// none. Source: Boom's `P_FindNextLowestFloor`.
+fn next_lower_floor(
+    level: &RuntimeLevel,
+    id: RuntimeSectorId,
+    current: f64,
+) -> f64 {
+    level
+        .neighbours(id)
+        .map(|other| other.floor_height)
+        .filter(|&floor| floor < current)
+        .reduce(f64::max)
         .unwrap_or(current)
 }

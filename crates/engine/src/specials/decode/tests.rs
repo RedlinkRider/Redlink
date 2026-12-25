@@ -328,10 +328,14 @@ fn classic_crusher_specials_translate_to_damaging_movers() {
     assert_eq!(action(25), LineAction::Ceiling(CeilingAction::CrushAndRaise));
     assert_eq!(
         action(56),
-        LineAction::Floor(FloorAction::RaiseToLowestCeilingCrush)
+        LineAction::Floor(
+            FloorAction::raise(FloorTarget::BelowLowestCeiling).crushing()
+        )
     );
     assert_eq!(
         action(94),
-        LineAction::Floor(FloorAction::RaiseToLowestCeilingCrush)
+        LineAction::Floor(
+            FloorAction::raise(FloorTarget::BelowLowestCeiling).crushing()
+        )
     );
 }

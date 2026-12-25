@@ -227,39 +227,143 @@ pub enum StairAction {
     Turbo16,
 }
 
-/// A floor movement applied to sectors selected by the linedef tag.
+/// Which way a floor or ceiling moves.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum FloorAction {
-    /// Raise the floor by a fixed offset.
-    RaiseBy {
-        /// Height increase in map units.
+pub enum PlaneDirection {
+    /// Toward the ceiling.
+    Up,
+    /// Toward the floor.
+    Down,
+}
+
+/// The height a floor moves to. A height the wrong way from where the floor
+/// is gets it there at once.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FloorTarget {
+    /// The highest neighboring floor.
+    HighestFloor,
+    /// 8 units above the highest neighboring floor, unless the floor is level
+    /// with that already. Source: `turboLower`.
+    AboveHighestFloor,
+    /// The lowest neighboring floor, or the floor itself when it is lower.
+    LowestFloor,
+    /// The nearest neighboring floor in the direction of the move.
+    NextFloor,
+    /// The lowest neighboring ceiling, or the sector's own when it is lower.
+    LowestCeiling,
+    /// 8 units below [`Self::LowestCeiling`]. Source: `raiseFloorCrush`.
+    BelowLowestCeiling,
+    /// The height of the shortest lower texture around, away from the start.
+    LowerTexture,
+    /// A fixed distance from the start.
+    By {
+        /// Distance in map units.
         units: u16,
     },
-    /// Raise and copy the front sector flat.
-    RaiseByAndCopyFront {
-        /// Height increase in map units.
-        units: u16,
-    },
-    /// Raise to the sector ceiling.
-    RaiseToCeiling,
-    /// Raise toward the lowest neighboring ceiling and crush occupants.
-    RaiseToLowestCeilingCrush,
-    /// Raise by the height of the shortest adjacent lower texture.
-    RaiseByLowerTexture,
-    /// Raise to the next higher neighboring floor.
-    RaiseToNextFloor {
-        /// Whether the movement uses turbo speed.
-        turbo: bool,
-    },
-    /// Lower to the lowest neighboring floor.
-    LowerToLowest,
-    /// Lower and copy the lowest neighbor's flat.
-    LowerToLowestAndCopyNeighbour,
-    /// Lower to the highest neighboring floor.
-    LowerToHighest {
-        /// Whether the movement uses turbo speed.
-        turbo: bool,
-    },
+}
+
+/// Where a moving plane takes its new flat and sector special from.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SurfaceModel {
+    /// The sector in front of the activating line. Source: the trigger model.
+    LineFront,
+    /// The first neighbor at the height the move ends at, if there is one.
+    /// Source: the numeric model.
+    Neighbour,
+}
+
+/// What a surface change does to the sector's special.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SpecialChange {
+    /// Leaves it alone.
+    Keep,
+    /// Removes it.
+    Clear,
+    /// Takes the model's.
+    Copy,
+}
+
+/// A new flat, and maybe special, for the sector a mover acts on.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SurfaceChange {
+    /// Where the new surface comes from.
+    pub model: SurfaceModel,
+    /// What happens to the sector's special.
+    pub special: SpecialChange,
+    /// Whether the change happens as the move starts, not as it ends.
+    pub at_start: bool,
+}
+
+/// A floor movement applied to the sectors a line selects.
+///
+/// ```
+/// use redlink_engine::{
+///     CompatibilityProfile, FloorTarget, LineAction, PlaneDirection, decode_line_special,
+/// };
+/// use redlink_definitions::MapFormat;
+///
+/// let special = decode_line_special(38, MapFormat::Doom, CompatibilityProfile::DEFAULT);
+/// let LineAction::Floor(floor) = special.action else { return Err("not a floor") };
+/// assert_eq!(floor.direction, PlaneDirection::Down);
+/// assert_eq!(floor.target, FloorTarget::LowestFloor);
+/// assert_eq!((floor.speed, floor.crushing, floor.change), (35.0, false, None));
+/// # Ok::<(), &str>(())
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FloorAction {
+    /// Which way the floor moves.
+    pub direction: PlaneDirection,
+    /// Where the move ends.
+    pub target: FloorTarget,
+    /// Travel speed in map units per second.
+    pub speed: f64,
+    /// Whether the floor damages what it squeezes.
+    pub crushing: bool,
+    /// A new surface for the sector, if the move brings one.
+    pub change: Option<SurfaceChange>,
+}
+
+impl FloorAction {
+    /// The classic floor speed, one unit per tic. Source: `FLOORSPEED`.
+    pub(crate) const CLASSIC_SPEED: f64 = 35.0;
+
+    /// Raises the floor at the classic speed.
+    pub(crate) const fn raise(target: FloorTarget) -> Self {
+        Self {
+            direction: PlaneDirection::Up,
+            target,
+            speed: Self::CLASSIC_SPEED,
+            crushing: false,
+            change: None,
+        }
+    }
+
+    /// Lowers the floor at the classic speed.
+    pub(crate) const fn lower(target: FloorTarget) -> Self {
+        Self { direction: PlaneDirection::Down, ..Self::raise(target) }
+    }
+
+    /// The same move at four times its speed.
+    pub(crate) const fn turbo(self) -> Self {
+        Self { speed: self.speed * 4.0, ..self }
+    }
+
+    pub(crate) const fn crushing(self) -> Self {
+        Self { crushing: true, ..self }
+    }
+
+    /// The same move with a surface copied from `model`, special included.
+    pub(crate) const fn copying(
+        self,
+        model: SurfaceModel,
+        at_start: bool,
+    ) -> Self {
+        let special = SpecialChange::Copy;
+        Self {
+            change: Some(SurfaceChange { model, special, at_start }),
+            ..self
+        }
+    }
 }
 
 /// A light change applied to sectors selected by the linedef tag.

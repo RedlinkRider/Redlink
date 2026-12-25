@@ -8,7 +8,7 @@ use super::occupants::{
 use super::{SectorMovers, UseOutcome, stone_move_tic};
 use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
-use crate::specials::{CeilingAction, FloorAction};
+use crate::specials::{CeilingAction, FloorAction, FloorTarget};
 use redlink_definitions::SoundEffect;
 use serde::{Deserialize, Serialize};
 
@@ -71,7 +71,8 @@ impl SectorMovers {
             }
         }
         if action == CeilingAction::RaiseToHighestAndLowerFloor {
-            self.start_tagged_floors(level, line, FloorAction::LowerToLowest);
+            let lower = FloorAction::lower(FloorTarget::LowestFloor);
+            self.start_tagged_floors(level, line, lower);
         }
         UseOutcome::CeilingsStarted { line, count }.unless_none()
     }
