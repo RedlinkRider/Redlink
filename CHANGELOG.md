@@ -13,6 +13,7 @@
 - Add `LineAction::ChangeFloor` and `UseOutcome::FloorsChanged` for lines that change a floor
   without moving it.
 - Add `LineAction::Elevator` with an `ElevatorTarget`, and `UseOutcome::ElevatorsStarted`.
+- Give `LineAction::Teleport` a `TeleportAction`, and add `UseOutcome::Teleported`.
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
 - Remove `ActionFamily` and `LineAction::Recognized`: every generalized line of Boom has a typed
   action. Replace the variants of `StairAction` with a direction, a step, a speed and two switches.

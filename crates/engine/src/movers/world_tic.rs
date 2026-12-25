@@ -5,7 +5,7 @@ use redlink_definitions::actors::BossDeathEffect;
 use super::door::DoorStatus;
 use super::floor::PlaneStepResult;
 use super::{SectorMovers, plane_heights, stone_move_tic};
-use crate::level::{RuntimeLevel, RuntimeSectorId};
+use crate::level::{RuntimeLevel, RuntimeSectorId, SightBody};
 use crate::player::{PlayerBody, WeaponAttack};
 use crate::specials::{ExitKind, FloorAction, FloorTarget, doom};
 use redlink_definitions::{SoundEffect, actors::WeaponType};
@@ -34,8 +34,9 @@ impl SectorMovers {
             self.player_tic(level, player);
         }
         let target = player.as_deref().filter(|player| player.is_alive());
-        level.step_actors(target.map(PlayerBody::sight_body));
-        self.run_monster_actions(level);
+        let target = target.map(PlayerBody::sight_body);
+        level.step_actors(target);
+        self.run_monster_actions(level, target);
         self.run_doll_crossings(level, player.as_deref());
         hit_player(level, player.as_deref_mut());
         self.move_planes(level, player.as_deref_mut());
@@ -132,12 +133,16 @@ impl SectorMovers {
 
     /// Starts what the monsters' deaths, uses, steps and shots of this tic
     /// activated.
-    fn run_monster_actions(&mut self, level: &mut RuntimeLevel) {
+    fn run_monster_actions(
+        &mut self,
+        level: &mut RuntimeLevel,
+        player: Option<SightBody>,
+    ) {
         for effect in level.take_boss_death_effects() {
             self.start_boss_death(level, effect);
         }
-        for line in level.take_monster_line_uses() {
-            self.use_line_by_monster(level, line);
+        for (monster, line) in level.take_monster_line_uses() {
+            self.use_line_by_monster(level, monster, line, player);
         }
         for crossing in level.take_monster_line_crossings() {
             self.cross_line_by(level, crossing, None);

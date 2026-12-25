@@ -121,7 +121,7 @@ pub use specials::{
     LiftTarget, LightAction, LightEffect, LineAction, LineActivator,
     LineSpecial, PlaneDirection, PlatformAction, SectorDamage, SectorSpecial,
     SectorTarget, SpecialChange, StairAction, SuitProtection, SurfaceChange,
-    SurfaceModel, TimedDoor, Trigger, decode_line_special,
+    SurfaceModel, TeleportAction, TimedDoor, Trigger, decode_line_special,
     decode_sector_special,
 };
 pub use things::{

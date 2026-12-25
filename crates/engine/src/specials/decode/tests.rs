@@ -321,7 +321,7 @@ fn classic_runtime_gaps_match_the_inventory() {
         let special = line(raw, CompatLevel::Doom19);
         match special.action {
             LineAction::Unknown => undefined.push(raw),
-            LineAction::Teleport if !special.trigger.unwrap().players => {
+            LineAction::Teleport(_) if !special.trigger.unwrap().players => {
                 monster_only.push(raw)
             }
             LineAction::Exit(_) => exits.push(raw),

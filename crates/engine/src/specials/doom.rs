@@ -14,7 +14,8 @@ use super::{
     CrusherAction, DoorAction, DoorKind, ExitKind, FloorAction, FloorTarget,
     KeyColor, KeyItem, KeyLock, LiftAction, LightAction, LightEffect,
     LineAction, LineSpecial, PlatformAction, SectorDamage, SectorSpecial,
-    SectorTarget, SuitProtection, SurfaceModel, TimedDoor, Trigger,
+    SectorTarget, SuitProtection, SurfaceModel, TeleportAction, TimedDoor,
+    Trigger,
 };
 use crate::clock::tics;
 use crate::compat::CompatibilityProfile;
@@ -200,7 +201,7 @@ pub(super) fn line_special(
     };
     let teleport = |class, players| {
         let trigger = Trigger { players, ..trigger(class, true) };
-        special(raw, trigger, LineAction::Teleport)
+        special(raw, trigger, LineAction::Teleport(TeleportAction::Classic))
     };
     match raw {
         // Manual doors act on the line's back sector.

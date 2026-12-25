@@ -5,7 +5,8 @@ use crate::level::{
     ActorId, MapPoint, PLAYER_RADIUS, RuntimeActor, RuntimeLevel, SightBody,
     SoundOrigin, line_trace, spawn_angle_degrees,
 };
-use crate::specials::{Activation, LineAction, LineActivator};
+use crate::specials::{Activation, LineAction, LineActivator, TeleportAction};
+
 use redlink_definitions::actors::ActorClass;
 
 /// How far in front of a teleport destination its fog appears. Source:
@@ -41,17 +42,16 @@ impl RuntimeLevel {
             }) else {
                 continue;
             };
-            if line.special.action != LineAction::Teleport {
+            let LineAction::Teleport(action) = line.special.action else {
                 if doll {
                     self.queue_doll_line_crossing(crossing);
                 } else {
                     self.queue_monster_line_crossing(crossing);
                 }
                 continue;
-            }
-            let tag = line.tag;
-            let arrived =
-                crossing.from_front && self.teleport_actor(id, tag, player);
+            };
+            let arrived = crossing.from_front
+                && self.teleport_actor(id, crossing.line, action, player);
             if !trigger.repeatable
                 && (arrived || self.profile().uses_up_idle_triggers())
             {
@@ -64,41 +64,48 @@ impl RuntimeLevel {
         false
     }
 
-    /// Classic `EV_Teleport` for a monster or a voodoo doll: it lands on the
-    /// floor at the teleport destination in a sector tagged `tag`, facing the
-    /// destination's angle and at rest. Off MAP30 a monster never
-    /// telefrags: any shootable actor or the player in the way stops it.
-    fn teleport_actor(
+    /// Teleports a monster or a voodoo doll as `line` asks. Off MAP30 a
+    /// monster never telefrags: any shootable actor or the player in the way
+    /// stops it. Returns whether it arrived.
+    pub(crate) fn teleport_actor(
         &mut self,
         id: ActorId,
-        tag: i32,
+        line: usize,
+        action: TeleportAction,
         player: Option<SightBody>,
     ) -> bool {
-        let Some(destination) = self.teleport_destination(tag) else {
+        match action {
+            TeleportAction::Classic => {
+                self.teleport_actor_with_fog(id, line, player)
+            }
+        }
+    }
+
+    /// Classic `EV_Teleport`: the actor lands on the floor at the teleport
+    /// destination, facing the destination's angle and at rest.
+    fn teleport_actor_with_fog(
+        &mut self,
+        id: ActorId,
+        line: usize,
+        player: Option<SightBody>,
+    ) -> bool {
+        let Some(destination) = self
+            .line(line)
+            .and_then(|line| self.teleport_destination(line.tag))
+        else {
             return false;
         };
         let Some(actor) = self.actor(id) else { return false };
-        let (radius, from, from_z) =
-            (actor.radius(), actor.position(), actor.feet_z);
+        let (from, from_z) = (actor.position(), actor.feet_z);
         let position = destination.position;
-        let blocked = !self.stomps(id, position, radius, player)
-            && (self.actors().any(|other| {
-                other.id() != id
-                    && other.is_shootable()
-                    && overlaps(
-                        other.position(),
-                        other.radius() + radius,
-                        position,
-                    )
-            }) || player.is_some_and(|player| {
-                overlaps(player.position, PLAYER_RADIUS + radius, position)
-            }));
         let Some(floor) =
             self.sector_at(position).map(|sector| sector.floor_height)
         else {
             return false;
         };
-        if blocked || !self.set_actor_pose(id, position, floor) {
+        if !self.clears_landing(id, position, player)
+            || !self.set_actor_pose(id, position, floor)
+        {
             return false;
         }
         let angle_degrees = spawn_angle_degrees(destination.angle_degrees);
@@ -113,6 +120,32 @@ impl RuntimeLevel {
             f64::from(angle_degrees),
         );
         true
+    }
+
+    /// Whether actor `id` can land at `position`: nothing shootable stands
+    /// there, or it telefrags what does. Source: `P_TeleportMove`, which
+    /// checks no walls.
+    fn clears_landing(
+        &mut self,
+        id: ActorId,
+        position: MapPoint,
+        player: Option<SightBody>,
+    ) -> bool {
+        let Some(radius) = self.actor(id).map(RuntimeActor::radius) else {
+            return false;
+        };
+        self.stomps(id, position, radius, player)
+            || !(self.actors().any(|other| {
+                other.id() != id
+                    && other.is_shootable()
+                    && overlaps(
+                        other.position(),
+                        other.radius() + radius,
+                        position,
+                    )
+            }) || player.is_some_and(|player| {
+                overlaps(player.position, PLAYER_RADIUS + radius, position)
+            }))
     }
 
     /// Classic `PIT_StompThing` for actor `id` landing at `position`: a

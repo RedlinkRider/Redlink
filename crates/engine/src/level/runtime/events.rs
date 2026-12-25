@@ -10,8 +10,8 @@ use redlink_definitions::actors::BossDeathEffect;
 #[derive(Clone, Debug, Default)]
 pub(super) struct TicEvents {
     pub(super) sounds: [Option<SoundEvent>; 32],
-    /// Lines monsters used, for the sector movers to act on.
-    monster_line_uses: Vec<usize>,
+    /// Lines monsters used and who used them, for the sector movers to act on.
+    monster_line_uses: Vec<(ActorId, usize)>,
     /// Walk-over lines actors crossed, for the sector movers.
     monster_line_crossings: Vec<LineCrossing>,
     /// Walk-over lines voodoo dolls crossed, for the sector movers.
@@ -65,9 +65,14 @@ pub(crate) struct DollHit {
 }
 
 impl RuntimeLevel {
-    /// Queues lines a monster used, for the sector movers.
-    pub(crate) fn queue_monster_line_uses(&mut self, lines: Vec<usize>) {
-        self.events.monster_line_uses.extend(lines);
+    /// Queues lines the monster `id` used, for the sector movers.
+    pub(crate) fn queue_monster_line_uses(
+        &mut self,
+        id: ActorId,
+        lines: Vec<usize>,
+    ) {
+        let uses = lines.into_iter().map(|line| (id, line));
+        self.events.monster_line_uses.extend(uses);
     }
 
     /// Queues a walk-over line an actor crossed, for the sector movers.
@@ -136,7 +141,7 @@ impl RuntimeLevel {
     }
 
     /// Takes the lines monsters used since the last call, in use order.
-    pub(crate) fn take_monster_line_uses(&mut self) -> Vec<usize> {
+    pub(crate) fn take_monster_line_uses(&mut self) -> Vec<(ActorId, usize)> {
         std::mem::take(&mut self.events.monster_line_uses)
     }
 

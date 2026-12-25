@@ -596,6 +596,14 @@ pub enum LightAction {
     StartSlowStrobe,
 }
 
+/// How a line teleports the body that crosses or uses it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TeleportAction {
+    /// To a teleport destination in a tagged sector, at rest on its floor,
+    /// with fog at both ends. Source: `EV_Teleport`.
+    Classic,
+}
+
 /// The route requested by a classic level exit.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ExitKind {
@@ -625,7 +633,7 @@ pub enum LineAction {
     /// Start the donut floor action.
     Donut,
     /// Teleport the activating body.
-    Teleport,
+    Teleport(TeleportAction),
     /// Request a normal or secret exit.
     Exit(ExitKind),
     /// Start elevators, which move floor and ceiling together.

@@ -231,7 +231,7 @@ impl AutomapState {
         };
         // Classic Doom colours only special 39 this way; every teleport
         // special is treated alike here.
-        if matches!(line.special.action, LineAction::Teleport) {
+        if matches!(line.special.action, LineAction::Teleport(_)) {
             Some(AutomapLineStyle::Teleporter)
         } else if line.flags & SECRET_LINE != 0 {
             Some(if cheating {

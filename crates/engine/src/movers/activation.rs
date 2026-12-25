@@ -5,8 +5,13 @@ use std::ops::ControlFlow;
 
 use super::SectorMovers;
 use super::new_surface::change_floors;
+use super::teleport::{
+    cross_teleport_line, use_teleport_line, use_teleport_line_by_monster,
+};
 use super::use_line::{UseTarget, find_use_targets};
-use crate::level::{LineCrossing, RuntimeLevel, RuntimeSectorId};
+use crate::level::{
+    ActorId, LineCrossing, RuntimeLevel, RuntimeSectorId, SightBody,
+};
 use crate::player::PlayerBody;
 use crate::specials::{
     Activation, ActiveDoorUse, DoorAction, ExitKind, KeyLock, LineAction,
@@ -99,6 +104,11 @@ pub enum UseOutcome {
         /// Number of sectors where movement stopped.
         count: usize,
     },
+    /// The player was teleported.
+    Teleported {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+    },
     /// The action applied but every target was busy, absent or unusable.
     NoEffect {
         /// Index of the linedef encountered by the use trace.
@@ -172,6 +182,7 @@ impl UseOutcome {
                 | Self::PlatformsStarted { .. }
                 | Self::ElevatorsStarted { .. }
                 | Self::MoversStopped { .. }
+                | Self::Teleported { .. }
                 | Self::LightActionTriggered { .. }
                 | Self::ExitRequested { .. }
         )
@@ -248,32 +259,39 @@ impl SectorMovers {
             self.refused_lock = Some(lock);
             return UseOutcome::Locked { line, lock };
         }
-        let outcome = self.run_action(level, line, special);
+        let outcome = if let LineAction::Teleport(action) = special.action {
+            use_teleport_line(level, body, line, action)
+        } else {
+            self.run_action(level, line, special)
+        };
         self.finish_use(level, line, trigger, outcome);
         outcome
     }
 
-    /// Uses `line` as a monster that walked into it, which its trigger
-    /// allows.
+    /// Uses `line` as `monster`, which walked into it and whom its trigger
+    /// allows. `player` is the live player, who can be in a teleport's way.
     pub(super) fn use_line_by_monster(
         &mut self,
         level: &mut RuntimeLevel,
+        monster: ActorId,
         line: usize,
+        player: Option<SightBody>,
     ) {
         let Some(special) = level.line(line).map(|line| line.special) else {
             return;
         };
         let Some(trigger) = special.trigger else { return };
-        if let LineAction::Door(DoorAction {
-            reuse: ActiveDoorUse::Reverse,
-            ..
-        }) = special.action
-        {
-            self.open_door_for_monster(level, line);
-        } else {
-            let outcome = self.run_action(level, line, special);
-            self.finish_use(level, line, trigger, outcome);
-        }
+        let outcome = match special.action {
+            LineAction::Door(DoorAction {
+                reuse: ActiveDoorUse::Reverse,
+                ..
+            }) => return self.open_door_for_monster(level, line),
+            LineAction::Teleport(action) => use_teleport_line_by_monster(
+                level, monster, line, action, player,
+            ),
+            _ => self.run_action(level, line, special),
+        };
+        self.finish_use(level, line, trigger, outcome);
     }
 
     /// Runs a special struck by a hitscan attack of the player with `shooter`'s
@@ -361,8 +379,8 @@ impl SectorMovers {
         let Some(line) = level.line(crossing.line) else {
             return ControlFlow::Continue(());
         };
-        if line.special.action == LineAction::Teleport {
-            return teleport_player(level, body, crossing);
+        if let LineAction::Teleport(action) = line.special.action {
+            return cross_teleport_line(level, body, crossing, action);
         }
         self.cross_line_by(level, crossing, Some(body));
         if self.exit.is_some() {
@@ -506,47 +524,4 @@ fn refusing_lock(
     let LineAction::Door(door) = special.action else { return None };
     door.lock
         .filter(|&lock| !activator.is_some_and(|body| body.has_keys_for(lock)))
-}
-
-/// Teleports the player across a teleport line. A successful teleport stops
-/// the current movement update.
-fn teleport_player(
-    level: &mut RuntimeLevel,
-    body: &mut PlayerBody,
-    crossing: LineCrossing,
-) -> ControlFlow<()> {
-    let Some((trigger, tag)) = level.line(crossing.line).and_then(|line| {
-        let trigger = line.special.trigger?;
-        let walked = Activation::Walk;
-        let secret = line.has_secret_flag();
-        trigger
-            .fires(walked, LineActivator::Player, secret)
-            .then_some((trigger, line.tag))
-    }) else {
-        return ControlFlow::Continue(());
-    };
-    let from = (body.position(), body.feet_z());
-    let arrived = crossing.from_front
-        && level.teleport_destination(tag).is_some_and(|destination| {
-            level.telefrag_at(destination.position);
-            body.teleport_to(
-                level,
-                destination.position,
-                destination.angle_degrees,
-            )
-        });
-    if !trigger.repeatable
-        && (arrived || level.profile().uses_up_idle_triggers())
-    {
-        level.clear_line_special(crossing.line);
-    }
-    if !arrived {
-        return ControlFlow::Continue(());
-    }
-    level.spawn_teleport_fogs(
-        from,
-        (body.position(), body.feet_z()),
-        body.yaw_radians().to_degrees(),
-    );
-    ControlFlow::Break(())
 }

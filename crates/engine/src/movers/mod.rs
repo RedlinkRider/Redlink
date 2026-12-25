@@ -19,6 +19,7 @@ mod occupants;
 mod platform;
 mod surfaces;
 mod switch;
+mod teleport;
 mod use_line;
 mod world_tic;
 

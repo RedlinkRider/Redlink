@@ -16,6 +16,6 @@ pub use action::{
     LiftTarget, LightAction, LightEffect, LineAction, LineActivator,
     LineSpecial, PlaneDirection, PlatformAction, SectorDamage, SectorSpecial,
     SectorTarget, SpecialChange, StairAction, SuitProtection, SurfaceChange,
-    SurfaceModel, TimedDoor, Trigger,
+    SurfaceModel, TeleportAction, TimedDoor, Trigger,
 };
 pub use decode::{decode_line_special, decode_sector_special};

@@ -286,7 +286,7 @@ impl RuntimeLevel {
             .into_iter()
             .filter(|&line| self.monster_activates_line(line))
             .collect();
-        self.queue_monster_line_uses(used);
+        self.queue_monster_line_uses(id, used);
         true
     }
 
