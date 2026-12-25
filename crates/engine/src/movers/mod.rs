@@ -91,6 +91,7 @@ pub struct SectorMovers {
     doors: BTreeMap<RuntimeSectorId, Door>,
     ceilings: BTreeMap<RuntimeSectorId, ceiling::CeilingMover>,
     floors: BTreeMap<RuntimeSectorId, FloorMover>,
+    stair_chains: Vec<floor::StairChain>,
     platforms: BTreeMap<RuntimeSectorId, platform::PlatformMover>,
     lights: SectorLights,
     switches: Switches,
@@ -120,6 +121,7 @@ impl SectorMovers {
             doors: timed_doors(level, rate),
             ceilings: BTreeMap::new(),
             floors: BTreeMap::new(),
+            stair_chains: Vec::new(),
             platforms: BTreeMap::new(),
             lights: SectorLights::new(level, rate),
             switches: Switches::default(),
@@ -139,6 +141,8 @@ impl SectorMovers {
         let moved = self.doors.keys().chain(self.ceilings.keys());
         let moved =
             moved.chain(self.floors.keys()).chain(self.platforms.keys());
+        let steps = self.stair_chains.iter().flat_map(|chain| chain.sectors());
+        let moved = moved.chain(steps);
         for sector in moved.copied().chain(self.lights.sectors()) {
             level.check_sector(sector)?;
         }

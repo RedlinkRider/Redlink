@@ -5,11 +5,11 @@
 //! GPL-2.0-or-later). Only the documented facts are used.
 
 use super::{
-    ActionFamily, Activation, ActiveDoorUse, CeilingAction, CeilingMove,
-    CeilingTarget, CrusherAction, CrusherSound, DoorAction, DoorKind,
-    FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
-    LiftTarget, LineAction, LineSpecial, PlaneDirection, PlatformAction,
-    SectorDamage, SectorSpecial, SectorTarget, SpecialChange, SuitProtection,
+    Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
+    CrusherAction, CrusherSound, DoorAction, DoorKind, FloorAction,
+    FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction, LiftTarget,
+    LineAction, LineSpecial, PlaneDirection, PlatformAction, SectorDamage,
+    SectorSpecial, SectorTarget, SpecialChange, StairAction, SuitProtection,
     SurfaceChange, SurfaceModel, Trigger,
 };
 use crate::clock::tics;
@@ -64,14 +64,9 @@ fn door_target(trigger: Trigger) -> SectorTarget {
 
 /// Translates a special already known to be in the generalized range.
 pub(super) fn line_special(raw: i32) -> LineSpecial {
-    let family = |family, monster_bit: i32| LineSpecial {
-        raw,
-        trigger: Some(trigger(raw, raw & monster_bit != 0)),
-        action: LineAction::Recognized(family),
-    };
     match raw {
         CRUSHER_BASE..STAIRS_BASE => crusher(raw),
-        STAIRS_BASE..LIFT_BASE => family(ActionFamily::Stairs, 0x20),
+        STAIRS_BASE..LIFT_BASE => stairs(raw),
         LIFT_BASE..LOCKED_BASE => lift(raw),
         LOCKED_BASE..DOOR_BASE => locked_door(raw),
         DOOR_BASE..CEILING_BASE => door(raw),
@@ -152,6 +147,47 @@ fn crusher(raw: i32) -> LineSpecial {
                 CrusherSound::Grinding
             },
         })),
+    }
+}
+
+/// The stair field for the direction, which each run of the line flips.
+const STAIRS_GO_UP: i32 = 0x100;
+
+/// The number of generalized stairs that build the other way.
+pub(crate) const fn reversed_stairs(raw: i32) -> i32 {
+    raw ^ STAIRS_GO_UP
+}
+
+fn stairs(raw: i32) -> LineSpecial {
+    let step = match (raw >> 6) & 0x3 {
+        0 => 4.0,
+        1 => 8.0,
+        2 => 16.0,
+        _ => 24.0,
+    };
+    // QUIRK: the two faster speeds are 8 and 16 times the slowest, not 4 and 8
+    // times it as in the other families.
+    let speed = FloorAction::CLASSIC_SPEED
+        * match (raw >> 3) & 0x3 {
+            0 => 0.25,
+            1 => 0.5,
+            2 => 2.0,
+            _ => 4.0,
+        };
+    LineSpecial {
+        raw,
+        trigger: Some(trigger(raw, raw & 0x20 != 0)),
+        action: LineAction::Stairs(StairAction {
+            direction: if raw & STAIRS_GO_UP != 0 {
+                PlaneDirection::Up
+            } else {
+                PlaneDirection::Down
+            },
+            step,
+            speed,
+            any_flat: raw & 0x200 != 0,
+            alternates: true,
+        }),
     }
 }
 

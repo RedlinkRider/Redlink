@@ -93,8 +93,9 @@ pub(crate) struct SavedLevel {
     kills: u32,
     found_secrets: u32,
     sectors: Vec<SavedSector>,
-    /// Lines whose special play has used up.
-    used_lines: Vec<usize>,
+    /// Lines whose special play has changed, with its number now, 0 for one
+    /// used up.
+    changed_lines: Vec<(usize, i32)>,
     /// Map things picked up.
     collected_things: BTreeSet<RuntimeThingId>,
     /// Keys not picked up yet.
@@ -118,7 +119,7 @@ impl RuntimeLevel {
                 .zip(&self.initial_sectors)
                 .map(|(sector, initial)| SavedSector::of(sector, initial))
                 .collect(),
-            used_lines: self.used_lines(),
+            changed_lines: self.changed_lines(),
             collected_things: self.collected_things.clone(),
             keys: self.keys.iter().map(|key| key.id).collect(),
             random: self.random.clone(),
@@ -139,7 +140,7 @@ impl RuntimeLevel {
             kills,
             found_secrets,
             sectors,
-            used_lines,
+            changed_lines,
             collected_things,
             keys,
             random,
@@ -153,9 +154,9 @@ impl RuntimeLevel {
         for (sector, saved) in self.sectors.iter_mut().zip(sectors) {
             saved.apply(sector);
         }
-        for line in used_lines {
+        for (line, special) in changed_lines {
             self.check_line(line)?;
-            self.clear_line_special(line);
+            self.set_line_special(line, special);
         }
         for &thing in collected_things.iter().chain(&keys) {
             self.check_thing(thing)?;
@@ -182,13 +183,13 @@ impl RuntimeLevel {
         Ok(())
     }
 
-    fn used_lines(&self) -> Vec<usize> {
+    fn changed_lines(&self) -> Vec<(usize, i32)> {
         self.lines
             .iter()
             .zip(&self.initial_lines)
             .enumerate()
             .filter(|(_, (line, initial))| line.special != initial.special)
-            .map(|(index, _)| index)
+            .map(|(index, (line, _))| (index, line.special.raw))
             .collect()
     }
 

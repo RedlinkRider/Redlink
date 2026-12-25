@@ -1,3 +1,4 @@
+use redlink_definitions::GENERALIZED_LINE_SPECIALS;
 use serde_json::{Value, from_value, json, to_value};
 
 use super::*;
@@ -14,6 +15,12 @@ fn start(special: i32, light: i32) -> (RuntimeLevel, SectorMovers) {
     ];
     let bounds = [(64., 224.), (0., 200.), (128., 240.)];
     let mut level = RuntimeLevel::test_level(&bounds, &lines, p(0., 0.));
+    if GENERALIZED_LINE_SPECIALS.contains(&special) {
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            CompatLevel::Boom,
+        ));
+    }
     level.set_test_sector_light(1, 96, 0);
     level.set_test_sector_light(0, 200, light);
     level.set_test_sector_tag(0, 5);
@@ -67,14 +74,15 @@ fn acts(special: i32) -> bool {
 #[test]
 fn restored_movers_go_on_the_same() {
     // Doors, lifts, a perpetual platform, crushers, ceilings, floors that
-    // copy flats and specials, stairs, and a strobe a line starts.
+    // copy flats and specials, stairs, a strobe a line starts, and Boom's
+    // stairs, which change their line and stay locked.
     for special in [2, 3, 4, 16, 86, 10, 88, 53, 87, 6, 25, 141, 40, 44] {
         assert!(acts(special), "special {special} does nothing here");
         for tics in [0, 1, 40, 170] {
             check(special, 0, tics);
         }
     }
-    for special in [5, 8, 19, 22, 30, 36, 37, 56, 58, 59, 100, 17] {
+    for special in [5, 8, 19, 22, 30, 36, 37, 56, 58, 59, 100, 17, 0x3301] {
         assert!(acts(special), "special {special} does nothing here");
         for tics in [0, 1, 40, 170] {
             check(special, 0, tics);
@@ -148,7 +156,7 @@ fn movers_and_sectors_the_map_lacks_are_refused() {
         *bad.pointer_mut(field).unwrap() = value;
         start(10, 1).0.restore(from_value(bad).unwrap()).unwrap_err()
     };
-    assert_eq!(refused("/used_lines", json!([9])), line);
+    assert_eq!(refused("/changed_lines", json!([[9, 0]])), line);
     let count = RestoreError::SectorCount { saved: 0, map: 3 };
     assert_eq!(refused("/sectors", json!([])), count);
 }

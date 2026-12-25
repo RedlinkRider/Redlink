@@ -10,9 +10,10 @@ use super::occupants::{
 };
 use super::{SectorMovers, target_sectors};
 use crate::clock::SimulationRate;
-use crate::level::{RuntimeLevel, RuntimeSectorId};
+use crate::level::{RuntimeLevel, RuntimeLine, RuntimeSectorId};
 use crate::specials::{
-    FloorAction, FloorTarget, PlaneDirection, SectorSpecial, StairAction,
+    Activation, FloorAction, FloorTarget, PlaneDirection, SectorSpecial,
+    StairAction, boom,
 };
 use serde::{Deserialize, Serialize};
 
@@ -140,31 +141,44 @@ fn floor_destination(
     })
 }
 
-/// Two-sided links oriented from the front sector to the back sector.
+/// Links oriented from the front sector to the back sector, only across lines
+/// with the two-sided flag if `flagged`.
 fn oriented_neighbours(
     level: &RuntimeLevel,
     sector: RuntimeSectorId,
+    flagged: bool,
 ) -> impl Iterator<Item = RuntimeSectorId> + '_ {
-    level.lines().filter_map(move |line| {
-        if line.has_two_sided_flag() && line.front == Some(sector) {
-            line.back
-        } else {
-            None
-        }
-    })
+    level
+        .lines()
+        .filter(move |line| {
+            line.front == Some(sector)
+                && (line.has_two_sided_flag() || !flagged)
+        })
+        .filter_map(|line| line.back)
+}
+
+/// The sectors stairs may step to from `sector`, whatever their flats.
+fn next_steps(
+    level: &RuntimeLevel,
+    sector: RuntimeSectorId,
+    stairs: StairAction,
+) -> impl Iterator<Item = RuntimeSectorId> + '_ {
+    // Only Boom's own stairs need no flag, as in EV_DoGenStairs.
+    oriented_neighbours(level, sector, !stairs.alternates)
 }
 
 /// Include every branch that could become usable after a floor transfer.
 pub(super) fn collect_stair_sectors(
     level: &RuntimeLevel,
-    tag: i32,
+    line: &RuntimeLine,
+    stairs: StairAction,
     changing: &BTreeSet<usize>,
     moving: &mut BTreeSet<usize>,
 ) {
-    for seed in level.tagged_sectors(tag) {
+    for seed in target_sectors(level, line) {
         let Some(sector) = level.sector(seed) else { continue };
         let flat = sector.floor_flat;
-        let changing_seed = changing.contains(&seed.index());
+        let any_flat = stairs.any_flat || changing.contains(&seed.index());
         let mut pending = vec![seed];
         let mut visited = BTreeSet::new();
         while let Some(current) = pending.pop() {
@@ -172,8 +186,8 @@ pub(super) fn collect_stair_sectors(
                 continue;
             }
             moving.insert(current.index());
-            pending.extend(oriented_neighbours(level, current).filter(|&id| {
-                changing_seed
+            pending.extend(next_steps(level, current, stairs).filter(|&id| {
+                any_flat
                     || changing.contains(&id.index())
                     || level
                         .sector(id)
@@ -183,52 +197,75 @@ pub(super) fn collect_stair_sectors(
     }
 }
 
+/// Stairs that cannot start again, not even at a finished step, before all of
+/// them are done. Source: Boom's `stairlock`.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(super) struct StairChain {
+    steps: Vec<RuntimeSectorId>,
+    /// The steps that still move.
+    building: Vec<RuntimeSectorId>,
+}
+
+impl StairChain {
+    pub(super) fn sectors(&self) -> &[RuntimeSectorId] {
+        &self.steps
+    }
+
+    /// Forgets the steps that `moves` denies, and returns whether any is left.
+    pub(super) fn still_builds(
+        &mut self,
+        moves: impl Fn(RuntimeSectorId) -> bool,
+    ) -> bool {
+        self.building.retain(|&step| moves(step));
+        !self.building.is_empty()
+    }
+}
+
 impl SectorMovers {
     pub(super) fn start_stairs(
         &mut self,
-        level: &RuntimeLevel,
-        line: usize,
+        level: &mut RuntimeLevel,
+        line_index: usize,
         action: StairAction,
     ) -> usize {
-        let Some(line) = level.line(line) else { return 0 };
-        let (step, speed) = match action {
-            StairAction::Slow8 => (8., FLOOR_SPEED / 4.),
-            StairAction::Turbo16 => (16., FLOOR_SPEED * 4.),
-        };
-        let tag = line.tag;
+        let Some(line) = level.line(line_index) else { return 0 };
+        let special = line.special;
+        let seeds = target_sectors(level, line);
         let counts_busy = level.profile().counts_busy_stairs();
+        let rising = action.direction == PlaneDirection::Up;
+        let step = if rising { action.step } else { -action.step };
         let mut last = None;
         let mut count = 0;
-        while let Some(seed) = level
-            .tagged_sectors(tag)
-            .find(|&id| last.is_none_or(|last| id > last))
+        while let Some(&seed) =
+            seeds.iter().find(|&&id| last.is_none_or(|last| id > last))
         {
             last = Some(seed);
-            if !self.floor_slot_available(level, seed) {
+            if !self.step_available(level, seed, action) {
                 continue;
             }
             let Some(sector) = level.sector(seed) else { continue };
             let flat = sector.floor_flat;
             let mut height = sector.floor_height + step;
+            let mut steps = vec![seed];
             let mut current = seed;
             loop {
-                self.floors
-                    .insert(current, FloorMover::plane(height, speed, true));
-                count += 1;
+                let mover = FloorMover::plane(height, action.speed, rising);
+                self.floors.insert(current, mover);
                 // QUIRK: the search for more stairs goes on from the last step
                 // built, as in EV_BuildStairs, and passes over tagged sectors
                 // before it.
                 if counts_busy {
                     last = Some(current);
                 }
-                let next = oriented_neighbours(level, current).find(|&id| {
-                    if !level
-                        .sector(id)
-                        .is_some_and(|sector| sector.floor_flat == flat)
+                let next = next_steps(level, current, action).find(|&id| {
+                    if !action.any_flat
+                        && level
+                            .sector(id)
+                            .is_none_or(|sector| sector.floor_flat != flat)
                     {
                         return false;
                     }
-                    let available = self.floor_slot_available(level, id);
+                    let available = self.step_available(level, id, action);
                     // QUIRK: a busy sector counts as a step though it is none,
                     // as in EV_BuildStairs.
                     if available || counts_busy {
@@ -237,10 +274,39 @@ impl SectorMovers {
                     available
                 });
                 let Some(next) = next else { break };
+                steps.push(next);
                 current = next;
             }
+            count += steps.len();
+            if action.alternates {
+                let building = steps.clone();
+                self.stair_chains.push(StairChain { steps, building });
+            }
+        }
+        // QUIRK: a pushed line always builds the same way, as in
+        // EV_DoGenStairs, which returns early for it.
+        let pushed = special
+            .trigger
+            .is_some_and(|trigger| trigger.activation == Activation::Manual);
+        if count > 0 && action.alternates && !pushed {
+            let next = boom::reversed_stairs(special.raw);
+            level.set_line_special(line_index, next);
         }
         count
+    }
+
+    fn step_available(
+        &self,
+        level: &RuntimeLevel,
+        id: RuntimeSectorId,
+        stairs: StairAction,
+    ) -> bool {
+        self.floor_slot_available(level, id)
+            && !(stairs.alternates
+                && self
+                    .stair_chains
+                    .iter()
+                    .any(|chain| chain.sectors().contains(&id)))
     }
 }
 
@@ -260,7 +326,7 @@ pub(super) fn donut_sectors(
     if ring == hole {
         return None;
     }
-    let model = oriented_neighbours(level, ring)
+    let model = oriented_neighbours(level, ring, true)
         .find(|&sector| sector != hole && sector != ring)?;
     Some((ring, model))
 }

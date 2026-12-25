@@ -115,14 +115,13 @@ pub use player::{
     WEAPON_BOTTOM, WEAPON_TOP, WeaponAttack, WeaponType,
 };
 pub use specials::{
-    ActionFamily, Activation, ActiveDoorUse, CeilingAction, CeilingMove,
-    CeilingTarget, CrusherAction, CrusherSound, DoorAction, DoorKind, ExitKind,
-    FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
-    LiftTarget, LightAction, LightEffect, LineAction, LineActivator,
-    LineSpecial, PlaneDirection, PlatformAction, SectorDamage, SectorSpecial,
-    SectorTarget, SpecialChange, StairAction, SuitProtection, SurfaceChange,
-    SurfaceModel, TimedDoor, Trigger, decode_line_special,
-    decode_sector_special,
+    Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
+    CrusherAction, CrusherSound, DoorAction, DoorKind, ExitKind, FloorAction,
+    FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction, LiftTarget,
+    LightAction, LightEffect, LineAction, LineActivator, LineSpecial,
+    PlaneDirection, PlatformAction, SectorDamage, SectorSpecial, SectorTarget,
+    SpecialChange, StairAction, SuitProtection, SurfaceChange, SurfaceModel,
+    TimedDoor, Trigger, decode_line_special, decode_sector_special,
 };
 pub use things::{
     DoomMonsterDefinition, DoomPickupKind, DoomThingAppearance, DoomThingFrame,

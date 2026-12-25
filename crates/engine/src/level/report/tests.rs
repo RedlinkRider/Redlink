@@ -5,8 +5,8 @@ use crate::{CompatLevel, CompatibilityProfile, GameFamily, MapPoint};
 const UNDEFINED: i32 = 1000;
 /// A generalized door, which the engine runs under Boom rules.
 const BOOM_DOOR: i32 = 0x3c00;
-/// Generalized stairs, which the engine does not build yet.
-const BOOM_STAIRS: i32 = 0x3000;
+/// Deep water, which the engine does not make yet.
+const DEEP_WATER: i32 = 242;
 
 fn level() -> RuntimeLevel {
     let point = |x: f64| MapPoint { x, y: 0. };
@@ -40,7 +40,7 @@ fn the_report_counts_each_number_without_an_effect_once() {
 fn the_rules_decide_which_line_specials_are_reported() {
     let mut level = level();
     level.set_test_line_special(0, BOOM_DOOR);
-    level.set_test_line_special(1, BOOM_STAIRS);
+    level.set_test_line_special(1, DEEP_WATER);
     let doom = level.without_effect();
     level.set_test_profile(CompatibilityProfile::new(
         GameFamily::Doom,
@@ -48,8 +48,8 @@ fn the_rules_decide_which_line_specials_are_reported() {
     ));
     let boom = level.without_effect();
 
-    assert_eq!(doom.lines, [(BOOM_STAIRS, 1), (BOOM_DOOR, 1)].into());
+    assert_eq!(doom.lines, [(DEEP_WATER, 1), (BOOM_DOOR, 1)].into());
     assert!(doom.unfinished_lines.is_empty());
-    assert_eq!(boom.unfinished_lines, [(BOOM_STAIRS, 1)].into());
+    assert_eq!(boom.unfinished_lines, [(DEEP_WATER, 1)].into());
     assert!(boom.lines.is_empty());
 }

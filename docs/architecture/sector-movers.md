@@ -96,8 +96,8 @@ The compatibility profile and its predicates come from [`redlink-definitions`](.
   repeatable; whether players or monsters may fire it) and a `LineAction`.
 * `LineAction` holds a typed action: door, floor, ceiling, platform, stairs, donut, light, teleport, exit or scrolling
   wall. A `DoorAction`, for example, names its target (back sector or the line's tag), kind, speed in units/s, wait in
-  seconds, key lock, and what using an active door does. Boom's generalized stairs are `Recognized(ActionFamily)` until
-  they are modelled, and numbers the active rules do not define are `Unknown`. Neither has an effect.
+  seconds, key lock, and what using an active door does. Numbers that the active rules do not define, and Boom's and
+  MBF's that Redlink does not run yet, are `Unknown` and have no effect.
 * `SectorSpecial` describes light effect, damage (amount, radiation-suit protection, level exit), secret, timed door,
   Boom friction and pushers, and whether the value is recognized at all.
 
@@ -364,6 +364,11 @@ and tagged sectors before the last step built start no stairs of their own. Boom
 (`counts_busy_stairs`, Boom's `comp_stairs`). The renderer prepares the reachable stair chain, including different
 branches that can become reachable after a floor transfer.
 
+Boom's generalized stairs (0x3000 to 0x33FF, `EV_DoGenStairs`) build steps of 4, 8, 16 or 24 units up or down, at 8.75,
+17.5, 70 or 140 units per second. They may go on into floors with another flat, and need no two-sided flag between
+steps. No step can be used for such stairs again before the whole chain is done. Each run of a line that is not pushed
+turns its direction around, by changing the number of the line, which saved games keep.
+
 Classic donut special 9 uses the tagged hole's first boundary to find the ring, then the ring's first outward-facing
 opening to find the model sector. The ring rises and the hole lowers to the model floor at 17.5 units per second. The
 ring takes the model flat and clears its sector special on arrival. Both floor slots must be free. Invalid boundaries or
@@ -459,9 +464,8 @@ platforms and switches have their own `tests.rs`, and so does the decoding in `c
     sector specials. Every map's scene built with the movable-sector set.
   * Every classic number has a typed action that runs. See the [action inventory](../linedef-action-reference.md).
 * **Partial**: Boom generalized line specials (0x2F80–0x7FFF) and generalized sector bits.
-  * Generalized doors, locked doors, floors, ceilings, crushers and lifts decode completely; `tests/floors.rs`,
-    `tests/ceilings.rs` and `platform/tests.rs` cover every target, speed and change. Stairs decode their trigger and
-    monster permission only.
+  * Every generalized family decodes and runs. `tests/doors.rs`, `tests/floors.rs`, `tests/ceilings.rs` and
+    `platform/tests.rs` cover every target, speed and change.
   * Boom's and MBF's numbered extended specials (85 and 142 onwards) are not
     tabulated and translate to `Unknown`. Translating the Ancient Aliens maps
     found them, for example 242, 260, 271 and 272, as its only unknown line
@@ -532,7 +536,7 @@ frame's mirror, with the name beneath.
 
 ## Remaining gaps
 
-* Boom's and MBF's numbered specials, and generalized stairs.
+* Boom's and MBF's numbered specials.
 * Boom friction and pushers.
 
 ## References and provenance

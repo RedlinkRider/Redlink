@@ -181,10 +181,6 @@ fn generalized_families_decode_triggers_and_monster_permission() {
     // A floor that changes textures never admits monsters.
     let changer = line(0x6000 | 0x400 | 0x20, CompatLevel::Mbf21);
     assert!(!changer.trigger.unwrap().monsters);
-    assert_eq!(
-        line(0x3000, CompatLevel::Boom).action,
-        LineAction::Recognized(ActionFamily::Stairs)
-    );
 }
 
 #[test]
@@ -255,14 +251,14 @@ fn other_games_and_formats_have_no_translator_yet() {
 
 #[test]
 fn classic_runtime_gaps_match_the_inventory() {
-    let mut placeholder = Vec::new();
+    let mut undefined = Vec::new();
     let mut monster_only = Vec::new();
     let mut shot = Vec::new();
     let mut exits = Vec::new();
     for raw in 1..=141 {
         let special = line(raw, CompatLevel::Doom19);
         match special.action {
-            LineAction::Recognized(_) => placeholder.push(raw),
+            LineAction::Unknown => undefined.push(raw),
             LineAction::Teleport if !special.trigger.unwrap().players => {
                 monster_only.push(raw)
             }
@@ -276,7 +272,7 @@ fn classic_runtime_gaps_match_the_inventory() {
             _ => {}
         }
     }
-    assert!(placeholder.is_empty());
+    assert_eq!(undefined, [78, 85]);
     assert_eq!(monster_only, [125, 126]);
     assert_eq!(shot, [24, 46, 47]);
     assert_eq!(exits, [11, 51, 52, 124]);

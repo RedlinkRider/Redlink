@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use redlink_definitions::is_boom_line_special;
 use tracing::{Level, debug, enabled, info};
 
 use super::RuntimeLevel;
@@ -15,7 +16,7 @@ const PLACE_MARKERS: &[u16] = &[1, 2, 3, 4, 11, 14];
 /// Numbers that have no effect, with how often the map has each.
 #[derive(Debug, Default, PartialEq)]
 struct WithoutEffect {
-    /// Line specials the rules define and Redlink does not run yet.
+    /// Boom's and MBF's line specials that Redlink does not run yet.
     unfinished_lines: BTreeMap<i32, usize>,
     /// Line specials the rules do not define.
     lines: BTreeMap<i32, usize>,
@@ -66,13 +67,18 @@ impl RuntimeLevel {
 
     fn without_effect(&self) -> WithoutEffect {
         let mut found = WithoutEffect::default();
+        let knows_boom = self.profile().has_generalized_specials();
         for line in self.lines() {
-            let numbers = match line.special.action {
-                LineAction::Recognized(_) => &mut found.unfinished_lines,
-                LineAction::Unknown => &mut found.lines,
-                _ => continue,
+            let special = line.special;
+            if special.action != LineAction::Unknown {
+                continue;
+            }
+            let numbers = if knows_boom && is_boom_line_special(special.raw) {
+                &mut found.unfinished_lines
+            } else {
+                &mut found.lines
             };
-            *numbers.entry(line.special.raw).or_default() += 1;
+            *numbers.entry(special.raw).or_default() += 1;
         }
         for sector in self.sectors() {
             if !sector.special.recognized {

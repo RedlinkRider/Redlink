@@ -3,7 +3,9 @@
 use super::load::LevelOptions;
 use crate::compat::CompatibilityProfile;
 use crate::random::GameplayRandom;
-use crate::specials::{KeyColor, KeyItem, LineSpecial, SectorSpecial};
+use crate::specials::{
+    KeyColor, KeyItem, LineSpecial, SectorSpecial, decode_line_special,
+};
 use crate::things::{DoomThingKind, doom_thing_appearance};
 use redlink_definitions::actors::{
     ActorClass, BossDeathSpecial, WeaponType, doom_actor,
@@ -1077,8 +1079,15 @@ impl RuntimeLevel {
 
     /// Removes a line's action special, as one-shot activations do.
     pub(crate) fn clear_line_special(&mut self, index: usize) {
+        self.set_line_special(index, 0);
+    }
+
+    /// Gives a line the special numbered `raw`.
+    pub(crate) fn set_line_special(&mut self, index: usize, raw: i32) {
+        let format = self.map_format.unwrap_or(MapFormat::Doom);
+        let special = decode_line_special(raw, format, self.profile);
         if let Some(line) = self.lines.get_mut(index) {
-            line.special = LineSpecial::NONE;
+            line.special = special;
         }
     }
 

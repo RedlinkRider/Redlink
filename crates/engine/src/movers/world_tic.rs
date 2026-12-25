@@ -220,6 +220,9 @@ impl SectorMovers {
             }
             true
         });
+        self.stair_chains.retain_mut(|chain| {
+            chain.still_builds(|step| self.floors.contains_key(&step))
+        });
         self.platforms.retain(|&sector, mover| {
             mover.step(level, sector, player.as_deref_mut(), rate)
         });

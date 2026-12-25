@@ -375,13 +375,52 @@ impl CrusherAction {
         Self { sound: CrusherSound::AtTurns, ..Self::CLASSIC };
 }
 
-/// A chain of floors raised in steps from a tagged sector.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum StairAction {
-    /// Build slow stairs in 8-unit steps.
-    Slow8,
-    /// Build fast stairs in 16-unit steps.
-    Turbo16,
+/// A chain of floors that move in steps, each one step farther than the one
+/// before. It starts at each sector the line selects and goes on from the front
+/// to the back of a line, as long as there is a next sector to step to.
+///
+/// ```
+/// use redlink_engine::{CompatibilityProfile, LineAction, PlaneDirection, decode_line_special};
+/// use redlink_definitions::MapFormat;
+///
+/// let special = decode_line_special(127, MapFormat::Doom, CompatibilityProfile::DEFAULT);
+/// let LineAction::Stairs(turbo) = special.action else {
+///     return Err("not stairs");
+/// };
+/// assert_eq!((turbo.direction, turbo.step, turbo.speed), (PlaneDirection::Up, 16.0, 140.0));
+/// assert!(!turbo.any_flat && !turbo.alternates);
+/// # Ok::<(), &str>(())
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StairAction {
+    /// Whether the steps rise or sink.
+    pub direction: PlaneDirection,
+    /// Height of each step in map units.
+    pub step: f64,
+    /// Travel speed in map units per second.
+    pub speed: f64,
+    /// Whether the chain goes on into floors with another flat.
+    pub any_flat: bool,
+    /// Whether the line builds the other way the next time, for which the
+    /// whole chain must be done. Source: Boom's `EV_DoGenStairs`.
+    pub alternates: bool,
+}
+
+impl StairAction {
+    /// Source: `build8`.
+    pub(crate) const SLOW: Self = Self {
+        direction: PlaneDirection::Up,
+        step: 8.0,
+        speed: FloorAction::CLASSIC_SPEED / 4.0,
+        any_flat: false,
+        alternates: false,
+    };
+    /// Source: `turbo16`.
+    pub(crate) const TURBO: Self = Self {
+        step: 16.0,
+        speed: FloorAction::CLASSIC_SPEED * 4.0,
+        ..Self::SLOW
+    };
 }
 
 /// Which way a floor or ceiling moves.
@@ -547,15 +586,6 @@ pub enum ExitKind {
     Secret,
 }
 
-/// Effect families recognized but not yet modelled in detail.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ActionFamily {
-    /// The action builds stairs.
-    Stairs,
-    /// A door form not yet expressed as a [`DoorAction`].
-    Door,
-}
-
 /// Meaning of a line special under the active compatibility profile.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LineAction {
@@ -584,9 +614,7 @@ pub enum LineAction {
         /// Texture scroll speed in texels per tic.
         texels_per_tic: u8,
     },
-    /// Defined by the active profile but not yet modelled.
-    Recognized(ActionFamily),
-    /// Not defined by the active profile; it has no effect.
+    /// Not defined by the active profile, or not run yet; it has no effect.
     Unknown,
 }
 

@@ -54,12 +54,13 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
                 }
             }
             _ if !trigger.players => {}
-            LineAction::Stairs(_) => {
+            LineAction::Stairs(stairs) => {
                 let changing = changing_surfaces
                     .get_or_insert_with(|| changing_floor_surfaces(level));
                 floor::collect_stair_sectors(
                     level,
-                    line.tag,
+                    line,
+                    stairs,
                     changing,
                     &mut moving,
                 );

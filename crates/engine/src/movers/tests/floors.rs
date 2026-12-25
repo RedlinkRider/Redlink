@@ -309,6 +309,109 @@ fn classic_stairs_miss_tagged_sectors_before_the_last_step_built() {
     }
 }
 
+const STAIRS: i32 = 0x3000;
+const STAIRS_UP: i32 = 0x100;
+const ANY_FLAT: i32 = 0x200;
+/// Links from sector 0 to 1 to 2, without the two-sided flag.
+const STAIR_LINKS: [Line; 2] = [
+    (
+        MapPoint { x: 64., y: -64. },
+        MapPoint { x: 64., y: 64. },
+        Some(0),
+        Some(1),
+        0,
+    ),
+    (
+        MapPoint { x: 96., y: -64. },
+        MapPoint { x: 96., y: 64. },
+        Some(1),
+        Some(2),
+        0,
+    ),
+];
+
+/// Boom's stairs `special` on line 0, from sector 0 to 2.
+fn boom_stairs(special: i32) -> (RuntimeLevel, SectorMovers) {
+    let mut level = stairs_under(CompatLevel::Boom, &STAIR_LINKS);
+    level.set_test_sector_tag(0, 5);
+    level.set_test_line_special(0, STAIRS | special);
+    let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    (level, movers)
+}
+
+fn walk_first_line(level: &mut RuntimeLevel, movers: &mut SectorMovers) {
+    movers.cross_line(level, LineCrossing { line: 0, from_front: true });
+}
+
+#[test]
+fn boom_stairs_have_four_steps_four_speeds_and_two_directions() {
+    for (field, step) in [4., 8., 16., 24.].into_iter().enumerate() {
+        for (up, sign) in [(STAIRS_UP, 1.), (0, -1.)] {
+            let special = WALK_MANY | (field as i32) << 6 | up;
+            let (mut level, mut movers) = boom_stairs(special);
+            assert_eq!(movable_sectors(&level), [0, 1, 2].into());
+            walk_first_line(&mut level, &mut movers);
+            run_steps(&mut movers, &mut level, None, 400);
+            let step = step * sign;
+            assert_eq!(
+                floor_heights(&level),
+                [step, 2. * step, 3. * step, 0., 0.]
+            );
+        }
+    }
+    for (field, travel) in [0.25, 0.5, 2., 4.].into_iter().enumerate() {
+        let (mut level, mut movers) =
+            boom_stairs(WALK_MANY | (field as i32) << 3 | STAIRS_UP);
+        walk_first_line(&mut level, &mut movers);
+        run_steps(&mut movers, &mut level, None, 1);
+        assert_eq!(floor_heights(&level)[0], travel);
+    }
+}
+
+#[test]
+fn only_stairs_that_ignore_flats_go_on_into_another_flat() {
+    for (any_flat, steps) in [(0, 1), (ANY_FLAT, 3)] {
+        let (mut level, mut movers) = boom_stairs(WALK_MANY | any_flat);
+        let other = level.sector_id(1).unwrap();
+        level.sector_mut(other).unwrap().floor_flat =
+            Some(LumpName::parse("OTHER").unwrap());
+        assert_eq!(movable_sectors(&level).len(), steps);
+        walk_first_line(&mut level, &mut movers);
+        assert_eq!(movers.active_count(), steps);
+    }
+}
+
+#[test]
+fn boom_stairs_wait_for_the_whole_chain_and_then_go_the_other_way() {
+    const TURBO: i32 = 3 << 3;
+    let (mut level, mut movers) = boom_stairs(WALK_MANY | STAIRS_UP | TURBO);
+    walk_first_line(&mut level, &mut movers);
+    // Only the first step is done.
+    run_steps(&mut movers, &mut level, None, 2);
+    assert_eq!(movers.active_count(), 2);
+    walk_first_line(&mut level, &mut movers);
+    assert_eq!(movers.active_count(), 2);
+    run_steps(&mut movers, &mut level, None, 4);
+    assert_eq!(floor_heights(&level), [4., 8., 12., 0., 0.]);
+    walk_first_line(&mut level, &mut movers);
+    run_steps(&mut movers, &mut level, None, 6);
+    // Every step counts from where the first one stood.
+    assert_eq!(floor_heights(&level), [0., -4., -8., 0., 0.]);
+}
+
+#[test]
+fn pushed_boom_stairs_start_behind_the_line_and_keep_their_direction() {
+    let (mut level, mut movers) = boom_stairs(PUSH_MANY | STAIRS_UP);
+    let body = PlayerBody::spawn(&level).unwrap();
+    assert_eq!(movable_sectors(&level), [1, 2].into());
+    for run in [1., 2.] {
+        movers.use_line_from_front(&mut level, 0, &body);
+        run_steps(&mut movers, &mut level, None, 100);
+        // The second run starts from where the first step now is.
+        assert_eq!(floor_heights(&level)[..3], [0., 4. * run, 4. * run + 4.]);
+    }
+}
+
 #[test]
 fn classic_donut_changes_both_heights_and_transfers_the_ring_flat_on_arrival() {
     use redlink_resources::LumpName;
