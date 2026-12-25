@@ -365,26 +365,28 @@ target to Redlink's support commitment.
 
 Advanced features, including Boom support and historical demo playback, may
 progress alongside classic Doom work. Their completion is optional for this
-milestone. Protect ordinary play in the required IWADs and describe partial
+milestone. Protect ordinary play in the IWADs listed below and describe partial
 support with [evidence](compatibility-status.md).
 
-* **IWADs:** Support every map in the Ultimate Doom IWAD set (episodes 1–4)
-  and every map in Freedoom Phase 1 (`freedoom1.wad`). Doom shareware
-  and Freedoom Phase 2 are supported launch inputs and the owner's reference
-  IWADs for development checks.
-* **Rendering integrity:** Across every map in those IWADs, no source seg,
-  subsector, or other renderable map geometry may be dropped by map assembly
-  or rendering. Treat any such loss as a v1.0.0 blocker.
+* **Campaign IWADs:** Every map of Ultimate Doom (episodes 1–4) and Freedoom
+  Phase 1 (`freedoom1.wad`) must be playable from start to finish.
+* **Reference IWAD:** Freedoom Phase 2 (`freedoom2.wad`) must launch and enter
+  play. A full play-through is not required.
+* **Doom shareware:** Ultimate Doom covers its episode, so confirming that it
+  launches and enters play is enough.
+* **Rendering integrity:** On every map of the campaign and reference IWADs,
+  map assembly and rendering must not drop any source seg, subsector or other
+  renderable geometry. Treat any such loss as a v1.0.0 blocker.
 * **PWADs:** Basic PWADs may be used for exploratory testing, but broad PWAD
   compatibility is optional. Investigate PWAD failures that also affect the
-  required IWADs against the same quality criteria.
+  campaign or reference IWADs against the same quality criteria.
 * **Build targets:** Keep the existing tested target set in the README: Linux
   x86_64 GNU and Windows x86_64 GNU. Do not add a
   target before `v1.0.0`; fixes and verification for these targets remain in
   scope.
 * **Quality blockers:** In addition to zero dropped renderable map geometry,
   block the milestone on crashes, data loss, or defects that prevent ordinary
-  play through the promised IWAD content. Record lesser known issues and
+  play through the campaign IWADs. Record lesser known issues and
   limitations without automatically expanding the scope to fix them.
 
 Track evidence and outstanding checks in the [readiness report](versioning/readiness.md).

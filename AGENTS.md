@@ -94,8 +94,9 @@ rule.
 Agents MUST follow the commit-size rules in
 `docs/engineering-standards.md` ("Commit size") and this workflow:
 
-1. **Stage by default.** Agents may commit only with explicit project-owner
-   approval for that commit. Approval does not carry over to later commits.
+1. **Stage by default.** The project owner reviews every staged change.
+   Agents may commit only after the owner has reviewed that commit and
+   explicitly approved it. Approval does not carry over to later commits.
 2. **Plan before coding.** For any task likely to exceed one commit, state
    the planned commit series (one concern and rough size per commit) before
    writing code. Follow the [commit shape rules](docs/engineering-standards.md#shape-of-a-commit)

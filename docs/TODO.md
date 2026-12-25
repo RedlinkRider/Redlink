@@ -101,9 +101,16 @@ Expand these into smaller tasks only as their prerequisites become active.
   the [action reference](linedef-action-reference.md).
 - [ ] Prepare early on into the architecture/basics phase for exposing engine
   features for a potential future ZScript implementation.
-- [ ] Keep existing demos in sync from start to finish. Start with vanilla
-  IWAD demos, then extend `-playdemo` coverage to community recordings one
-  compatibility level at a time.
+- [ ] Keep existing demos in sync from start to finish. Start with Doom 1.9
+  IWAD demos, then add community recordings one compatibility level at a
+  time. Demos of other executables, such as Ultimate Doom's, come later.
+  - [ ] First settle where the random sequence and angle tables may come
+    from. They must not be copied from the original source; see
+    [Reference sources](engineering-standards.md#reference-sources).
+    `GameplayRandom::byte` in `crates/engine/src/random.rs` is the only
+    source of gameplay random numbers, so a sequence can be swapped in there.
+  - [ ] Make `--play-demo` (`-playdemo`) start a demo. Today it only logs a
+    warning.
   - [ ] Match the recording's engine version, exact IWAD revision, ordered
     add-ons and patches. Apply its gameplay rules before spawning anything,
     including settings the demo header leaves implicit.
@@ -224,7 +231,7 @@ Expand these into smaller tasks only as their prerequisites become active.
   - [ ] Is it even feasible?
 - [ ] Ad Mortem, Map18: there's a section with what supposed to be a spinning starry sky (for lack of a better description). It does this in DSDA, Nyan, and Nugget. In Helion, the starry sky texture is there, but it's not spinning/rotating.
 - [ ] HDoom 64 for Doom 2, Map01: Music just doesn't play. Console states "Cannot find music track: MAP01E". The lumpname is D_MAP01E. Again, works in DSDA, Nyan, and Nugget otherwise.
-- [ ] Reevaluate use of #repr(C).
+- [ ] Check whether each `#[repr(C)]` type sent to the GPU still needs it.
 
 ## Later: distribution
 
@@ -273,46 +280,17 @@ resolve. Remove each item once corrected. See [Keeping documents true](engineeri
 These are follow-up tasks. Current verification, review and commit rules still apply.
 
 - [ ] Define verification tiers by affected subsystem and regression risk in
-  [Verification methodology](verification.md). Specify what each check proves,
-  when to broaden coverage and how to report missing inputs or skipped checks.
-  A documentation edit needs link and claim checks. A local fix needs a focused
-  regression test. Rendering changes need frame evidence at 4:3 and widescreen.
-  Changes to shared simulation order can affect every map and warrant
-  [recorded baselines](verification.md#recorded-baselines) across both Freedoom
-  campaigns. Rebuilding that probe for a local change costs time and may miss
-  the actual risk. Keep the full staged check separate from these targeted checks.
-  - [ ] Evaluate moving recurring probes into `redlink-devtools` behind
-    `devtools`. Reuse fixed seeds, scripted movement, special activation from
-    both sides and per-map state fingerprints. Check repeatability before
-    comparing revisions and identify the first divergence. Keep one-off probes
-    temporary and use contributor-supplied WADs. Matching baselines establish
-    unchanged behavior, which can include old bugs.
-- [ ] Automate repetitive steps in the [commit workflow](../AGENTS.md#commits).
-  Preview selected paths and hunks, preserve existing staged and unstaged work,
-  and support intermediate file content. Report additions plus deletions by
-  [bucket](engineering-standards.md#measuring-staged-loc), file counts and
-  applicable limits. Export the exact index with `git checkout-index`, run
-  `cargo xtask check` with a separate target directory and report failures.
-  This reduces counting errors and catches dependencies on uncommitted changes.
-  Test with mixed edits in one file. Stop for owner review at every boundary.
-  Stage by default. An agent may commit only with explicit owner approval for
-  that commit. Wait for owner confirmation before starting the next change.
+  [Verification methodology](verification.md), and evaluate moving recurring
+  probes into `redlink-devtools`. First check that the probes are repeatable.
+- [ ] Automate staging, line counts and the staged-snapshot check of the
+  [commit workflow](../AGENTS.md#commits), without disturbing other staged or
+  unstaged work. The owner still reviews each commit.
 - [ ] Shorten distant TODO entries to the outcome, prerequisites and a link.
-  Review the node builder notes, demo synchronization plan and scripting
-  proposals first. Move investigations to records linked from the
-  [research index](research.md), preserving sources, revisions, measurements,
-  unresolved questions and any local work needed to resume. Keep accepted
-  designs in the relevant architecture guide. This keeps the queue scannable
-  and prevents speculative implementation details becoming requirements.
-- [ ] Separate the [engineering standards](engineering-standards.md) by how
-  often the guidance changes and who uses it. Keep durable correctness,
-  architecture, performance and quality rules there. Put staging, review,
-  verification procedures and handover instructions in contributor guidance
-  linked from AGENTS.md. Give the active milestone its own scope, exclusions,
-  supported targets, acceptance evidence, blockers and archive trigger.
-  Preserve the acceptance criteria, target freeze and approval rules. Link to
-  one authoritative copy of each rule from the start guide and update inbound
-  anchors so future milestone changes cannot leave conflicting instructions.
+  First move investigations, with their sources and measurements, to records
+  linked from the [research index](research.md).
+- [ ] Separate lasting rules in the [engineering standards](engineering-standards.md)
+  from contributor procedure and milestone scope. Keep one copy of each rule
+  and update inbound links.
 
 ## Parking lot
 

@@ -35,7 +35,11 @@ shareware IWAD is the 1.9 release.
 As in Helion, whose "Vanilla" level is likewise 1.9-era behaviour, vanilla
 defaults to 1.9 and individual quirks are compatibility flags. `CompatLevel`
 keeps the other executables, so per-version differences can be added later,
-but emulating them is not a project goal.
+but emulating them in ordinary play is not a project goal.
+
+[Demo playback](TODO.md#later-classic-doom-completeness) starts with
+recordings made with 1.9. The rules of other executables may be added later,
+only for playing back their demos.
 
 ## Status vocabulary
 
