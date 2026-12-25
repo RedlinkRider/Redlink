@@ -1,7 +1,7 @@
 //! What happens during a tic that others act on: hits, lines and boss
 //! deaths are queued here and taken once a tic.
 
-use super::{MapPoint, RuntimeLevel, SightBody, SoundEvent};
+use super::{ActorId, MapPoint, RuntimeLevel, SightBody, SoundEvent};
 use crate::level::LineCrossing;
 use redlink_definitions::actors::BossDeathEffect;
 
@@ -18,6 +18,8 @@ pub(super) struct TicEvents {
     doll_line_crossings: Vec<LineCrossing>,
     /// Monster hits on the player, in attack order.
     player_hits: Vec<PlayerHit>,
+    /// Hits on voodoo dolls, for the player to take.
+    doll_hits: Vec<DollHit>,
     /// Lines the player's attacks hit, for gun activation.
     shot_lines: Vec<usize>,
     /// Lines monsters' attacks hit, for gun activation.
@@ -33,6 +35,7 @@ impl TicEvents {
         self.monster_line_crossings.clear();
         self.doll_line_crossings.clear();
         self.player_hits.clear();
+        self.doll_hits.clear();
         self.shot_lines.clear();
         self.monster_shot_lines.clear();
         self.boss_death_effects.clear();
@@ -50,6 +53,15 @@ pub(crate) struct PlayerHit {
     pub(crate) inflictor: SightBody,
     /// Where the monster that attacked stood. Source: `source`.
     pub(crate) attacker: MapPoint,
+}
+
+/// A hit on a voodoo doll, whose damage the player takes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct DollHit {
+    pub(crate) doll: ActorId,
+    pub(crate) damage: u16,
+    /// Where the attacker stood, if there was one. Source: `source`.
+    pub(crate) attacker: Option<MapPoint>,
 }
 
 impl RuntimeLevel {
@@ -111,6 +123,16 @@ impl RuntimeLevel {
             hit.damage = self.player_damage(hit.damage);
         }
         hits
+    }
+
+    /// Queues a hit on a voodoo doll, for the player to take.
+    pub(crate) fn queue_doll_hit(&mut self, hit: DollHit) {
+        self.events.doll_hits.push(hit);
+    }
+
+    /// Takes the hits on voodoo dolls since the last call, in hit order.
+    pub(crate) fn take_doll_hits(&mut self) -> Vec<DollHit> {
+        std::mem::take(&mut self.events.doll_hits)
     }
 
     /// Takes the lines monsters used since the last call, in use order.

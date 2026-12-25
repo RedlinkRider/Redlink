@@ -237,6 +237,10 @@ any other actor and drawn with the player's sprites. They act for the player:
 * against a wall they slide along one axis, as the last resort of classic `P_SlideMove`; its traces along slanted walls
   are left out.
 
+A hit on a doll thrusts the doll, and the player takes its damage at the end of the same tic, through armor and god mode
+as any other. The doll then shows pain, or dies with the player. It has no health of its own: in the original a doll
+counts its own down as well, and a player whose health a doll had used up could stand on at 0%.
+
 A doll comes to rest by friction alone. The original also ties that to the player's movement keys, which later ports
 dropped.
 

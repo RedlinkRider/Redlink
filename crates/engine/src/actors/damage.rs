@@ -84,7 +84,8 @@ impl RuntimeLevel {
     /// `Pain` state by its pain chance. Unless its threshold is still
     /// running, it then targets the source's attacker for the next 100
     /// `Chase` calls and, if still in its first `Spawn` state, wakes up.
-    /// `player` is the live player's body.
+    /// A hit on a voodoo doll goes to the player instead. `player` is the live
+    /// player's body.
     pub(super) fn damage_by(
         &mut self,
         id: ActorId,
@@ -94,6 +95,10 @@ impl RuntimeLevel {
     ) -> Option<u16> {
         if !self.actor(id)?.is_shootable() {
             return Some(0);
+        }
+        if self.actor(id)?.is_voodoo_doll() {
+            self.hit_voodoo_doll(id, amount, source, player);
+            return Some(amount);
         }
         if let Some(actor) = self.actor_mut(id)
             && actor.skull_fly
@@ -160,7 +165,7 @@ impl RuntimeLevel {
     /// quarter of its height and enters its `XDeath` state on an `overkill` hit, or else its
     /// `Death` state, shortened by up to 3 tics, and leaves its drop item.
     /// An actor without states stops blocking at once.
-    fn kill_actor(
+    pub(super) fn kill_actor(
         &mut self,
         id: ActorId,
         overkill: bool,

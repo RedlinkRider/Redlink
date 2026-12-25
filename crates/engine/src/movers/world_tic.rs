@@ -10,6 +10,10 @@ use crate::player::{PlayerBody, WeaponAttack};
 use crate::specials::{ExitKind, FloorAction, doom};
 use redlink_definitions::{SoundEffect, actors::WeaponType};
 
+/// Damage past the player's health that gibs a voodoo doll: the spawn health.
+/// Source: `P_KillMobj`.
+const GIB_OVERKILL: u16 = 100;
+
 impl SectorMovers {
     /// Advances the clock by `elapsed_seconds` and returns the whole tics now
     /// due, for a caller that runs them itself.
@@ -35,6 +39,7 @@ impl SectorMovers {
         self.run_doll_crossings(level, player.as_deref());
         hit_player(level, player.as_deref_mut());
         self.move_planes(level, player.as_deref_mut());
+        hit_player_through_dolls(level, player.as_deref_mut());
         emit_player_damage_sound(level, player);
         self.lights.step(level, self.clock.rate());
         self.switches.step(|line| {
@@ -236,6 +241,22 @@ fn hit_player(level: &mut RuntimeLevel, player: Option<&mut PlayerBody>) {
             }
         }
         player.apply_damage_from(hit.damage, Some(hit.attacker));
+    }
+}
+
+/// Applies this tic's hits on voodoo dolls to the player.
+fn hit_player_through_dolls(
+    level: &mut RuntimeLevel,
+    player: Option<&mut PlayerBody>,
+) {
+    let hits = level.take_doll_hits();
+    let Some(player) = player else { return };
+    for hit in hits {
+        let health = player.inventory().health();
+        if player.apply_damage_from(hit.damage, hit.attacker) > 0 {
+            let overkill = hit.damage > health.saturating_add(GIB_OVERKILL);
+            level.show_doll_hit(hit.doll, player.is_alive(), overkill);
+        }
     }
 }
 

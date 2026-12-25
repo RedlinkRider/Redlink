@@ -3,6 +3,7 @@ use crate::level::{ActorId, MapPoint, RuntimeLevel, SkillLevel, TWO_SIDED};
 use crate::movers::SectorMovers;
 use crate::player::PlayerBody;
 use crate::specials::ExitKind;
+use redlink_definitions::actors::StateLabel;
 
 const PLAYER_ONE: u16 = 1;
 const PLAYER_TWO: u16 = 2;
@@ -145,4 +146,58 @@ fn a_doll_teleported_onto_the_player_kills_the_player() {
     push(&mut level, &mut movers, &mut body, id, (30., 0.));
     assert_eq!(position(&level, id), PLAYER_START);
     assert!(!body.is_alive());
+}
+
+/// Hits the doll for `damage` and runs one world tic.
+fn hit(
+    level: &mut RuntimeLevel,
+    movers: &mut SectorMovers,
+    body: &mut PlayerBody,
+    id: ActorId,
+    damage: u16,
+) {
+    level.damage_actor(id, damage, None);
+    movers.tic(level, Some(body));
+}
+
+fn shows(level: &RuntimeLevel, id: ActorId) -> StateLabel {
+    level.actor(id).unwrap().state().unwrap().label()
+}
+
+#[test]
+fn the_player_takes_the_damage_done_to_a_doll() {
+    let (mut level, id, mut movers, mut body) = game();
+    hit(&mut level, &mut movers, &mut body, id, 30);
+    assert_eq!(body.inventory().health(), 70);
+    assert!(level.actor(id).unwrap().is_shootable());
+    assert_eq!(shows(&level, id), StateLabel::Pain);
+    assert_eq!(body.position(), PLAYER_START, "only the doll is pushed");
+}
+
+#[test]
+fn the_easiest_skill_halves_the_damage_done_to_a_doll_once() {
+    let (mut level, id, mut movers, mut body) = game();
+    level.set_test_skill(SkillLevel::Baby);
+    hit(&mut level, &mut movers, &mut body, id, 30);
+    assert_eq!(body.inventory().health(), 85);
+}
+
+#[test]
+fn a_hit_that_kills_the_player_kills_the_doll_it_struck() {
+    let (mut level, id, mut movers, mut body) = game();
+    hit(&mut level, &mut movers, &mut body, id, 30);
+    hit(&mut level, &mut movers, &mut body, id, 80);
+    assert!(!body.is_alive());
+    assert_eq!(shows(&level, id), StateLabel::Death);
+    assert_eq!(level.kill_totals(), (0, 0));
+}
+
+#[test]
+fn a_shot_pushes_the_doll_and_not_the_player() {
+    let (mut level, id, mut movers, mut body) = game();
+    level.damage_actor(id, 20, Some(body.sight_body()));
+    let [_, north, _] = level.actor(id).unwrap().momentum;
+    assert!(north > 0.0);
+    movers.tic(&mut level, Some(&mut body));
+    assert_eq!(body.position(), PLAYER_START);
 }

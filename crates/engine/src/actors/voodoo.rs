@@ -1,10 +1,11 @@
 //! Voodoo dolls: the bodies left at a player's earlier starts, which act for
 //! the player wherever they are.
 
+use super::damage::DamageSource;
 use crate::level::{
-    ActorId, ActorSpawnError, ActorState, DoomPlayerNumber, RuntimeActor,
-    RuntimeActorSpawn, RuntimeLevel, RuntimeThing, RuntimeThingId,
-    spawn_angle_degrees,
+    ActorId, ActorSpawnError, ActorState, DollHit, DoomPlayerNumber,
+    RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeThing,
+    RuntimeThingId, SightBody, spawn_angle_degrees,
 };
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
@@ -59,6 +60,40 @@ impl RuntimeLevel {
             doll.state = ActorState::enter(definition, StateLabel::Spawn, 0);
         }
         Ok(id)
+    }
+
+    /// Classic `P_DamageMobj` against a doll: `source` thrusts the doll, and
+    /// the player takes the damage, halved on the easiest skill.
+    pub(super) fn hit_voodoo_doll(
+        &mut self,
+        doll: ActorId,
+        amount: u16,
+        source: Option<DamageSource>,
+        player: Option<SightBody>,
+    ) {
+        let damage = self.player_damage(amount);
+        if let Some(source) = source.filter(|source| source.thrusts) {
+            self.thrust_actor(doll, damage, source.inflictor);
+        }
+        let attacker = source
+            .and_then(|source| self.shooter_position(source.attacker, player));
+        self.queue_doll_hit(DollHit { doll, damage, attacker });
+    }
+
+    /// Shows on `doll` what its hit did to the player: pain, or death with
+    /// the player, gibbed by an `overkill`.
+    pub(crate) fn show_doll_hit(
+        &mut self,
+        doll: ActorId,
+        player_alive: bool,
+        overkill: bool,
+    ) {
+        if player_alive {
+            self.enter_label(doll, StateLabel::Pain, None);
+        } else if let Some(actor) = self.actor_mut(doll) {
+            actor.health = 0;
+            self.kill_actor(doll, overkill, None);
+        }
     }
 }
 

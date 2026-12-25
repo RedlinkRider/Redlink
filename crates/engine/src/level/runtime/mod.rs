@@ -40,8 +40,8 @@ pub use actor::{
     RuntimeActorSpawn,
 };
 pub(crate) use actor::{MoveDirection, StateTic, spawn_angle_degrees};
-pub(crate) use events::PlayerHit;
 use events::TicEvents;
+pub(crate) use events::{DollHit, PlayerHit};
 pub use sight::SightBody;
 
 pub(crate) const TWO_SIDED: u32 = 0x0004;
