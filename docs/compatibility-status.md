@@ -73,7 +73,8 @@ the other.
 * choosing the rules from `COMPLVL` or the specials the maps use;
 * `ANIMATED` and `SWITCHES` lumps;
 * generalized doors, locked ones included, when used, crossed or shot;
-* once-only lines that stay until they start something; and
+* once-only lines that stay until they start something;
+* the line flag that passes a use on to the lines behind it; and
 * generalized sector types: light, damage and secrets.
 
 Every other Boom action does nothing yet. The [working plan](plans/boom-to-id24.md) lists the steps.

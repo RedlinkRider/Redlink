@@ -47,6 +47,8 @@ pub use sight::SightBody;
 pub(crate) const TWO_SIDED: u32 = 0x0004;
 const SECRET: u32 = 0x0020;
 const SOUND_BLOCK: u32 = 0x0040;
+/// Boom's `ML_PASSUSE`.
+const PASS_USE: u32 = 0x0200;
 const DOOM_THING_AMBUSH: u32 = 0x0008;
 const DOOM_THING_SKILL_FLAGS: u32 = 0x0007;
 const DOOM_THING_NOT_SINGLE_PLAYER: u32 = 0x0010;
@@ -1071,6 +1073,12 @@ impl RuntimeLevel {
             .enumerate()
             .filter(move |(_, sector)| selects && sector.tag == tag)
             .map(|(index, _)| RuntimeSectorId(index))
+    }
+
+    /// Whether a use that reaches the special `line` goes on to the lines
+    /// behind it.
+    pub(crate) fn passes_use(&self, line: &RuntimeLine) -> bool {
+        self.profile.has_pass_use_flag() && line.flags & PASS_USE != 0
     }
 
     pub(crate) fn teleport_destination(

@@ -4,7 +4,7 @@ use redlink_definitions::SoundEffect;
 use std::ops::ControlFlow;
 
 use super::SectorMovers;
-use super::use_line::{UseTarget, find_use_target};
+use super::use_line::{UseTarget, find_use_targets};
 use crate::level::{LineCrossing, RuntimeLevel, RuntimeSectorId};
 use crate::player::PlayerBody;
 use crate::specials::{
@@ -159,22 +159,32 @@ impl UseOutcome {
 }
 
 impl SectorMovers {
-    /// Performs the player's use action against the nearest line ahead.
+    /// Performs the player's use action against the lines ahead. Several can
+    /// act when a line passes the use on; the outcome is then the first that
+    /// did something, or else that of the nearest line.
     pub(crate) fn use_line(
         &mut self,
         level: &mut RuntimeLevel,
         body: &PlayerBody,
     ) -> UseOutcome {
-        match find_use_target(level, body) {
-            UseTarget::Nothing => UseOutcome::Nothing,
-            UseTarget::Blocked { line } => {
-                level.emit_player_sound(SoundEffect::NoWay);
-                UseOutcome::Blocked { line }
-            }
-            UseTarget::Special { line, front_side } => {
-                self.activate_use(level, line, front_side, body)
+        let mut result = UseOutcome::Nothing;
+        for target in find_use_targets(level, body) {
+            let outcome = match target {
+                UseTarget::Blocked { line } => {
+                    level.emit_player_sound(SoundEffect::NoWay);
+                    UseOutcome::Blocked { line }
+                }
+                UseTarget::Special { line, front_side } => {
+                    self.activate_use(level, line, front_side, body)
+                }
+            };
+            if result == UseOutcome::Nothing
+                || (outcome.did_something() && !result.did_something())
+            {
+                result = outcome;
             }
         }
+        result
     }
 
     /// Performs the player's use action on `line` from its front side,
@@ -215,6 +225,7 @@ impl SectorMovers {
         }
         if let Some(lock) = refusing_lock(special, Some(body)) {
             level.emit_player_sound(SoundEffect::Grunt);
+            self.refused_lock = Some(lock);
             return UseOutcome::Locked { line, lock };
         }
         let outcome = self.run_action(level, line, special);

@@ -62,9 +62,6 @@ impl World {
             });
         let use_outcome =
             (use_requested && alive).then(|| movers.use_line(level, body));
-        if let Some(UseOutcome::Locked { lock, .. }) = use_outcome {
-            messages.push(locked_door_message(lock));
-        }
         movers.tic(level, Some(body));
         messages.extend(movers.take_refused_lock().map(locked_door_message));
         let exit_request = movers.take_exit_request();

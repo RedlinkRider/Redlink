@@ -156,6 +156,7 @@ at the call site. Implemented predicates are:
   targeting are separate choices.
 * `uses_up_idle_triggers`: a once-only line that is crossed or shot is used up even when it started nothing. Boom keeps
   it for another try.
+* `has_pass_use_flag`: Boom's line flag 512 passes a use on to the lines behind it.
 * `has_texture_definition_lumps`: Boom's `ANIMATED` and `SWITCHES` lumps replace the built-in animated ranges and switch
   pairs; see [Classic scene rendering](classic-rendering.md).
 
@@ -175,7 +176,8 @@ UMAPINFO is not read.
 
 `SectorMovers::use_line` traces 64 map units from the body's centre along its yaw. Lines are visited nearest first, with
 ties going to the lower index. A line without a special ends the trace when it leaves no opening (one-sided, or a closed
-two-sided opening). The first line with any special, known or not, ends the trace whether or not it can be used. Only
+two-sided opening). The first line with any special, known or not, ends the trace whether or not it can be used. Under
+Boom rules one flagged 512 (`ML_PASSUSE`) does not, even where it leaves no opening, so one use can work several. Only
 use-activated triggers (switch and manual) fire, and only from the line's front side, where the body is strictly right
 of start→end. These rules follow classic behavior. A one-shot special is consumed only when its action started
 something. Holding the use key does not repeat it. The app binds it to E and Space by default.

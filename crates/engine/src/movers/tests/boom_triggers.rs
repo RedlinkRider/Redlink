@@ -146,3 +146,36 @@ fn a_monster_walking_into_a_generalized_push_door_opens_it_once() {
     assert_eq!(door_ceiling(&level), DOOR_OPEN_HEIGHT);
     assert_eq!(level.line(WEST_DOOR_LINE).unwrap().special.raw, 0);
 }
+
+#[test]
+fn a_flagged_line_passes_the_use_on_to_the_lines_behind_it() {
+    const NEAR_LINE: usize = 10;
+    const PASS_USE: u32 = 0x0200;
+    const LIGHT_SWITCH: i32 = 138;
+    for (rules, flags, works) in [
+        (CompatLevel::Boom, TWO_SIDED | PASS_USE, true),
+        (CompatLevel::Boom, TWO_SIDED, false),
+        (CompatLevel::Doom19, TWO_SIDED | PASS_USE, false),
+    ] {
+        // A line across room A, between the player and the west wall.
+        let near =
+            (p(-110., -32.), p(-110., 32.), Some(ROOM_A), Some(ROOM_A), 0);
+        let mut level = corridor(0., p(-40., 0.), &[near]);
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
+        level.set_test_line_flags(NEAR_LINE, flags);
+        level.set_test_line_special(NEAR_LINE, LIGHT_SWITCH);
+        level.set_test_line_tag(NEAR_LINE, 9);
+        level.set_test_sector_tag(DOOR, 5);
+        let body = facing_switch(&mut level, SWITCH_OPEN_STAY, 5);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        let outcome = movers.use_line(&mut level, &body);
+        assert_eq!(
+            outcome,
+            UseOutcome::LightActionTriggered { line: NEAR_LINE }
+        );
+        assert_eq!(movers.active_count(), usize::from(works), "{rules:?}");
+    }
+}

@@ -6,7 +6,7 @@
 
 - Open Boom's generalized doors by walking over or shooting their line, too, including locked doors
   and doors that monsters may open. Under Boom rules, a once-only line stays until it starts
-  something.
+  something, and a line with Boom's pass-through flag lets one press also work the lines behind it.
 
 ## v0.11.0
 

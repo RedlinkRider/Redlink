@@ -1,4 +1,4 @@
-//! The player's use action: finding the line a use activates.
+//! The player's use action: finding the lines a use activates.
 
 use crate::level::line_trace::{point_on_front_side, trace_fraction};
 use crate::level::{MapPoint, RuntimeLevel};
@@ -7,26 +7,25 @@ use crate::player::PlayerBody;
 /// Reach of the use action from the body's centre, in map units.
 pub const USE_RANGE: f64 = 64.0;
 
-/// First relevant line along the use trace.
+/// A relevant line along the use trace.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum UseTarget {
     /// A line with an action special, and whether the body faces its front.
     Special { line: usize, front_side: bool },
     /// A line without a special that leaves no opening to reach past.
     Blocked { line: usize },
-    /// Nothing within reach.
-    Nothing,
 }
 
 /// Traces from the body's centre along its yaw for [`USE_RANGE`] units.
 ///
 /// Lines are visited nearest first; equal distances resolve to the lower
-/// line index. The first special line ends the trace whether or not it can
-/// be used from this side, so a use reaches at most one special.
-pub(crate) fn find_use_target(
+/// line index. A special line ends the trace whether or not it can be used
+/// from this side, unless its flag passes the use on under Boom rules, even
+/// through a wall. Source: `PTR_UseTraverse`.
+pub(crate) fn find_use_targets(
     level: &RuntimeLevel,
     body: &PlayerBody,
-) -> UseTarget {
+) -> Vec<UseTarget> {
     let origin = body.position();
     let yaw = body.yaw_radians();
     let end = MapPoint {
@@ -34,7 +33,7 @@ pub(crate) fn find_use_target(
         y: origin.y + USE_RANGE * yaw.sin(),
     };
     if !end.is_finite() {
-        return UseTarget::Nothing;
+        return Vec::new();
     }
     let mut hits: Vec<(f64, usize)> = level
         .line_candidates(
@@ -49,20 +48,26 @@ pub(crate) fn find_use_target(
         })
         .collect();
     hits.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let mut targets = Vec::new();
     for (_, index) in hits {
         let Some(line) = level.line(index) else { continue };
         if line.special.is_special() {
-            return UseTarget::Special {
+            targets.push(UseTarget::Special {
                 line: index,
                 front_side: point_on_front_side(origin, line.start, line.end),
-            };
+            });
+            if level.passes_use(line) {
+                continue;
+            }
+            break;
         }
         let open = level
             .line_sectors(line)
             .is_some_and(|(front, back)| front.opening_with(back).is_open());
         if !open {
-            return UseTarget::Blocked { line: index };
+            targets.push(UseTarget::Blocked { line: index });
+            break;
         }
     }
-    UseTarget::Nothing
+    targets
 }

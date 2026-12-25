@@ -205,6 +205,9 @@ impl Default for CompatibilityFlags {
 /// // A walk-over line without a target is gone in Doom, but not in Boom.
 /// assert!(classic.uses_up_idle_triggers());
 /// assert!(!boom.uses_up_idle_triggers());
+///
+/// // Boom's pass-through flag lets one use work several lines.
+/// assert!(boom.has_pass_use_flag());
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CompatibilityProfile {
@@ -285,6 +288,13 @@ impl CompatibilityProfile {
     #[must_use]
     pub fn uses_up_idle_triggers(self) -> bool {
         matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether a line flag passes the player's use on to the lines behind it.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn has_pass_use_flag(self) -> bool {
+        self.has_generalized_specials()
     }
 
     /// Whether Boom generalized line and sector specials exist.

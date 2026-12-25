@@ -93,7 +93,7 @@ pub struct SectorMovers {
     /// Not saved: every tic takes it.
     #[serde(skip)]
     exit: Option<ExitKind>,
-    /// The lock a crossing or shot met without its key. Not saved: every tic
+    /// The lock the player last met without its key. Not saved: every tic
     /// takes it.
     #[serde(skip)]
     refused_lock: Option<KeyLock>,
@@ -246,7 +246,7 @@ impl SectorMovers {
         self.exit.take()
     }
 
-    /// Consumes the last lock a crossing or shot met without its key.
+    /// Consumes the lock the player last met without its key.
     pub(crate) fn take_refused_lock(&mut self) -> Option<KeyLock> {
         self.refused_lock.take()
     }
