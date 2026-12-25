@@ -14,7 +14,7 @@ use crate::config::ConfigFile;
 use crate::session::SavedPlay;
 
 /// The layout of the file. Any change to the saved types needs another number.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
 
 /// The most quicksave slots a player can choose.
 pub(crate) const MAX_QUICKSAVE_SLOTS: u8 = 99;

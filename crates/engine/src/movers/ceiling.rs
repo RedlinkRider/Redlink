@@ -8,28 +8,37 @@ use super::occupants::{
 use super::{SectorMovers, UseOutcome, stone_move_tic};
 use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
-use crate::specials::{CeilingAction, FloorAction, FloorTarget};
+use crate::specials::{
+    CeilingAction, CeilingMove, CeilingTarget, CrusherAction, CrusherSound,
+    FloorAction, FloorTarget, PlaneDirection,
+};
 use redlink_definitions::SoundEffect;
 use serde::{Deserialize, Serialize};
 
-const CEILING_SPEED: f64 = 35.0;
 /// How fast a ceiling goes on down once a body is in its way. Fast crushers
 /// keep their speed. Source: `T_MoveCeiling`.
-const SQUEEZING_SPEED: f64 = CEILING_SPEED / 8.0;
+const SQUEEZING_SPEED: f64 = CeilingMove::CLASSIC_SPEED / 8.0;
 /// The gap a crusher leaves between floor and ceiling.
 pub(super) const CRUSHER_CLEARANCE: f64 = 8.0;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub(super) struct CeilingMover {
     tag: i32,
-    action: CeilingAction,
+    motion: Motion,
     destination: f64,
-    top_height: f64,
-    bottom_height: f64,
     speed: f64,
     stopped: bool,
     going_up: bool,
     damage_tic_remainder: f64,
+}
+
+/// What a ceiling does at a body and at the end of its way.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+enum Motion {
+    /// Goes one way and is done.
+    Once { slows: bool },
+    /// Turns around at `top` and `bottom`.
+    Crusher { action: CrusherAction, top: f64, bottom: f64 },
 }
 
 impl SectorMovers {
@@ -58,7 +67,7 @@ impl SectorMovers {
                 UseOutcome::NoEffect { line }
             };
         }
-        if action.is_crusher() {
+        if matches!(action, CeilingAction::Crush(_)) {
             self.restart_stopped_ceilings(tag);
         }
         let mut count = 0;
@@ -70,7 +79,7 @@ impl SectorMovers {
                 count += 1;
             }
         }
-        if action == CeilingAction::RaiseToHighestAndLowerFloor {
+        if action == CeilingAction::RaiseAndLowerFloor {
             let lower = FloorAction::lower(FloorTarget::LowestFloor);
             self.start_tagged_floors(level, line, lower);
         }
@@ -94,41 +103,35 @@ impl CeilingMover {
         tag: i32,
         action: CeilingAction,
     ) -> Option<Self> {
-        let sector = level.sector(id)?;
-        let floor_height = sector.floor_height;
-        let ceiling_height = sector.ceiling_height;
-        let destination = match action {
-            CeilingAction::LowerToFloor => floor_height,
-            CeilingAction::LowerToFloorWithClearance => {
-                floor_height + CRUSHER_CLEARANCE
-            }
-            CeilingAction::RaiseToHighestAndLowerFloor => level
-                .neighbours(id)
-                .map(|other| other.ceiling_height)
-                .reduce(f64::max)
-                .unwrap_or(ceiling_height),
-            CeilingAction::CrushAndRaise
-            | CeilingAction::FastCrushAndRaise
-            | CeilingAction::SilentCrushAndRaise => {
-                floor_height + CRUSHER_CLEARANCE
-            }
-            CeilingAction::Stop => return None,
+        let ceiling = level.sector(id)?.ceiling_height;
+        let bottom = level.sector(id)?.floor_height + CRUSHER_CLEARANCE;
+        let once = |movement: CeilingMove| {
+            Some(Self {
+                tag,
+                motion: Motion::Once { slows: movement.slows },
+                destination: ceiling_destination(level, id, movement)?,
+                speed: movement.speed,
+                stopped: false,
+                going_up: movement.direction == PlaneDirection::Up,
+                damage_tic_remainder: 0.0,
+            })
         };
-        let speed = match action {
-            CeilingAction::FastCrushAndRaise => CEILING_SPEED * 2.0,
-            _ => CEILING_SPEED,
-        };
-        Some(Self {
-            tag,
-            action,
-            destination,
-            top_height: ceiling_height,
-            bottom_height: floor_height + CRUSHER_CLEARANCE,
-            speed,
-            stopped: false,
-            going_up: action == CeilingAction::RaiseToHighestAndLowerFloor,
-            damage_tic_remainder: 0.0,
-        })
+        match action {
+            CeilingAction::Move(movement) => once(movement),
+            CeilingAction::RaiseAndLowerFloor => {
+                once(CeilingMove::raise(CeilingTarget::HighestCeiling))
+            }
+            CeilingAction::Crush(action) => Some(Self {
+                tag,
+                motion: Motion::Crusher { action, top: ceiling, bottom },
+                destination: bottom,
+                speed: action.speed,
+                stopped: false,
+                going_up: false,
+                damage_tic_remainder: 0.0,
+            }),
+            CeilingAction::Stop => None,
+        }
     }
 
     /// Returns whether the ceiling retains its mover slot after this step.
@@ -150,7 +153,11 @@ impl CeilingMover {
             } else {
                 self.destination
             };
-        let crusher = self.action.is_crusher();
+        let crusher = matches!(self.motion, Motion::Crusher { .. });
+        let slows = match self.motion {
+            Motion::Once { slows } => slows,
+            Motion::Crusher { action, .. } => action.slows,
+        };
         let step = self.speed * rate.step_seconds();
         let attempted =
             if self.going_up { current + step } else { current - step };
@@ -161,23 +168,21 @@ impl CeilingMover {
             next < current && !occupant_fits(level, id, occupant.as_deref());
         if does_not_fit && !crusher {
             set_ceiling(level, id, current);
-            if !arrived
-                && self.action == CeilingAction::LowerToFloorWithClearance
-            {
+            if !arrived && slows {
                 self.speed = SQUEEZING_SPEED;
             }
         }
         let squeezed = crusher
             && next < current
             && has_crushed_occupants(level, id, occupant.as_deref());
-        if squeezed && self.action != CeilingAction::FastCrushAndRaise {
+        if squeezed && slows {
             self.speed = SQUEEZING_SPEED;
         }
         if squeezed && crusher_damage_due(&mut self.damage_tic_remainder, rate)
         {
             damage_crushed_occupants(level, id, occupant);
         }
-        if self.action == CeilingAction::SilentCrushAndRaise {
+        if self.turns_only_are_heard() {
             if arrived {
                 level.emit_sector_sound(id, SoundEffect::PlatformStop);
             }
@@ -190,7 +195,7 @@ impl CeilingMover {
     /// Whether a move to `attempted` reaches `destination`. A crusher also
     /// arrives when it lands on it exactly.
     fn reaches(&self, destination: f64, attempted: f64) -> bool {
-        match (self.going_up, self.action.is_crusher()) {
+        match (self.going_up, matches!(self.motion, Motion::Crusher { .. })) {
             (true, true) => attempted >= destination,
             (true, false) => attempted > destination,
             (false, true) => attempted <= destination,
@@ -201,22 +206,40 @@ impl CeilingMover {
     /// Turns a crusher around at the end of its move. Returns whether the
     /// ceiling keeps its mover, which only a crusher does.
     fn arrive(&mut self) -> bool {
-        match self.action {
-            CeilingAction::CrushAndRaise
-            | CeilingAction::FastCrushAndRaise
-            | CeilingAction::SilentCrushAndRaise => {
-                if self.action != CeilingAction::FastCrushAndRaise {
-                    self.speed = CEILING_SPEED;
-                }
-                self.going_up = !self.going_up;
-                self.destination = if self.going_up {
-                    self.top_height
-                } else {
-                    self.bottom_height
-                };
-                true
-            }
-            _ => false,
-        }
+        let Motion::Crusher { action, top, bottom } = self.motion else {
+            return false;
+        };
+        self.speed = action.speed;
+        self.going_up = !self.going_up;
+        self.destination = if self.going_up { top } else { bottom };
+        true
     }
+
+    const fn turns_only_are_heard(&self) -> bool {
+        matches!(
+            self.motion,
+            Motion::Crusher {
+                action: CrusherAction { sound: CrusherSound::AtTurns, .. },
+                ..
+            }
+        )
+    }
+}
+
+/// The height `movement` takes the ceiling of sector `id` to.
+fn ceiling_destination(
+    level: &RuntimeLevel,
+    id: RuntimeSectorId,
+    movement: CeilingMove,
+) -> Option<f64> {
+    let sector = level.sector(id)?;
+    Some(match movement.target {
+        CeilingTarget::HighestCeiling => level
+            .neighbours(id)
+            .map(|other| other.ceiling_height)
+            .reduce(f64::max)
+            .unwrap_or(sector.ceiling_height),
+        CeilingTarget::Floor => sector.floor_height,
+        CeilingTarget::AboveFloor => sector.floor_height + CRUSHER_CLEARANCE,
+    })
 }

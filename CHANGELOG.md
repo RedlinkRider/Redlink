@@ -6,6 +6,9 @@
 
 - Replace the variants of `FloorAction` with a direction, a `FloorTarget`, a speed, crushing and an
   optional `SurfaceChange`, which can describe Boom's floors, too.
+- Replace the variants of `CeilingAction` likewise with `Move`, `Crush`, `RaiseAndLowerFloor` and
+  `Stop`.
+- Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
 - Remove `ActionFamily::Floor`: Boom's generalized floors are floor actions.
 
 ### Features

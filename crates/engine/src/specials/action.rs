@@ -187,35 +187,120 @@ pub enum PlatformAction {
     Stop,
 }
 
-/// A classic tagged-sector ceiling action.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+/// A ceiling action applied to the sectors a line selects.
+///
+/// ```
+/// use redlink_engine::{
+///     CeilingAction, CeilingTarget, CompatibilityProfile, LineAction, decode_line_special,
+/// };
+/// use redlink_definitions::MapFormat;
+///
+/// let decode = |raw| decode_line_special(raw, MapFormat::Doom, CompatibilityProfile::DEFAULT);
+/// let LineAction::Ceiling(CeilingAction::Move(lower)) = decode(41).action else {
+///     return Err("not a move");
+/// };
+/// assert_eq!((lower.target, lower.speed), (CeilingTarget::Floor, 35.0));
+/// let LineAction::Ceiling(CeilingAction::Crush(fast)) = decode(6).action else {
+///     return Err("not a crusher");
+/// };
+/// assert_eq!((fast.speed, fast.slows), (70.0, false));
+/// # Ok::<(), &str>(())
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CeilingAction {
-    /// Raise the ceiling first, then attempt to lower the floor.
-    RaiseToHighestAndLowerFloor,
-    /// Lower the ceiling until it reaches the floor.
-    LowerToFloor,
-    /// Lower to floor plus 8 without damage. Source: `lowerAndCrush`.
-    LowerToFloorWithClearance,
-    /// Repeat between the starting ceiling and floor plus 8, damaging occupants.
-    CrushAndRaise,
-    /// As [`Self::CrushAndRaise`] at twice its speed.
-    FastCrushAndRaise,
-    /// As [`Self::CrushAndRaise`] with a sound only at each reversal.
-    SilentCrushAndRaise,
-    /// Stop active crushers in tagged sectors.
+    /// Move the ceiling once.
+    Move(CeilingMove),
+    /// Raise the ceiling to the highest around it, then try to lower the
+    /// floor to the lowest. Source: `raiseToHighest`, special 40.
+    RaiseAndLowerFloor,
+    /// Go up and down between the ceiling's height and 8 units above the
+    /// floor, damaging what is squeezed, until stopped.
+    Crush(CrusherAction),
+    /// Stop active ceilings in tagged sectors.
     Stop,
 }
 
-impl CeilingAction {
-    /// Whether the ceiling goes up and down and damages what it squeezes.
-    pub(crate) const fn is_crusher(self) -> bool {
-        matches!(
-            self,
-            Self::CrushAndRaise
-                | Self::FastCrushAndRaise
-                | Self::SilentCrushAndRaise
-        )
+/// The height a ceiling moves to. A height the wrong way from where the
+/// ceiling is gets it there at once.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CeilingTarget {
+    /// The highest neighboring ceiling.
+    HighestCeiling,
+    /// The sector's own floor.
+    Floor,
+    /// 8 units above [`Self::Floor`]. Source: `lowerAndCrush`.
+    AboveFloor,
+}
+
+/// One movement of a ceiling.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CeilingMove {
+    /// Which way the ceiling moves.
+    pub direction: PlaneDirection,
+    /// Where the move ends.
+    pub target: CeilingTarget,
+    /// Travel speed in map units per second.
+    pub speed: f64,
+    /// Whether the ceiling slows down once a body stops it.
+    pub slows: bool,
+}
+
+impl CeilingMove {
+    /// The classic ceiling speed, one unit per tic. Source: `CEILSPEED`.
+    pub(crate) const CLASSIC_SPEED: f64 = 35.0;
+
+    /// Raises the ceiling at the classic speed.
+    pub(crate) const fn raise(target: CeilingTarget) -> Self {
+        Self {
+            direction: PlaneDirection::Up,
+            target,
+            speed: Self::CLASSIC_SPEED,
+            slows: false,
+        }
     }
+
+    /// Lowers the ceiling at the classic speed.
+    pub(crate) const fn lower(target: CeilingTarget) -> Self {
+        Self { direction: PlaneDirection::Down, ..Self::raise(target) }
+    }
+}
+
+/// What a crusher sounds like.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub enum CrusherSound {
+    /// Grinds as it moves.
+    Grinding,
+    /// Clanks only where it turns. Source: `silentCrushAndRaise`.
+    AtTurns,
+}
+
+/// A ceiling that goes up and down and damages what it squeezes.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+pub struct CrusherAction {
+    /// Travel speed in map units per second.
+    pub speed: f64,
+    /// Whether it slows down while it squeezes a body.
+    pub slows: bool,
+    /// What it sounds like.
+    pub sound: CrusherSound,
+}
+
+impl CrusherAction {
+    /// Source: `crushAndRaise`.
+    pub(crate) const CLASSIC: Self = Self {
+        speed: CeilingMove::CLASSIC_SPEED,
+        slows: true,
+        sound: CrusherSound::Grinding,
+    };
+    /// Source: `fastCrushAndRaise`.
+    pub(crate) const FAST: Self = Self {
+        speed: CeilingMove::CLASSIC_SPEED * 2.0,
+        slows: false,
+        ..Self::CLASSIC
+    };
+    /// Source: `silentCrushAndRaise`.
+    pub(crate) const SILENT: Self =
+        Self { sound: CrusherSound::AtTurns, ..Self::CLASSIC };
 }
 
 /// A chain of floors raised in steps from a tagged sector.

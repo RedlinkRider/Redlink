@@ -294,7 +294,10 @@ fn specials_44_and_72_lower_the_ceiling_without_damage() {
     for raw in [44, 72] {
         assert_eq!(
             line(raw, CompatLevel::Doom19).action,
-            LineAction::Ceiling(CeilingAction::LowerToFloorWithClearance)
+            LineAction::Ceiling(CeilingAction::Move(CeilingMove {
+                slows: true,
+                ..CeilingMove::lower(CeilingTarget::AboveFloor)
+            }))
         );
     }
 }
@@ -322,9 +325,12 @@ fn classic_crusher_specials_translate_to_damaging_movers() {
     let action = |raw| line(raw, CompatLevel::Doom19).action;
     assert_eq!(
         action(6),
-        LineAction::Ceiling(CeilingAction::FastCrushAndRaise)
+        LineAction::Ceiling(CeilingAction::Crush(CrusherAction::FAST))
     );
-    assert_eq!(action(25), LineAction::Ceiling(CeilingAction::CrushAndRaise));
+    assert_eq!(
+        action(25),
+        LineAction::Ceiling(CeilingAction::Crush(CrusherAction::CLASSIC))
+    );
     assert_eq!(
         action(56),
         LineAction::Floor(

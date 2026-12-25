@@ -10,11 +10,11 @@
 
 use super::action::StairAction;
 use super::{
-    Activation, ActiveDoorUse, CeilingAction, DoorAction, DoorKind, ExitKind,
-    FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LightAction,
-    LightEffect, LineAction, LineSpecial, PlatformAction, SectorDamage,
-    SectorSpecial, SectorTarget, SuitProtection, SurfaceModel, TimedDoor,
-    Trigger,
+    Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
+    CrusherAction, DoorAction, DoorKind, ExitKind, FloorAction, FloorTarget,
+    KeyColor, KeyItem, KeyLock, LightAction, LightEffect, LineAction,
+    LineSpecial, PlatformAction, SectorDamage, SectorSpecial, SectorTarget,
+    SuitProtection, SurfaceModel, TimedDoor, Trigger,
 };
 use crate::clock::tics;
 use crate::compat::CompatibilityProfile;
@@ -180,6 +180,13 @@ pub(super) fn line_special(
     let platform = |class, action, monsters| {
         special(raw, trigger(class, monsters), LineAction::Platform(action))
     };
+    use CeilingAction::Crush;
+    let lower_to_floor =
+        CeilingAction::Move(CeilingMove::lower(CeilingTarget::Floor));
+    let squeeze_down = CeilingAction::Move(CeilingMove {
+        slows: true,
+        ..CeilingMove::lower(CeilingTarget::AboveFloor)
+    });
     let ceiling = |class, action| {
         special(raw, trigger(class, false), LineAction::Ceiling(action))
     };
@@ -310,19 +317,19 @@ pub(super) fn line_special(
         121 => platform(W1, PlatformAction::BlazingDownWaitUpStay, false),
         122 => platform(S1, PlatformAction::BlazingDownWaitUpStay, false),
         123 => platform(SR, PlatformAction::BlazingDownWaitUpStay, false),
-        40 => ceiling(W1, CeilingAction::RaiseToHighestAndLowerFloor),
-        41 => ceiling(S1, CeilingAction::LowerToFloor),
-        43 => ceiling(SR, CeilingAction::LowerToFloor),
-        44 => ceiling(W1, CeilingAction::LowerToFloorWithClearance),
-        72 => ceiling(WR, CeilingAction::LowerToFloorWithClearance),
+        40 => ceiling(W1, CeilingAction::RaiseAndLowerFloor),
+        41 => ceiling(S1, lower_to_floor),
+        43 => ceiling(SR, lower_to_floor),
+        44 => ceiling(W1, squeeze_down),
+        72 => ceiling(WR, squeeze_down),
         57 => ceiling(W1, CeilingAction::Stop),
         74 => ceiling(WR, CeilingAction::Stop),
-        6 => ceiling(W1, CeilingAction::FastCrushAndRaise),
-        25 => ceiling(W1, CeilingAction::CrushAndRaise),
-        141 => ceiling(W1, CeilingAction::SilentCrushAndRaise),
-        49 => ceiling(S1, CeilingAction::CrushAndRaise),
-        73 => ceiling(WR, CeilingAction::CrushAndRaise),
-        77 => ceiling(WR, CeilingAction::FastCrushAndRaise),
+        6 => ceiling(W1, Crush(CrusherAction::FAST)),
+        25 => ceiling(W1, Crush(CrusherAction::CLASSIC)),
+        141 => ceiling(W1, Crush(CrusherAction::SILENT)),
+        49 => ceiling(S1, Crush(CrusherAction::CLASSIC)),
+        73 => ceiling(WR, Crush(CrusherAction::CLASSIC)),
+        77 => ceiling(WR, Crush(CrusherAction::FAST)),
         7 => stairs(S1, StairAction::Slow8),
         8 => stairs(W1, StairAction::Slow8),
         100 => stairs(W1, StairAction::Turbo16),
