@@ -96,7 +96,7 @@ The compatibility profile and its predicates come from [`redlink-definitions`](.
   repeatable; whether players or monsters may fire it) and a `LineAction`.
 * `LineAction` holds a typed action: door, floor, ceiling, platform, stairs, donut, light, teleport, exit or scrolling
   wall. A `DoorAction`, for example, names its target (back sector or the line's tag), kind, speed in units/s, wait in
-  seconds, key lock, and what using an active door does. Boom's generalized crushers, stairs and lifts are
+  seconds, key lock, and what using an active door does. Boom's generalized stairs and lifts are
   `Recognized(ActionFamily)` until they are modelled, and numbers the active rules do not define are `Unknown`. Neither
   has an effect.
 * `SectorSpecial` describes light effect, damage (amount, radiation-suit protection, level exit), secret, timed door,
@@ -261,14 +261,19 @@ random table, so the sequence differs from the original while the distribution o
 
 Classic crusher specials translate to typed ceiling or floor actions. Ceiling crushers 6, 25, 49, 73, 77 and 141 lower
 to eight units above the floor and cycle back to their starting height; 6 and 77 move at twice the normal 35 units per
-second. The silent crusher, 141, plays its stop sound at each reversal. A normal-speed crusher slows to one eighth once it
-squeezes a body and gets its speed back at the bottom; 6 and
-77 never slow. 57 and 74 stop a ceiling, and a later crusher action with the same tag lets it go on the way it went.
+second. The silent crusher, 141, plays its stop sound at each reversal. A normal-speed crusher slows to one eighth once
+it squeezes a body and gets its speed back at the bottom; 6 and 77 never slow. 57 and 74 stop a ceiling, and a later
+crusher action with the same tag lets it go on the way it went. Under Boom rules that uses up a once-only line, too.
 Floor crushers 55, 56, 65 and 94 stop eight units below the lowest neighboring ceiling. While a living player or actor
 is squeezed, a crusher applies 10 damage every 4 classic tics, as the original does, draws blood and keeps moving.
 Barrels do not bleed, as in Helion; the original's do. Ordinary doors and noncrushing planes stop or reverse when a
 living player or actor is squeezed. One in the air does not stop a ceiling until it has no room left; the ceiling pushes
 it down first.
+
+Boom's generalized crushers (0x2F80 to 0x2FFF, `EV_DoGenCrusher`) are ceiling crushers at 35, 70, 140 or 280 units per
+second. The two slower ones slow at a body. A silent one makes no sound at all, not even at the turns. They also run when
+crossed: Boom's `P_CrossSpecialLine` leaves the crusher range out, so that crossing such a line does nothing there until
+MBF21.
 
 A body is squeezed when it reaches into the moving sector, if only with its edge, and the floors and ceilings it reaches
 leave less room than its height, as `P_ThingHeightClip` decides. Each time a ceiling comes down or a floor rises,
@@ -521,7 +526,7 @@ frame's mirror, with the name beneath.
 
 ## Remaining gaps
 
-* Boom's and MBF's numbered specials, and generalized crushers, stairs and lifts.
+* Boom's and MBF's numbered specials, and generalized stairs and lifts.
 * Boom friction and pushers.
 
 ## References and provenance

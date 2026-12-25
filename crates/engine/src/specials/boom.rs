@@ -6,10 +6,10 @@
 
 use super::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, CeilingMove,
-    CeilingTarget, DoorAction, DoorKind, FloorAction, FloorTarget, KeyColor,
-    KeyItem, KeyLock, LineAction, LineSpecial, PlaneDirection, SectorDamage,
-    SectorSpecial, SectorTarget, SpecialChange, SuitProtection, SurfaceChange,
-    SurfaceModel, Trigger,
+    CeilingTarget, CrusherAction, CrusherSound, DoorAction, DoorKind,
+    FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LineAction,
+    LineSpecial, PlaneDirection, SectorDamage, SectorSpecial, SectorTarget,
+    SpecialChange, SuitProtection, SurfaceChange, SurfaceModel, Trigger,
 };
 use crate::clock::tics;
 
@@ -69,7 +69,7 @@ pub(super) fn line_special(raw: i32) -> LineSpecial {
         action: LineAction::Recognized(family),
     };
     match raw {
-        CRUSHER_BASE..STAIRS_BASE => family(ActionFamily::Crusher, 0x20),
+        CRUSHER_BASE..STAIRS_BASE => crusher(raw),
         STAIRS_BASE..LIFT_BASE => family(ActionFamily::Stairs, 0x20),
         LIFT_BASE..LOCKED_BASE => family(ActionFamily::Lift, 0x20),
         LOCKED_BASE..DOOR_BASE => locked_door(raw),
@@ -131,6 +131,25 @@ fn ceiling(raw: i32) -> LineSpecial {
             slows: false,
             crushing: raw & 0x1000 != 0,
             change: surface_change(raw),
+        })),
+    }
+}
+
+/// A crusher slows at a body only at the two slower speeds, below 3 units a
+/// tic. Source: `T_MoveCeiling`.
+fn crusher(raw: i32) -> LineSpecial {
+    let speed = plane_speed(raw, CeilingMove::CLASSIC_SPEED);
+    LineSpecial {
+        raw,
+        trigger: Some(trigger(raw, raw & 0x20 != 0)),
+        action: LineAction::Ceiling(CeilingAction::Crush(CrusherAction {
+            speed,
+            slows: speed < 3.0 * CeilingMove::CLASSIC_SPEED,
+            sound: if raw & 0x40 != 0 {
+                CrusherSound::None
+            } else {
+                CrusherSound::Grinding
+            },
         })),
     }
 }

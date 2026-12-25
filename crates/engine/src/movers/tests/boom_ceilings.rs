@@ -1,8 +1,8 @@
-//! Generalized ceilings.
+//! Generalized ceilings and crushers.
 
 use super::*;
 use crate::LineCrossing;
-use redlink_definitions::LumpName;
+use redlink_definitions::{LumpName, SoundEffect};
 
 const CEILING: i32 = 0x4000;
 const WALK_MANY: i32 = 1;
@@ -182,4 +182,75 @@ fn a_last_step_onto_a_body_is_taken_back() {
     run_steps(&mut movers, &mut level, None, 5);
     assert_eq!(ceiling(&level), 68.);
     assert_eq!(movers.active_count(), 0);
+}
+
+const CRUSHER: i32 = 0x2F80;
+
+/// [`stepped_corridor`] with a crusher line.
+fn crusher_corridor(special: i32) -> (RuntimeLevel, SectorMovers) {
+    let (mut level, movers) = stepped_corridor(0);
+    level.set_test_line_special(WEST_WALL, CRUSHER | special);
+    (level, movers)
+}
+
+#[test]
+fn crushers_go_down_and_up_at_four_speeds_and_slow_at_two() {
+    for (speed, travel, slows) in
+        [(0, 1., true), (1, 2., true), (2, 4., false), (3, 8., false)]
+    {
+        let (mut level, mut movers) = crusher_corridor(WALK_MANY | speed << 3);
+        assert!(movable_sectors(&level).contains(&DOOR));
+        walk(&mut level, &mut movers);
+        run_steps(&mut movers, &mut level, None, 1);
+        assert_eq!(ceiling(&level), 100. - travel);
+        // Down to 8 units above the floor and back.
+        let steps = (92. / travel).ceil() as u32;
+        run_steps(&mut movers, &mut level, None, steps - 1);
+        assert_eq!(ceiling(&level), 8.);
+        run_steps(&mut movers, &mut level, None, steps);
+        assert_eq!(ceiling(&level), 100.);
+
+        stand_in_the_way(&mut level, 0.);
+        // One step into the body, and one more at the speed it then has.
+        let to_body = (44. / travel).floor() as u32 + 1;
+        run_steps(&mut movers, &mut level, None, to_body);
+        let squeezing = ceiling(&level);
+        run_steps(&mut movers, &mut level, None, 1);
+        let step = if slows { 0.125 } else { travel };
+        assert_eq!(squeezing - ceiling(&level), step, "speed {speed}");
+    }
+}
+
+#[test]
+fn a_silent_boom_crusher_makes_no_sound() {
+    const SILENT: i32 = 0x40;
+    const TURBO: i32 = 3 << 3;
+    for (silent, sound) in [(0, Some(SoundEffect::StoneMove)), (SILENT, None)] {
+        let (mut level, mut movers) =
+            crusher_corridor(WALK_MANY | TURBO | silent);
+        walk(&mut level, &mut movers);
+        run_steps(&mut movers, &mut level, None, 30);
+        let mut effects: Vec<_> =
+            level.take_sound_events().map(|event| event.effect).collect();
+        effects.dedup();
+        assert_eq!(effects, Vec::from_iter(sound));
+    }
+}
+
+#[test]
+fn restarting_a_stopped_crusher_uses_up_a_boom_line_but_starts_no_new_one() {
+    const WALK_ONCE: i32 = 0;
+    const STOP_CRUSHER: i32 = 74;
+    let (mut level, mut movers) = crusher_corridor(WALK_MANY);
+    walk(&mut level, &mut movers);
+    level.set_test_line_special(WEST_WALL, STOP_CRUSHER);
+    walk(&mut level, &mut movers);
+    run_steps(&mut movers, &mut level, None, 5);
+    assert_eq!(ceiling(&level), 100.);
+    level.set_test_line_special(WEST_WALL, CRUSHER | WALK_ONCE);
+    walk(&mut level, &mut movers);
+    assert!(!level.line(WEST_WALL).unwrap().special.is_special());
+    assert_eq!(movers.active_count(), 1);
+    run_steps(&mut movers, &mut level, None, 5);
+    assert_eq!(ceiling(&level), 95.);
 }

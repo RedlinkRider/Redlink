@@ -291,6 +291,8 @@ pub enum CrusherSound {
     Grinding,
     /// Clanks only where it turns. Source: `silentCrushAndRaise`.
     AtTurns,
+    /// Makes no sound at all. Source: Boom's `genSilentCrusher`.
+    None,
 }
 
 /// A ceiling that goes up and down and damages what it squeezes.
@@ -501,8 +503,6 @@ pub enum ActionFamily {
     Lift,
     /// The action builds stairs.
     Stairs,
-    /// The action crushes between floor and ceiling.
-    Crusher,
     /// A door form not yet expressed as a [`DoorAction`].
     Door,
 }

@@ -42,7 +42,7 @@ translated values, and gameplay systems consume those values.
 | Scope | Decoder catalog | Semantic result | Current boundary |
 |---|---|---|---|
 | Classic Doom linedef specials | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Typed door, plane, crusher, stair, donut, lighting, scrolling, teleport, and exit actions | All 139 defined numbers translate and run. [Known deviations](#redlink-runtime-coverage) are listed below. |
-| Boom generalized linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Trigger and decoded door, floor or ceiling parameters, or recognized action family | Doors, including locked ones, floors and ceilings run when used, crossed or shot, by players and by the monsters they admit. The other families decode but do not run. Numbered Boom and MBF additions are not tabulated. |
+| Boom generalized linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Trigger and decoded door, floor, ceiling or crusher parameters, or recognized action family | Doors, including locked ones, floors, ceilings and crushers run when used, crossed or shot, by players and by the monsters they admit. The other families decode but do not run. Numbered Boom and MBF additions are not tabulated. |
 | Classic Doom sector types | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Light, damage, secret, timed door, or unrecognized marker | Types 1–17 are decoded, with unused values remaining unrecognized. All their effects run. |
 | Boom generalized sector types | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | Light, damage and secrets run. Friction and pushers do not yet have runtime behavior. |
 

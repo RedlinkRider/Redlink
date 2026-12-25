@@ -70,10 +70,14 @@ impl SectorMovers {
                 UseOutcome::NoEffect { line }
             };
         }
-        if matches!(action, CeilingAction::Crush(_)) {
-            self.restart_stopped_ceilings(tag);
-        }
         let mut count = 0;
+        if matches!(action, CeilingAction::Crush(_)) {
+            let restarted = self.restart_stopped_ceilings(tag);
+            // Only Boom counts a restart as something the line did.
+            if !level.profile().uses_up_idle_triggers() {
+                count += restarted;
+            }
+        }
         for id in sectors {
             if self.ceiling_slot_available(level, id)
                 && let Some(mover) =
@@ -90,13 +94,14 @@ impl SectorMovers {
         UseOutcome::CeilingsStarted { line, count }.unless_none()
     }
 
-    /// Lets every stopped ceiling tagged `tag` go on the way it went. Source:
-    /// `P_ActivateInStasisCeiling`.
-    fn restart_stopped_ceilings(&mut self, tag: i32) {
-        for mover in self.ceilings.values_mut().filter(|mover| mover.tag == tag)
-        {
-            mover.stopped = false;
-        }
+    /// Lets every stopped ceiling tagged `tag` go on the way it went, and
+    /// returns how many there were. Source: `P_ActivateInStasisCeiling`.
+    fn restart_stopped_ceilings(&mut self, tag: i32) -> usize {
+        self.ceilings
+            .values_mut()
+            .filter(|mover| mover.tag == tag && mover.stopped)
+            .map(|mover| mover.stopped = false)
+            .count()
     }
 }
 
@@ -214,12 +219,18 @@ impl CeilingMover {
                 self.speed = SQUEEZING_SPEED;
             }
         }
-        if self.turns_only_are_heard() {
-            if arrived {
+        let sound = match self.motion {
+            Motion::Crusher { action, .. } => action.sound,
+            Motion::Once { .. } => CrusherSound::Grinding,
+        };
+        match sound {
+            CrusherSound::Grinding if stone_move_tic(level) => {
+                level.emit_sector_sound(id, SoundEffect::StoneMove);
+            }
+            CrusherSound::AtTurns if arrived => {
                 level.emit_sector_sound(id, SoundEffect::PlatformStop);
             }
-        } else if stone_move_tic(level) {
-            level.emit_sector_sound(id, SoundEffect::StoneMove);
+            _ => {}
         }
         if arrived
             && let Motion::Once { on_arrival: Some(surface), .. } = self.motion
@@ -250,16 +261,6 @@ impl CeilingMover {
         self.going_up = !self.going_up;
         self.destination = if self.going_up { top } else { bottom };
         true
-    }
-
-    const fn turns_only_are_heard(&self) -> bool {
-        matches!(
-            self.motion,
-            Motion::Crusher {
-                action: CrusherAction { sound: CrusherSound::AtTurns, .. },
-                ..
-            }
-        )
     }
 }
 
