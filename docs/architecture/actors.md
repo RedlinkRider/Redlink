@@ -241,8 +241,10 @@ A hit on a doll thrusts the doll, and the player takes its damage at the end of 
 as any other. The doll then shows pain, or dies with the player. It has no health of its own: in the original a doll
 counts its own down as well, and a player whose health a doll had used up could stand on at 0%.
 
-A live player gets the items a doll touches where a move ends. The original also hands over those touched by a refused
-move.
+The player gets the items a doll touches, as classic `P_TouchSpecialThing` gives them to the player behind the touching
+body. Two cases differ. The original also hands over what a refused move touched; Redlink counts only where a move ends.
+And the original asks whether the doll is alive, not the player, so a live doll could still collect for a dead player;
+here a dead player gets nothing.
 
 A doll comes to rest by friction alone. The original also ties that to the player's movement keys, which later ports
 dropped.
