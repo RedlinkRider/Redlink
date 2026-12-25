@@ -5,9 +5,10 @@
 //! GPL-2.0-or-later). Only the documented facts are used.
 
 use super::{
-    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, KeyColor,
-    KeyItem, KeyLock, LineAction, LineSpecial, SectorDamage, SectorSpecial,
-    SectorTarget, SuitProtection, Trigger,
+    ActionFamily, Activation, ActiveDoorUse, DoorAction, DoorKind, FloorAction,
+    FloorTarget, KeyColor, KeyItem, KeyLock, LineAction, LineSpecial,
+    PlaneDirection, SectorDamage, SectorSpecial, SectorTarget, SpecialChange,
+    SuitProtection, SurfaceChange, SurfaceModel, Trigger,
 };
 use crate::clock::tics;
 
@@ -73,18 +74,70 @@ pub(super) fn line_special(raw: i32) -> LineSpecial {
         LOCKED_BASE..DOOR_BASE => locked_door(raw),
         DOOR_BASE..CEILING_BASE => door(raw),
         CEILING_BASE..FLOOR_BASE => plane(raw, ActionFamily::Ceiling),
-        _ => plane(raw, ActionFamily::Floor),
+        _ => floor(raw),
+    }
+}
+
+fn plane(raw: i32, family: ActionFamily) -> LineSpecial {
+    LineSpecial {
+        raw,
+        trigger: Some(plane_trigger(raw)),
+        action: LineAction::Recognized(family),
     }
 }
 
 /// Floors and ceilings admit monsters only when they change nothing and
 /// the model bit, reused as the monster bit, is set.
-fn plane(raw: i32, family: ActionFamily) -> LineSpecial {
-    let changes = raw & 0x0C00 != 0;
+fn plane_trigger(raw: i32) -> Trigger {
+    trigger(raw, surface_change(raw).is_none() && raw & 0x20 != 0)
+}
+
+/// Speed field (bits 3–4) as a multiple of `slowest`.
+fn plane_speed(raw: i32, slowest: f64) -> f64 {
+    slowest * f64::from(1 << ((raw >> 3) & 0x3))
+}
+
+/// Change field (bits 10–11) and model bit of floors and ceilings.
+fn surface_change(raw: i32) -> Option<SurfaceChange> {
+    let special = match (raw >> 10) & 0x3 {
+        0 => return None,
+        1 => SpecialChange::Clear,
+        2 => SpecialChange::Keep,
+        _ => SpecialChange::Copy,
+    };
+    let model = if raw & 0x20 != 0 {
+        SurfaceModel::Neighbour
+    } else {
+        SurfaceModel::LineFront
+    };
+    Some(SurfaceChange { model, special, at_start: false })
+}
+
+fn plane_direction(raw: i32) -> PlaneDirection {
+    if raw & 0x40 != 0 { PlaneDirection::Up } else { PlaneDirection::Down }
+}
+
+fn floor(raw: i32) -> LineSpecial {
+    let target = match (raw >> 7) & 0x7 {
+        0 => FloorTarget::HighestFloor,
+        1 => FloorTarget::LowestFloor,
+        2 => FloorTarget::NextFloor,
+        3 => FloorTarget::LowestCeiling,
+        4 => FloorTarget::Ceiling,
+        5 => FloorTarget::LowerTexture,
+        6 => FloorTarget::By { units: 24 },
+        _ => FloorTarget::By { units: 32 },
+    };
     LineSpecial {
         raw,
-        trigger: Some(trigger(raw, !changes && raw & 0x20 != 0)),
-        action: LineAction::Recognized(family),
+        trigger: Some(plane_trigger(raw)),
+        action: LineAction::Floor(FloorAction {
+            direction: plane_direction(raw),
+            target,
+            speed: plane_speed(raw, FloorAction::CLASSIC_SPEED),
+            crushing: raw & 0x1000 != 0,
+            change: surface_change(raw),
+        }),
     }
 }
 

@@ -30,7 +30,7 @@ Triggers and voodoo dolls:
 
 Movers:
 
-- [ ] **4. Generalized floors.** Targets, speeds, crushing, and texture and type changes with both models.
+- [x] **4. Generalized floors.** Targets, speeds, crushing, and texture and type changes with both models.
 - [ ] **5. Generalized ceilings.**
 - [ ] **6. Door lighting.** Push doors with a tag fade the light of the tagged sectors.
 - [ ] **7. Generalized lifts, stairs and crushers.**

@@ -96,7 +96,7 @@ The compatibility profile and its predicates come from [`redlink-definitions`](.
   repeatable; whether players or monsters may fire it) and a `LineAction`.
 * `LineAction` holds a typed action: door, floor, ceiling, platform, stairs, donut, light, teleport, exit or scrolling
   wall. A `DoorAction`, for example, names its target (back sector or the line's tag), kind, speed in units/s, wait in
-  seconds, key lock, and what using an active door does. Boom's generalized families other than doors are
+  seconds, key lock, and what using an active door does. Boom's generalized families other than doors and floors are
   `Recognized(ActionFamily)` until they are modelled, and numbers the active rules do not define are `Unknown`. Neither
   has an effect.
 * `SectorSpecial` describes light effect, damage (amount, radiation-suit protection, level exit), secret, timed door,
@@ -291,6 +291,15 @@ Specials 37 and 84 record the first neighbour at the lowest destination height w
 and special on completion. The engine owns the live floor flat. Replacement flats appear in the renderer’s mutable floor
 batches. A replacement sky material selects sky projection for that floor.
 
+Boom's generalized floors (0x6000 to 0x7FFF) are the same movers with other values. They reach the highest, lowest or
+next neighboring floor, the lowest neighboring ceiling, their own ceiling, the height of the shortest lower texture, or 24
+or 32 units, up or down, at 35, 70, 140 or 280 units per second. A target the wrong way is reached at once, as in Boom's
+`T_MovePlane`. On arrival they can take the flat, and take or clear the sector special, of the activating line's front
+sector or of the first neighbor at the target height; without such a neighbor nothing changes. A pushed line moves the
+sector behind it, and any other the tagged ones. Source: `EV_DoGenFloor`. Two cases differ from Boom, which counts from a
+height of 32,000 when there is nothing to measure from: a floor without neighbors does not move to its highest one, and a
+floor without a two-sided line around it does not move by its texture.
+
 ## Classic platforms
 
 Platforms implement `DownWaitUpStay`, blazing `DownWaitUpStay`, perpetual raise, and stop/resume:
@@ -386,7 +395,7 @@ message, the gold tint and the keys on the status bar; the pickup sound plays.
 ## Compatibility status
 
 The engine tests named below are in `crates/engine/src/movers`: `tests.rs` holds the shared rooms, and `tests/` one file
-each for ceilings, doors, floors, keys, monsters, switches and teleports. Lights, platforms and switches have their own
+each for ceilings, doors, floors, Boom's triggers and floors, keys, monsters, switches and teleports. Lights, platforms and switches have their own
 `tests.rs`, and so does the decoding in `crates/engine/src/specials`.
 
 * **Implemented**: height-based classic floor actions triggered by crossing, switch use or a shot. Engine tests cover
@@ -419,8 +428,8 @@ each for ceilings, doors, floors, keys, monsters, switches and teleports. Lights
     sector specials. Every map's scene built with the movable-sector set.
   * Every classic number has a typed action that runs. See the [action inventory](../linedef-action-reference.md).
 * **Partial**: Boom generalized line specials (0x2F80–0x7FFF) and generalized sector bits.
-  * Generalized doors and locked doors decode completely. Other generalized
-    families decode their trigger and monster permission only.
+  * Generalized doors, locked doors and floors decode completely; `tests/boom_floors.rs` covers every floor target,
+    speed and change. Other generalized families decode their trigger and monster permission only.
   * Boom's and MBF's numbered extended specials (85 and 142 onwards) are not
     tabulated and translate to `Unknown`. Translating the Ancient Aliens maps
     found them, for example 242, 260, 271 and 272, as its only unknown line
@@ -457,7 +466,6 @@ each for ceilings, doors, floors, keys, monsters, switches and teleports. Lights
     closing with `redlink dev snapshot` (DOOM1.WAD, view 1395,-2470, angle
     -15, `--use 151 --tics` 1, 18, 45 and 205) on 2026-12-21: the texture
     moves with the door's lower edge and the tracks stay in place.
-  * Exclusions: Boom's generalized crossing and shot triggers.
 * **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their specials translate to `Unknown`.
 
 ## Level exits, intermission and finale
@@ -492,8 +500,7 @@ frame's mirror, with the name beneath.
 
 ## Remaining gaps
 
-* Boom's and MBF's numbered specials, and the generalized families other than doors, with generalized crossing and shot
-  triggers.
+* Boom's and MBF's numbered specials, and the generalized families other than doors and floors.
 * Boom friction and pushers.
 
 ## References and provenance

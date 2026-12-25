@@ -253,6 +253,8 @@ pub enum FloorTarget {
     LowestCeiling,
     /// 8 units below [`Self::LowestCeiling`]. Source: `raiseFloorCrush`.
     BelowLowestCeiling,
+    /// The sector's own ceiling.
+    Ceiling,
     /// The height of the shortest lower texture around, away from the start.
     LowerTexture,
     /// A fixed distance from the start.
@@ -391,8 +393,6 @@ pub enum ExitKind {
 /// Effect families recognized but not yet modelled in detail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ActionFamily {
-    /// The action affects sector floors.
-    Floor,
     /// The action affects sector ceilings.
     Ceiling,
     /// The action affects sector platforms.

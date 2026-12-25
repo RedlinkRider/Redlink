@@ -172,11 +172,13 @@ impl SectorMovers {
         match effect {
             BossDeathEffect::LowerFloorToLowest { tag } => {
                 let action = FloorAction::lower(FloorTarget::LowestFloor);
-                self.start_floors(level, tag.into(), None, action);
+                let sectors = level.tagged_sectors(tag.into()).collect();
+                self.start_floors(level, sectors, None, action);
             }
             BossDeathEffect::RaiseFloorByLowerTexture { tag } => {
                 let action = FloorAction::raise(FloorTarget::LowerTexture);
-                self.start_floors(level, tag.into(), None, action);
+                let sectors = level.tagged_sectors(tag.into()).collect();
+                self.start_floors(level, sectors, None, action);
             }
             BossDeathEffect::OpenDoor { tag } => {
                 let action = doom::keen_death_door();

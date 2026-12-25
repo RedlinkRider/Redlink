@@ -26,9 +26,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::clock::{FixedStepClock, SimulationRate};
 use crate::level::{
-    RestoreError, RuntimeLevel, RuntimeSector, RuntimeSectorId,
+    RestoreError, RuntimeLevel, RuntimeLine, RuntimeSector, RuntimeSectorId,
 };
-use crate::specials::{ExitKind, KeyLock};
+use crate::specials::{Activation, ExitKind, KeyLock};
 use door::{Door, timed_doors};
 use floor::FloorMover;
 use light::SectorLights;
@@ -276,6 +276,23 @@ impl SectorMovers {
                 out.push((from + (to - from) * alpha) as f32);
             }
         }
+    }
+}
+
+/// The sectors an action on `line` moves: the one behind a line that is
+/// pushed, or else every one with the line's tag.
+fn target_sectors(
+    level: &RuntimeLevel,
+    line: &RuntimeLine,
+) -> Vec<RuntimeSectorId> {
+    let pushed = line
+        .special
+        .trigger
+        .is_some_and(|trigger| trigger.activation == Activation::Manual);
+    if pushed {
+        line.back.into_iter().collect()
+    } else {
+        level.tagged_sectors(line.tag).collect()
     }
 }
 

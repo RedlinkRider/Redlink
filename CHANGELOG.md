@@ -6,12 +6,15 @@
 
 - Replace the variants of `FloorAction` with a direction, a `FloorTarget`, a speed, crushing and an
   optional `SurfaceChange`, which can describe Boom's floors, too.
+- Remove `ActionFamily::Floor`: Boom's generalized floors are floor actions.
 
 ### Features
 
 - Open Boom's generalized doors by walking over or shooting their line, too, including locked doors
   and doors that monsters may open. Under Boom rules, a once-only line stays until it starts
   something, and a line with Boom's pass-through flag lets one press also work the lines behind it.
+
+- Run Boom's generalized floors, with every target, speed, crushing and change of flat or sector type.
 
 - Leave a voodoo doll at each earlier start of the player, as the original does. Dolls move, cross
   lines and teleport as the player would, which many Boom maps use as timers. The player takes

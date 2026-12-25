@@ -2,11 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::floor;
-use crate::level::{RuntimeLevel, RuntimeSectorId};
+use super::{floor, target_sectors};
+use crate::level::{RuntimeLevel, RuntimeLine, RuntimeSectorId};
 use crate::specials::{
     Activation, CeilingAction, FloorAction, LineAction, PlatformAction,
-    SectorTarget, Trigger,
+    SectorTarget,
 };
 
 /// Sectors an implemented action can move, by sector index.
@@ -50,7 +50,7 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
                     moving.extend(line.back.map(RuntimeSectorId::index));
                 }
             }
-            _ if !started_by_player(trigger) => {}
+            _ if !trigger.players => {}
             LineAction::Stairs(_) => {
                 let changing = changing_surfaces
                     .get_or_insert_with(|| changing_floor_surfaces(level));
@@ -67,7 +67,7 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
             | LineAction::Ceiling(_)
             | LineAction::Floor(_)
             | LineAction::Platform(_) => {
-                moving.extend(tagged_indices(level, line.tag));
+                moving.extend(target_indices(level, line));
             }
             _ => {}
         }
@@ -75,15 +75,18 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     moving
 }
 
-fn started_by_player(trigger: Trigger) -> bool {
-    trigger.players && trigger.activation != Activation::Manual
-}
-
 fn tagged_indices(
     level: &RuntimeLevel,
     tag: i32,
 ) -> impl Iterator<Item = usize> {
     level.tagged_sectors(tag).map(RuntimeSectorId::index)
+}
+
+fn target_indices(
+    level: &RuntimeLevel,
+    line: &RuntimeLine,
+) -> impl Iterator<Item = usize> {
+    target_sectors(level, line).into_iter().map(RuntimeSectorId::index)
 }
 
 /// Texels per tic each front sidedef scrolls, by decoded sidedef index, for the
@@ -120,7 +123,7 @@ pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
                     | PlatformAction::RaiseToNextAndChange
             ) | LineAction::Floor(FloorAction { change: Some(_), .. })
         ) {
-            sectors.extend(tagged_indices(level, line.tag));
+            sectors.extend(target_indices(level, line));
         }
     }
     sectors

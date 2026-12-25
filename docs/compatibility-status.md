@@ -79,6 +79,7 @@ profile, and hand the player their damage and the items they touch. The
 * choosing the rules from `COMPLVL` or the specials the maps use;
 * `ANIMATED` and `SWITCHES` lumps;
 * generalized doors, locked ones included, when used, crossed or shot;
+* generalized floors: every target, speed, crushing, and changes of flat and sector type by both models;
 * once-only lines that stay until they start something;
 * the line flag that passes a use on to the lines behind it; and
 * generalized sector types: light, damage and secrets.

@@ -175,7 +175,7 @@ fn generalized_locks_distinguish_skulls_unless_told_otherwise() {
 #[test]
 fn generalized_families_decode_triggers_and_monster_permission() {
     let floor = line(0x6000 | 0x20 | 1, CompatLevel::Mbf21);
-    assert_eq!(floor.action, LineAction::Recognized(ActionFamily::Floor));
+    assert!(matches!(floor.action, LineAction::Floor(_)));
     assert_eq!(trigger(floor), (Activation::Walk, true));
     assert!(floor.trigger.unwrap().monsters);
     // A floor that changes textures never admits monsters.
@@ -186,7 +186,6 @@ fn generalized_families_decode_triggers_and_monster_permission() {
         (0x3000, ActionFamily::Stairs),
         (0x3400, ActionFamily::Lift),
         (0x4000, ActionFamily::Ceiling),
-        (0x7FFF, ActionFamily::Floor),
     ] {
         assert_eq!(
             line(raw, CompatLevel::Boom).action,

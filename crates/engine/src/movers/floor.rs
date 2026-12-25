@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use super::SectorMovers;
 use super::ceiling::CRUSHER_CLEARANCE;
 use super::occupants::{
     MoverOccupant, actors_fit_sector, actors_on_floor, carry_actors,
     crusher_damage_due, damage_crushed_occupants, has_crushed_occupants,
 };
+use super::{SectorMovers, target_sectors};
 use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSector, RuntimeSectorId};
 use crate::specials::{
@@ -73,22 +73,21 @@ impl SectorMovers {
         action: FloorAction,
     ) -> usize {
         let Some(line) = level.line(line) else { return 0 };
-        let (tag, front) = (line.tag, line.front);
-        self.start_floors(level, tag, front, action)
+        let (sectors, front) = (target_sectors(level, line), line.front);
+        self.start_floors(level, sectors, front, action)
     }
 
-    /// Starts `action` in every idle sector tagged `tag`. `front` is the
-    /// sector in front of the activating line, if there is one, for actions
-    /// that copy it.
+    /// Starts `action` in every idle one of `sectors`. `front` is the sector
+    /// in front of the activating line, if there is one, for actions that
+    /// copy it.
     pub(super) fn start_floors(
         &mut self,
         level: &mut RuntimeLevel,
-        tag: i32,
+        sectors: Vec<RuntimeSectorId>,
         front: Option<RuntimeSectorId>,
         action: FloorAction,
     ) -> usize {
         let mut count = 0;
-        let sectors: Vec<_> = level.tagged_sectors(tag).collect();
         for id in sectors {
             if !self.floor_slot_available(level, id) {
                 continue;
@@ -101,8 +100,13 @@ impl SectorMovers {
                 FloorMover::plane(destination, action.speed, rising);
             mover.crushing = action.crushing;
             if let Some(change) = action.change {
-                let surface =
-                    new_surface(level, id, destination, front, change);
+                let surface = new_surface(
+                    level,
+                    id,
+                    (action.target, destination),
+                    front,
+                    change,
+                );
                 if !change.at_start {
                     mover.on_arrival = surface;
                 } else if let (Some(surface), Some(sector)) =
@@ -152,25 +156,34 @@ fn floor_destination(
         FloorTarget::NextFloor => next_lower_floor(level, id, current),
         FloorTarget::LowestCeiling => lowest_ceiling(),
         FloorTarget::BelowLowestCeiling => lowest_ceiling() - CRUSHER_CLEARANCE,
+        FloorTarget::Ceiling => sector.ceiling_height,
         FloorTarget::LowerTexture => away(sector.lower_texture_height?),
         FloorTarget::By { units } => away(units),
     })
 }
 
-/// The surface `change` gives sector `id`, whose floor moves to
-/// `destination`; `None` without a model, which leaves the surface alone.
+/// The surface `change` gives sector `id`, whose floor moves to a target at a
+/// height; `None` without a model, which leaves the surface alone. A neighbor
+/// is a model by its ceiling when the target is one. Source:
+/// `P_FindModelFloorSector` and `P_FindModelCeilingSector`.
 fn new_surface(
     level: &RuntimeLevel,
     id: RuntimeSectorId,
-    destination: f64,
+    (target, height): (FloorTarget, f64),
     front: Option<RuntimeSectorId>,
     change: SurfaceChange,
 ) -> Option<FloorSurface> {
     let model = match change.model {
         SurfaceModel::LineFront => level.sector(front?)?,
-        SurfaceModel::Neighbour => level
-            .neighbours(id)
-            .find(|other| other.floor_height == destination)?,
+        SurfaceModel::Neighbour => level.neighbours(id).find(|other| {
+            let other = match target {
+                FloorTarget::LowestCeiling | FloorTarget::Ceiling => {
+                    other.ceiling_height
+                }
+                _ => other.floor_height,
+            };
+            other == height
+        })?,
     };
     Some(FloorSurface::of_model(model, change.special))
 }
