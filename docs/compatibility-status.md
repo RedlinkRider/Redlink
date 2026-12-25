@@ -67,9 +67,9 @@ the other.
 
 ## Voodoo dolls
 
-**Partial.** Earlier starts of the player leave dolls that move, cross lines and teleport as the player, under every
-profile, and pass the damage done to them on to the player; the [actor record](architecture/actors.md#voodoo-dolls) has
-the details and differences. Dolls collect no items yet.
+**Implemented.** Earlier starts of the player leave dolls that move, cross lines and teleport as the player, under every
+profile, and hand the player their damage and the items they touch. The
+[actor record](architecture/actors.md#voodoo-dolls) has the details and the small differences left.
 
 ## Boom and MBF features
 

@@ -117,42 +117,59 @@ impl PlayerBody {
         if self.inventory.no_clipping {
             return Vec::new();
         }
-        let mut messages = self.collect_keys(level, position);
-        messages.extend(self.collect_pickups(level, position));
+        self.collect_items(level, Collector { position, feet_z: self.feet_z })
+    }
+
+    /// Collects for a live player what the voodoo dolls that moved this tic
+    /// touch. Source: `P_TouchSpecialThing`, which gives a doll's items to
+    /// its player.
+    pub(crate) fn collect_through_dolls(
+        &mut self,
+        level: &mut RuntimeLevel,
+    ) -> Vec<GameMessage> {
+        if !self.is_alive() {
+            return Vec::new();
+        }
+        let dolls: Vec<_> = level
+            .actors()
+            .filter(|actor| {
+                actor.is_voodoo_doll()
+                    && actor.is_alive()
+                    && actor.previous_pose.0 != actor.position()
+            })
+            .map(|doll| Collector {
+                position: doll.position(),
+                feet_z: doll.feet_z(),
+            })
+            .collect();
+        let mut messages = Vec::new();
+        for doll in dolls {
+            messages.extend(self.collect_items(level, doll));
+        }
         messages
     }
 
-    /// Whether the body at `position` touches an item lying at `item`, with
-    /// its base at `item_z`: within reach of the feet and body, from any
-    /// sector. Source: `P_TouchSpecialThing`.
-    fn touches_item(
-        &self,
-        position: MapPoint,
-        item: MapPoint,
-        item_z: f64,
-    ) -> bool {
-        let offset = offset_between(position, item);
-        offset.x.abs() < ITEM_REACH
-            && offset.y.abs() < ITEM_REACH
-            && (-ITEM_REACH_BELOW..=PLAYER_HEIGHT)
-                .contains(&(item_z - self.feet_z))
+    fn collect_items(
+        &mut self,
+        level: &mut RuntimeLevel,
+        by: Collector,
+    ) -> Vec<GameMessage> {
+        let mut messages = self.collect_keys(level, by);
+        messages.extend(self.collect_pickups(level, by));
+        messages
     }
 
     fn collect_keys(
         &mut self,
         level: &mut RuntimeLevel,
-        position: MapPoint,
+        by: Collector,
     ) -> Vec<GameMessage> {
         let touched: Vec<_> = level
             .keys
             .iter()
             .filter(|key| {
                 level.sector(key.sector).is_some_and(|sector| {
-                    self.touches_item(
-                        position,
-                        key.position,
-                        sector.floor_height,
-                    )
+                    by.touches(key.position, sector.floor_height)
                 }) && level.thing_spawned(key.id)
             })
             .copied()
@@ -175,10 +192,10 @@ impl PlayerBody {
     fn collect_pickups(
         &mut self,
         level: &mut RuntimeLevel,
-        position: MapPoint,
+        by: Collector,
     ) -> Vec<GameMessage> {
-        let mut touched = self.touched_things(level, position);
-        touched.extend(self.touched_dropped_items(level, position));
+        let mut touched = by.touched_things(level);
+        touched.extend(by.touched_dropped_items(level));
         let mut messages = Vec::new();
         for (source, pickup) in touched {
             let badly_injured = self.inventory.health() < 25;
@@ -210,13 +227,37 @@ impl PlayerBody {
         messages
     }
 
-    /// The map's pickups the body touches at `position`, not yet collected.
+    /// Tints the view gold for an item picked up.
+    fn flash_for_pickup(&mut self) {
+        self.bonus_count = self.bonus_count.saturating_add(BONUS_ADD);
+    }
+}
+
+/// A body that touches items: the player's, or a voodoo doll's.
+#[derive(Clone, Copy)]
+struct Collector {
+    position: MapPoint,
+    feet_z: f64,
+}
+
+impl Collector {
+    /// Whether the body touches an item lying at `item`, with its base at
+    /// `item_z`: within reach of the feet and body, from any sector. Source:
+    /// `P_TouchSpecialThing`.
+    fn touches(self, item: MapPoint, item_z: f64) -> bool {
+        let offset = offset_between(self.position, item);
+        offset.x.abs() < ITEM_REACH
+            && offset.y.abs() < ITEM_REACH
+            && (-ITEM_REACH_BELOW..=PLAYER_HEIGHT)
+                .contains(&(item_z - self.feet_z))
+    }
+
+    /// The map's pickups touched, not yet collected.
     fn touched_things(
-        &self,
+        self,
         level: &RuntimeLevel,
-        position: MapPoint,
     ) -> Vec<(PickupSource, DoomPickupKind)> {
-        let (min, max) = position.box_around(PLAYER_RADIUS);
+        let (min, max) = self.position.box_around(PLAYER_RADIUS);
         let candidates = level.thing_candidates(min, max);
         let touched = |thing: &RuntimeThing| {
             if level.thing_collected(thing.id) {
@@ -238,28 +279,22 @@ impl PlayerBody {
                         - thing.height
                 }
             };
-            self.touches_item(position, thing.position, bottom)
+            self.touches(thing.position, bottom)
                 .then_some((PickupSource::Thing(thing.id), pickup))
         };
         candidates.into_iter().filter_map(touched).collect()
     }
 
-    /// The items killed monsters dropped that the body touches at `position`,
-    /// in actor order.
+    /// The items killed monsters dropped that are touched, in actor order.
     fn touched_dropped_items(
-        &self,
+        self,
         level: &RuntimeLevel,
-        position: MapPoint,
     ) -> Vec<(PickupSource, DoomPickupKind)> {
         let mut touched: Vec<_> = level
-            .actors_near(position, ITEM_REACH)
+            .actors_near(self.position, ITEM_REACH)
             .filter(|actor| {
                 actor.is_dropped()
-                    && self.touches_item(
-                        position,
-                        actor.position(),
-                        actor.feet_z(),
-                    )
+                    && self.touches(actor.position(), actor.feet_z())
             })
             .filter_map(|actor| {
                 let pickup = actor.type_id().and_then(doom_pickup_kind)?;
@@ -271,11 +306,6 @@ impl PlayerBody {
             .into_iter()
             .map(|(id, pickup)| (PickupSource::Dropped(id), pickup))
             .collect()
-    }
-
-    /// Tints the view gold for an item picked up.
-    fn flash_for_pickup(&mut self) {
-        self.bonus_count = self.bonus_count.saturating_add(BONUS_ADD);
     }
 }
 

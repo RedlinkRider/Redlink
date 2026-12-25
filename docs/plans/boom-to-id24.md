@@ -25,8 +25,8 @@ Triggers and voodoo dolls:
 - [x] **1. One trigger rule for every numbering scheme.** Generalized crossing and shot triggers, locked walk-over doors,
   and once-only lines that Boom uses up only when they start something.
 - [x] **2. Pass-through use.** A line flag lets one press work the line and the ones behind it.
-- [ ] **3. Voodoo dolls.** Extra player starts become bodies that move, cross lines and pass damage on to the player.
-  Original behavior, so it applies under Doom 1.9 too. Only pickups are left.
+- [x] **3. Voodoo dolls.** Extra player starts become bodies that move, cross lines and pass damage on to the player.
+  Original behavior, so it applies under Doom 1.9 too.
 
 Movers:
 

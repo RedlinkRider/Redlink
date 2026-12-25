@@ -3,7 +3,7 @@ use crate::level::{ActorId, MapPoint, RuntimeLevel, SkillLevel, TWO_SIDED};
 use crate::movers::SectorMovers;
 use crate::player::PlayerBody;
 use crate::specials::ExitKind;
-use redlink_definitions::actors::StateLabel;
+use redlink_definitions::{GameMessage, actors::StateLabel};
 
 const PLAYER_ONE: u16 = 1;
 const PLAYER_TWO: u16 = 2;
@@ -200,4 +200,17 @@ fn a_shot_pushes_the_doll_and_not_the_player() {
     assert!(north > 0.0);
     movers.tic(&mut level, Some(&mut body));
     assert_eq!(body.position(), PLAYER_START);
+}
+
+#[test]
+fn a_doll_that_moves_over_an_item_gives_it_to_the_player() {
+    const SHELLS: u16 = 2008;
+    let (mut level, id, _, mut body) = game();
+    level.add_test_thing(DOLL_START, 0.0, SHELLS, 0);
+    assert!(body.collect_through_dolls(&mut level).is_empty(), "at rest");
+
+    level.actor_mut(id).unwrap().momentum = [4.0, 0.0, 0.0];
+    level.step_actors(None);
+    let messages = body.collect_through_dolls(&mut level);
+    assert_eq!(messages, [GameMessage::Shells]);
 }

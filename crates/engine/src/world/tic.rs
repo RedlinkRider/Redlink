@@ -63,6 +63,7 @@ impl World {
         let use_outcome =
             (use_requested && alive).then(|| movers.use_line(level, body));
         movers.tic(level, Some(body));
+        messages.extend(body.collect_through_dolls(level));
         messages.extend(movers.take_refused_lock().map(locked_door_message));
         let exit_request = movers.take_exit_request();
         TicOutcome { restart, use_outcome, exit_request, messages }
