@@ -249,6 +249,66 @@ fn classic_stairs_follow_oriented_matching_floors_and_carry_the_player() {
     assert_eq!(body.feet_z(), 8.);
 }
 
+/// Five floors at 0 under the rules of `profile`, with `boundaries` between
+/// them, where line 0 builds slow stairs from the sectors tagged 5.
+fn stairs_under(profile: CompatLevel, boundaries: &[Line]) -> RuntimeLevel {
+    let mut level =
+        RuntimeLevel::test_level(&[(0., 128.); 5], boundaries, p(0., 0.));
+    level
+        .set_test_profile(CompatibilityProfile::new(GameFamily::Doom, profile));
+    level.set_test_line_tag(0, 5);
+    level.set_test_line_special(0, 8);
+    level
+}
+
+fn floor_heights(level: &RuntimeLevel) -> Vec<f64> {
+    level.sectors().map(|sector| sector.floor_height).collect()
+}
+
+#[test]
+fn only_classic_stairs_count_the_busy_sectors_they_pass_over() {
+    let boundaries = [
+        (p(64., -64.), p(64., 64.), Some(2), Some(1), 4),
+        (p(96., -64.), p(96., 64.), Some(2), Some(3), 4),
+    ];
+    for (profile, second_step) in
+        [(CompatLevel::Doom19, 24.), (CompatLevel::Boom, 16.)]
+    {
+        let mut level = stairs_under(profile, &boundaries);
+        level.set_test_sector_tag(2, 5);
+        // A perpetual lift between equal floors keeps sector 1 busy.
+        level.set_test_sector_tag(1, 6);
+        level.set_test_line_tag(1, 6);
+        level.set_test_line_special(1, 87);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        for line in [1, 0] {
+            movers.cross_line(
+                &mut level,
+                LineCrossing { line, from_front: true },
+            );
+        }
+        run_steps(&mut movers, &mut level, None, 100);
+        assert_eq!(floor_heights(&level), [0., 0., 8., second_step, 0.]);
+    }
+}
+
+#[test]
+fn classic_stairs_miss_tagged_sectors_before_the_last_step_built() {
+    let boundaries = [(p(64., -64.), p(64., 64.), Some(0), Some(4), 4)];
+    for (profile, separate) in
+        [(CompatLevel::Doom19, 0.), (CompatLevel::Boom, 8.)]
+    {
+        let mut level = stairs_under(profile, &boundaries);
+        level.set_test_sector_tag(0, 5);
+        level.set_test_sector_tag(2, 5);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        movers
+            .cross_line(&mut level, LineCrossing { line: 0, from_front: true });
+        run_steps(&mut movers, &mut level, None, 100);
+        assert_eq!(floor_heights(&level), [8., 0., separate, 0., 16.]);
+    }
+}
+
 #[test]
 fn classic_donut_changes_both_heights_and_transfers_the_ring_flat_on_arrival() {
     use redlink_resources::LumpName;

@@ -27,6 +27,9 @@
   other, a crushing floor waits at the body it damages, and moves by the shortest texture skip sides
   without one.
 
+- Build stairs by Boom's rules under them: busy sectors add no step, and every tagged sector starts
+  its own stairs.
+
 - Light the sectors that a Boom door's line tags as the door opens, and dim them as it closes.
 
 - Leave a voodoo doll at each earlier start of the player, as the original does. Dolls move, cross

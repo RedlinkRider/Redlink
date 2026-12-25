@@ -153,6 +153,8 @@ at the call site. Implemented predicates are:
   Boom made such lines inert.
 * `shares_sector_mover_slot`: vanilla floor and ceiling movers share a sector slot. Mover ownership and zero-tag
   targeting are separate choices.
+* `counts_busy_stairs`: stairs grow by a step at each busy sector they pass over and look for further tagged sectors
+  only past the last step built. Boom's stairs do neither.
 * `uses_up_idle_triggers`: a once-only line that is crossed or shot is used up even when it started nothing. Boom keeps
   it for another try.
 * `ignores_missing_textures`: a side without a texture does not count for the shortest texture a floor moves by. Classic
@@ -357,9 +359,10 @@ lower bound unset for these variants. Special 47 starts one when a shot hits its
 
 Classic stairs start at tagged sectors and follow front-to-back, two-sided links in map line order while the floor flat
 matches the seed sector's flat. Specials 7 and 8 build 8-unit steps at 8.75 units per second. Specials 100 and 127 build
-16-unit steps at 140 units per second. Occupied matching neighbours still contribute one step to the destination height.
-The renderer prepares the reachable stair chain, including different branches that can become reachable after a floor
-transfer.
+16-unit steps at 140 units per second. Under Doom's rules a busy matching neighbour still adds one step to the height,
+and tagged sectors before the last step built start no stairs of their own. Boom has neither defect
+(`counts_busy_stairs`, Boom's `comp_stairs`). The renderer prepares the reachable stair chain, including different
+branches that can become reachable after a floor transfer.
 
 Classic donut special 9 uses the tagged hole's first boundary to find the ring, then the ring's first outward-facing
 opening to find the model sector. The ring rises and the hole lowers to the model floor at 17.5 units per second. The

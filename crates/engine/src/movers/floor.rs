@@ -196,6 +196,7 @@ impl SectorMovers {
             StairAction::Turbo16 => (16., FLOOR_SPEED * 4.),
         };
         let tag = line.tag;
+        let counts_busy = level.profile().counts_busy_stairs();
         let mut last = None;
         let mut count = 0;
         while let Some(seed) = level
@@ -214,7 +215,12 @@ impl SectorMovers {
                 self.floors
                     .insert(current, FloorMover::plane(height, speed, true));
                 count += 1;
-                last = Some(current);
+                // QUIRK: the search for more stairs goes on from the last step
+                // built, as in EV_BuildStairs, and passes over tagged sectors
+                // before it.
+                if counts_busy {
+                    last = Some(current);
+                }
                 let next = oriented_neighbours(level, current).find(|&id| {
                     if !level
                         .sector(id)
@@ -222,9 +228,13 @@ impl SectorMovers {
                     {
                         return false;
                     }
-                    // Classic stairs count a matching link before testing ownership.
-                    height += step;
-                    self.floor_slot_available(level, id)
+                    let available = self.floor_slot_available(level, id);
+                    // QUIRK: a busy sector counts as a step though it is none,
+                    // as in EV_BuildStairs.
+                    if available || counts_busy {
+                        height += step;
+                    }
+                    available
                 });
                 let Some(next) = next else { break };
                 current = next;

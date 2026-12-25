@@ -215,6 +215,9 @@ impl Default for CompatibilityFlags {
 /// // A door may light other sectors as it opens.
 /// assert!(boom.doors_light_tagged_sectors());
 ///
+/// // A step that is already moving adds nothing to the steps after it.
+/// assert!(!boom.counts_busy_stairs());
+///
 /// // Boom's pass-through flag lets one use work several lines.
 /// assert!(boom.has_pass_use_flag());
 /// ```
@@ -323,6 +326,14 @@ impl CompatibilityProfile {
     #[must_use]
     pub fn doors_light_tagged_sectors(self) -> bool {
         self.level.standard() != CompatibilityStandard::Vanilla
+    }
+
+    /// Whether stairs grow by a step at each busy sector they pass over, and
+    /// look for more stairs only past the last step built. Boom's stairs do
+    /// neither. Source: `comp_stairs`. See the [example](Self).
+    #[must_use]
+    pub fn counts_busy_stairs(self) -> bool {
+        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
     }
 
     /// Whether a line flag passes the player's use on to the lines behind it.
