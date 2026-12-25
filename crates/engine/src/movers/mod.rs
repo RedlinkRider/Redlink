@@ -11,6 +11,7 @@
 mod activation;
 mod ceiling;
 mod door;
+mod elevator;
 mod floor;
 mod light;
 mod new_surface;
@@ -93,6 +94,7 @@ pub struct SectorMovers {
     floors: BTreeMap<RuntimeSectorId, FloorMover>,
     stair_chains: Vec<floor::StairChain>,
     platforms: BTreeMap<RuntimeSectorId, platform::PlatformMover>,
+    elevators: BTreeMap<RuntimeSectorId, elevator::ElevatorMover>,
     lights: SectorLights,
     switches: Switches,
     /// Not saved: every tic takes it.
@@ -123,6 +125,7 @@ impl SectorMovers {
             floors: BTreeMap::new(),
             stair_chains: Vec::new(),
             platforms: BTreeMap::new(),
+            elevators: BTreeMap::new(),
             lights: SectorLights::new(level, rate),
             switches: Switches::default(),
             exit: None,
@@ -142,7 +145,7 @@ impl SectorMovers {
         let moved =
             moved.chain(self.floors.keys()).chain(self.platforms.keys());
         let steps = self.stair_chains.iter().flat_map(|chain| chain.sectors());
-        let moved = moved.chain(steps);
+        let moved = moved.chain(steps).chain(self.elevators.keys());
         for sector in moved.copied().chain(self.lights.sectors()) {
             level.check_sector(sector)?;
         }
@@ -197,6 +200,7 @@ impl SectorMovers {
             + self.ceilings.len()
             + self.floors.len()
             + self.platforms.len()
+            + self.elevators.len()
     }
 
     /// Phase of the door moving `sector`, if one is active.
@@ -224,6 +228,7 @@ impl SectorMovers {
     ) -> bool {
         !self.floors.contains_key(&sector)
             && !self.platforms.contains_key(&sector)
+            && !self.elevators.contains_key(&sector)
             && (!level.profile().shares_sector_mover_slot()
                 || (!self.doors.contains_key(&sector)
                     && !self.ceilings.contains_key(&sector)))
@@ -244,6 +249,7 @@ impl SectorMovers {
         sector: RuntimeSectorId,
     ) -> bool {
         self.ceilings.contains_key(&sector)
+            || self.elevators.contains_key(&sector)
             || (level.profile().shares_sector_mover_slot()
                 && (self.floors.contains_key(&sector)
                     || self.platforms.contains_key(&sector)))

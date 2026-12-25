@@ -437,8 +437,10 @@ for a classic or community concept.
   together tic by tic, and paused as a whole. Helion: `World`; the original
   keeps this state in globals that `P_Ticker` advances. Code: `World`.
 * **Mover.** A thinker that moves a sector's floor or ceiling: a door,
-  lift (platform), moving floor, moving ceiling or crusher. Source:
+  lift (platform), moving floor, moving ceiling, crusher or elevator. Source:
   `vldoor_t`, `plat_t`, `floormove_t`, `ceiling_t`; ZDoom: `DMover`.
+* **Elevator.** A mover that moves a sector's floor and ceiling together, so
+  the room travels. Source: Boom's `elevator_t`, `EV_DoElevator`.
 * **Saved game (savegame, save).** A level in progress kept in a file, to
   play on from later. Source: `G_DoSaveGame`, `G_DoLoadGame`.
 * **Quicksave, quickload.** Saving and loading with one key, without the

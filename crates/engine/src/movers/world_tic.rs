@@ -5,7 +5,7 @@ use redlink_definitions::actors::BossDeathEffect;
 use super::door::DoorStatus;
 use super::floor::PlaneStepResult;
 use super::{SectorMovers, plane_heights, stone_move_tic};
-use crate::level::RuntimeLevel;
+use crate::level::{RuntimeLevel, RuntimeSectorId};
 use crate::player::{PlayerBody, WeaponAttack};
 use crate::specials::{ExitKind, FloorAction, FloorTarget, doom};
 use redlink_definitions::{SoundEffect, actors::WeaponType};
@@ -211,14 +211,8 @@ impl SectorMovers {
         });
         self.floors.retain(|&sector, mover| {
             let result = mover.step(level, sector, player.as_deref_mut(), rate);
-            if stone_move_tic(level) {
-                level.emit_sector_sound(sector, SoundEffect::StoneMove);
-            }
-            if result == PlaneStepResult::Arrived {
-                level.emit_sector_sound(sector, SoundEffect::PlatformStop);
-                return false;
-            }
-            true
+            sound_moving_floor(level, sector, result);
+            result != PlaneStepResult::Arrived
         });
         self.stair_chains.retain_mut(|chain| {
             chain.still_builds(|step| self.floors.contains_key(&step))
@@ -226,6 +220,25 @@ impl SectorMovers {
         self.platforms.retain(|&sector, mover| {
             mover.step(level, sector, player.as_deref_mut(), rate)
         });
+        self.elevators.retain(|&sector, mover| {
+            let result = mover.step(level, sector, player.as_deref_mut(), rate);
+            sound_moving_floor(level, sector, result);
+            result != PlaneStepResult::Arrived
+        });
+    }
+}
+
+/// Grinds as a floor or elevator moves and clanks as it arrives.
+fn sound_moving_floor(
+    level: &mut RuntimeLevel,
+    sector: RuntimeSectorId,
+    result: PlaneStepResult,
+) {
+    if stone_move_tic(level) {
+        level.emit_sector_sound(sector, SoundEffect::StoneMove);
+    }
+    if result == PlaneStepResult::Arrived {
+        level.emit_sector_sound(sector, SoundEffect::PlatformStop);
     }
 }
 

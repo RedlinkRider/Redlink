@@ -11,11 +11,11 @@ pub(crate) mod doom;
 
 pub use action::{
     Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
-    CrusherAction, CrusherSound, DoorAction, DoorKind, ExitKind, FloorAction,
-    FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction, LiftTarget,
-    LightAction, LightEffect, LineAction, LineActivator, LineSpecial,
-    PlaneDirection, PlatformAction, SectorDamage, SectorSpecial, SectorTarget,
-    SpecialChange, StairAction, SuitProtection, SurfaceChange, SurfaceModel,
-    TimedDoor, Trigger,
+    CrusherAction, CrusherSound, DoorAction, DoorKind, ElevatorTarget,
+    ExitKind, FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
+    LiftTarget, LightAction, LightEffect, LineAction, LineActivator,
+    LineSpecial, PlaneDirection, PlatformAction, SectorDamage, SectorSpecial,
+    SectorTarget, SpecialChange, StairAction, SuitProtection, SurfaceChange,
+    SurfaceModel, TimedDoor, Trigger,
 };
 pub use decode::{decode_line_special, decode_sector_special};

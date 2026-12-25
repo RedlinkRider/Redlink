@@ -12,6 +12,7 @@
   wait.
 - Add `LineAction::ChangeFloor` and `UseOutcome::FloorsChanged` for lines that change a floor
   without moving it.
+- Add `LineAction::Elevator` with an `ElevatorTarget`, and `UseOutcome::ElevatorsStarted`.
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
 - Remove `ActionFamily` and `LineAction::Recognized`: every generalized line of Boom has a typed
   action. Replace the variants of `StairAction` with a direction, a step, a speed and two switches.
@@ -32,6 +33,8 @@
 - Run the numbered lines Boom added for Doom's floors, ceilings, crushers, lifts, stairs, donuts,
   doors and lights, and lower floors and ceilings to new heights by 199 to 206 and 219 to 222.
   Lines 78, 153, 154, 189, 190 and 239 to 241 change a floor's flat and sector type in place.
+
+- Run Boom's elevators (227 to 238), which move the floor and ceiling of a sector together.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.

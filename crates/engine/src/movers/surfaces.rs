@@ -70,7 +70,8 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
             LineAction::Door(_)
             | LineAction::Ceiling(_)
             | LineAction::Floor(_)
-            | LineAction::Platform(_) => {
+            | LineAction::Platform(_)
+            | LineAction::Elevator(_) => {
                 moving.extend(target_indices(level, line));
             }
             _ => {}

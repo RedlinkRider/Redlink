@@ -7,11 +7,11 @@
 use super::doom::{self, Class};
 use super::{
     Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
-    CrusherAction, CrusherSound, DoorAction, DoorKind, FloorAction,
-    FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction, LiftTarget,
-    LineAction, LineSpecial, PlaneDirection, PlatformAction, SectorDamage,
-    SectorSpecial, SectorTarget, SpecialChange, StairAction, SuitProtection,
-    SurfaceChange, SurfaceModel, Trigger,
+    CrusherAction, CrusherSound, DoorAction, DoorKind, ElevatorTarget,
+    FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
+    LiftTarget, LineAction, LineSpecial, PlaneDirection, PlatformAction,
+    SectorDamage, SectorSpecial, SectorTarget, SpecialChange, StairAction,
+    SuitProtection, SurfaceChange, SurfaceModel, Trigger,
 };
 use crate::clock::tics;
 use crate::compat::CompatibilityProfile;
@@ -89,6 +89,7 @@ pub(super) fn numbered_line_special(
         LineAction::Floor(FloorAction::lower(FloorTarget::NextFloor));
     let from_line = LineAction::ChangeFloor(SurfaceModel::LineFront);
     let from_neighbour = LineAction::ChangeFloor(SurfaceModel::Neighbour);
+    let elevator = LineAction::Elevator;
     let (class, action) = match raw {
         // Doom's floor finds the sector taken by the ceiling, so Boom left
         // it out.
@@ -159,6 +160,18 @@ pub(super) fn numbered_line_special(
         220 => (WR, floor_to_next),
         221 => (S1, floor_to_next),
         222 => (SR, floor_to_next),
+        227 => (W1, elevator(ElevatorTarget::NextHigherFloor)),
+        228 => (WR, elevator(ElevatorTarget::NextHigherFloor)),
+        229 => (S1, elevator(ElevatorTarget::NextHigherFloor)),
+        230 => (SR, elevator(ElevatorTarget::NextHigherFloor)),
+        231 => (W1, elevator(ElevatorTarget::NextLowerFloor)),
+        232 => (WR, elevator(ElevatorTarget::NextLowerFloor)),
+        233 => (S1, elevator(ElevatorTarget::NextLowerFloor)),
+        234 => (SR, elevator(ElevatorTarget::NextLowerFloor)),
+        235 => (W1, elevator(ElevatorTarget::LineFront)),
+        236 => (WR, elevator(ElevatorTarget::LineFront)),
+        237 => (S1, elevator(ElevatorTarget::LineFront)),
+        238 => (SR, elevator(ElevatorTarget::LineFront)),
         239 => (W1, from_neighbour),
         240 => (WR, from_neighbour),
         241 => (S1, from_neighbour),

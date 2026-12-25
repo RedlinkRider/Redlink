@@ -222,6 +222,19 @@ impl LiftAction {
         Self { target: LiftTarget::Perpetual, speed: 35.0, ..Self::CLASSIC };
 }
 
+/// Where the floor of an elevator stops. The ceiling keeps its distance.
+/// Source: Boom's `EV_DoElevator`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ElevatorTarget {
+    /// Up to the next higher neighboring floor.
+    NextHigherFloor,
+    /// Down to the next lower neighboring floor.
+    NextLowerFloor,
+    /// Level with the floor in front of the activating line, which calls the
+    /// elevator there.
+    LineFront,
+}
+
 /// A platform action applied to the sectors a line selects.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlatformAction {
@@ -612,6 +625,8 @@ pub enum LineAction {
     Teleport,
     /// Request a normal or secret exit.
     Exit(ExitKind),
+    /// Start elevators, which move floor and ceiling together.
+    Elevator(ElevatorTarget),
     /// Start a platform action.
     Platform(PlatformAction),
     /// Apply a sector light action.

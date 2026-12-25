@@ -85,6 +85,7 @@ profile, and hand the player their damage and the items they touch. The
 * generalized stairs: every step and speed, both directions in turn, and chains across flats;
 * Boom's [numbered versions](linedef-action-reference.md#boom-numbered-linedefs) of Doom's actions, and lines that only
   change a floor's flat and sector type;
+* elevators, which move a floor and ceiling together;
 * floors and ceilings that stop at each other, and crushing floors that wait at the body they damage;
 * doors that light the sectors their line tags, gradually as in MBF, where Boom switches the light at the end;
 * once-only lines that stay until they start something;

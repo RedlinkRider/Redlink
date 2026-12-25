@@ -22,7 +22,7 @@ What happens then is in [`crates/engine/src/movers`](../../crates/engine/src/mov
 | `mod.rs` | `SectorMovers`, its state and questions about it |
 | `world_tic.rs` | One world tic, as a list of named parts in order |
 | `use_line.rs`, `activation.rs` | Finding the line a use reaches; use, crossing and shot activation |
-| `door.rs`, `floor.rs`, `ceiling.rs`, `platform.rs` | Starting and stepping each kind of mover |
+| `door.rs`, `floor.rs`, `ceiling.rs`, `platform.rs`, `elevator.rs` | Starting and stepping each kind of mover |
 | `occupants.rs` | Who stands in a moving sector: crushing, fitting, riding a floor |
 | `light.rs`, `switch.rs` | Sector light effects and switch textures |
 | `surfaces.rs` | What can move, change or scroll on a map, for the renderer |
@@ -373,6 +373,13 @@ Classic donut special 9 uses the tagged hole's first boundary to find the ring, 
 opening to find the model sector. The ring rises and the hole lowers to the model floor at 17.5 units per second. The
 ring takes the model flat and clears its sector special on arrival. Both floor slots must be free. Invalid boundaries or
 a busy ring leave both sectors untouched.
+
+## Elevators
+
+Boom's 227 to 238 move the floor and ceiling of a tagged sector together at 140 units per second, and keep their
+distance: up or down to the next neighboring floor, or level with the floor in front of the line, which calls the
+elevator there. Both planes must be idle. The plane ahead moves first, and the other only if a body did not stop it, so
+a cabin less than one step taller than its rider stays put. Source: `EV_DoElevator` and `T_MoveElevator`.
 
 ## Linedef lighting
 

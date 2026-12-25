@@ -73,6 +73,13 @@ pub enum UseOutcome {
         /// Number of sectors where movement started.
         count: usize,
     },
+    /// Elevators started in `count` tagged sectors.
+    ElevatorsStarted {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Number of sectors where movement started.
+        count: usize,
+    },
     /// An eligible light action ran, including a switch with no targets.
     LightActionTriggered {
         /// Index of the linedef encountered by the use trace.
@@ -143,7 +150,8 @@ impl UseOutcome {
             | Self::FloorsStarted { line, count: 0 }
             | Self::FloorsChanged { line, count: 0 }
             | Self::CeilingsStarted { line, count: 0 }
-            | Self::PlatformsStarted { line, count: 0 } => {
+            | Self::PlatformsStarted { line, count: 0 }
+            | Self::ElevatorsStarted { line, count: 0 } => {
                 Self::NoEffect { line }
             }
             started => started,
@@ -162,6 +170,7 @@ impl UseOutcome {
                 | Self::FloorsChanged { .. }
                 | Self::CeilingsStarted { .. }
                 | Self::PlatformsStarted { .. }
+                | Self::ElevatorsStarted { .. }
                 | Self::MoversStopped { .. }
                 | Self::LightActionTriggered { .. }
                 | Self::ExitRequested { .. }
@@ -420,6 +429,10 @@ impl SectorMovers {
             LineAction::Platform(action) => {
                 let count = self.start_platforms(level, line, action);
                 UseOutcome::PlatformsStarted { line, count }.unless_none()
+            }
+            LineAction::Elevator(target) => {
+                let count = self.start_elevators(level, line, target);
+                UseOutcome::ElevatorsStarted { line, count }.unless_none()
             }
             LineAction::Light(action) => {
                 self.apply_light(level, line, action);
