@@ -450,7 +450,7 @@ pub(super) fn next_higher_floor(
 
 /// The highest neighbouring floor below `current`, or `current` when there is
 /// none. Source: Boom's `P_FindNextLowestFloor`.
-fn next_lower_floor(
+pub(super) fn next_lower_floor(
     level: &RuntimeLevel,
     id: RuntimeSectorId,
     current: f64,

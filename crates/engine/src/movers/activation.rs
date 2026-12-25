@@ -403,7 +403,7 @@ impl SectorMovers {
                 UseOutcome::MoversStopped { line, count }
             }
             LineAction::Platform(action) => {
-                let count = self.start_tagged_platforms(level, line, action);
+                let count = self.start_platforms(level, line, action);
                 UseOutcome::PlatformsStarted { line, count }.unless_none()
             }
             LineAction::Light(action) => {

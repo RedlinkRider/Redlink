@@ -181,14 +181,10 @@ fn generalized_families_decode_triggers_and_monster_permission() {
     // A floor that changes textures never admits monsters.
     let changer = line(0x6000 | 0x400 | 0x20, CompatLevel::Mbf21);
     assert!(!changer.trigger.unwrap().monsters);
-    for (raw, family) in
-        [(0x3000, ActionFamily::Stairs), (0x3400, ActionFamily::Lift)]
-    {
-        assert_eq!(
-            line(raw, CompatLevel::Boom).action,
-            LineAction::Recognized(family)
-        );
-    }
+    assert_eq!(
+        line(0x3000, CompatLevel::Boom).action,
+        LineAction::Recognized(ActionFamily::Stairs)
+    );
 }
 
 #[test]

@@ -81,6 +81,7 @@ profile, and hand the player their damage and the items they touch. The
 * generalized doors, locked ones included, when used, crossed or shot;
 * generalized floors and ceilings: every target, speed, crushing, and changes of flat and sector type by both models;
 * generalized crushers, which also start when crossed, unlike in Boom;
+* generalized lifts: every target, speed and wait, and perpetual ones;
 * floors and ceilings that stop at each other, and crushing floors that wait at the body they damage;
 * doors that light the sectors their line tags, gradually as in MBF, where Boom switches the light at the end;
 * once-only lines that stay until they start something;

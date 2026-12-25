@@ -1,18 +1,17 @@
-//! Fixed-step classic platform movers for tagged sectors.
+//! Fixed-step platform movers.
 
 use redlink_definitions::SoundEffect;
 use serde::{Deserialize, Serialize};
 
 use super::floor::{
     FLOOR_SPEED, FloorMover, PlaneStepResult, next_higher_floor,
+    next_lower_floor,
 };
 use super::occupants::MoverOccupant;
-use super::{SectorMovers, stone_move_tic};
+use super::{SectorMovers, stone_move_tic, target_sectors};
 use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
-use crate::specials::{PlatformAction, SectorSpecial};
-
-const PLATFORM_WAIT_SECONDS: f64 = 3.0;
+use crate::specials::{LiftAction, LiftTarget, PlatformAction, SectorSpecial};
 
 /// Motion phase of a classic platform.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -51,7 +50,7 @@ pub(super) struct PlatformMover {
 }
 
 impl SectorMovers {
-    pub(super) fn start_tagged_platforms(
+    pub(super) fn start_platforms(
         &mut self,
         level: &mut RuntimeLevel,
         line: usize,
@@ -63,17 +62,23 @@ impl SectorMovers {
             .front
             .and_then(|id| level.sector(id))
             .map(|sector| sector.floor_flat);
-        if action == PlatformAction::PerpetualRaise {
+        let perpetual = matches!(
+            action,
+            PlatformAction::Lift(LiftAction {
+                target: LiftTarget::Perpetual,
+                ..
+            })
+        );
+        if perpetual {
             self.resume_tagged_platforms(tag);
         }
-        let sectors: Vec<_> = level.tagged_sectors(tag).collect();
+        let sectors = target_sectors(level, line);
         let mut count = 0;
         for sector in sectors {
             if !self.floor_slot_available(level, sector) {
                 continue;
             }
-            let starts_up = action == PlatformAction::PerpetualRaise
-                && level.random_mut().byte() & 1 == 0;
+            let starts_up = perpetual && level.random_mut().byte() & 1 == 0;
             let Some(platform) = PlatformMover::start(
                 level,
                 sector,
@@ -144,6 +149,8 @@ struct Travel {
     low: f64,
     high: f64,
     speed: f64,
+    /// Seconds at an end, at least one step.
+    wait_seconds: f64,
     cycle: Cycle,
     phase: PlatformPhase,
 }
@@ -156,33 +163,42 @@ impl Travel {
         starts_up: bool,
     ) -> Option<Self> {
         let current = level.sector(id)?.floor_height;
-        let lowest = || surrounding_floor_height(level, id, current, f64::min);
         let travel = match action {
-            PlatformAction::DownWaitUpStay => Self {
-                low: lowest(),
-                high: current,
-                speed: FLOOR_SPEED * 4.0,
-                cycle: Cycle::DownWaitUpStay,
-                phase: PlatformPhase::Down,
-            },
-            PlatformAction::BlazingDownWaitUpStay => Self {
-                low: lowest(),
-                high: current,
-                speed: FLOOR_SPEED * 8.0,
-                cycle: Cycle::DownWaitUpStay,
-                phase: PlatformPhase::Down,
-            },
-            PlatformAction::PerpetualRaise => Self {
-                low: lowest(),
-                high: surrounding_floor_height(level, id, current, f64::max),
-                speed: FLOOR_SPEED,
-                cycle: Cycle::Perpetual,
-                phase: if starts_up {
-                    PlatformPhase::Up
-                } else {
-                    PlatformPhase::Down
-                },
-            },
+            PlatformAction::Lift(lift) => {
+                let low = match lift.target {
+                    LiftTarget::LowestFloor | LiftTarget::Perpetual => {
+                        surrounding_floor_height(level, id, current, f64::min)
+                    }
+                    LiftTarget::NextLowerFloor => {
+                        next_lower_floor(level, id, current)
+                    }
+                    LiftTarget::LowestCeiling => level
+                        .neighbours(id)
+                        .map(|other| other.ceiling_height)
+                        .fold(current, f64::min),
+                };
+                let perpetual = lift.target == LiftTarget::Perpetual;
+                Self {
+                    low,
+                    high: if perpetual {
+                        surrounding_floor_height(level, id, current, f64::max)
+                    } else {
+                        current
+                    },
+                    speed: lift.speed,
+                    wait_seconds: lift.wait_seconds,
+                    cycle: if perpetual {
+                        Cycle::Perpetual
+                    } else {
+                        Cycle::DownWaitUpStay
+                    },
+                    phase: if starts_up {
+                        PlatformPhase::Up
+                    } else {
+                        PlatformPhase::Down
+                    },
+                }
+            }
             PlatformAction::RaiseByAndChange { units } => {
                 Self::raise_and_change(current, current + f64::from(units))
             }
@@ -200,6 +216,7 @@ impl Travel {
             low,
             high,
             speed: FLOOR_SPEED / 2.,
+            wait_seconds: 0.0,
             cycle: Cycle::RaiseAndChange,
             phase: PlatformPhase::Up,
         }
@@ -215,19 +232,14 @@ impl PlatformMover {
         starts_up: bool,
         rate: SimulationRate,
     ) -> Option<Self> {
-        let Travel { low, high, speed, cycle, phase } =
+        let Travel { low, high, speed, wait_seconds, cycle, phase } =
             Travel::new(level, id, action, starts_up)?;
-        let wait_steps = if cycle == Cycle::RaiseAndChange {
-            1
-        } else {
-            rate.steps_for(PLATFORM_WAIT_SECONDS).max(1)
-        };
         Some(Self {
             tag,
             low,
             high,
             speed,
-            wait_steps,
+            wait_steps: rate.steps_for(wait_seconds).max(1),
             cycle,
             phase,
             after_wait: phase,

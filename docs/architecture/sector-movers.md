@@ -96,9 +96,8 @@ The compatibility profile and its predicates come from [`redlink-definitions`](.
   repeatable; whether players or monsters may fire it) and a `LineAction`.
 * `LineAction` holds a typed action: door, floor, ceiling, platform, stairs, donut, light, teleport, exit or scrolling
   wall. A `DoorAction`, for example, names its target (back sector or the line's tag), kind, speed in units/s, wait in
-  seconds, key lock, and what using an active door does. Boom's generalized stairs and lifts are
-  `Recognized(ActionFamily)` until they are modelled, and numbers the active rules do not define are `Unknown`. Neither
-  has an effect.
+  seconds, key lock, and what using an active door does. Boom's generalized stairs are `Recognized(ActionFamily)` until
+  they are modelled, and numbers the active rules do not define are `Unknown`. Neither has an effect.
 * `SectorSpecial` describes light effect, damage (amount, radiation-suit protection, level exit), secret, timed door,
   Boom friction and pushers, and whether the value is recognized at all.
 
@@ -194,9 +193,9 @@ Other activation paths can apply their own feedback rules to the same effect dis
 ## Walk-over activation
 
 Player movement passes every accepted linedef crossing to the specials. All classic walk-over actions run from either
-side, except teleports, which need a crossing from the front. Under Doom 1.9 a once-only special clears after the attempt
-even if no target was available; under Boom only when something started. A repeatable one stays active. Crossing never
-presses a switch texture.
+side, except teleports, which need a crossing from the front. Under Doom 1.9 a once-only special clears after the
+attempt even if no target was available; under Boom only when something started. A repeatable one stays active. Crossing
+never presses a switch texture.
 
 Monsters trigger the few walk-over actions the original allows them: door 4, lifts 10 and 88, and teleports 39, 97, 125
 and 126. The last two refuse players.
@@ -232,10 +231,10 @@ hold; every other kind reopens. Doors never crush. Using an active manual door d
 raise doors reverse, and Boom generalized doors ignore the use. A classic open-and-stay use restarts the active door as
 an open-and-stay door, where classic engines start a second, competing mover.
 
-Under Boom rules (`doors_light_tagged_sectors`, Boom's `comp_doorlight`) the tag of a manual door's line selects sectors to
-light: at each step they get a light between the darkest and brightest around them, as far as the door is open. This is
-MBF's gradual form, `EV_LightTurnOnPartway`, for Boom maps too; Boom itself switches the light when the door arrives. A
-tagged sector's own current light counts as one around it, so without a darker neighbor it does not dim again.
+Under Boom rules (`doors_light_tagged_sectors`, Boom's `comp_doorlight`) the tag of a manual door's line selects sectors
+to light: at each step they get a light between the darkest and brightest around them, as far as the door is open. This
+is MBF's gradual form, `EV_LightTurnOnPartway`, for Boom maps too; Boom itself switches the light when the door arrives.
+A tagged sector's own current light counts as one around it, so without a darker neighbor it does not dim again.
 
 ## Sector light effects
 
@@ -271,9 +270,9 @@ living player or actor is squeezed. One in the air does not stop a ceiling until
 it down first.
 
 Boom's generalized crushers (0x2F80 to 0x2FFF, `EV_DoGenCrusher`) are ceiling crushers at 35, 70, 140 or 280 units per
-second. The two slower ones slow at a body. A silent one makes no sound at all, not even at the turns. They also run when
-crossed: Boom's `P_CrossSpecialLine` leaves the crusher range out, so that crossing such a line does nothing there until
-MBF21.
+second. The two slower ones slow at a body. A silent one makes no sound at all, not even at the turns. They also run
+when crossed: Boom's `P_CrossSpecialLine` leaves the crusher range out, so that crossing such a line does nothing there
+until MBF21.
 
 A body is squeezed when it reaches into the moving sector, if only with its edge, and the floors and ceilings it reaches
 leave less room than its height, as `P_ThingHeightClip` decides. Each time a ceiling comes down or a floor rises,
@@ -290,8 +289,8 @@ on render-frame timing.
 
 Classic special 58 raises each idle tagged floor by 24 map units at 35 units per second. The floor uses the same fixed
 steps and render height table as doors. A successful step carries a body standing on the effective floor, including
-where the body overlaps a two-sided line. A step that would leave less than standing clearance is undone. Classic profiles share
-a mover slot per sector. Boom and later profiles allow a floor and door to own separate planes.
+where the body overlaps a two-sided line. A step that would leave less than standing clearance is undone. Classic
+profiles share a mover slot per sector. Boom and later profiles allow a floor and door to own separate planes.
 
 Height-based floor actions also raise to the lowest adjoining ceiling (capped by the sector ceiling), raise to the next
 higher floor, lower to the lowest or highest adjoining floor, or raise by a fixed offset. Turbo moves travel at 140
@@ -346,6 +345,10 @@ floor-plane mover to run together. Busy sectors are skipped.
 One-shot crossing platforms consume their line after the crossing attempt. A switch platform changes its texture only
 when it started a mover; a repeatable switch returns after one second. The renderer includes platform target sectors in
 movable-sector geometry so zero-height spans needed during motion are present before a platform starts.
+
+Boom's generalized lifts (0x3400 to 0x37FF, `EV_DoGenLift`) are the same platforms with other values. They go down to
+the lowest neighboring floor, the next lower one or the lowest neighboring ceiling and return, or travel perpetually.
+They move at 70, 140, 280 or 560 units per second and wait 1, 3, 5 or 10 seconds.
 
 Raise-and-copy platforms 14, 15, 20, 22, 66–68 and 95 copy the front flat when they start. The next-higher-floor
 variants also clear the target sector special. These platforms rise at 17.5 units per second and finish on arrival. If
@@ -407,8 +410,8 @@ intermission and mounted-resource map transition. It keeps the final intermissio
 
 Classic shot activations 24, 46, and 47 run when a hitscan attack reaches their line: one it stops at, or an open one it
 passes through. The player's guns, fist and chainsaw trigger all three; monsters' bullets trigger only 46. The switch
-texture changes even when no mover can start; under Boom only when something started, except that Boom always presses 46,
-which Redlink does not. Missiles and splash damage do not activate lines.
+texture changes even when no mover can start; under Boom only when something started, except that Boom always presses
+46, which Redlink does not. Missiles and splash damage do not activate lines.
 
 ## Keys
 
@@ -439,9 +442,8 @@ platforms and switches have their own `tests.rs`, and so does the decoding in `c
 * **Implemented**: classic linedef lighting over player crossing or switch use, as listed above. Engine tests cover the
   brightness settings, slow strobe and sector special clearing, and a light button with no target.
 
-* **Partial**: classic platforms. Engine tests cover the lift cycle with a grounded player, stop and resume during
-  motion and a wait, and an immediate flat change with the next-higher floor as the destination. Platform sounds are
-  missing.
+* **Implemented**: classic platforms. Engine tests cover the lift cycle with a grounded player, stop and resume during
+  motion and a wait, and an immediate flat change with the next-higher floor as the destination.
 * **Partial**: classic crushers, with the known differences listed under [Crushers](#crushers).
 * **Partial**: classic Doom line-special translation (1–141) and sector types (1–17) under the Doom family.
   * Evidence: `specials/decode/tests.rs` checks that every classic number
@@ -454,8 +456,8 @@ platforms and switches have their own `tests.rs`, and so does the decoding in `c
     sector specials. Every map's scene built with the movable-sector set.
   * Every classic number has a typed action that runs. See the [action inventory](../linedef-action-reference.md).
 * **Partial**: Boom generalized line specials (0x2F80–0x7FFF) and generalized sector bits.
-  * Generalized doors, locked doors, floors, ceilings and crushers decode completely; `tests/floors.rs` and
-    `tests/ceilings.rs` cover every target, speed and change. Other generalized families decode their trigger and
+  * Generalized doors, locked doors, floors, ceilings, crushers and lifts decode completely; `tests/floors.rs`,
+    `tests/ceilings.rs` and `platform/tests.rs` cover every target, speed and change. Stairs decode their trigger and
     monster permission only.
   * Boom's and MBF's numbered extended specials (85 and 142 onwards) are not
     tabulated and translate to `Unknown`. Translating the Ancient Aliens maps
@@ -527,7 +529,7 @@ frame's mirror, with the name beneath.
 
 ## Remaining gaps
 
-* Boom's and MBF's numbered specials, and generalized stairs and lifts.
+* Boom's and MBF's numbered specials, and generalized stairs.
 * Boom friction and pushers.
 
 ## References and provenance

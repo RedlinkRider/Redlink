@@ -8,9 +8,11 @@
   optional `SurfaceChange`, which can describe Boom's floors, too.
 - Replace the variants of `CeilingAction` likewise with `Move`, `Crush`, `RaiseAndLowerFloor` and
   `Stop`.
+- Replace the lifts of `PlatformAction` with `Lift`, a `LiftAction` with a `LiftTarget`, speed and
+  wait.
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
-- Remove `ActionFamily::Floor`, `Ceiling` and `Crusher`: Boom's generalized planes are floor and
-  ceiling actions.
+- Remove `ActionFamily::Floor`, `Ceiling`, `Crusher` and `Lift`: Boom's generalized planes are
+  floor, ceiling and platform actions.
 - Pass `build_map_scene` the changing planes, and `MapScene::batch_materials` a flat for each plane,
   rather than for each floor: ceilings may change their flat, too.
 
@@ -20,10 +22,10 @@
   and doors that monsters may open. Under Boom rules, a once-only line stays until it starts
   something, and a line with Boom's pass-through flag lets one press also work the lines behind it.
 
-- Run Boom's generalized floors, ceilings and crushers, with every target, speed, crushing and
-  change of flat or sector type. Under Boom rules, floors and ceilings stop at each other, a
-  crushing floor waits at the body it damages, and moves by the shortest texture skip sides without
-  one.
+- Run Boom's generalized floors, ceilings, crushers and lifts, with every target, speed, wait,
+  crushing and change of flat or sector type. Under Boom rules, floors and ceilings stop at each
+  other, a crushing floor waits at the body it damages, and moves by the shortest texture skip sides
+  without one.
 
 - Light the sectors that a Boom door's line tags as the door opens, and dim them as it closes.
 

@@ -167,15 +167,66 @@ pub struct DoorAction {
     pub reuse: ActiveDoorUse,
 }
 
-/// A classic tagged-sector platform action.
+/// Where a lift travels, never the wrong way from its own floor.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LiftTarget {
+    /// Down to the lowest neighboring floor and back.
+    LowestFloor,
+    /// Down to the next lower neighboring floor and back.
+    NextLowerFloor,
+    /// Down to the lowest neighboring ceiling and back.
+    LowestCeiling,
+    /// Between the lowest and highest neighboring floors until stopped.
+    /// Source: `perpetualRaise` and Boom's `genPerpetual`.
+    Perpetual,
+}
+
+/// A floor that travels, waits and travels back.
+///
+/// ```
+/// use redlink_engine::{
+///     CompatibilityProfile, LiftTarget, LineAction, PlatformAction, decode_line_special,
+/// };
+/// use redlink_definitions::MapFormat;
+///
+/// let decode = |raw| decode_line_special(raw, MapFormat::Doom, CompatibilityProfile::DEFAULT);
+/// let LineAction::Platform(PlatformAction::Lift(lift)) = decode(62).action else {
+///     return Err("not a lift");
+/// };
+/// assert_eq!((lift.target, lift.speed), (LiftTarget::LowestFloor, 140.0));
+/// assert_eq!(lift.wait_seconds, 3.0);
+/// # Ok::<(), &str>(())
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LiftAction {
+    /// Where the lift travels.
+    pub target: LiftTarget,
+    /// Travel speed in map units per second.
+    pub speed: f64,
+    /// Seconds the lift waits before it turns back.
+    pub wait_seconds: f64,
+}
+
+impl LiftAction {
+    /// Source: `downWaitUpStay`.
+    pub(crate) const CLASSIC: Self = Self {
+        target: LiftTarget::LowestFloor,
+        speed: 4.0 * 35.0,
+        wait_seconds: 3.0,
+    };
+    /// Source: `blazeDWUS`.
+    pub(crate) const BLAZING: Self =
+        Self { speed: 8.0 * 35.0, ..Self::CLASSIC };
+    /// Source: `perpetualRaise`.
+    pub(crate) const PERPETUAL: Self =
+        Self { target: LiftTarget::Perpetual, speed: 35.0, ..Self::CLASSIC };
+}
+
+/// A platform action applied to the sectors a line selects.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlatformAction {
-    /// Descend to the lowest neighboring floor, wait, return and stop.
-    DownWaitUpStay,
-    /// As [`Self::DownWaitUpStay`] at twice its speed.
-    BlazingDownWaitUpStay,
-    /// Travel between surrounding floor bounds until stopped.
-    PerpetualRaise,
+    /// Travel, wait and return, once or until stopped.
+    Lift(LiftAction),
     /// Raise by a fixed offset and copy the triggering front flat.
     RaiseByAndChange {
         /// Height increase in map units.
@@ -499,8 +550,6 @@ pub enum ExitKind {
 /// Effect families recognized but not yet modelled in detail.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ActionFamily {
-    /// The action affects sector platforms.
-    Lift,
     /// The action builds stairs.
     Stairs,
     /// A door form not yet expressed as a [`DoorAction`].

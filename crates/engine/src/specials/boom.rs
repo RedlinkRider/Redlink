@@ -7,9 +7,10 @@
 use super::{
     ActionFamily, Activation, ActiveDoorUse, CeilingAction, CeilingMove,
     CeilingTarget, CrusherAction, CrusherSound, DoorAction, DoorKind,
-    FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LineAction,
-    LineSpecial, PlaneDirection, SectorDamage, SectorSpecial, SectorTarget,
-    SpecialChange, SuitProtection, SurfaceChange, SurfaceModel, Trigger,
+    FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
+    LiftTarget, LineAction, LineSpecial, PlaneDirection, PlatformAction,
+    SectorDamage, SectorSpecial, SectorTarget, SpecialChange, SuitProtection,
+    SurfaceChange, SurfaceModel, Trigger,
 };
 use crate::clock::tics;
 
@@ -71,7 +72,7 @@ pub(super) fn line_special(raw: i32) -> LineSpecial {
     match raw {
         CRUSHER_BASE..STAIRS_BASE => crusher(raw),
         STAIRS_BASE..LIFT_BASE => family(ActionFamily::Stairs, 0x20),
-        LIFT_BASE..LOCKED_BASE => family(ActionFamily::Lift, 0x20),
+        LIFT_BASE..LOCKED_BASE => lift(raw),
         LOCKED_BASE..DOOR_BASE => locked_door(raw),
         DOOR_BASE..CEILING_BASE => door(raw),
         CEILING_BASE..FLOOR_BASE => ceiling(raw),
@@ -150,6 +151,31 @@ fn crusher(raw: i32) -> LineSpecial {
             } else {
                 CrusherSound::Grinding
             },
+        })),
+    }
+}
+
+/// Lifts start at twice the classic perpetual speed.
+fn lift(raw: i32) -> LineSpecial {
+    let target = match (raw >> 8) & 0x3 {
+        0 => LiftTarget::LowestFloor,
+        1 => LiftTarget::NextLowerFloor,
+        2 => LiftTarget::LowestCeiling,
+        _ => LiftTarget::Perpetual,
+    };
+    let wait_seconds = match (raw >> 6) & 0x3 {
+        0 => 1.0,
+        1 => 3.0,
+        2 => 5.0,
+        _ => 10.0,
+    };
+    LineSpecial {
+        raw,
+        trigger: Some(trigger(raw, raw & 0x20 != 0)),
+        action: LineAction::Platform(PlatformAction::Lift(LiftAction {
+            target,
+            speed: plane_speed(raw, 2.0 * LiftAction::PERPETUAL.speed),
+            wait_seconds,
         })),
     }
 }

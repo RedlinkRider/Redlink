@@ -1,8 +1,9 @@
 use redlink_definitions::SoundEffect;
 
 use crate::clock::SimulationRate;
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{LineCrossing, MapPoint, RuntimeLevel};
-use crate::movers::{PlatformPhase, SectorMovers};
+use crate::movers::{PlatformPhase, SectorMovers, movable_sectors};
 use crate::player::{PlayerBody, PlayerCommand};
 
 fn point(x: f64, y: f64) -> MapPoint {
@@ -267,4 +268,115 @@ fn a_lift_rider_stays_steady_through_descent_wait_and_return() {
     }
     assert!(bottom);
     assert_eq!(previous, 64.);
+}
+
+const LIFT: i32 = 0x3400;
+const WALK_MANY: i32 = 1;
+const PUSH_MANY: i32 = 7;
+const PERPETUAL: i32 = 3 << 8;
+
+/// A floor at 64 under Boom rules, between one at 8 and one at 40 whose
+/// ceiling is at 48, and a line that runs the generalized lift `special`.
+fn boom_lift(special: i32) -> (RuntimeLevel, SectorMovers) {
+    let boundaries = [
+        (point(-64., -64.), point(-64., 64.), Some(1), Some(0), 4),
+        (point(64., -64.), point(64., 64.), Some(0), Some(2), 4),
+    ];
+    let mut level = RuntimeLevel::test_level(
+        &[(64., 224.), (8., 224.), (40., 48.)],
+        &boundaries,
+        point(0., 0.),
+    );
+    level.set_test_profile(CompatibilityProfile::new(
+        GameFamily::Doom,
+        CompatLevel::Boom,
+    ));
+    level.set_test_sector_tag(0, 5);
+    level.set_test_line_tag(0, 5);
+    level.set_test_line_special(0, LIFT | special);
+    let rate = SimulationRate::new(35.).unwrap();
+    let movers = SectorMovers::new(&mut level, rate);
+    (level, movers)
+}
+
+/// Tics until the floor is at `height`.
+fn tics_to(
+    level: &mut RuntimeLevel,
+    movers: &mut SectorMovers,
+    height: f64,
+) -> u32 {
+    for tics in 0..1_000 {
+        if floor(level) == height {
+            return tics;
+        }
+        movers.tic(level, None);
+    }
+    panic!("the floor stayed at {}", floor(level));
+}
+
+#[test]
+fn boom_lifts_go_down_to_every_target_and_return() {
+    for (target, low) in [(0, 8.), (1, 40.), (2, 48.)] {
+        let special = WALK_MANY | target << 8;
+        let (mut level, mut movers) = boom_lift(special);
+        assert!(movable_sectors(&level).contains(&0));
+        cross(&mut movers, &mut level, 0);
+        tics_to(&mut level, &mut movers, low);
+        movers.tic(&mut level, None);
+        assert_eq!(floor(&level), low, "target {target}");
+        tics_to(&mut level, &mut movers, 64.);
+        movers.tic(&mut level, None);
+        assert_eq!(movers.active_count(), 0);
+    }
+}
+
+#[test]
+fn boom_lifts_have_four_speeds_and_four_waits() {
+    for (speed, travel) in [2., 4., 8., 16.].into_iter().enumerate() {
+        let (mut level, mut movers) =
+            boom_lift(WALK_MANY | (speed as i32) << 3);
+        cross(&mut movers, &mut level, 0);
+        movers.tic(&mut level, None);
+        assert_eq!(floor(&level), 64. - travel);
+    }
+    for (wait, seconds) in [1, 3, 5, 10].into_iter().enumerate() {
+        let (mut level, mut movers) = boom_lift(WALK_MANY | (wait as i32) << 6);
+        cross(&mut movers, &mut level, 0);
+        tics_to(&mut level, &mut movers, 8.);
+        // One tic to notice the arrival, and one for the first step up.
+        assert_eq!(tics_to(&mut level, &mut movers, 10.), seconds * 35 + 2);
+    }
+}
+
+#[test]
+fn a_perpetual_boom_lift_goes_on_between_the_floors_around_and_can_be_stopped()
+{
+    let (mut level, mut movers) = boom_lift(WALK_MANY | PERPETUAL);
+    level.set_test_line_tag(1, 5);
+    level.set_test_line_special(1, 89);
+    cross(&mut movers, &mut level, 0);
+    for _ in 0..2 {
+        tics_to(&mut level, &mut movers, 8.);
+        // The neighbors are lower, so its own floor is the highest.
+        tics_to(&mut level, &mut movers, 64.);
+    }
+    assert_eq!(movers.active_count(), 1);
+    tics_to(&mut level, &mut movers, 32.);
+    cross(&mut movers, &mut level, 1);
+    movers.tic(&mut level, None);
+    assert_eq!(floor(&level), 32.);
+    cross(&mut movers, &mut level, 0);
+    movers.tic(&mut level, None);
+    assert_ne!(floor(&level), 32.);
+}
+
+#[test]
+fn a_pushed_boom_lift_is_the_sector_behind_the_line() {
+    let (mut level, mut movers) = boom_lift(PUSH_MANY);
+    level.set_test_line_tag(0, 0);
+    assert_eq!(movable_sectors(&level), [0].into());
+    // Sector 0 is behind the line.
+    let player = PlayerBody::spawn(&level).unwrap();
+    movers.use_line_from_front(&mut level, 0, &player);
+    tics_to(&mut level, &mut movers, 8.);
 }

@@ -12,9 +12,9 @@ use super::action::StairAction;
 use super::{
     Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
     CrusherAction, DoorAction, DoorKind, ExitKind, FloorAction, FloorTarget,
-    KeyColor, KeyItem, KeyLock, LightAction, LightEffect, LineAction,
-    LineSpecial, PlatformAction, SectorDamage, SectorSpecial, SectorTarget,
-    SuitProtection, SurfaceModel, TimedDoor, Trigger,
+    KeyColor, KeyItem, KeyLock, LiftAction, LightAction, LightEffect,
+    LineAction, LineSpecial, PlatformAction, SectorDamage, SectorSpecial,
+    SectorTarget, SuitProtection, SurfaceModel, TimedDoor, Trigger,
 };
 use crate::clock::tics;
 use crate::compat::CompatibilityProfile;
@@ -169,6 +169,7 @@ pub(super) fn line_special(
     use LightAction::{
         BrightestNeighbour, DarkestNeighbour, Set, StartSlowStrobe,
     };
+    use PlatformAction::Lift;
     use SurfaceModel::{LineFront, Neighbour};
     let (raise, lower) = (FloorAction::raise, FloorAction::lower);
     let floor = |class, action| {
@@ -305,18 +306,18 @@ pub(super) fn line_special(
         65 => floor(SR, raise(BelowLowestCeiling).crushing()),
         94 => floor(WR, raise(BelowLowestCeiling).crushing()),
         // Classic down-wait-up, perpetual, and stop platform actions.
-        10 => platform(W1, PlatformAction::DownWaitUpStay, true),
-        88 => platform(WR, PlatformAction::DownWaitUpStay, true),
-        21 => platform(S1, PlatformAction::DownWaitUpStay, false),
-        62 => platform(SR, PlatformAction::DownWaitUpStay, false),
-        53 => platform(W1, PlatformAction::PerpetualRaise, false),
-        87 => platform(WR, PlatformAction::PerpetualRaise, false),
+        10 => platform(W1, Lift(LiftAction::CLASSIC), true),
+        88 => platform(WR, Lift(LiftAction::CLASSIC), true),
+        21 => platform(S1, Lift(LiftAction::CLASSIC), false),
+        62 => platform(SR, Lift(LiftAction::CLASSIC), false),
+        53 => platform(W1, Lift(LiftAction::PERPETUAL), false),
+        87 => platform(WR, Lift(LiftAction::PERPETUAL), false),
         54 => platform(W1, PlatformAction::Stop, false),
         89 => platform(WR, PlatformAction::Stop, false),
-        120 => platform(WR, PlatformAction::BlazingDownWaitUpStay, false),
-        121 => platform(W1, PlatformAction::BlazingDownWaitUpStay, false),
-        122 => platform(S1, PlatformAction::BlazingDownWaitUpStay, false),
-        123 => platform(SR, PlatformAction::BlazingDownWaitUpStay, false),
+        120 => platform(WR, Lift(LiftAction::BLAZING), false),
+        121 => platform(W1, Lift(LiftAction::BLAZING), false),
+        122 => platform(S1, Lift(LiftAction::BLAZING), false),
+        123 => platform(SR, Lift(LiftAction::BLAZING), false),
         40 => ceiling(W1, CeilingAction::RaiseAndLowerFloor),
         41 => ceiling(S1, lower_to_floor),
         43 => ceiling(SR, lower_to_floor),
