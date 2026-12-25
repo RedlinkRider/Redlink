@@ -266,6 +266,10 @@ A body is squeezed when it reaches into the moving sector, if only with its edge
 leave less room than its height, as `P_ThingHeightClip` decides. Each time a ceiling comes down or a floor rises,
 corpses squeezed there turn into gibs and dropped items vanish, also when a living body then sends the plane back.
 
+Under Boom rules planes hold at what is in their way (`planes_hold_at_obstacles`, Boom's `comp_floors`): a rising floor
+stops at its own ceiling and a sinking ceiling at its floor, a crushing floor waits below the body it damages instead of
+moving through it, and a floor goes down even from under a body that is stuck. Source: `T_MovePlane`.
+
 The mover's fixed-step clock converts the classic damage interval to elapsed time, so the damage cadence does not depend
 on render-frame timing.
 

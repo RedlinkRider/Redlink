@@ -80,6 +80,7 @@ profile, and hand the player their damage and the items they touch. The
 * `ANIMATED` and `SWITCHES` lumps;
 * generalized doors, locked ones included, when used, crossed or shot;
 * generalized floors: every target, speed, crushing, and changes of flat and sector type by both models;
+* floors and ceilings that stop at each other, and crushing floors that wait at the body they damage;
 * once-only lines that stay until they start something;
 * the line flag that passes a use on to the lines behind it; and
 * generalized sector types: light, damage and secrets.

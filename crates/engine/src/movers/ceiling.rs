@@ -144,12 +144,18 @@ impl CeilingMover {
         }
         let Some(sector) = level.sector(id) else { return false };
         let current = sector.ceiling_height;
+        let destination =
+            if !self.going_up && level.profile().planes_hold_at_obstacles() {
+                self.destination.max(sector.floor_height)
+            } else {
+                self.destination
+            };
         let crusher = self.action.is_crusher();
         let step = self.speed * rate.step_seconds();
         let attempted =
             if self.going_up { current + step } else { current - step };
-        let arrived = self.reaches_destination(attempted);
-        let next = if arrived { self.destination } else { attempted };
+        let arrived = self.reaches(destination, attempted);
+        let next = if arrived { destination } else { attempted };
         set_ceiling(level, id, next);
         let does_not_fit =
             next < current && !occupant_fits(level, id, occupant.as_deref());
@@ -181,14 +187,14 @@ impl CeilingMover {
         !arrived || self.arrive()
     }
 
-    /// Whether a move to `attempted` reaches the destination. A crusher also
+    /// Whether a move to `attempted` reaches `destination`. A crusher also
     /// arrives when it lands on it exactly.
-    fn reaches_destination(&self, attempted: f64) -> bool {
+    fn reaches(&self, destination: f64, attempted: f64) -> bool {
         match (self.going_up, self.action.is_crusher()) {
-            (true, true) => attempted >= self.destination,
-            (true, false) => attempted > self.destination,
-            (false, true) => attempted <= self.destination,
-            (false, false) => attempted < self.destination,
+            (true, true) => attempted >= destination,
+            (true, false) => attempted > destination,
+            (false, true) => attempted <= destination,
+            (false, false) => attempted < destination,
         }
     }
 

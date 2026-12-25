@@ -156,3 +156,44 @@ fn a_change_takes_its_surface_from_the_line_or_the_neighbour_at_the_end() {
         assert_eq!((door.floor_flat, door.special.raw), (flat, special));
     }
 }
+
+#[test]
+fn a_boom_floor_stops_at_its_ceiling_and_a_classic_one_does_not() {
+    const RAISE_BY_24: i32 = 92;
+    for (rules, destination) in
+        [(CompatLevel::Boom, 50.), (CompatLevel::Doom19, 64.)]
+    {
+        let (mut level, mut movers) = stepped_corridor(0);
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
+        level.set_test_line_special(WEST_WALL, RAISE_BY_24);
+        let door = level.sector_id(DOOR).unwrap();
+        level.sector_mut(door).unwrap().ceiling_height = 50.;
+        walk(&mut level, &mut movers);
+        run_steps(&mut movers, &mut level, None, 60);
+        assert_eq!(floor(&level), destination);
+        assert_eq!(movers.active_count(), 0);
+    }
+}
+
+#[test]
+fn a_crushing_boom_floor_holds_at_the_body_it_damages() {
+    const CRUSH: i32 = 0x1000;
+    let (mut level, mut movers) =
+        stepped_corridor(WALK_MANY | CRUSH | CEILING | UP);
+    let room_b = level.sector_id(ROOM_B).unwrap();
+    let room_b = level.sector_mut(room_b).unwrap();
+    (room_b.floor_height, room_b.ceiling_height) = (16., 128.);
+    let id = level.add_test_monster(p(8., 0.), 3004);
+    level.set_actor_pose(id, p(8., 0.), 40.);
+    walk(&mut level, &mut movers);
+    // The zombieman, 56 tall, fits up to 72 and is dead two hits later.
+    run_steps(&mut movers, &mut level, None, 36);
+    assert_eq!(floor(&level), 72.);
+    assert!(level.actor(id).unwrap().health() < 20);
+    run_steps(&mut movers, &mut level, None, 100);
+    assert!(!level.actor(id).unwrap().is_alive());
+    assert_eq!(floor(&level), 128.);
+}

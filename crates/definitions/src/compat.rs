@@ -206,6 +206,9 @@ impl Default for CompatibilityFlags {
 /// assert!(classic.uses_up_idle_triggers());
 /// assert!(!boom.uses_up_idle_triggers());
 ///
+/// // A Boom floor stops at the ceiling.
+/// assert!(boom.planes_hold_at_obstacles());
+///
 /// // Boom's pass-through flag lets one use work several lines.
 /// assert!(boom.has_pass_use_flag());
 /// ```
@@ -288,6 +291,15 @@ impl CompatibilityProfile {
     #[must_use]
     pub fn uses_up_idle_triggers(self) -> bool {
         matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether a moving floor or ceiling holds at what is in its way: at the
+    /// other plane, and a crushing floor at the body it damages. Classic
+    /// planes pass through both, but do not come down from under a body
+    /// that is stuck. Source: `comp_floors`. See the [example](Self).
+    #[must_use]
+    pub fn planes_hold_at_obstacles(self) -> bool {
+        self.level.standard() != CompatibilityStandard::Vanilla
     }
 
     /// Whether a line flag passes the player's use on to the lines behind it.
