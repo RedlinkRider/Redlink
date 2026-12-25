@@ -161,8 +161,23 @@ impl RuntimeLevel {
                 y: actor.position().y + step_y,
             };
             let (from, feet_z) = (actor.position(), actor.feet_z);
-            let Ok(floor_z) = self.try_move(actor, destination, flags, player)
-            else {
+            let mut accepted = self
+                .try_move(actor, destination, flags, player)
+                .map(|floor_z| (destination, floor_z))
+                .ok();
+            if accepted.is_none() && actor.is_voodoo_doll() {
+                accepted = self.doll_slide(actor, destination, flags, player);
+                if let Some((reached, _)) = accepted
+                    && let Some(doll) = self.actor_mut(id)
+                {
+                    if reached.x == from.x {
+                        (dx, doll.momentum[0]) = (0.0, 0.0);
+                    } else {
+                        (dy, doll.momentum[1]) = (0.0, 0.0);
+                    }
+                }
+            }
+            let Some((destination, floor_z)) = accepted else {
                 if let Some(actor) = self.actor_mut(id) {
                     actor.momentum[0] = 0.0;
                     actor.momentum[1] = 0.0;
@@ -176,6 +191,30 @@ impl RuntimeLevel {
             floor = Some(floor_z);
         }
         floor
+    }
+
+    /// Where a voodoo doll ends up when its move to `destination` is blocked,
+    /// and the floor there: along y alone, or else along x alone. Source: the
+    /// `stairstep` of `P_SlideMove`, which a player's body runs in place of
+    /// stopping. The traces along slanted walls are left out.
+    fn doll_slide(
+        &self,
+        doll: &RuntimeActor,
+        destination: MapPoint,
+        flags: ActorFlags,
+        player: Option<SightBody>,
+    ) -> Option<(MapPoint, f64)> {
+        let from = doll.position();
+        [
+            MapPoint { x: from.x, y: destination.y },
+            MapPoint { x: destination.x, y: from.y },
+        ]
+        .into_iter()
+        .filter(|&to| to != from)
+        .find_map(|to| {
+            let floor = self.try_move(doll, to, flags, player).ok()?;
+            Some((to, floor))
+        })
     }
 
     /// Classic `P_ZMovement` for an actor that is not a missile: it moves by

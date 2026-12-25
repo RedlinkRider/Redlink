@@ -376,6 +376,9 @@ for a classic or community concept.
 * **Telefrag.** The kill of whatever stands where a body teleports: the
   player always telefrags, monsters only on MAP30. Source: `PIT_StompThing`;
   community: telefrag.
+* **Voodoo doll.** The body left at each start of a player but the last,
+  which crosses lines and takes damage for the player. Boom maps push them
+  along conveyors as timers. Source: `P_SpawnPlayer`; community: voodoo doll.
 * **REJECT.** A sector-to-sector table that marks pairs that can never see
   each other, used to skip sight checks. Source: `REJECT`.
 

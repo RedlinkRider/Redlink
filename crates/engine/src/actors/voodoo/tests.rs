@@ -1,0 +1,148 @@
+use crate::SimulationRate;
+use crate::level::{ActorId, MapPoint, RuntimeLevel, SkillLevel, TWO_SIDED};
+use crate::movers::SectorMovers;
+use crate::player::PlayerBody;
+use crate::specials::ExitKind;
+
+const PLAYER_ONE: u16 = 1;
+const PLAYER_TWO: u16 = 2;
+const ZOMBIEMAN: u16 = 3004;
+const BLOCKS_MONSTERS: u32 = 2;
+/// A two-sided line across the way east, whose front faces west.
+const LINE: usize = 4;
+const DOLL_START: MapPoint = MapPoint { x: 100.0, y: 0.0 };
+const PLAYER_START: MapPoint = MapPoint { x: 0.0, y: -400.0 };
+const DESTINATION: MapPoint = MapPoint { x: -300.0, y: 300.0 };
+
+fn point(x: f64, y: f64) -> MapPoint {
+    MapPoint { x, y }
+}
+
+/// An open room with a two-sided line across `x = 128`, a doll's start just
+/// west of it and the player's own start, in a new game.
+fn room() -> (RuntimeLevel, ActorId) {
+    let mut level = RuntimeLevel::test_level(
+        &[(0.0, 128.0)],
+        &[
+            (point(-512., -512.), point(512., -512.), Some(0), None, 0),
+            (point(512., -512.), point(512., 512.), Some(0), None, 0),
+            (point(512., 512.), point(-512., 512.), Some(0), None, 0),
+            (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
+            (point(128., 512.), point(128., -512.), Some(0), Some(0), 0),
+        ],
+        PLAYER_START,
+    );
+    level.add_test_thing(DOLL_START, 0.0, PLAYER_ONE, 0);
+    level.add_test_thing(PLAYER_START, 0.0, PLAYER_ONE, 0);
+    level.start_test_doom_game(SkillLevel::Medium);
+    level.set_test_line_flags(LINE, TWO_SIDED);
+    level.set_test_sector_tag(0, 1);
+    level.set_test_line_tag(LINE, 1);
+    let id = doll_ids(&level)[0];
+    (level, id)
+}
+
+fn doll_ids(level: &RuntimeLevel) -> Vec<ActorId> {
+    level
+        .actors()
+        .filter(|actor| actor.is_voodoo_doll())
+        .map(|actor| actor.id())
+        .collect()
+}
+
+/// Pushes the doll and runs one world tic. Returns the exit it caused.
+fn push(
+    level: &mut RuntimeLevel,
+    movers: &mut SectorMovers,
+    body: &mut PlayerBody,
+    id: ActorId,
+    (east, north): (f64, f64),
+) -> Option<ExitKind> {
+    level.actor_mut(id).unwrap().momentum = [east, north, 0.0];
+    movers.tic(level, Some(body));
+    movers.take_exit_request()
+}
+
+fn game() -> (RuntimeLevel, ActorId, SectorMovers, PlayerBody) {
+    let (mut level, id) = room();
+    let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    let body = PlayerBody::spawn(&level).unwrap();
+    (level, id, movers, body)
+}
+
+fn position(level: &RuntimeLevel, id: ActorId) -> MapPoint {
+    level.actor(id).unwrap().position()
+}
+
+#[test]
+fn every_earlier_start_of_the_player_leaves_a_doll_at_any_skill() {
+    let (mut level, id) = room();
+    level.add_test_thing(point(200., 200.), 0.0, PLAYER_TWO, 0);
+    level.set_monsters_enabled(false);
+    for skill in [SkillLevel::Baby, SkillLevel::Nightmare] {
+        level.start_test_doom_game(skill);
+        let dolls = doll_ids(&level);
+        assert_eq!(dolls.len(), 1);
+        assert_eq!(position(&level, dolls[0]), DOLL_START);
+    }
+    assert!(level.actor(id).is_none(), "a new game replaces the dolls");
+    assert_eq!(level.kill_totals(), (0, 0));
+    assert_eq!(level.random_draws(), 0, "a doll draws no random number");
+}
+
+#[test]
+fn a_doll_crosses_lines_only_the_player_may_cross() {
+    let (mut level, id, mut movers, mut body) = game();
+    level.set_test_line_special(LINE, 52);
+    let exit = push(&mut level, &mut movers, &mut body, id, (30., 0.));
+    assert_eq!(exit, Some(ExitKind::Normal));
+}
+
+#[test]
+fn a_monster_does_not_cross_lines_for_the_player() {
+    let (mut level, _, mut movers, mut body) = game();
+    level.set_test_line_special(LINE, 52);
+    let id = level.add_test_monster(point(110., 200.), ZOMBIEMAN);
+    let exit = push(&mut level, &mut movers, &mut body, id, (30., 0.));
+    assert_eq!(exit, None);
+}
+
+#[test]
+fn lines_that_block_monsters_let_a_doll_through() {
+    let (mut level, id, mut movers, mut body) = game();
+    level.set_test_line_flags(LINE, TWO_SIDED | BLOCKS_MONSTERS);
+    push(&mut level, &mut movers, &mut body, id, (30., 0.));
+    assert_eq!(position(&level, id), point(130., 0.));
+}
+
+#[test]
+fn a_blocked_doll_slides_along_the_wall() {
+    let (mut level, id, mut movers, mut body) = game();
+    level.set_actor_pose(id, point(490., 0.), 0.0);
+    push(&mut level, &mut movers, &mut body, id, (10., 10.));
+    assert_eq!(position(&level, id), point(490., 10.));
+    let [east, north, _] = level.actor(id).unwrap().momentum;
+    assert_eq!(east, 0.0);
+    assert!(north > 0.0);
+}
+
+#[test]
+fn a_teleported_doll_kills_what_stands_in_its_way() {
+    let (mut level, id, mut movers, mut body) = game();
+    level.set_test_line_special(LINE, 39);
+    level.set_test_teleport_destination(DESTINATION, 90);
+    let monster = level.add_test_monster(DESTINATION, ZOMBIEMAN);
+    push(&mut level, &mut movers, &mut body, id, (30., 0.));
+    assert_eq!(position(&level, id), DESTINATION);
+    assert!(!level.actor(monster).unwrap().is_alive());
+}
+
+#[test]
+fn a_doll_teleported_onto_the_player_kills_the_player() {
+    let (mut level, id, mut movers, mut body) = game();
+    level.set_test_line_special(LINE, 39);
+    level.set_test_teleport_destination(PLAYER_START, 90);
+    push(&mut level, &mut movers, &mut body, id, (30., 0.));
+    assert_eq!(position(&level, id), PLAYER_START);
+    assert!(!body.is_alive());
+}

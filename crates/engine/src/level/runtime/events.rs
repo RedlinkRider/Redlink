@@ -14,6 +14,8 @@ pub(super) struct TicEvents {
     monster_line_uses: Vec<usize>,
     /// Walk-over lines actors crossed, for the sector movers.
     monster_line_crossings: Vec<LineCrossing>,
+    /// Walk-over lines voodoo dolls crossed, for the sector movers.
+    doll_line_crossings: Vec<LineCrossing>,
     /// Monster hits on the player, in attack order.
     player_hits: Vec<PlayerHit>,
     /// Lines the player's attacks hit, for gun activation.
@@ -29,6 +31,7 @@ impl TicEvents {
         self.sounds.fill(None);
         self.monster_line_uses.clear();
         self.monster_line_crossings.clear();
+        self.doll_line_crossings.clear();
         self.player_hits.clear();
         self.shot_lines.clear();
         self.monster_shot_lines.clear();
@@ -61,6 +64,11 @@ impl RuntimeLevel {
         crossing: LineCrossing,
     ) {
         self.events.monster_line_crossings.push(crossing);
+    }
+
+    /// Queues a walk-over line a voodoo doll crossed, for the sector movers.
+    pub(crate) fn queue_doll_line_crossing(&mut self, crossing: LineCrossing) {
+        self.events.doll_line_crossings.push(crossing);
     }
 
     /// Queues lines the player's attack hit, for gun activation.
@@ -114,6 +122,12 @@ impl RuntimeLevel {
     /// crossing order.
     pub(crate) fn take_monster_line_crossings(&mut self) -> Vec<LineCrossing> {
         std::mem::take(&mut self.events.monster_line_crossings)
+    }
+
+    /// Takes the walk-over lines voodoo dolls crossed since the last call, in
+    /// crossing order.
+    pub(crate) fn take_doll_line_crossings(&mut self) -> Vec<LineCrossing> {
+        std::mem::take(&mut self.events.doll_line_crossings)
     }
 
     /// Takes the lines the player's attacks hit since the last call, for gun

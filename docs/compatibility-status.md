@@ -65,6 +65,12 @@ Boom and UZDoom can play the same map differently. The compatibility profile
 must select such rules, so that support for one does not change play under
 the other.
 
+## Voodoo dolls
+
+**Partial.** Earlier starts of the player leave dolls that move, cross lines and teleport as the player, under every
+profile; the [actor record](architecture/actors.md#voodoo-dolls) has the details and differences. Damage to a doll does
+not reach the player yet, and dolls collect no items.
+
 ## Boom and MBF features
 
 **Partial.** Add-on WADs made for Boom, MBF or MBF21 run under Boom rules. What works, with its evidence in the

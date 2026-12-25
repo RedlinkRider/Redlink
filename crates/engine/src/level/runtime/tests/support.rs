@@ -161,6 +161,15 @@ impl RuntimeLevel {
         self.actors.set_origin(origin);
     }
 
+    /// Starts a game that spawns the level's things, as that of a Doom-format
+    /// map does.
+    #[cfg(test)]
+    pub(crate) fn start_test_doom_game(&mut self, skill: SkillLevel) {
+        self.map_format = Some(redlink_resources::MapFormat::Doom);
+        self.start_new_game(skill);
+        self.map_format = None;
+    }
+
     pub(crate) fn set_test_map30(&mut self) {
         self.map30 = true;
     }

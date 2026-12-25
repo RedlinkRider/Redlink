@@ -225,6 +225,21 @@ behind the `monsters_telefrag_on_map30` compatibility flag. Missiles move by the
 The other walk-over specials monsters may trigger, door 4 and lifts 10 and 88, are queued on the level; the sector
 movers run them after the actors step, in the same world tic, through the player's walk-over path.
 
+## Voodoo dolls
+
+Every start of the player but the last leaves a voodoo doll when a game starts, at any skill and with monsters off, as
+classic `P_SpawnMapThing` handles player starts before it looks at a thing's flags. The other players' starts leave none.
+[`actors/voodoo.rs`](../../crates/engine/src/actors/voodoo.rs) spawns them: actors of the class `DoomPlayer`, moved like
+any other actor and drawn with the player's sprites. They act for the player:
+
+* they cross lines as the player, with the player's keys, so the lines and exits monsters may not use work;
+* lines that block monsters let them through, and their teleport kills what stands at the destination; and
+* against a wall they slide along one axis, as the last resort of classic `P_SlideMove`; its traces along slanted walls
+  are left out.
+
+A doll comes to rest by friction alone. The original also ties that to the player's movement keys, which later ports
+dropped.
+
 ## Attacking
 
 Before walking, `Chase` decides whether to attack, as classic `A_Chase` does. A monster with a melee attack uses it when

@@ -32,6 +32,7 @@ impl SectorMovers {
         let target = player.as_deref().filter(|player| player.is_alive());
         level.step_actors(target.map(PlayerBody::sight_body));
         self.run_monster_actions(level);
+        self.run_doll_crossings(level, player.as_deref());
         hit_player(level, player.as_deref_mut());
         self.move_planes(level, player.as_deref_mut());
         emit_player_damage_sound(level, player);
@@ -138,6 +139,22 @@ impl SectorMovers {
         }
         for line in level.take_monster_shot_lines() {
             self.shoot_line(level, line, None);
+        }
+    }
+
+    /// Runs the lines voodoo dolls crossed this tic as if the player, with the
+    /// player's keys, had crossed them.
+    fn run_doll_crossings(
+        &mut self,
+        level: &mut RuntimeLevel,
+        player: Option<&PlayerBody>,
+    ) {
+        let crossings = level.take_doll_line_crossings();
+        if player.is_none() {
+            return;
+        }
+        for crossing in crossings {
+            self.cross_line_by(level, crossing, player);
         }
     }
 

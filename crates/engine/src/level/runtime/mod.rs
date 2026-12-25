@@ -913,36 +913,48 @@ impl RuntimeLevel {
     }
 
     /// Spawns the monsters and barrels the map places at the level's skill,
-    /// or only the barrels when monsters are off.
+    /// or only the barrels when monsters are off, and the voodoo dolls, which
+    /// the original spawns at any skill.
     fn spawn_map_monsters(&mut self) {
         if !self.is_classic_doom() {
             return;
         }
+        let doll_starts = self.voodoo_doll_starts();
         let placements: Vec<_> = self
             .things
             .iter()
-            .filter(|thing| self.thing_spawned(thing.id))
-            .filter_map(|thing| {
-                let definition = crate::doom_monster_definition(thing.type_id)?;
-                Some((*thing, definition))
+            .filter(|thing| {
+                doll_starts.contains(&thing.id)
+                    || (self.thing_spawned(thing.id)
+                        && self.monster_allowed(thing.type_id))
             })
-            .filter(|(thing, _)| {
-                self.monsters_enabled
-                    || doom_actor(thing.type_id).is_some_and(|actor| {
-                        actor.class == ActorClass::ExplosiveBarrel
-                    })
-            })
+            .copied()
             .collect();
-        for (thing, definition) in placements {
-            if let Err(error) = self.spawn_map_monster(&thing, definition) {
+        for thing in placements {
+            let spawned = match crate::doom_monster_definition(thing.type_id) {
+                Some(definition) => self.spawn_map_monster(&thing, definition),
+                None if doll_starts.contains(&thing.id) => {
+                    self.spawn_voodoo_doll(&thing)
+                }
+                None => continue,
+            };
+            if let Err(error) = spawned {
                 tracing::debug!(
                     thing = thing.id.index(),
                     editor_number = thing.type_id,
                     %error,
-                    "monster could not be spawned"
+                    "actor could not be spawned"
                 );
             }
         }
+    }
+
+    /// Whether the player's choice of monsters lets this editor number spawn:
+    /// without them, only barrels.
+    fn monster_allowed(&self, type_id: u16) -> bool {
+        self.monsters_enabled
+            || doom_actor(type_id)
+                .is_some_and(|actor| actor.class == ActorClass::ExplosiveBarrel)
     }
 
     /// Whether the level comes from a Doom-format map; a level built in a

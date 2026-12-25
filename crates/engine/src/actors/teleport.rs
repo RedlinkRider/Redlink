@@ -2,8 +2,8 @@
 //! the sector movers start.
 
 use crate::level::{
-    ActorId, MapPoint, PLAYER_RADIUS, RuntimeLevel, SightBody, SoundOrigin,
-    line_trace, spawn_angle_degrees,
+    ActorId, MapPoint, PLAYER_RADIUS, RuntimeActor, RuntimeLevel, SightBody,
+    SoundOrigin, line_trace, spawn_angle_degrees,
 };
 use crate::specials::{Activation, LineAction, LineActivator};
 use redlink_definitions::actors::ActorClass;
@@ -17,30 +17,36 @@ const TELEFRAG_DAMAGE: u16 = 10_000;
 
 impl RuntimeLevel {
     /// Classic `P_CrossSpecialLine` for an actor that walked or slid from
-    /// `from` to its current position: a teleporter line monsters may cross
-    /// teleports it from the front side, and other walk-over lines they may
-    /// cross are queued for the sector movers. Returns whether it
-    /// teleported.
+    /// `from` to its current position: a teleporter line it may cross
+    /// teleports it from the front side, and other walk-over lines it may
+    /// cross are queued for the sector movers. A voodoo doll crosses as the
+    /// player, anything else as a monster. Returns whether it teleported.
     pub(super) fn cross_special_lines(
         &mut self,
         id: ActorId,
         from: MapPoint,
         player: Option<SightBody>,
     ) -> bool {
-        let Some(to) = self.actor(id).map(|actor| actor.position()) else {
-            return false;
-        };
+        let Some(actor) = self.actor(id) else { return false };
+        let to = actor.position();
+        let doll = actor.is_voodoo_doll();
+        let activator =
+            if doll { LineActivator::Player } else { LineActivator::Monster };
         let crossings: Vec<_> = line_trace::crossings(self, from, to).collect();
         for crossing in crossings {
             let Some(line) = self.line(crossing.line) else { continue };
             let secret = line.has_secret_flag();
             let Some(trigger) = line.special.trigger.filter(|trigger| {
-                trigger.fires(Activation::Walk, LineActivator::Monster, secret)
+                trigger.fires(Activation::Walk, activator, secret)
             }) else {
                 continue;
             };
             if line.special.action != LineAction::Teleport {
-                self.queue_monster_line_crossing(crossing);
+                if doll {
+                    self.queue_doll_line_crossing(crossing);
+                } else {
+                    self.queue_monster_line_crossing(crossing);
+                }
                 continue;
             }
             let tag = line.tag;
@@ -58,8 +64,8 @@ impl RuntimeLevel {
         false
     }
 
-    /// Classic `EV_Teleport` for a monster: it lands on the floor at the
-    /// teleport destination in a sector tagged `tag`, facing the
+    /// Classic `EV_Teleport` for a monster or a voodoo doll: it lands on the
+    /// floor at the teleport destination in a sector tagged `tag`, facing the
     /// destination's angle and at rest. Off MAP30 a monster never
     /// telefrags: any shootable actor or the player in the way stops it.
     fn teleport_actor(
@@ -75,8 +81,8 @@ impl RuntimeLevel {
         let (radius, from, from_z) =
             (actor.radius(), actor.position(), actor.feet_z);
         let position = destination.position;
-        let blocked = !self.monster_stomps(id, position, radius, player)
-            && self.actors().any(|other| {
+        let blocked = !self.stomps(id, position, radius, player)
+            && (self.actors().any(|other| {
                 other.id() != id
                     && other.is_shootable()
                     && overlaps(
@@ -84,10 +90,9 @@ impl RuntimeLevel {
                         other.radius() + radius,
                         position,
                     )
-            })
-            || player.is_some_and(|player| {
+            }) || player.is_some_and(|player| {
                 overlaps(player.position, PLAYER_RADIUS + radius, position)
-            });
+            }));
         let Some(floor) =
             self.sector_at(position).map(|sector| sector.floor_height)
         else {
@@ -110,10 +115,10 @@ impl RuntimeLevel {
         true
     }
 
-    /// Classic `PIT_StompThing` for monster `id` landing at `position`:
-    /// only on MAP30 does it kill every shootable actor and the player
-    /// within reach. Returns whether it did.
-    pub(super) fn monster_stomps(
+    /// Classic `PIT_StompThing` for actor `id` landing at `position`: a
+    /// voodoo doll anywhere, but a monster only on MAP30, kills every
+    /// shootable actor and the player within reach. Returns whether it did.
+    pub(super) fn stomps(
         &mut self,
         id: ActorId,
         position: MapPoint,
@@ -122,8 +127,10 @@ impl RuntimeLevel {
     ) -> bool {
         // QUIRK: monsters telefrag only on MAP30, as in `PIT_StompThing`.
         // Switched by `monsters_telefrag_on_map30`.
-        if !(self.is_map30() && self.profile().flags.monsters_telefrag_on_map30)
-        {
+        let monsters_stomp =
+            self.is_map30() && self.profile().flags.monsters_telefrag_on_map30;
+        let doll = self.actor(id).is_some_and(RuntimeActor::is_voodoo_doll);
+        if !monsters_stomp && !doll {
             return false;
         }
         let victims: Vec<_> = self

@@ -339,11 +339,13 @@ impl RuntimeLevel {
         };
         let floor = query.geometry.floor_z;
         let ceiling = query.geometry.ceiling_z;
+        let monster_line = |&index: &usize| {
+            self.line(index)
+                .is_some_and(|line| line.flags & BLOCK_MONSTERS != 0)
+        };
         let position_blocked = !query.fits()
-            || query.contacted_lines.iter().any(|&index| {
-                self.line(index)
-                    .is_some_and(|line| line.flags & BLOCK_MONSTERS != 0)
-            })
+            || (!actor.is_voodoo_doll()
+                && query.contacted_lines.iter().any(monster_line))
             || overlapping_solid_thing(
                 self,
                 destination,

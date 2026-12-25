@@ -23,6 +23,7 @@ mod revenant;
 mod skull;
 mod splash;
 mod teleport;
+mod voodoo;
 
 pub(crate) use momentum::CORPSE_SLIDE_SPEED;
 

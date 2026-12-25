@@ -8,6 +8,9 @@
   and doors that monsters may open. Under Boom rules, a once-only line stays until it starts
   something, and a line with Boom's pass-through flag lets one press also work the lines behind it.
 
+- Leave a voodoo doll at each earlier start of the player, as the original does. Dolls move, cross
+  lines and teleport as the player would, which many Boom maps use as timers.
+
 ## v0.11.0
 
 Released on 2026-12-25.
