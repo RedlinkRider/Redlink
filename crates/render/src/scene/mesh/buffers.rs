@@ -1,7 +1,7 @@
 //! The geometry of a scene while it is being built.
 
 use super::{
-    SceneBatch, SceneError, SceneFloorBatch, SceneMaterial, SceneVertex,
+    SceneBatch, SceneError, SceneMaterial, ScenePlaneBatch, SceneVertex,
 };
 
 /// Indices of one quad.
@@ -16,7 +16,7 @@ pub(super) struct MeshBuffers {
     /// Contiguous ranges of `indices`, each with one material.
     pub(super) batches: Vec<SceneBatch>,
     /// The batches of floors whose flat can change.
-    pub(super) floor_batches: Vec<SceneFloorBatch>,
+    pub(super) plane_batches: Vec<ScenePlaneBatch>,
 }
 
 impl MeshBuffers {

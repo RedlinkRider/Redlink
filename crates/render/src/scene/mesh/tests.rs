@@ -153,7 +153,7 @@ struct WallFixture {
     flats: FlatCatalog,
     sky_tops: Option<Vec<Option<usize>>>,
     moving: BTreeSet<usize>,
-    changing_floors: BTreeSet<usize>,
+    changing_planes: BTreeSet<ScenePlane>,
 }
 
 impl WallFixture {
@@ -165,7 +165,7 @@ impl WallFixture {
             flats: FlatCatalog::default(),
             sky_tops: None,
             moving: BTreeSet::new(),
-            changing_floors: BTreeSet::new(),
+            changing_planes: BTreeSet::new(),
         }
     }
 
@@ -178,7 +178,7 @@ impl WallFixture {
             flats: &self.flats,
             sky: self.sky_tops.as_deref().map(sky::fixture_sky),
             moving: &self.moving,
-            changing_floors: &self.changing_floors,
+            changing_planes: &self.changing_planes,
         }
     }
 

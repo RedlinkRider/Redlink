@@ -121,10 +121,10 @@ fn missing_step_textures_project_adjacent_planes_and_keep_transfer_owner() {
         special: 0,
         tag: 0,
     };
-    let MeshBuffers { vertices, indices, materials, floor_batches, .. } =
+    let MeshBuffers { vertices, indices, materials, plane_batches, .. } =
         WallFixture {
             flats: flat_catalog(&["BACKFLR", "BACKCEL"]),
-            changing_floors: BTreeSet::from([1]),
+            changing_planes: BTreeSet::from([ScenePlane::floor(1)]),
             ..WallFixture::new(&sides, &sectors)
         }
         .walls(line, (64.0, 0.0));
@@ -152,9 +152,9 @@ fn missing_step_textures_project_adjacent_planes_and_keep_transfer_owner() {
             && vertex.light
                 == VertexLight { sector: 1, surface: SurfaceKind::Plane }
     }));
-    assert_eq!(floor_batches.len(), 1);
-    assert_eq!(floor_batches[0].sector, 1);
-    assert_eq!(floor_batches[0].batch, 0);
+    assert_eq!(plane_batches.len(), 1);
+    assert_eq!(plane_batches[0].plane, ScenePlane::floor(1));
+    assert_eq!(plane_batches[0].batch, 0);
 }
 
 #[test]

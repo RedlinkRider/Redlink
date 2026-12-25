@@ -292,8 +292,9 @@ case.
 
 Floor specials 59 and 93 copy the triggering front sector's floor flat and sector special when the floor starts.
 Specials 37 and 84 record the first neighbour at the lowest destination height when the floor starts and apply its flat
-and special on completion. The engine owns the live floor flat. Replacement flats appear in the renderer’s mutable floor
-batches. A replacement sky material selects sky projection for that floor.
+and special on completion. The engine owns the live floor flat. The renderer keeps each floor or
+ceiling whose flat can change in batches of its own and shows the replacement there. A replacement sky material selects
+sky projection for that plane.
 
 Boom's generalized floors (0x6000 to 0x7FFF) are the same movers with other values. They reach the highest, lowest or
 next neighboring floor, the lowest neighboring ceiling, their own ceiling, the height of the shortest lower texture, or 24

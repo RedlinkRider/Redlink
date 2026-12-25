@@ -25,7 +25,7 @@ use super::polygon::{centroid, polygon_area, polygon_is_strictly_convex};
 use super::sector_lines::SectorLines;
 use super::{
     HeightLimit, PlaneKind, SKY_FLAT, SceneDiagnostics, SceneError,
-    SceneFloorBatch, SceneInputs, SceneMaterial, SceneMaterialKind, ScenePlane,
+    SceneInputs, SceneMaterial, SceneMaterialKind, ScenePlane, ScenePlaneBatch,
     SceneVertex, Sky, SurfaceKind, SurfaceOwner, VertexHeight, VertexLight,
     finite_f32,
 };
@@ -254,7 +254,7 @@ impl<'a> PlaneBuilder<'a> {
         part: &ShownPart<'_>,
         mesh: &mut MeshBuffers,
     ) -> Result<(), SceneError> {
-        let &SceneInputs { sectors, flats, sky, changing_floors, .. } =
+        let &SceneInputs { sectors, flats, sky, changing_planes, .. } =
             self.inputs;
         let Some(sector) = sectors.get(plane.sector) else { return Ok(()) };
         let (height, flat) = match plane.kind {
@@ -262,14 +262,10 @@ impl<'a> PlaneBuilder<'a> {
             PlaneKind::Ceiling => (sector.ceiling_height, sector.ceiling_flat),
         };
         let Some(flat) = flat else { return Ok(()) };
-        let changing = plane.kind == PlaneKind::Floor
-            && changing_floors.contains(&plane.sector);
-        let drawn = if changing {
-            let material = floor_material(flat, sky, flats)
-                .ok_or(SceneError::MissingFlat(flat))?;
-            Some((material, SurfaceKind::Plane))
-        } else {
-            plane_surface(flat, plane.kind, sky, flats)?
+        let changing = changing_planes.contains(&plane);
+        let drawn = match changing_plane_material(flat, sky, flats) {
+            Some(material) if changing => Some((material, SurfaceKind::Plane)),
+            _ => plane_surface(flat, plane.kind, sky, flats)?,
         };
         let Some((material, surface)) = drawn else { return Ok(()) };
         let limit = part.shown.step.map_or(HeightLimit::None, |sector| {
@@ -295,10 +291,8 @@ impl<'a> PlaneBuilder<'a> {
         };
         for piece in &part.pieces {
             if changing {
-                mesh.floor_batches.push(SceneFloorBatch {
-                    sector: plane.sector,
-                    batch: mesh.batches.len(),
-                });
+                mesh.plane_batches
+                    .push(ScenePlaneBatch { plane, batch: mesh.batches.len() });
             }
             append_plane(piece, &drawn, mesh)?;
         }
@@ -306,8 +300,8 @@ impl<'a> PlaneBuilder<'a> {
     }
 }
 
-/// Material for a floor whose projection can change with its flat.
-pub(super) fn floor_material(
+/// Material for a plane whose projection can change with its flat.
+pub(super) fn changing_plane_material(
     flat: LumpName,
     sky: Option<Sky<'_>>,
     flats: &FlatCatalog,

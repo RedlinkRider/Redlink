@@ -23,7 +23,7 @@ use std::sync::Arc;
 use redlink_definitions::{GameMessage, MapNamingScheme};
 use redlink_engine::{CheatInput, LevelOptions, PlayerInventory, PlayerWeapon};
 use redlink_input::{Action, InputState};
-use redlink_render::mesh::MapScene;
+use redlink_render::mesh::{MapScene, PlaneKind};
 use redlink_render::{
     Renderer, ScreenFlash, ScreenSprite, ViewLight, screen_position,
     screen_space_size,
@@ -1028,7 +1028,7 @@ impl Session {
         Ok(())
     }
 
-    /// Switches animated textures, pressed switches and changed floors.
+    /// Switches animated textures, pressed switches and changed flats.
     fn sync_materials(
         &mut self,
         renderer: &mut Renderer<'_>,
@@ -1039,9 +1039,12 @@ impl Session {
         scene.batch_materials(
             runtime.level_seconds(),
             |line| runtime.switch_toggled(line),
-            |sector| {
+            |plane| {
                 let (level, _) = runtime.player()?;
-                level.floor_flat(sector)
+                match plane.kind {
+                    PlaneKind::Floor => level.floor_flat(plane.sector),
+                    PlaneKind::Ceiling => None,
+                }
             },
             self.batch_materials.next(),
         );

@@ -7,10 +7,10 @@ use super::buffers::MeshBuffers;
 use super::masked_order::MASKED_NUDGE;
 use super::switches::{WallPart, switch_part};
 use super::{
-    HeightLimit, MaskedEdge, PlaneKind, SceneError, SceneFloorBatch,
-    SceneInputs, SceneMaterial, SceneMaterialKind, ScenePlane, SceneVertex,
-    SurfaceKind, SurfaceOwner, TextureAnchor, VertexHeight, VertexLight,
-    WallScroll, finite_f32, unlimited,
+    HeightLimit, MaskedEdge, PlaneKind, SceneError, SceneInputs, SceneMaterial,
+    SceneMaterialKind, ScenePlane, ScenePlaneBatch, SceneVertex, SurfaceKind,
+    SurfaceOwner, TextureAnchor, VertexHeight, VertexLight, WallScroll,
+    finite_f32, unlimited,
 };
 
 /// Linedef flags that choose where wall textures start.
@@ -331,7 +331,7 @@ impl WallBuilder<'_> {
             return Ok(());
         };
         let [left, right] = ends.in_scene()?;
-        let Some(material) = super::planes::floor_material(
+        let Some(material) = super::planes::changing_plane_material(
             flat,
             self.inputs.sky,
             self.inputs.flats,
@@ -361,11 +361,9 @@ impl WallBuilder<'_> {
             vertex(right, top as f32, span.top),
             vertex(left, top as f32, span.top),
         ])?;
-        if source.kind == PlaneKind::Floor
-            && self.inputs.changing_floors.contains(&source.sector)
-        {
-            self.mesh.floor_batches.push(SceneFloorBatch {
-                sector: source.sector,
+        if self.inputs.changing_planes.contains(&source) {
+            self.mesh.plane_batches.push(ScenePlaneBatch {
+                plane: source,
                 batch: self.mesh.batches.len(),
             });
         }

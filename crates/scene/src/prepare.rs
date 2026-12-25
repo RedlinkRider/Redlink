@@ -1,10 +1,12 @@
 //! Builds a level's mesh and decodes the artwork it needs.
 
+use std::collections::BTreeSet;
+
 use redlink_engine::{
     RuntimeLevel, changing_floor_surfaces, movable_sectors, scrolling_sides,
 };
 use redlink_render::mesh::{
-    MapScene, SceneError, TextureRules, build_map_scene,
+    MapScene, PlaneKind, SceneError, ScenePlane, TextureRules, build_map_scene,
 };
 use redlink_render::{RenderError, SceneAssets, SceneSources};
 use redlink_resources::{
@@ -53,8 +55,16 @@ pub fn build_level_mesh(
         &movable_sectors(level),
         &TextureRules::with_definitions(animated.as_deref(), switches),
         &scrolling_sides(level),
-        &changing_floor_surfaces(level),
+        &changing_planes(level),
     )?)
+}
+
+/// The planes of a level whose flat can change during play.
+fn changing_planes(level: &RuntimeLevel) -> BTreeSet<ScenePlane> {
+    changing_floor_surfaces(level)
+        .into_iter()
+        .map(|sector| ScenePlane { sector, kind: PlaneKind::Floor })
+        .collect()
 }
 
 /// Decodes the indexed materials, palettes and colormap for a prepared mesh.

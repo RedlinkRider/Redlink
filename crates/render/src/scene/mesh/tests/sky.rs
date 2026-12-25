@@ -182,8 +182,11 @@ fn sky_closes_the_gap_above_everything_that_bounds_a_sky_sector() {
 fn mutable_sky_floor_has_a_material_distinct_from_the_same_wall_texture() {
     let sky = fixture_sky(&[]);
     let flats = FlatCatalog::default();
-    let sky_projection =
-        crate::mesh::planes::floor_material(sky.flat, Some(sky), &flats);
+    let sky_projection = crate::mesh::planes::changing_plane_material(
+        sky.flat,
+        Some(sky),
+        &flats,
+    );
     assert_eq!(
         sky_projection,
         Some(SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Sky })

@@ -86,7 +86,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use thiserror::Error;
 
 /// A horizontal surface of a sector.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum PlaneKind {
     /// Floor plane of the sector.
     Floor,
@@ -95,7 +95,7 @@ pub enum PlaneKind {
 }
 
 /// One sector plane whose live height is supplied at render time.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct ScenePlane {
     /// Sector index in decoded map order.
     pub sector: usize,
@@ -358,8 +358,8 @@ pub enum SceneMaterialKind {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct SceneFloorBatch {
-    sector: usize,
+struct ScenePlaneBatch {
+    plane: ScenePlane,
     batch: usize,
 }
 
@@ -368,7 +368,7 @@ struct SceneFloorBatch {
 /// ```no_run
 /// use std::collections::{BTreeMap, BTreeSet};
 ///
-/// use redlink_render::mesh::{TextureRules, build_map_scene};
+/// use redlink_render::mesh::{PlaneKind, ScenePlane, TextureRules, build_map_scene};
 /// use redlink_render::{SceneAssets, SceneSources};
 /// use redlink_resources::{LumpName, ResourceStore};
 ///
@@ -393,8 +393,14 @@ struct SceneFloorBatch {
 ///
 /// // The material of each batch ten seconds into the level.
 /// let mut materials = Vec::new();
-/// let floor = |sector| map.sectors().nth(sector)?.floor_flat;
-/// scene.batch_materials(10.0, |_line| false, floor, &mut materials);
+/// let flat = |plane: ScenePlane| {
+///     let sector = map.sectors().nth(plane.sector)?;
+///     match plane.kind {
+///         PlaneKind::Floor => sector.floor_flat,
+///         PlaneKind::Ceiling => sector.ceiling_flat,
+///     }
+/// };
+/// scene.batch_materials(10.0, |_line| false, flat, &mut materials);
 /// assert_eq!(materials.len(), scene.batches.len());
 ///
 /// // Where a vertex is, from the floor and ceiling height of each sector.
@@ -433,8 +439,8 @@ pub struct MapScene {
     pub animations: Vec<SceneAnimation>,
     /// Surfaces whose texture a switch press exchanges.
     pub switches: Vec<SceneSwitch>,
-    floor_batches: Vec<SceneFloorBatch>,
-    floor_materials: HashMap<LumpName, usize>,
+    plane_batches: Vec<ScenePlaneBatch>,
+    plane_materials: HashMap<LumpName, usize>,
     /// Geometry-conversion counts useful for validating map coverage.
     pub diagnostics: SceneDiagnostics,
 }
@@ -442,13 +448,14 @@ pub struct MapScene {
 impl MapScene {
     /// Writes the material each batch shows `level_seconds` into the level, by
     /// batch index. Animated textures and flats advance, a switch surface whose
-    /// line `switch_toggled` reports shows its other texture, and every other
-    /// batch keeps its own material. See the [example](Self).
+    /// line `switch_toggled` reports shows its other texture, a plane that can
+    /// change shows the flat `flat` gives, and every other batch keeps its own
+    /// material. See the [example](Self).
     pub fn batch_materials(
         &self,
         level_seconds: f64,
         switch_toggled: impl Fn(usize) -> bool,
-        floor_flat: impl Fn(usize) -> Option<LumpName>,
+        flat: impl Fn(ScenePlane) -> Option<LumpName>,
         out: &mut Vec<usize>,
     ) {
         let mut shown: Vec<usize> = (0..self.materials.len()).collect();
@@ -464,10 +471,10 @@ impl MapScene {
                 *material = switch.toggled_material;
             }
         }
-        for floor in &self.floor_batches {
-            if let Some(material) = out.get_mut(floor.batch)
-                && let Some(replacement) = floor_flat(floor.sector)
-                    .and_then(|name| self.floor_materials.get(&name))
+        for changing in &self.plane_batches {
+            if let Some(material) = out.get_mut(changing.batch)
+                && let Some(replacement) = flat(changing.plane)
+                    .and_then(|name| self.plane_materials.get(&name))
             {
                 *material = *replacement;
             }
@@ -548,15 +555,16 @@ struct SceneInputs<'a> {
     sky: Option<Sky<'a>>,
     /// Sectors whose planes can move; their spans exist even when empty.
     moving: &'a BTreeSet<usize>,
-    /// Sectors whose floor flat can change.
-    changing_floors: &'a BTreeSet<usize>,
+    /// Planes whose flat can change.
+    changing_planes: &'a BTreeSet<ScenePlane>,
 }
 
 /// Builds the textured walls, floors, ceilings and sky of a map.
 ///
 /// `moving` lists sectors whose planes can move (see
 /// `redlink_engine::movable_sectors`); spans bounded by them are kept even when
-/// they have no height at load time. `rules` names the textures that
+/// they have no height at load time. `changing_planes` lists the planes whose
+/// flat can change; only those follow [`MapScene::batch_materials`]. `rules` names the textures that
 /// animate and the switch pairs.
 ///
 /// One-sided lines produce a floor-to-ceiling wall. Two-sided lines produce
@@ -579,7 +587,7 @@ pub fn build_map_scene(
     moving: &BTreeSet<usize>,
     rules: &TextureRules,
     scrolling_sides: &BTreeMap<usize, u32>,
-    changing_floors: &BTreeSet<usize>,
+    changing_planes: &BTreeSet<ScenePlane>,
 ) -> Result<MapScene, SceneError> {
     if map.format() != MapFormat::Doom {
         return Err(SceneError::UnsupportedMapFormat(map.format()));
@@ -607,7 +615,7 @@ pub fn build_map_scene(
         flats,
         sky,
         moving,
-        changing_floors,
+        changing_planes,
     };
     let mut mesh = MeshBuffers::default();
     let pending = append_walls(
@@ -620,7 +628,7 @@ pub fn build_map_scene(
     let mut switches = isolate_switches(&pending, &mut mesh);
     let diagnostics = append_planes(map, &inputs, &mut mesh)?;
     // Before the animations, which add frames only of materials in use.
-    let floor_materials = add_floor_materials(&inputs, &mut mesh);
+    let plane_materials = add_plane_materials(&inputs, &mut mesh);
     let animations = animation::add_animations(
         &mut mesh.materials,
         textures,
@@ -636,7 +644,7 @@ pub fn build_map_scene(
         &mut mesh.indices,
         &mut mesh.batches,
         &mut switches,
-        &mut mesh.floor_batches,
+        &mut mesh.plane_batches,
     );
     let clusters = grouping::cluster_by_cell(
         &mut mesh.indices,
@@ -652,8 +660,8 @@ pub fn build_map_scene(
         clusters,
         animations,
         switches,
-        floor_batches: mesh.floor_batches,
-        floor_materials,
+        plane_batches: mesh.plane_batches,
+        plane_materials,
         diagnostics,
     })
 }
@@ -731,9 +739,11 @@ fn isolate_switches(
     // Isolating switches can split an earlier wall batch. Flood quads each
     // have a dedicated batch; their first indices survive the splits.
     let flood_ranges: Vec<_> = mesh
-        .floor_batches
+        .plane_batches
         .iter()
-        .filter_map(|floor| Some(mesh.batches.get(floor.batch)?.first_index))
+        .filter_map(|changing| {
+            Some(mesh.batches.get(changing.batch)?.first_index)
+        })
         .collect();
     let switches = isolate_batches(&mut mesh.batches, &ranges)
         .into_iter()
@@ -746,39 +756,52 @@ fn isolate_switches(
             })
         })
         .collect();
-    for (floor, first_index) in mesh.floor_batches.iter_mut().zip(flood_ranges)
+    for (changing, first_index) in
+        mesh.plane_batches.iter_mut().zip(flood_ranges)
     {
         if let Ok(batch) = mesh
             .batches
             .binary_search_by_key(&first_index, |batch| batch.first_index)
         {
-            floor.batch = batch;
+            changing.batch = batch;
         }
     }
     switches
 }
 
-/// Adds the materials a changing floor may take, by flat name. Transfers
-/// copy original floor names, even through a chain of sectors.
-fn add_floor_materials(
+/// Adds the materials a changing plane may take, by flat name. Transfers
+/// copy original names of the same kind of plane, even through a chain of
+/// sectors.
+fn add_plane_materials(
     inputs: &SceneInputs<'_>,
     mesh: &mut MeshBuffers,
 ) -> HashMap<LumpName, usize> {
-    let mut floor_materials = HashMap::new();
-    if mesh.floor_batches.is_empty() {
-        return floor_materials;
+    let mut plane_materials = HashMap::new();
+    if mesh.plane_batches.is_empty() {
+        return plane_materials;
     }
-    for name in inputs.sectors.iter().filter_map(|sector| sector.floor_flat) {
+    let changes = |kind| {
+        mesh.plane_batches.iter().any(|changing| changing.plane.kind == kind)
+    };
+    let floors = changes(PlaneKind::Floor);
+    let ceilings = changes(PlaneKind::Ceiling);
+    let names = inputs.sectors.iter().flat_map(|sector| {
+        [
+            sector.floor_flat.filter(|_| floors),
+            sector.ceiling_flat.filter(|_| ceilings),
+        ]
+    });
+    for name in names.flatten() {
         let Some(material) =
-            planes::floor_material(name, inputs.sky, inputs.flats)
+            planes::changing_plane_material(name, inputs.sky, inputs.flats)
         else {
             continue;
         };
-        floor_materials
+        plane_materials
             .entry(name)
             .or_insert_with(|| mesh.material_index(material));
     }
-    floor_materials
+    plane_materials
 }
 
 const fn unlimited(plane: ScenePlane) -> VertexHeight {

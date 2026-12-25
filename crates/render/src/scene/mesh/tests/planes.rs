@@ -179,7 +179,7 @@ fn self_referencing_leaf_draws_the_rooms_floor_and_ceiling() {
         &BTreeSet::new(),
         &TextureRules::classic(),
         &BTreeMap::new(),
-        &BTreeSet::from([0]),
+        &BTreeSet::from([ScenePlane::floor(0), ScenePlane::ceiling(0)]),
     )
     .unwrap();
     for index in 0..2 {
@@ -193,6 +193,7 @@ fn self_referencing_leaf_draws_the_rooms_floor_and_ceiling() {
             .collect();
         assert_eq!(planes, BTreeSet::from([(0, 0), (1, 128)]));
     }
-    assert_eq!(scene.floor_batches.len(), 1);
-    assert!(scene.floor_batches.iter().all(|floor| floor.sector == 0));
+    let changing: Vec<_> =
+        scene.plane_batches.iter().map(|changing| changing.plane).collect();
+    assert_eq!(changing, [ScenePlane::floor(0), ScenePlane::ceiling(0)]);
 }

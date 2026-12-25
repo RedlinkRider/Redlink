@@ -10,6 +10,8 @@
   `Stop`.
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
 - Remove `ActionFamily::Floor`: Boom's generalized floors are floor actions.
+- Pass `build_map_scene` the changing planes, and `MapScene::batch_materials` a flat for each plane,
+  rather than for each floor: ceilings may change their flat, too.
 
 ### Features
 

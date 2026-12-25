@@ -104,22 +104,22 @@ fn cells_differing_in_one_low_bit_have_keys_differing_in_one_bit() {
 }
 
 #[test]
-fn mutable_floor_polygons_merge_only_with_their_own_sector() {
+fn changing_planes_merge_only_with_the_same_plane() {
     let mut indices: Vec<u32> = (0..12).collect();
     let mut batches: Vec<_> = (0..4).map(|i| batch(0, i * 3, 3)).collect();
-    let mut floors = vec![
-        SceneFloorBatch { batch: 0, sector: 4 },
-        SceneFloorBatch { batch: 1, sector: 5 },
-        SceneFloorBatch { batch: 3, sector: 4 },
+    let mut planes = vec![
+        ScenePlaneBatch { batch: 0, plane: ScenePlane::floor(4) },
+        ScenePlaneBatch { batch: 1, plane: ScenePlane::floor(5) },
+        ScenePlaneBatch { batch: 3, plane: ScenePlane::floor(4) },
     ];
-    group_by_material(&mut indices, &mut batches, &mut [], &mut floors);
+    group_by_material(&mut indices, &mut batches, &mut [], &mut planes);
     assert_eq!(batches, [batch(0, 0, 3), batch(0, 3, 6), batch(0, 9, 3)]);
     assert_eq!(indices, [6, 7, 8, 0, 1, 2, 9, 10, 11, 3, 4, 5]);
     assert_eq!(
-        floors,
+        planes,
         [
-            SceneFloorBatch { batch: 1, sector: 4 },
-            SceneFloorBatch { batch: 2, sector: 5 }
+            ScenePlaneBatch { batch: 1, plane: ScenePlane::floor(4) },
+            ScenePlaneBatch { batch: 2, plane: ScenePlane::floor(5) }
         ]
     );
 }

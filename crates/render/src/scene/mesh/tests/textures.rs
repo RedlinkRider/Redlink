@@ -39,8 +39,8 @@ fn scene_with(
         clusters: Vec::new(),
         animations,
         switches: Vec::new(),
-        floor_batches: Vec::new(),
-        floor_materials: Default::default(),
+        plane_batches: Vec::new(),
+        plane_materials: Default::default(),
         diagnostics: SceneDiagnostics::default(),
     }
 }
@@ -380,13 +380,14 @@ fn floor_transfer_updates_only_the_target_and_uses_its_animation() {
             seconds_per_frame: 0.25,
         }],
     );
-    scene.floor_batches.push(SceneFloorBatch { sector: 5, batch: 0 });
-    scene.floor_materials.insert(new, 1);
+    let changing = ScenePlane::ceiling(5);
+    scene.plane_batches.push(ScenePlaneBatch { plane: changing, batch: 0 });
+    scene.plane_materials.insert(new, 1);
     let mut out = Vec::new();
     scene.batch_materials(
         0.25,
         |_| false,
-        |sector| (sector == 5).then_some(new),
+        |plane| (plane == changing).then_some(new),
         &mut out,
     );
     assert_eq!(out, [2, 0]);

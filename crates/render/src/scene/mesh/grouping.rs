@@ -3,7 +3,8 @@
 //! batch into clusters by map cell, so that view culling can skip them.
 
 use super::{
-    SceneBatch, SceneCluster, SceneFloorBatch, SceneSwitch, SceneVertex,
+    SceneBatch, SceneCluster, ScenePlane, ScenePlaneBatch, SceneSwitch,
+    SceneVertex,
 };
 
 /// Side of the square map cells that clusters are split by, in map units.
@@ -12,7 +13,7 @@ pub(super) const CLUSTER_CELL: f32 = 1024.0;
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 enum MaterialOwner {
     Static,
-    Floor(usize),
+    Plane(ScenePlane),
     Switch,
 }
 
@@ -25,12 +26,12 @@ pub(super) fn group_by_material(
     indices: &mut Vec<u32>,
     batches: &mut Vec<SceneBatch>,
     switches: &mut [SceneSwitch],
-    floors: &mut Vec<SceneFloorBatch>,
+    planes: &mut Vec<ScenePlaneBatch>,
 ) {
     let mut owners = vec![MaterialOwner::Static; batches.len()];
-    for floor in floors.iter() {
-        if let Some(owner) = owners.get_mut(floor.batch) {
-            *owner = MaterialOwner::Floor(floor.sector);
+    for changing in planes.iter() {
+        if let Some(owner) = owners.get_mut(changing.batch) {
+            *owner = MaterialOwner::Plane(changing.plane);
         }
     }
     for switch in switches.iter() {
@@ -81,15 +82,15 @@ pub(super) fn group_by_material(
             switch.batch = *batch;
         }
     }
-    floors.retain_mut(|floor| {
-        let Some(Some(batch)) = new_position.get(floor.batch) else {
+    planes.retain_mut(|changing| {
+        let Some(Some(batch)) = new_position.get(changing.batch) else {
             return false;
         };
-        floor.batch = *batch;
+        changing.batch = *batch;
         true
     });
-    floors.sort_unstable_by_key(|floor| floor.batch);
-    floors.dedup_by_key(|floor| floor.batch);
+    planes.sort_unstable_by_key(|changing| changing.batch);
+    planes.dedup_by_key(|changing| changing.batch);
     *indices = grouped_indices;
     *batches = grouped;
 }
