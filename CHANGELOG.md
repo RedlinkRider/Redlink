@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v0.11.0
+
+Released on 2026-12-25.
+
+Quicksave with F6 and quickload with F9. Redlink now chooses gameplay rules for each
+add-on WAD automatically. Boom support remains partial.
+
 ### Breaking changes
 
 - Replace `ResourceStore::decode_texture_definitions` with `decode_animated_definitions` and
