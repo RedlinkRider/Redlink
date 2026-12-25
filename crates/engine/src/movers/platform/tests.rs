@@ -3,7 +3,7 @@ use redlink_definitions::SoundEffect;
 use crate::clock::SimulationRate;
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{LineCrossing, MapPoint, RuntimeLevel};
-use crate::movers::{PlatformPhase, SectorMovers, movable_sectors};
+use crate::movers::{PlatformPhase, SectorMovers, UseOutcome, movable_sectors};
 use crate::player::{PlayerBody, PlayerCommand};
 
 fn point(x: f64, y: f64) -> MapPoint {
@@ -379,4 +379,68 @@ fn a_pushed_boom_lift_is_the_sector_behind_the_line() {
     let player = PlayerBody::spawn(&level).unwrap();
     movers.use_line_from_front(&mut level, 0, &player);
     tics_to(&mut level, &mut movers, 8.);
+}
+
+/// The fixture under Boom rules, with toggle 212 on its first line.
+fn toggle() -> (RuntimeLevel, SectorMovers) {
+    let mut level = fixture();
+    level.set_test_profile(CompatibilityProfile::new(
+        GameFamily::Doom,
+        CompatLevel::Boom,
+    ));
+    level.set_test_line_special(0, 212);
+    let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    (level, movers)
+}
+
+#[test]
+fn a_toggle_puts_the_floor_at_the_ceiling_and_back_in_silence() {
+    let (mut level, mut movers) = toggle();
+    assert!(movable_sectors(&level).contains(&0));
+    for height in [224., 64., 224.] {
+        cross(&mut movers, &mut level, 0);
+        // It stays there until the next toggle.
+        for _ in 0..3 {
+            movers.tic(&mut level, None);
+            assert_eq!(floor(&level), height);
+        }
+    }
+    assert_eq!(level.take_sound_events().count(), 0);
+}
+
+#[test]
+fn a_toggle_leaves_the_floor_down_under_a_body_and_still_counts() {
+    let (mut level, mut movers) = toggle();
+    let mut player = PlayerBody::spawn(&level).unwrap();
+    cross(&mut movers, &mut level, 0);
+    movers.tic(&mut level, Some(&mut player));
+    assert_eq!((floor(&level), player.feet_z()), (64., 64.));
+    // The next one goes down, where the floor is, and the third up again.
+    for height in [64., 224.] {
+        cross(&mut movers, &mut level, 0);
+        movers.tic(&mut level, None);
+        assert_eq!(floor(&level), height);
+    }
+}
+
+#[test]
+fn a_perpetual_lift_line_toggles_a_floor_with_its_tag() {
+    const PERPETUAL: i32 = 87;
+    let (mut level, mut movers) = toggle();
+    level.set_test_line_special(1, PERPETUAL);
+    cross(&mut movers, &mut level, 0);
+    movers.tic(&mut level, None);
+    cross(&mut movers, &mut level, 1);
+    movers.tic(&mut level, None);
+    assert_eq!(floor(&level), 64.);
+}
+
+#[test]
+fn a_toggle_switch_is_pressed_even_without_a_sector() {
+    let (mut level, mut movers) = toggle();
+    level.set_test_line_special(0, 211);
+    level.set_test_line_tag(0, 77);
+    let body = PlayerBody::spawn(&level).unwrap();
+    let outcome = movers.use_line_from_front(&mut level, 0, &body);
+    assert_eq!(outcome, UseOutcome::PlatformsStarted { line: 0, count: 0 });
 }

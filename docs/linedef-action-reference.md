@@ -241,6 +241,7 @@ These have no counterpart in Doom:
 | Lower ceiling to the highest neighboring floor | 200 | 202 | 204 | 206 |
 | Copy the flat and special of the sector in front of the line to the floor | 153 | 154 | 189 | 190 |
 | Copy the flat and special of a neighbor level with the floor | 239 | 240 | 241 | 78 |
+| Toggle floor between its height and the ceiling at once | | 212 | | 211 |
 | Elevator up to the next higher neighboring floor | 227 | 228 | 229 | 230 |
 | Elevator down to the next lower neighboring floor | 231 | 232 | 233 | 234 |
 | Elevator to the floor in front of the line | 235 | 236 | 237 | 238 |

@@ -426,6 +426,12 @@ impl SectorMovers {
                 let count = self.stop_tagged_platforms(level, line);
                 UseOutcome::MoversStopped { line, count }
             }
+            // QUIRK: a toggle counts as done without a sector to move, as in
+            // EV_DoPlat.
+            LineAction::Platform(action @ PlatformAction::Toggle) => {
+                let count = self.start_platforms(level, line, action);
+                UseOutcome::PlatformsStarted { line, count }
+            }
             LineAction::Platform(action) => {
                 let count = self.start_platforms(level, line, action);
                 UseOutcome::PlatformsStarted { line, count }.unless_none()

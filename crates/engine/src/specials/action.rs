@@ -247,6 +247,9 @@ pub enum PlatformAction {
     },
     /// Raise to the next higher floor, copy the front flat, and clear the sector special.
     RaiseToNextAndChange,
+    /// Put the floor at the ceiling, or back where it was, in one step.
+    /// Source: Boom's `toggleUpDn`.
+    Toggle,
     /// Stop active platforms selected by the line's tag.
     Stop,
 }

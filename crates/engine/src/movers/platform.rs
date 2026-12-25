@@ -34,6 +34,7 @@ enum Cycle {
     DownWaitUpStay,
     Perpetual,
     RaiseAndChange,
+    Toggle,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
@@ -69,7 +70,7 @@ impl SectorMovers {
                 ..
             })
         );
-        if perpetual {
+        if perpetual || action == PlatformAction::Toggle {
             self.resume_tagged_platforms(tag);
         }
         let sectors = target_sectors(level, line);
@@ -104,12 +105,14 @@ impl SectorMovers {
                 }
             }
             self.platforms.insert(sector, platform);
-            let sound = if platform.cycle == Cycle::RaiseAndChange {
-                SoundEffect::StoneMove
-            } else {
-                SoundEffect::PlatformStart
+            let sound = match platform.cycle {
+                Cycle::RaiseAndChange => Some(SoundEffect::StoneMove),
+                Cycle::Toggle => None,
+                _ => Some(SoundEffect::PlatformStart),
             };
-            level.emit_sector_sound(sector, sound);
+            if let Some(sound) = sound {
+                level.emit_sector_sound(sector, sound);
+            }
             count += 1;
         }
         count
@@ -128,17 +131,22 @@ impl SectorMovers {
             if platform.phase == PlatformPhase::InStasis {
                 continue;
             }
-            platform.paused_phase = platform.phase;
-            platform.phase = PlatformPhase::InStasis;
+            platform.pause();
             count += 1;
         }
         count
     }
 
+    /// Lets stopped platforms go on and toggles go the other way, whichever of
+    /// the two the line is for. Source: `P_ActivateInStasis`.
     fn resume_tagged_platforms(&mut self, tag: i32) {
         for platform in self.platforms.values_mut().filter(|p| p.tag == tag) {
             if platform.phase == PlatformPhase::InStasis {
-                platform.phase = platform.paused_phase;
+                platform.phase = match (platform.cycle, platform.paused_phase) {
+                    (Cycle::Toggle, PlatformPhase::Down) => PlatformPhase::Up,
+                    (Cycle::Toggle, _) => PlatformPhase::Down,
+                    (_, paused) => paused,
+                };
             }
         }
     }
@@ -206,6 +214,15 @@ impl Travel {
                 current,
                 next_higher_floor(level, id, current),
             ),
+            // The names are those of the source: the low end is the ceiling.
+            PlatformAction::Toggle => Self {
+                low: level.sector(id)?.ceiling_height,
+                high: current,
+                speed: LiftAction::PERPETUAL.speed,
+                wait_seconds: 0.0,
+                cycle: Cycle::Toggle,
+                phase: PlatformPhase::Down,
+            },
             PlatformAction::Stop => return None,
         };
         Some(travel)
@@ -283,6 +300,10 @@ impl PlatformMover {
                         true
                     }
                     PlaneStepResult::Moving => true,
+                    PlaneStepResult::Arrived if self.cycle == Cycle::Toggle => {
+                        self.pause();
+                        true
+                    }
                     PlaneStepResult::Arrived
                         if self.cycle == Cycle::Perpetual =>
                     {
@@ -301,6 +322,12 @@ impl PlatformMover {
                     .step(level, id, occupant, rate)
                 {
                     PlaneStepResult::Blocked | PlaneStepResult::Moving => true,
+                    // QUIRK: a body in the way keeps the floor down, but the
+                    // toggle counts as done, so it takes two more to try again.
+                    PlaneStepResult::Arrived if self.cycle == Cycle::Toggle => {
+                        self.pause();
+                        true
+                    }
                     PlaneStepResult::Arrived => {
                         self.wait(PlatformPhase::Up);
                         level.emit_sector_sound(id, SoundEffect::PlatformStop);
@@ -309,6 +336,11 @@ impl PlatformMover {
                 }
             }
         }
+    }
+
+    fn pause(&mut self) {
+        self.paused_phase = self.phase;
+        self.phase = PlatformPhase::InStasis;
     }
 
     fn wait(&mut self, resume_phase: PlatformPhase) {

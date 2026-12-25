@@ -474,7 +474,7 @@ impl FloorMover {
             occupant.as_deref().and_then(|occupant| occupant.opening(level));
         let riders = actors_on_floor(level, id);
         set_floor(level, id, next);
-        if self.rising {
+        if next > previous {
             level.crush_corpses(id);
         }
         let mut blocked = refusable && !actors_fit_sector(level, id);

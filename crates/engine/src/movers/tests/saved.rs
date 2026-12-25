@@ -75,14 +75,16 @@ fn acts(special: i32) -> bool {
 fn restored_movers_go_on_the_same() {
     // Doors, lifts, a perpetual platform, crushers, ceilings, floors that
     // copy flats and specials, stairs, a strobe a line starts, and Boom's
-    // elevators and its stairs, which change their line and stay locked.
+    // toggles, elevators and stairs, the last of which change their line and
+    // stay locked.
     for special in [2, 3, 4, 16, 86, 10, 88, 53, 87, 6, 25, 141, 40, 44] {
         assert!(acts(special), "special {special} does nothing here");
         for tics in [0, 1, 40, 170] {
             check(special, 0, tics);
         }
     }
-    for special in [5, 8, 19, 22, 30, 36, 37, 56, 58, 59, 100, 17, 227, 0x3301]
+    for special in
+        [5, 8, 19, 22, 30, 36, 37, 56, 58, 59, 100, 17, 212, 227, 0x3301]
     {
         assert!(acts(special), "special {special} does nothing here");
         for tics in [0, 1, 40, 170] {

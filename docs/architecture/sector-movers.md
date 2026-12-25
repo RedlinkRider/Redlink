@@ -352,6 +352,10 @@ Boom's generalized lifts (0x3400 to 0x37FF, `EV_DoGenLift`) are the same platfor
 the lowest neighboring floor, the next lower one or the lowest neighboring ceiling and return, or travel perpetually.
 They move at 70, 140, 280 or 560 units per second and wait 1, 3, 5 or 10 seconds.
 
+Boom's 211 and 212 toggle a floor: it jumps to its ceiling without a sound, and back at the next toggle. In between the
+platform is in stasis, so a perpetual lift line with the same tag toggles it, too, and a toggle restarts a stopped
+perpetual lift. A body in the way keeps the floor down, but the toggle counts as done. Source: `toggleUpDn`.
+
 Raise-and-copy platforms 14, 15, 20, 22, 66–68 and 95 copy the front flat when they start. The next-higher-floor
 variants also clear the target sector special. These platforms rise at 17.5 units per second and finish on arrival. If
 blocked, they can descend to their starting floor and retry after one simulation step. The original source leaves the

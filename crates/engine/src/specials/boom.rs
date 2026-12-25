@@ -90,6 +90,7 @@ pub(super) fn numbered_line_special(
     let from_line = LineAction::ChangeFloor(SurfaceModel::LineFront);
     let from_neighbour = LineAction::ChangeFloor(SurfaceModel::Neighbour);
     let elevator = LineAction::Elevator;
+    let toggle = LineAction::Platform(PlatformAction::Toggle);
     let (class, action) = match raw {
         // Doom's floor finds the sector taken by the ceiling, so Boom left
         // it out.
@@ -156,6 +157,8 @@ pub(super) fn numbered_line_special(
         204 => (S1, lower_to_floor),
         205 => (SR, lower_to_ceiling),
         206 => (SR, lower_to_floor),
+        211 => (SR, toggle),
+        212 => (WR, toggle),
         219 => (W1, floor_to_next),
         220 => (WR, floor_to_next),
         221 => (S1, floor_to_next),

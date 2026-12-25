@@ -34,7 +34,8 @@
   doors and lights, and lower floors and ceilings to new heights by 199 to 206 and 219 to 222.
   Lines 78, 153, 154, 189, 190 and 239 to 241 change a floor's flat and sector type in place.
 
-- Run Boom's elevators (227 to 238), which move the floor and ceiling of a sector together.
+- Run Boom's elevators (227 to 238), which move the floor and ceiling of a sector together,
+  and toggle floors between their height and the ceiling at once (211 and 212).
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.
