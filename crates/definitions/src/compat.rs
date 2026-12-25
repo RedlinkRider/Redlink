@@ -201,6 +201,10 @@ impl Default for CompatibilityFlags {
 /// // reads its own lumps for animated textures and switches.
 /// assert!(classic.shares_sector_mover_slot());
 /// assert!(boom.has_texture_definition_lumps());
+///
+/// // A walk-over line without a target is gone in Doom, but not in Boom.
+/// assert!(classic.uses_up_idle_triggers());
+/// assert!(!boom.uses_up_idle_triggers());
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CompatibilityProfile {
@@ -273,6 +277,14 @@ impl CompatibilityProfile {
             self.level,
             CompatLevel::Boom | CompatLevel::Mbf | CompatLevel::Mbf21
         )
+    }
+
+    /// Whether a once-only line that is walked over or shot is used up even
+    /// when it started nothing. Classic engines do so; Boom keeps such a line
+    /// for another try. See the [example](Self).
+    #[must_use]
+    pub fn uses_up_idle_triggers(self) -> bool {
+        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
     }
 
     /// Whether Boom generalized line and sector specials exist.

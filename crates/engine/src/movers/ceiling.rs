@@ -43,12 +43,20 @@ impl SectorMovers {
             return UseOutcome::NoEffect { line };
         };
         if action == CeilingAction::Stop {
-            for mover in
-                self.ceilings.values_mut().filter(|mover| mover.tag == tag)
+            let mut count = 0;
+            for mover in self
+                .ceilings
+                .values_mut()
+                .filter(|mover| mover.tag == tag && !mover.stopped)
             {
                 mover.stopped = true;
+                count += 1;
             }
-            return UseOutcome::NoEffect { line };
+            return if count > 0 {
+                UseOutcome::MoversStopped { line, count }
+            } else {
+                UseOutcome::NoEffect { line }
+            };
         }
         if action.is_crusher() {
             self.restart_stopped_ceilings(tag);

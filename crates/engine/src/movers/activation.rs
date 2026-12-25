@@ -76,6 +76,13 @@ pub enum UseOutcome {
         /// Exit route requested by this switch.
         kind: ExitKind,
     },
+    /// An action stopped `count` platforms or crushers.
+    MoversStopped {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Number of sectors where movement stopped.
+        count: usize,
+    },
     /// The action applied but every target was busy, absent or unusable.
     NoEffect {
         /// Index of the linedef encountered by the use trace.
@@ -144,6 +151,7 @@ impl UseOutcome {
                 | Self::FloorsStarted { .. }
                 | Self::CeilingsStarted { .. }
                 | Self::PlatformsStarted { .. }
+                | Self::MoversStopped { .. }
                 | Self::LightActionTriggered { .. }
                 | Self::ExitRequested { .. }
         )
@@ -251,8 +259,12 @@ impl SectorMovers {
         else {
             return false;
         };
-        self.run_action(level, line, special);
+        let outcome = self.run_action(level, line, special);
         // Classic impacts change the switch whether or not a mover started.
+        if !outcome.did_something() && !level.profile().uses_up_idle_triggers()
+        {
+            return true;
+        }
         if !trigger.repeatable {
             level.clear_line_special(line);
         }
@@ -343,9 +355,12 @@ impl SectorMovers {
         else {
             return;
         };
-        self.run_action(level, line, special);
+        let outcome = self.run_action(level, line, special);
         // Classic one-shot walking lines clear even when no mover can start.
-        if !trigger.repeatable {
+        if !trigger.repeatable
+            && (outcome.did_something()
+                || level.profile().uses_up_idle_triggers())
+        {
             level.clear_line_special(line);
         }
     }
@@ -373,8 +388,8 @@ impl SectorMovers {
                 self.run_ceiling_action(level, line, action)
             }
             LineAction::Platform(PlatformAction::Stop) => {
-                self.stop_tagged_platforms(level, line);
-                UseOutcome::NoEffect { line }
+                let count = self.stop_tagged_platforms(level, line);
+                UseOutcome::MoversStopped { line, count }
             }
             LineAction::Platform(action) => {
                 let count = self.start_tagged_platforms(level, line, action);
@@ -475,7 +490,9 @@ fn teleport_player(
                 destination.angle_degrees,
             )
         });
-    if !trigger.repeatable {
+    if !trigger.repeatable
+        && (arrived || level.profile().uses_up_idle_triggers())
+    {
         level.clear_line_special(crossing.line);
     }
     if !arrived {

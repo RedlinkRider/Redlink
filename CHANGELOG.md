@@ -5,7 +5,8 @@
 ### Features
 
 - Open Boom's generalized doors by walking over or shooting their line, too, including locked doors
-  and doors that monsters may open.
+  and doors that monsters may open. Under Boom rules, a once-only line stays until it starts
+  something.
 
 ## v0.11.0
 

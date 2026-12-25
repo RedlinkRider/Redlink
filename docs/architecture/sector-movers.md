@@ -154,6 +154,8 @@ at the call site. Implemented predicates are:
   Boom made such lines inert.
 * `shares_sector_mover_slot`: vanilla floor and ceiling movers share a sector slot. Mover ownership and zero-tag
   targeting are separate choices.
+* `uses_up_idle_triggers`: a once-only line that is crossed or shot is used up even when it started nothing. Boom keeps
+  it for another try.
 * `has_texture_definition_lumps`: Boom's `ANIMATED` and `SWITCHES` lumps replace the built-in animated ranges and switch
   pairs; see [Classic scene rendering](classic-rendering.md).
 
@@ -187,8 +189,9 @@ Other activation paths can apply their own feedback rules to the same effect dis
 ## Walk-over activation
 
 Player movement passes every accepted linedef crossing to the specials. All classic walk-over actions run from either
-side, except teleports, which need a crossing from the front. A once-only special clears after the attempt even if no
-target was available; a repeatable one stays active. Crossing never presses a switch texture.
+side, except teleports, which need a crossing from the front. Under Doom 1.9 a once-only special clears after the attempt
+even if no target was available; under Boom only when something started. A repeatable one stays active. Crossing never
+presses a switch texture.
 
 Monsters trigger the few walk-over actions the original allows them: door 4, lifts 10 and 88, and teleports 39, 97, 125
 and 126. The last two refuse players.
@@ -367,7 +370,8 @@ intermission and mounted-resource map transition. It keeps the final intermissio
 
 Classic shot activations 24, 46, and 47 run when a hitscan attack reaches their line: one it stops at, or an open one it
 passes through. The player's guns, fist and chainsaw trigger all three; monsters' bullets trigger only 46. The switch
-texture changes even when no mover can start. Missiles and splash damage do not activate lines.
+texture changes even when no mover can start; under Boom only when something started, except that Boom always presses 46,
+which Redlink does not. Missiles and splash damage do not activate lines.
 
 ## Keys
 

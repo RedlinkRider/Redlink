@@ -22,7 +22,7 @@ step. What already works is in the [compatibility status](../compatibility-statu
 
 Triggers and voodoo dolls:
 
-- [ ] **1. One trigger rule for every numbering scheme.** Generalized crossing and shot triggers, locked walk-over doors,
+- [x] **1. One trigger rule for every numbering scheme.** Generalized crossing and shot triggers, locked walk-over doors,
   and once-only lines that Boom uses up only when they start something.
 - [ ] **2. Pass-through use.** A line flag lets one press work the line and the ones behind it.
 - [ ] **3. Voodoo dolls.** Extra player starts become bodies that move, cross lines and pass damage on to the player.

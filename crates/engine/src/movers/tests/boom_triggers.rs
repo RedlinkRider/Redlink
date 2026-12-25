@@ -50,10 +50,36 @@ fn generalized_walk_over_doors_open_from_either_side() {
 }
 
 #[test]
-fn shots_open_generalized_doors_and_press_the_switch() {
+fn a_once_only_line_stays_until_it_starts_something() {
+    // 2 is Doom's own walk-once door; Boom keeps it too.
+    for special in [WALK_ONCE_DOOR, 2] {
+        let (mut level, mut movers) = boom_corridor(special);
+        level.set_test_line_tag(WEST_WALL, 9);
+        movers.cross_line(&mut level, CROSSING);
+        assert_eq!(remaining_special(&level), special);
+        level.set_test_line_tag(WEST_WALL, 5);
+        movers.cross_line(&mut level, CROSSING);
+        assert_eq!(remaining_special(&level), 0);
+    }
+}
+
+#[test]
+fn stopping_a_platform_uses_up_its_line() {
+    let (mut level, mut movers) = boom_corridor(54);
+    movers.cross_line(&mut level, CROSSING);
+    assert_eq!(remaining_special(&level), 0);
+}
+
+#[test]
+fn shots_open_generalized_doors_and_press_only_a_switch_that_did() {
     let (mut level, mut movers) = boom_corridor(GUN_ONCE_DOOR);
     level.set_test_switch_texture(WEST_WALL);
     let player = PlayerBody::spawn(&level).unwrap();
+    level.set_test_line_tag(WEST_WALL, 9);
+    assert!(movers.shoot_line(&mut level, WEST_WALL, Some(&player)));
+    assert!(!movers.switch_toggled(WEST_WALL));
+    assert_eq!(remaining_special(&level), GUN_ONCE_DOOR);
+    level.set_test_line_tag(WEST_WALL, 5);
     // The door does not admit monsters.
     assert!(!movers.shoot_line(&mut level, WEST_WALL, None));
     assert!(movers.shoot_line(&mut level, WEST_WALL, Some(&player)));

@@ -46,7 +46,9 @@ impl RuntimeLevel {
             let tag = line.tag;
             let arrived =
                 crossing.from_front && self.teleport_actor(id, tag, player);
-            if !trigger.repeatable {
+            if !trigger.repeatable
+                && (arrived || self.profile().uses_up_idle_triggers())
+            {
                 self.clear_line_special(crossing.line);
             }
             if arrived {
