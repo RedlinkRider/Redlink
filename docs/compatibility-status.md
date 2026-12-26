@@ -110,7 +110,23 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
 * the line flag that passes a use on to the lines behind it; and
 * generalized sector types: light, damage, secrets, friction and pushers.
 
-Every line number of Boom and MBF has an action. The [working plan](plans/boom-to-id24.md) lists the steps left.
+Every line number of Boom's [mapping reference](https://github.com/fragglet/boomref/blob/trunk/boomref.txt) and MBF's
+two sky lines have an action, which a test checks. A scan of 665 maps in add-on WADs on 2026-12-26 found no other line
+numbers but 282 in one WAD and 65535 in another, which Boom and MBF ignore, too.
+
+**Known differences:**
+
+* Tables of mixed colors for translucent lines are not used, and the green of `WATERMAP` is Redlink's.
+* Where MBF only corrects Boom, Boom maps get MBF's form: friction, pushers, door light, view bob, and monsters at
+  doors. Recordings made with Boom would need Boom's own.
+* Generalized crushers start when crossed, and the silent teleports 268 and 269 accept tag 0; Boom ignores both.
+* The player passes a silent line-to-line teleport as in Helion, monsters and dolls as in Boom.
+* Each body looks past a water surface from its own height, as in Helion. Decorations that hang under water are not
+  carried by its current.
+* The flags that keep things out of deathmatch and cooperative play do nothing, as there is no multiplayer yet.
+
+**Missing:** Boom's extended DeHackEd patches, and MBF's actors, friendly monsters, monster behavior and `OPTIONS`.
+The [working plan](plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary
 

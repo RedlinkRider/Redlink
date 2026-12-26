@@ -1,7 +1,9 @@
 # Plan: Boom to ID24
 
-A temporary working plan for the first three steps of the [long-term
-target](../compatibility-status.md#long-term-target). It is not a status record or a release condition.
+A temporary working plan for the second and third step of the [long-term
+target](../compatibility-status.md#long-term-target). It is not a status record or a release condition. Plan 1, Boom's
+line and sector actions, is done; the [compatibility status](../compatibility-status.md#boom-and-mbf-features) says
+what works and what differs.
 
 **How long it lives.** Each commit of a plan ticks its own step here. When a plan is finished, remove its section; the
 commit that finishes the last one deletes this file and its links. Before removing anything, move what must last into
@@ -11,81 +13,7 @@ the architecture documents, the [compatibility status](../compatibility-status.m
 size](../engineering-standards.md#commit-size) and [approval rules](../../AGENTS.md#commits) apply to each. Sizes are
 rough estimates of production lines. Correct the later steps as the earlier ones teach something.
 
-Plan 2 does not need Plan 1, except that MBF21's line and sector additions build on Boom's. In Plan 3, most of UMAPINFO
-can start at any time, while `ID24HACKED` needs Plan 2.
-
-## Plan 1: Boom line and sector actions
-
-About 23 commits and 5,000 lines. The numbers come from Boom's own [mapping
-reference](https://github.com/fragglet/boomref/blob/trunk/boomref.txt), and every extended number in it belongs to one
-step. What already works is in the [compatibility status](../compatibility-status.md#boom-and-mbf-features).
-
-Triggers and voodoo dolls:
-
-- [x] **1. One trigger rule for every numbering scheme.** Generalized crossing and shot triggers, locked walk-over doors,
-  and once-only lines that Boom uses up only when they start something.
-- [x] **2. Pass-through use.** A line flag lets one press work the line and the ones behind it.
-- [x] **3. Voodoo dolls.** Extra player starts become bodies that move, cross lines and pass damage on to the player.
-  Original behavior, so it applies under Doom 1.9 too.
-
-Movers:
-
-- [x] **4. Generalized floors.** Targets, speeds, crushing, and texture and type changes with both models.
-- [x] **5. Generalized ceilings.**
-- [x] **6. Door lighting.** Push doors with a tag fade the light of the tagged sectors.
-- [x] **7. Generalized lifts, stairs and crushers.**
-- [x] **8. Numbered versions of classic actions.** 78, 142 to 206, 219 to 222, 239 to 241 and 256 to 259, mostly a table
-  over actions that exist by then.
-- [x] **9. Elevators and instant toggles.** 227 to 238, 211 and 212.
-- [x] **10. Teleports and exits.** 174, 195, 207 to 210, 243, 244 and 262 to 269, and the shot exits 197 and 198.
-
-Things that keep moving:
-
-- [x] **11. Scrolling, simulation.** Walls, floors, ceilings and carried things: 85, 214 to 218 and 245 to 255.
-- [x] **12. Scrolling, drawing.**
-- [x] **13. Friction.** 223 and its sector bit.
-- [x] **14. Wind, current and point pushers.** 224 to 226, their sector bit, and things 5001 and 5002.
-
-Light, translucency and sky:
-
-- [x] **15. Light transfer.** 213 and 261.
-- [x] **16. Translucent lines.** 260 at a fixed opacity. Build it so that sprites can use it later; the general item stays
-  in the [TODO](../TODO.md#later-scripting-and-boom).
-- [x] **17. Sky transfer.** MBF's 271 and 272.
-
-Deep water, 242:
-
-- [x] **18. Simulation.** The control sector's effect on sight, carrying, friction and wind.
-- [x] **19. Drawing.** One sector shows different planes above, below and inside the water.
-- [x] **20. Colormaps.** Named colormaps, and a generated `WATERMAP`.
-
-Closing:
-
-- [x] **21. Rules Boom changed for all play.** The "Fewer Bugs" list of
-  [boom.txt](https://github.com/coelckers/prboom-plus/blob/master/prboom2/doc/boom.txt).
-- [ ] **22. Audit.** Decode every special in the test maps, and complete the compatibility status.
-
-**Test maps.** WADs in the owner's collection that use these actions, from a scan of their `LINEDEFS` and `SECTORS`
-lumps on 2026-12-25. Never commit them.
-
-| Subject | WADs with the most use |
-|---|---|
-| Generalized floors, ceilings and doors | `dv2.wad`, `aaliens.wad`, `SOS_Boom.wad`, `1024cla2.wad` |
-| Generalized crushers (rare) | `SOS_Boom.wad`, `1024cla2.wad` |
-| Generalized stairs (rare) | `hg.wad`, `InAbsentia.wad` |
-| Elevators | `hg.wad`, `cchest4.wad`, `NDCP2.wad` |
-| Silent and line-to-line teleports | `cchest4.wad`, `1024cla2.wad`, `NDCP2.wad`, `dv2.wad` |
-| Scrolling | `aaliens.wad`, `Sunder2512.wad`, `NDCP2.wad` |
-| Friction | `NDCP2.wad`, `cchest4.wad`, `vg.wad` |
-| Wind, current and pushers | `aaliens.wad`, `cchest4.wad`, `hg.wad` |
-| Light transfer | `dv2.wad`, `aaliens.wad`, `cchest4.wad` |
-| Translucent lines | `aaliens.wad`, `NDCP2.wad`, `cchest4.wad` |
-| Sky transfer | `aaliens.wad`, `SOS_Boom.wad`, `1024cla2.wad` |
-| Deep water | `aaliens.wad`, `cchest4.wad`, `Sunder2512.wad`, `NDCP2.wad` |
-
-**Done when** every Boom number has an action that runs or a recorded reason why not, generated tests cover each family,
-Doom 1.9 play is unchanged by the probe, and voodoo doll conveyors, crossing triggers and mover timing match the
-original *Going Down* and *Ancient Aliens* releases.
+In Plan 3, most of UMAPINFO can start at any time, while `ID24HACKED` needs Plan 2.
 
 ## Plan 2: patchable actors and DeHackEd
 
@@ -114,13 +42,13 @@ them, without numbers. `--deh` is a reserved option.
 
 From [MBF.txt](https://github.com/coelckers/prboom-plus/blob/master/prboom2/doc/MBF.txt) and
 [mbfedit.txt](https://github.com/fragglet/boomref/blob/trunk/mbfedit.txt). Boom and MBF share one implementation. Where MBF
-only fixes a Boom defect, both use the fixed form, and Plan 1 covers it. Where the rules differ, the compatibility level
+only fixes a Boom defect, both already use the fixed form. Where the rules differ, the compatibility level
 decides, and that belongs to this plan.
 
 | Subject | Boom 2.02 | MBF |
 |---|---|---|
-| Fixed defects, in Plan 1 | Friction on players only, wind on some actors, door light that jumps, view bob from conveyors, sprite defects in deep water | Corrected; Redlink uses these forms for both |
-| Sky per sector, in Plan 1 | One sky per map | Lines 271 and 272 |
+| Fixed defects, done | Friction on players only, wind on some actors, door light that jumps, view bob from conveyors, sprite defects in deep water | Corrected; Redlink uses these forms for both |
+| Sky per sector, done | One sky per map | Lines 271 and 272 |
 | Tag 0, stairs, god mode, endless cheats | Boom's own rules | Options that restore Doom's |
 | Telefrags | Doom's | Any monster on MAP30; boss cubes only there |
 | Dead players leaving a level | Stay "zombies" | Fixed |
@@ -172,7 +100,7 @@ Pin the specification revision before the first step, and keep fields that nothi
 The [specification](https://github.com/doom-cross-port-collab/id24) is the reference, and *Legacy of Rust* the target.
 
 - [ ] **6. `GAMECONF`.** The game, its WADs and its options.
-- [ ] **7. `SKYDEFS`.** Builds on the sky work of Plan 1.
+- [ ] **7. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.
 - [ ] **8. Screens.** `SBARDEF` status bars, and intermission and finale definitions.
 - [ ] **9. `ID24HACKED` and the map additions.** Needs Plan 2.
 

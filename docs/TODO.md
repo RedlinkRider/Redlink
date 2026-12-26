@@ -137,16 +137,16 @@ Expand these into smaller tasks only as their prerequisites become active.
 ## Later: scripting and Boom
 
 The [long-term target](compatibility-status.md#long-term-target) gives the intended order.
-The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for Boom, DeHackEd, UMAPINFO and ID24; do not repeat
-them here.
+The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMAPINFO and ID24; do not repeat them here.
 
+- [ ] Compare Boom's actions in play with another port: Team TNT's `BOOMEDIT.WAD`, which shows most of them, and the voodoo
+  doll conveyors and timers of *Going Down* and *Ancient Aliens*. So far only tests and pictures cover them.
 - [ ] Exercise DECORATE inheritance, property overrides and state-label resolution with one
   small actor definition. See [actor architecture](architecture/actors.md#preparing-for-mod-defined-behavior).
 - [ ] Evaluate `OPTIONS` alongside `COMPLVL`, and `MUSINFO` for in-map
   music changes.
 - [ ] Let the player choose the compatibility level, automatic by default,
   in the menu and the configuration file, with an optional `-complevel`.
-  - [ ] Let compatibility profiles set ghost monsters. They stay on by default.
 - [ ] Weak spots of the automatic choice (`ResourceStore::compat_level`):
   - [ ] A vanilla WAD with a stray Boom number runs under Boom rules, and
     the player cannot override it. The log names the map and record.
