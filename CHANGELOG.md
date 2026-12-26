@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v0.12.0
+
+Released on 2026-12-26.
+
+Boom maps can now use conveyors and voodoo dolls to time events, move entire rooms
+with elevators and show deep water from above and below. Boom support remains partial.
+Extended DeHackEd patches and custom translucency tables are still unsupported.
+
 ### Breaking changes
 
 - Replace the variants of `FloorAction` with a direction, a `FloorTarget`, a speed, crushing and an
