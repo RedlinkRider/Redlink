@@ -61,7 +61,9 @@
 )]
 
 // The simulation's modules use only the ones before them: specials, level,
-// actors, player, lights and switches, movers, world. See docs/architecture/crates.md.
+// actors, player, lights and switches, movers, activation, world. See
+// docs/architecture/crates.md.
+mod activation;
 mod actors;
 mod automap;
 mod cheats;
@@ -80,6 +82,7 @@ mod things;
 mod tic_command;
 mod world;
 
+pub use activation::USE_RANGE;
 pub use automap::{
     AUTOMAP_MARK_SLOTS, AutomapCheat, AutomapLine, AutomapLineStyle,
     AutomapMarks, AutomapState, AutomapView, AutomapViewInput, crosshair,
@@ -107,7 +110,7 @@ pub use level::{
     SoundOrigin, check_position, line_crossings, query_position, trace_actors,
 };
 pub use movers::{
-    DoorPhase, PlatformPhase, SectorMovers, USE_RANGE, UseOutcome,
+    DoorPhase, PlatformPhase, SectorMovers, UseOutcome,
     changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors,
     scrolling_sides,
 };

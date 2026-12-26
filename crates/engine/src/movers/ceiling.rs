@@ -43,7 +43,7 @@ enum Motion {
 }
 
 impl SectorMovers {
-    pub(super) fn run_ceiling_action(
+    pub(crate) fn run_ceiling_action(
         &mut self,
         level: &mut RuntimeLevel,
         line: usize,

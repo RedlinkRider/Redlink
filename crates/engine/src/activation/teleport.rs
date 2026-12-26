@@ -6,7 +6,7 @@ use crate::level::{ActorId, LineCrossing, RuntimeLevel, SightBody};
 use crate::player::PlayerBody;
 use crate::specials::{Activation, LineActivator, TeleportAction};
 
-use super::UseOutcome;
+use crate::movers::UseOutcome;
 
 /// Teleports the player across a teleport line. A successful teleport stops
 /// the current movement update.

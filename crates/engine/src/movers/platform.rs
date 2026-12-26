@@ -51,7 +51,7 @@ pub(super) struct PlatformMover {
 }
 
 impl SectorMovers {
-    pub(super) fn start_platforms(
+    pub(crate) fn start_platforms(
         &mut self,
         level: &mut RuntimeLevel,
         line: usize,
@@ -118,7 +118,7 @@ impl SectorMovers {
         count
     }
 
-    pub(super) fn stop_tagged_platforms(
+    pub(crate) fn stop_tagged_platforms(
         &mut self,
         level: &RuntimeLevel,
         line: usize,

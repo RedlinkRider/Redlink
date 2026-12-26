@@ -25,7 +25,7 @@ pub(super) struct ElevatorMover {
 impl SectorMovers {
     /// Starts an elevator in every tagged sector with neither plane moving, and
     /// returns how many there are. Source: `EV_DoElevator`.
-    pub(super) fn start_elevators(
+    pub(crate) fn start_elevators(
         &mut self,
         level: &RuntimeLevel,
         line: usize,

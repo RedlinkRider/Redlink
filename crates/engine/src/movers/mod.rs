@@ -1,5 +1,5 @@
-//! Sector movers and what starts them: doors, floors, ceilings, platforms and
-//! elevators, and the activation of lines.
+//! Sector movers: doors, floors, ceilings, stairs, platforms and elevators.
+//! [`activation`](crate::activation) starts them.
 //!
 //! Movers and lights advance with the world tic, in fixed steps at a
 //! configurable [`SimulationRate`].
@@ -7,7 +7,6 @@
 //! so motion is smooth at any frame rate without making rendering part of the
 //! simulation.
 
-mod activation;
 mod boss_death;
 mod ceiling;
 mod door;
@@ -15,11 +14,10 @@ mod elevator;
 mod floor;
 mod new_surface;
 mod occupants;
+mod outcome;
 mod platform;
 mod step;
 mod surfaces;
-mod teleport;
-mod use_line;
 
 use std::collections::BTreeMap;
 
@@ -35,14 +33,14 @@ use crate::switches::Switches;
 use door::{Door, timed_doors};
 use floor::FloorMover;
 
-pub use activation::UseOutcome;
 pub use door::DoorPhase;
+pub(crate) use new_surface::change_floors;
+pub use outcome::UseOutcome;
 pub use platform::PlatformPhase;
 pub use surfaces::{
     changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors,
     scrolling_sides,
 };
-pub use use_line::USE_RANGE;
 
 /// Active sector movers for one level.
 ///
@@ -191,6 +189,12 @@ impl SectorMovers {
         self.switches.is_toggled(line)
     }
 
+    /// Exchanges the switch texture of `line`, for one second if
+    /// `repeatable`.
+    pub(crate) fn toggle_switch(&mut self, line: usize, repeatable: bool) {
+        self.switches.press(line, repeatable, self.clock.rate());
+    }
+
     /// Number of movers currently changing sector state.
     /// See the [example](Self).
     #[must_use]
@@ -221,7 +225,7 @@ impl SectorMovers {
 
     /// Changes the light of the sectors tagged by `line`. A sector with a
     /// moving door or floor does not start strobing.
-    pub(super) fn apply_light(
+    pub(crate) fn apply_light(
         &mut self,
         level: &mut RuntimeLevel,
         line: usize,
@@ -274,9 +278,19 @@ impl SectorMovers {
         self.exit.get_or_insert(kind);
     }
 
+    /// Whether the level is about to end.
+    pub(crate) const fn is_exit_requested(&self) -> bool {
+        self.exit.is_some()
+    }
+
     /// Consumes the first exit requested since the last call.
     pub(crate) fn take_exit_request(&mut self) -> Option<ExitKind> {
         self.exit.take()
+    }
+
+    /// Remembers the lock that turned the player away.
+    pub(crate) const fn refuse_lock(&mut self, lock: KeyLock) {
+        self.refused_lock = Some(lock);
     }
 
     /// Consumes the lock the player last met without its key.

@@ -338,7 +338,7 @@ pub(super) fn timed_doors(
 }
 
 impl SectorMovers {
-    pub(super) fn use_manual_door(
+    pub(crate) fn use_manual_door(
         &mut self,
         level: &RuntimeLevel,
         line: usize,
@@ -372,7 +372,7 @@ impl SectorMovers {
     /// Opens the manual door of a line a monster walked into. Monsters never
     /// close doors: they reopen a closing door and leave any other active
     /// door alone.
-    pub(super) fn open_door_for_monster(
+    pub(crate) fn open_door_for_monster(
         &mut self,
         level: &RuntimeLevel,
         line: usize,
@@ -398,7 +398,7 @@ impl SectorMovers {
     }
 
     /// Starts `action` in every idle sector the line's tag selects.
-    pub(super) fn start_tagged_doors(
+    pub(crate) fn start_tagged_doors(
         &mut self,
         level: &RuntimeLevel,
         line: usize,

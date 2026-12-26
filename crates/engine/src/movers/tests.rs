@@ -6,36 +6,31 @@ use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{MapPoint, PLAYER_HEIGHT, RuntimeActorSpawn};
 use crate::player::{PlayerBody, PlayerCommand};
 use crate::specials::{
-    Activation, DoorAction, KeyColor, KeyItem, LineAction, LineSpecial,
-    SectorSpecial,
+    DoorAction, KeyColor, KeyItem, LineAction, LineSpecial, SectorSpecial,
 };
 
 mod ceilings;
 mod doors;
 mod floors;
-mod keys;
 mod monsters;
 mod saved;
-mod switches;
-mod teleports;
-mod triggers;
 
-type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
+pub(crate) type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
 
-const DOOR: usize = 0;
-const ROOM_A: usize = 1;
-const ROOM_B: usize = 2;
-const WEST_DOOR_LINE: usize = 0;
-const EAST_DOOR_LINE: usize = 1;
-const DOOR_OPEN_HEIGHT: f64 = 92.0;
+pub(crate) const DOOR: usize = 0;
+pub(crate) const ROOM_A: usize = 1;
+pub(crate) const ROOM_B: usize = 2;
+pub(crate) const WEST_DOOR_LINE: usize = 0;
+pub(crate) const EAST_DOOR_LINE: usize = 1;
+pub(crate) const DOOR_OPEN_HEIGHT: f64 = 92.0;
 
-fn p(x: f64, y: f64) -> MapPoint {
+pub(crate) fn p(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
 }
 
 /// Room A (x < 0, ceiling 128) and room B (x > 16, ceiling 96) joined by a
 /// 16-unit door sector whose lines face outward into the rooms.
-fn corridor(
+pub(crate) fn corridor(
     door_ceiling: f64,
     start: MapPoint,
     extra: &[Line],
@@ -80,7 +75,11 @@ fn corridor(
 }
 
 /// A body standing at `position` facing `angle` degrees in `level`'s geometry.
-fn body_at(door_ceiling: f64, position: MapPoint, angle: f64) -> PlayerBody {
+pub(crate) fn body_at(
+    door_ceiling: f64,
+    position: MapPoint,
+    angle: f64,
+) -> PlayerBody {
     let level = corridor(door_ceiling, position, &[]);
     let mut body = PlayerBody::spawn(&level).unwrap();
     body.run_tics(
@@ -94,15 +93,15 @@ fn body_at(door_ceiling: f64, position: MapPoint, angle: f64) -> PlayerBody {
     body
 }
 
-fn door_ceiling(level: &RuntimeLevel) -> f64 {
+pub(crate) fn door_ceiling(level: &RuntimeLevel) -> f64 {
     level.sectors().nth(DOOR).unwrap().ceiling_height
 }
 
-fn door_sector(level: &RuntimeLevel) -> RuntimeSectorId {
+pub(crate) fn door_sector(level: &RuntimeLevel) -> RuntimeSectorId {
     level.point_sector(p(8., 0.)).unwrap()
 }
 
-fn run_steps(
+pub(crate) fn run_steps(
     movers: &mut SectorMovers,
     level: &mut RuntimeLevel,
     mut body: Option<&mut PlayerBody>,
@@ -136,7 +135,7 @@ pub(crate) fn advance(
     run_steps(movers, level, body, tics);
 }
 
-fn run_seconds(
+pub(crate) fn run_seconds(
     movers: &mut SectorMovers,
     level: &mut RuntimeLevel,
     mut body: Option<&mut PlayerBody>,
@@ -150,12 +149,12 @@ fn run_seconds(
     }
 }
 
-const WEST_WALL: usize = 4;
-const SWITCH_OPEN_STAY: i32 = 103;
+pub(crate) const WEST_WALL: usize = 4;
+pub(crate) const SWITCH_OPEN_STAY: i32 = 103;
 
 /// A body in room A facing the west wall, which carries a switch special
 /// and shows a switch texture.
-fn facing_switch(
+pub(crate) fn facing_switch(
     level: &mut RuntimeLevel,
     special: i32,
     tag: i32,

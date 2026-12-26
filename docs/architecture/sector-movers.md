@@ -14,14 +14,16 @@ What a number means is in [`crates/engine/src/specials`](../../crates/engine/src
 | `action.rs` | The typed model: triggers, actions, sector specials |
 | `decode.rs`, `doom.rs`, `boom.rs` | Choosing a numbering scheme, and the two schemes |
 
-What happens then is in [`crates/engine/src/movers`](../../crates/engine/src/movers), which takes its fixed steps from
+What using, crossing or shooting a line does is in
+[`crates/engine/src/activation`](../../crates/engine/src/activation): `mod.rs` accepts and runs the special,
+`use_line.rs` finds the lines a use reaches, and `teleport.rs` teleports. What moves is in
+[`crates/engine/src/movers`](../../crates/engine/src/movers), which takes its fixed steps from
 [`clock.rs`](../../crates/engine/src/clock.rs):
 
 | File | Holds |
 |---|---|
 | `mod.rs` | `SectorMovers`, its state and questions about it |
 | `step.rs`, `boss_death.rs` | The movers' part of a world tic; what a map's last boss starts |
-| `use_line.rs`, `activation.rs` | Finding the line a use reaches; use, crossing and shot activation |
 | `door.rs`, `floor.rs`, `ceiling.rs`, `platform.rs`, `elevator.rs` | Starting and stepping each kind of mover |
 | `occupants.rs` | Who stands in a moving sector: crushing, fitting, riding a floor |
 | `surfaces.rs` | What can move, change or scroll on a map, for the renderer |
@@ -422,7 +424,7 @@ The player telefrags whatever stands at the destination. Monsters teleport throu
 126, but telefrag only on MAP30; elsewhere an occupied destination stops them. Teleport fog appears where the body left
 and 20 units in front of where it arrives. Each fog plays the teleport sound from itself.
 
-[`movers/teleport.rs`](../../crates/engine/src/movers/teleport.rs) teleports the player and
+[`activation/teleport.rs`](../../crates/engine/src/activation/teleport.rs) teleports the player and
 [`actors/teleport.rs`](../../crates/engine/src/actors/teleport.rs) every other body, by the line's `TeleportAction`.
 Under Boom rules a teleporter can be a switch, 174 or 195: the player uses it, and a monster that walks into it does so
 too unless the line is secret. It presses its switch only when the body arrives.
@@ -464,9 +466,10 @@ message, the gold tint and the keys on the status bar; the pickup sound plays.
 
 ## Compatibility status
 
-The engine tests named below are in `crates/engine/src/movers`: `tests.rs` holds the shared rooms, and `tests/` one file
-each for ceilings, doors, floors, Boom's triggers, floors and ceilings, keys, monsters, switches and teleports. Lights,
-platforms and switches have their own `tests.rs`, and so does the decoding in `crates/engine/src/specials`.
+The engine tests named below are in two folders of `crates/engine/src`. `movers/tests/` has one file each for ceilings,
+doors, floors and monsters at doors, with the shared rooms in `movers/tests.rs`; `activation/tests/` has one each for
+keys, switches, teleports and Boom's triggers. Lights, platforms, elevators and switch textures have their own
+`tests.rs`, and so does the decoding in `specials`.
 
 * **Implemented**: height-based classic floor actions triggered by crossing, switch use or a shot. Engine tests cover
   destination and speed, grounded following at three rates, obstruction and retry, switch completion, and classic versus

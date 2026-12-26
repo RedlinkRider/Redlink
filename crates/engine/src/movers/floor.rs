@@ -40,7 +40,7 @@ pub(super) enum PlaneStepResult {
 }
 
 impl SectorMovers {
-    pub(super) fn start_tagged_floors(
+    pub(crate) fn start_tagged_floors(
         &mut self,
         level: &mut RuntimeLevel,
         line: usize,
@@ -222,7 +222,7 @@ impl StairChain {
 }
 
 impl SectorMovers {
-    pub(super) fn start_stairs(
+    pub(crate) fn start_stairs(
         &mut self,
         level: &mut RuntimeLevel,
         line_index: usize,
@@ -332,7 +332,7 @@ pub(super) fn donut_sectors(
 }
 
 impl SectorMovers {
-    pub(super) fn start_donuts(
+    pub(crate) fn start_donuts(
         &mut self,
         level: &RuntimeLevel,
         line: usize,

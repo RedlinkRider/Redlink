@@ -88,7 +88,7 @@ impl NewSurface {
 /// Gives each tagged floor the surface of `model` where it is, and returns how
 /// many sectors `line` selects, changed or not. Source:
 /// `EV_DoChange`.
-pub(super) fn change_floors(
+pub(crate) fn change_floors(
     level: &mut RuntimeLevel,
     line: usize,
     model: SurfaceModel,
