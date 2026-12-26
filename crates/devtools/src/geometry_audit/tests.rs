@@ -139,3 +139,21 @@ fn nodes_that_form_a_cycle_end() {
     let cells = leaf_cells(&nodes, &CORNERS, 2);
     assert!(cells[0].is_some() && cells[1].is_none());
 }
+
+#[test]
+fn a_sector_without_a_flat_explains_a_lost_plane() {
+    let mut triangles = whole_room();
+    triangles.retain(|triangle| triangle.subsector == 1);
+    let mut findings = audit(&triangles);
+    let flat = LumpName::parse("FLAT").ok();
+
+    explain_missing_flats(&mut findings, &[Some([None, flat]), None]);
+
+    assert_eq!(
+        reasons(&findings),
+        [
+            (0, PlaneKind::Floor, Reason::NoFlat),
+            (0, PlaneKind::Ceiling, Reason::Unexplained)
+        ]
+    );
+}

@@ -77,6 +77,7 @@ fn step() -> WallMap {
         sectors: vec![sector(0, 128), sector(32, 96)],
         segs: vec![seg(0, 1, 0), seg(1, 0, 1)],
         moving: BTreeSet::new(),
+        water: BTreeMap::new(),
     }
 }
 
@@ -226,4 +227,24 @@ fn a_wall_that_a_moving_sector_uncovers_is_needed() {
             lost(1, Part::Upper)
         ]
     );
+}
+
+#[test]
+fn deep_water_takes_the_heights_of_its_control_sector() {
+    let mut map = step();
+    // In front of the line the water stands 16 units high.
+    let control = map.sectors.len();
+    map.sectors.push(MapSector { floor_height: 16, ..map.sectors[LOW] });
+    map.water.insert(LOW, control);
+
+    let findings = audit(&map, &[UPPER]);
+    assert_eq!(
+        found(&findings),
+        [(0, Part::Lower, false, Reason::Unexplained)]
+    );
+    assert_eq!(findings[0].area, 128.0 * 16.0);
+
+    // Water that moves uncovers more of the step.
+    map.moving.insert(control);
+    assert!(audit(&map, &[UPPER]).iter().any(|found| found.moved));
 }

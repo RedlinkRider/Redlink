@@ -37,6 +37,9 @@ enum Reason {
     OutsideMap,
     /// The planes of other subsectors cover all of it.
     CoveredByOthers,
+    /// The sector has no flat there: `-`, for which the original stops with
+    /// an error.
+    NoFlat,
     /// The line side has no texture for the wall, or an undefined one.
     NoTexture,
 }
@@ -49,6 +52,7 @@ impl fmt::Display for Reason {
             Self::NoArea => "no area",
             Self::OutsideMap => "outside the map",
             Self::CoveredByOthers => "covered by others",
+            Self::NoFlat => "no flat",
             Self::NoTexture => "no texture",
         })
     }
@@ -189,7 +193,12 @@ fn write_wall_finding(
 fn audit_walls(level: &LevelScene) -> WallReport {
     let (loaded, scene) = (&level.loaded, &level.scene);
     let moving = movable_sectors(&loaded.level);
-    WallMap::new(&loaded.map, moving).audit(
+    let water = loaded
+        .level
+        .deep_water()
+        .map(|(sector, control)| (sector.index(), control.index()))
+        .collect();
+    WallMap::new(&loaded.map, moving, water).audit(
         (&scene.vertices, &scene.indices),
         |name| loaded.textures.height(name).map(f64::from),
         |heights| {
@@ -213,7 +222,46 @@ fn audit_map(
         })
         .collect();
     let cells = leaf_cells(&nodes, &vertices, map.subsectors().len());
-    audit_planes(&cells, &walls, &plane_triangles(scene), outside)
+    let mut findings =
+        audit_planes(&cells, &walls, &plane_triangles(scene), outside);
+    explain_missing_flats(&mut findings, &leaf_flats(map));
+    findings
+}
+
+/// The floor and ceiling flat of each subsector's sector, which is that of
+/// its first seg. Source: `P_GroupLines`.
+fn leaf_flats(map: &DecodedMap) -> Vec<Option<[Option<LumpName>; 2]>> {
+    let lines: Vec<_> = map.linedefs().collect();
+    let sides: Vec<_> = map.sidedefs().collect();
+    let sectors: Vec<_> = map.sectors().collect();
+    let segs: Vec<_> = map.segs().collect();
+    map.subsectors()
+        .map(|subsector| {
+            let seg = segs.get(subsector.first_seg)?;
+            let line = lines.get(seg.linedef?)?;
+            let side = if seg.direction == 0 { line.front } else { line.back };
+            let sector = sectors.get(sides.get(side?)?.sector)?;
+            Some([sector.floor_flat, sector.ceiling_flat])
+        })
+        .collect()
+}
+
+fn explain_missing_flats(
+    findings: &mut [Finding],
+    flats: &[Option<[Option<LumpName>; 2]>],
+) {
+    for finding in findings {
+        let Some(&Some([floor, ceiling])) = flats.get(finding.subsector) else {
+            continue;
+        };
+        let flat = match finding.kind {
+            PlaneKind::Floor => floor,
+            PlaneKind::Ceiling => ceiling,
+        };
+        if finding.reason == Reason::Unexplained && flat.is_none() {
+            finding.reason = Reason::NoFlat;
+        }
+    }
 }
 
 /// The floors and ceilings the finished scene draws.

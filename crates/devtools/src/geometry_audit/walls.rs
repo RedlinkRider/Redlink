@@ -4,7 +4,7 @@
 //! that a wall is a polygon there. Which parts a side needs follows
 //! `R_StoreWallRange` and `P_LoadSegs`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use redlink_definitions::{
@@ -77,6 +77,9 @@ pub(super) struct WallMap {
     pub(super) segs: Vec<MapSeg>,
     /// Sectors whose floor or ceiling can move.
     pub(super) moving: BTreeSet<usize>,
+    /// The control sector of each sector with deep water. From between its
+    /// planes, `R_FakeFlat` gives the sector the heights of its control.
+    pub(super) water: BTreeMap<usize, usize>,
 }
 
 /// One side of a line, as its viewer sees it.
@@ -128,7 +131,11 @@ struct Needed {
 }
 
 impl WallMap {
-    pub(super) fn new(map: &DecodedMap, moving: BTreeSet<usize>) -> Self {
+    pub(super) fn new(
+        map: &DecodedMap,
+        moving: BTreeSet<usize>,
+        water: BTreeMap<usize, usize>,
+    ) -> Self {
         Self {
             vertices: map.vertices().collect(),
             linedefs: map.linedefs().collect(),
@@ -136,7 +143,13 @@ impl WallMap {
             sectors: map.sectors().collect(),
             segs: map.segs().collect(),
             moving,
+            water,
         }
+    }
+
+    /// The sector whose heights `sector` shows.
+    fn shown(&self, sector: usize) -> usize {
+        self.water.get(&sector).copied().unwrap_or(sector)
     }
 
     /// Finds the missing walls among the triangles of a scene.
@@ -174,7 +187,9 @@ impl WallMap {
             for (moved, mut heights) in states {
                 let needed = self.needed(&viewed, &heights, &texture_height);
                 complete(&mut heights.0);
-                let drawn = viewed.lay_flat(triangles, &heights);
+                let eye = EYE_HEIGHT
+                    + heights.floor(self.shown(viewed.sidedef.sector));
+                let drawn = viewed.lay_flat(triangles, &heights, eye);
                 for needed in needed {
                     if needed.bottom >= needed.top {
                         continue;
@@ -293,7 +308,8 @@ impl WallMap {
     ) -> Vec<Needed> {
         let sidedef = side.sidedef;
         let planes = |sector| {
-            [heights.floor(sector), heights.ceiling(sector)].map(f64::from)
+            let shown = self.shown(sector);
+            [heights.floor(shown), heights.ceiling(shown)].map(f64::from)
         };
         let [floor, ceiling] = planes(sidedef.sector);
         let Some(opposite) = side.opposite else {
@@ -353,8 +369,8 @@ impl WallMap {
         start: &Heights,
     ) -> Vec<Heights> {
         use PlaneKind::{Ceiling, Floor};
-        let own = side.sidedef.sector;
-        let far = side.opposite.unwrap_or(own);
+        let own = self.shown(side.sidedef.sector);
+        let far = side.opposite.map_or(own, |far| self.shown(far));
         let moves = |sector| self.moving.contains(&sector);
         if !moves(own) && !moves(far) {
             return Vec::new();
@@ -399,13 +415,14 @@ impl LineSide<'_> {
         }
     }
 
-    /// The triangles that face this side, with the planes at `heights`.
+    /// The triangles that face this side, seen from the height `eye` with the
+    /// planes at `heights`.
     fn lay_flat(
         &self,
         triangles: &[[&SceneVertex; 3]],
         heights: &Heights,
+        eye: f32,
     ) -> Vec<Polygon> {
-        let eye = heights.floor(self.sidedef.sector) + EYE_HEIGHT;
         triangles
             .iter()
             .filter_map(|triangle| {

@@ -38,10 +38,14 @@ subtracts the triangles of the finished scene. These reasons are fine:
   rounding puts a short seg on the wrong side of a partition. Look at a large one with
   `dev snapshot`; the audit doesn't compare heights or flats.
 * `unreachable`: no node leads to it, so the original doesn't draw it either.
+* `no flat`: its sector names no flat there, only `-`. The original stops with an error on such a
+  map.
 
 For walls it works out which lower, middle and upper parts the original draws on each line side that
 has segs, and subtracts the triangles that face that side. Next to a sector that can move, it also
-opens each part, and marks one that is missing only then `once moved`. One reason is fine:
+opens each part, and marks one that is missing only then `once moved`. A sector with deep water has
+the heights of its control sector, as seen from between the control's floor and ceiling. One reason
+is fine:
 
 * `no texture`: the side has no texture there, or an undefined one, and the scene shows no
   neighbouring flat in its place.
