@@ -281,18 +281,6 @@ fn run_dev_command(
                 },
             )?;
         }
-        DevCommand::Probe { output, wads, against, quick, only } => {
-            redlink_devtools::run_probe(
-                &redlink_devtools::ProbeRun {
-                    output,
-                    wads,
-                    against,
-                    quick,
-                    only,
-                },
-                io::stdout().lock(),
-            )?;
-        }
         DevCommand::FrameStats { .. } => return Ok(false),
     }
     Ok(true)

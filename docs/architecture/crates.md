@@ -48,7 +48,8 @@ The library crates must be usable without the app. Two crates prove it:
 
 * `redlink-devtools` gathers every developer tool: the IWAD, GPU, map geometry, line specials and actor simulation
   reports, the frame statistics, the view snapshot, the view coverage report and the play probe. The app reaches it
-  only through its optional `devtools` feature.
+  only through its optional `devtools` feature. The play probe is a separate program, `redlink-probe`, which the app
+  doesn't contain.
 * `redlink-samples` holds short, standalone examples such as
   [loading a map](../../crates/samples/examples/read_map.rs) and
   [drawing an offscreen view](../../crates/samples/examples/offscreen_view.rs). Other crates and

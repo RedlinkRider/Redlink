@@ -14,15 +14,15 @@ use redlink_scene::build_level_mesh;
 use crate::DevToolError;
 
 /// A map of the mounted WADs started as a new game.
-pub(crate) struct LoadedLevel {
-    pub(crate) map: Arc<DecodedMap>,
+pub struct LoadedLevel {
+    pub map: Arc<DecodedMap>,
     /// The wall textures the map names.
-    pub(crate) textures: WallTextureCatalog,
-    pub(crate) level: RuntimeLevel,
+    pub textures: WallTextureCatalog,
+    pub level: RuntimeLevel,
 }
 
 /// Loads `map` with `palette` and starts it as a new game.
-pub(crate) fn start_level(
+pub fn start_level(
     resources: &ResourceStore,
     map: LumpName,
     palette: &Palette,

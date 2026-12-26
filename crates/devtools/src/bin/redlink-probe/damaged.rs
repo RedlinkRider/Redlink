@@ -9,7 +9,7 @@ use redlink_engine::{
 use redlink_resources::{DecodedMap, LumpName, ResourceStore};
 
 use super::Probe;
-use crate::DevToolError;
+use redlink_devtools::DevToolError;
 
 /// Bytes of one classic BSP node record.
 const NODE_BYTES: usize = 28;

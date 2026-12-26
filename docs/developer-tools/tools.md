@@ -188,9 +188,10 @@ lifts the cap. Results are measurements of one system and scene, not benchmarks:
 cargo run --release -p redlink -- dev frame-stats -iwad DOOM1.WAD
 ```
 
-`redlink dev probe OUT` records how the engine plays, so a change that must not change play can be
-checked. It needs no IWAD option and runs on every processor thread. It plays every WAD in the
-folder `--wads` names, the current folder by default. A PWAD runs on `freedoom2.wad`, or on
+`redlink-probe OUT` records how the engine plays, so a change that must not change play can be
+checked. It is a program of its own in `redlink-devtools`, not a `redlink dev` tool, so the game
+doesn't contain it. It needs no IWAD option and runs on every processor thread. It plays every WAD
+in the folder `--wads` names, the current folder by default. A PWAD runs on `freedoom2.wad`, or on
 `freedoom1.wad` when it has episode maps, from the same folder. `--only NAME` keeps the WADs whose
 file name contains NAME, and `--quick` covers fewer maps and points. It writes one text file of
 digests per subject to the folder OUT, the WAD's subjects once per WAD:
@@ -221,8 +222,8 @@ of each that differs, and fails; or prints `SAME` and the number of files. Recor
 commit before a change, then compare:
 
 ```sh
-cargo run --release -p redlink -- dev probe probe-base
-cargo run --release -p redlink -- dev probe probe-new --against probe-base
+cargo run --release -p redlink-devtools -- probe-base
+cargo run --release -p redlink-devtools -- probe-new --against probe-base
 ```
 
 The `games` and `lines` files also digest the `Debug` text of every actor, sector, line, the movers

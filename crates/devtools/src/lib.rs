@@ -7,8 +7,6 @@ mod actor_sim;
 mod command;
 pub mod frame_stats;
 mod level;
-#[cfg(not(target_arch = "wasm32"))]
-mod probe;
 mod reports;
 #[cfg(not(target_arch = "wasm32"))]
 mod snapshot;
@@ -32,10 +30,10 @@ use thiserror::Error;
 
 pub use crate::actor_sim::{ActorSimRun, missiles_in_flight};
 pub use crate::command::DevCommand;
-pub use crate::level::write_world_sim_report;
-pub use crate::level::{write_actor_sim_report, write_map_geometry_report};
-#[cfg(not(target_arch = "wasm32"))]
-pub use crate::probe::{ProbeRun, run_probe};
+pub use crate::level::{
+    LoadedLevel, start_level, write_actor_sim_report,
+    write_map_geometry_report, write_world_sim_report,
+};
 pub use crate::reports::{write_gpu_report, write_resource_report};
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::snapshot::{SnapshotView, render_snapshot, write_png};
@@ -75,8 +73,6 @@ pub enum DevToolError {
     MountedIwadUnavailable,
     #[error("resource metadata is unavailable for directory entry {0}")]
     ResourceMetadataUnavailable(usize),
-    #[error("{0} probe files differ from the earlier run")]
-    ProbeDiffers(usize),
     #[error("could not decode baseline PNG: {0}")]
     PngDecode(#[from] png::DecodingError),
     #[error("unsupported baseline PNG format")]

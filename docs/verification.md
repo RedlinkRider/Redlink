@@ -53,12 +53,13 @@ Unit tests use small rooms built in code. They can't show that 68 real maps stil
 
 ## Recorded baselines
 
-This is the main tool for refactoring, and for any change that should affect only some cases. A temporary program, the
-*probe*, plays real maps by script and writes a fingerprint of everything that happened. Run it before the first change
-and after every commit, and compare the files.
+This is the main tool for refactoring, and for any change that should affect only some cases. The *probe*,
+[`redlink-probe`](developer-tools/tools.md), plays real maps by script and writes a fingerprint of everything that
+happened. Run it before the first change and after every commit, and compare the files. It covers most of the points
+below. For what it doesn't reach, write a temporary one the same way.
 
-1. Copy the repository to a temporary folder and add the probe there, as an example or a test module. It may use private
-   code. It is never committed.
+1. Add a temporary probe in a copy of the repository, as an example or a test module. It may use private code. It is
+   never committed.
 2. Play every map of Freedoom 1 and 2, and some harder WADs, with a fixed seed and a scripted player who walks, turns,
    shoots and uses things. Let the world run on afterwards.
 3. Force what a walk won't reach: use, cross and shoot every line with a special, from both sides.

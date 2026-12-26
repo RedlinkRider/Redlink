@@ -1,6 +1,8 @@
-//! `redlink dev probe`: records how the engine plays, as text files of
-//! digests, so two builds can be compared file by file. A change that must
-//! not change play leaves every file the same.
+//! `redlink-probe`: records how the engine plays, as text files of digests, so
+//! two builds can be compared file by file. A change that must not change play
+//! leaves every file the same.
+
+#![forbid(unsafe_code)]
 
 mod damaged;
 mod digest;
@@ -12,38 +14,61 @@ mod raster;
 mod screens;
 
 use std::fs;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
+use clap::Parser;
 use redlink_definitions::{GameMission, MapNamingScheme};
+use redlink_devtools::{DevToolError, LoadedLevel, start_level};
 use redlink_engine::LevelOptions;
 use redlink_resources::{LumpName, Palette, ResourceStore};
 
-use crate::DevToolError;
-use crate::level::{LoadedLevel, start_level};
-
-/// What `redlink dev probe` records and where.
-#[derive(Clone, Debug)]
-pub struct ProbeRun {
-    pub output: PathBuf,
-    /// The folder of WADs to play. Doom-format PWADs run on `freedoom2.wad`,
-    /// or `freedoom1.wad` for episode maps, from the same folder.
-    pub wads: PathBuf,
-    /// An earlier run's folder to compare with.
-    pub against: Option<PathBuf>,
+/// Play scripted games and use every special line on each WAD in a folder, and
+/// record digests of how the engine played to OUT. Two builds that play the
+/// same write the same files.
+#[derive(Clone, Debug, Parser)]
+#[command(name = "redlink-probe", version)]
+struct ProbeRun {
+    /// The folder to write the files to.
+    #[arg(value_name = "OUT")]
+    output: PathBuf,
+    /// The folder of WADs to play. PWADs run on `freedoom2.wad`, or
+    /// `freedoom1.wad` for episode maps, from the same folder.
+    #[arg(long, value_name = "DIR", default_value = ".")]
+    wads: PathBuf,
+    /// An earlier run's folder; report each file that differs from it.
+    #[arg(long, value_name = "BASE")]
+    against: Option<PathBuf>,
     /// Fewer maps and tics, for a first look.
-    pub quick: bool,
-    /// Only the WADs whose file name contains this.
-    pub only: Option<String>,
+    #[arg(long)]
+    quick: bool,
+    /// Only the WADs whose file name contains NAME.
+    #[arg(long, value_name = "NAME")]
+    only: Option<String>,
+}
+
+fn main() -> ExitCode {
+    match run_probe(&ProbeRun::parse(), io::stdout().lock()) {
+        Ok(0) => ExitCode::SUCCESS,
+        Ok(differences) => {
+            eprintln!("{differences} files differ from the earlier run");
+            ExitCode::FAILURE
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// The settings every subject reads.
-pub(super) struct Probe {
-    pub(super) wads: PathBuf,
-    pub(super) quick: bool,
+struct Probe {
+    wads: PathBuf,
+    quick: bool,
 }
 
 /// One output file and how to make it. A WAD's subjects name its file.
@@ -124,11 +149,11 @@ fn subjects(run: &ProbeRun) -> Result<Vec<Subject>, DevToolError> {
 }
 
 /// Records every subject into `run.output`, on all processor threads, and
-/// compares with `run.against` if given.
-pub fn run_probe(
+/// compares with `run.against` if given. Returns how many files differ.
+fn run_probe(
     run: &ProbeRun,
     mut report: impl Write,
-) -> Result<(), DevToolError> {
+) -> Result<usize, DevToolError> {
     fs::create_dir_all(&run.output)?;
     let probe = Probe { wads: run.wads.clone(), quick: run.quick };
     let subjects = subjects(run)?;
@@ -167,16 +192,17 @@ pub fn run_probe(
     )?;
     match &run.against {
         Some(base) => compare(base, &run.output, report),
-        None => Ok(()),
+        None => Ok(0),
     }
 }
 
-/// Reports each file of `base` that `output` lacks or holds differently.
+/// Reports each file of `base` that `output` lacks or holds differently, and
+/// returns their number.
 fn compare(
     base: &Path,
     output: &Path,
     mut report: impl Write,
-) -> Result<(), DevToolError> {
+) -> Result<usize, DevToolError> {
     let mut names = file_names(base)?;
     names.sort();
     let mut differences = 0;
@@ -193,11 +219,10 @@ fn compare(
         writeln!(report, "{extra} more files than {}", base.display())?;
         differences += extra;
     }
-    if differences > 0 {
-        return Err(DevToolError::ProbeDiffers(differences));
+    if differences == 0 {
+        writeln!(report, "SAME ({} files)", names.len())?;
     }
-    writeln!(report, "SAME ({} files)", names.len())?;
-    Ok(())
+    Ok(differences)
 }
 
 fn file_names(folder: &Path) -> Result<Vec<String>, DevToolError> {
@@ -212,22 +237,19 @@ fn file_names(folder: &Path) -> Result<Vec<String>, DevToolError> {
 }
 
 /// One WAD mounted to play its own maps.
-pub(super) struct Game {
-    pub(super) store: ResourceStore,
+struct Game {
+    store: ResourceStore,
     palette: Palette,
     /// The maps the WAD itself holds, in directory order.
-    pub(super) maps: Vec<LumpName>,
-    pub(super) scheme: MapNamingScheme,
-    pub(super) mission: GameMission,
+    maps: Vec<LumpName>,
+    scheme: MapNamingScheme,
+    mission: GameMission,
 }
 
 impl Game {
     /// Mounts `wad` from the probe's folder, on a Freedoom IWAD from there if
     /// it is a PWAD.
-    pub(super) fn mount(
-        probe: &Probe,
-        wad: &str,
-    ) -> Result<Self, DevToolError> {
+    fn mount(probe: &Probe, wad: &str) -> Result<Self, DevToolError> {
         let path = probe.wads.join(wad);
         let mut store = ResourceStore::new();
         if !fs::read(&path)?.starts_with(b"IWAD") {
@@ -261,7 +283,7 @@ impl Game {
 
     /// Loads `map` as a new game. The error keeps its message and its
     /// details, since it is recorded.
-    pub(super) fn load(
+    fn load(
         &self,
         map: LumpName,
         options: LevelOptions,

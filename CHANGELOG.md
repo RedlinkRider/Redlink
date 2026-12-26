@@ -122,6 +122,9 @@
 - List the line specials of one or all maps with `redlink dev specials`, and the lines with a given
   number, the sectors they act on and a spot to stand on there with `--special N`.
 
+- Move `redlink dev probe` to a program of its own, `redlink-probe`, which the game no longer
+  contains. Run it with `cargo run --release -p redlink-devtools`.
+
 ## v0.11.0
 
 Released on 2026-12-25.

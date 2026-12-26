@@ -11,7 +11,7 @@ use redlink_resources::LumpName;
 
 use super::digest::Digest;
 use super::{Game, Probe};
-use crate::DevToolError;
+use redlink_devtools::DevToolError;
 
 /// Typed cheats, with near misses and mixed input.
 const CHEATS: [&str; 22] = [

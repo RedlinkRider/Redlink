@@ -36,7 +36,9 @@ These requirements apply to all Redlink-owned code.
 ### Developer tools and the app
 
 * Developer tools (reports, measurements, the view snapshot) MUST live in `redlink-devtools`. The `redlink` app reaches
-  them only through its optional, default-on `devtools` feature, so a build without it holds no developer tool.
+  them only through its optional, default-on `devtools` feature, so a build without it holds no developer tool. A tool
+  that needs none of the game options and serves only checks MAY be a program of `redlink-devtools` instead, as
+  `redlink-probe` is.
 * `redlink-devtools` and `redlink-samples` MUST NOT depend on the `redlink` app, winit, `redlink-input` or
   `redlink-ui`. They use the libraries' public APIs only; an API too awkward for them is a defect to fix in the
   library, not to work around. See [Crate modularity](architecture/crates.md#crate-modularity).
