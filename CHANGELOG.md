@@ -127,7 +127,8 @@
   no longer changes its digests.
 
 - Check exactly what is staged with `cargo xtask check --staged`, or an existing commit with
-  `cargo xtask check --commit REV`, whatever else the working tree holds.
+  `cargo xtask check --commit REV`, whatever else the working tree holds. The check now runs its
+  tests and its lints at the same time.
 
 ## v0.11.0
 

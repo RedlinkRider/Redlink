@@ -270,27 +270,38 @@ Test lines are the code lines of `tests.rs` files, `tests` folders and
 so the report is a transparent physical-LOC measure rather than a claim about
 semantic complexity.
 
-`cargo xtask check` stops at the first failure. First it reads every Markdown
+First, `cargo xtask check` reads every Markdown
 document and reports links to missing files or headings, and file names in
 code spans that no file's path ends with. Web addresses are not visited. Names
 that are meant to have no file, such as those of other projects, are listed
-with their reason in `xtask/src/docs.rs`. Then it runs these checks in order:
+with their reason in `xtask/src/docs.rs`. Then it runs two halves at the same
+time. One runs what it builds and shows its output as it comes:
+
+```sh
+cargo --locked test --workspace
+cargo --locked build --workspace
+cargo --locked test --package redlink --no-default-features
+```
+
+The other only reads the code. It builds in `lint` in the target folder, because
+two Cargo runs in one folder wait for each other, and shows each check's output
+when that check ends:
 
 ```sh
 cargo --locked deny --offline --locked check
 cargo --locked fmt --all --check
 cargo --locked doc --no-deps -p redlink-definitions -p redlink-resources -p redlink-engine -p redlink-render -p redlink-scene
-cargo --locked test --workspace
 cargo --locked clippy --workspace --all-targets -- -D warnings
-cargo --locked build --workspace
 cargo --locked clippy --package redlink --all-targets --no-default-features -- -D warnings
-cargo --locked test --package redlink --no-default-features
 ```
 
-Last, it reads `cargo tree` to check that `redlink-devtools` and
+It ends by reading `cargo tree` to check that `redlink-devtools` and
 `redlink-samples` do not depend on the app, winit, `redlink-input` or
 `redlink-ui`, that only the app depends on `redlink-devtools`, and that no
 crate depends on `redlink-samples`.
+
+After a failure neither half starts another check, but the one the other half is
+running still finishes. The last line names what failed.
 
 Every dependency addition or update MUST pass the dependency policy in
 `deny.toml` before commit. The check uses the committed dependency resolution

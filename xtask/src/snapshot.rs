@@ -1,12 +1,13 @@
 //! Checks exactly what a commit holds or will hold, in a copy of its own, so
 //! changes that are not part of it cannot hide a failure.
 
-use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use tracing::{error, info};
+
+use super::target_folder;
 
 /// What to check.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -53,14 +54,6 @@ fn run(root: &Path, snapshot: &Snapshot) -> Result<String, String> {
     } else {
         Err(format!("tree {tree}: {status}"))
     }
-}
-
-/// Cargo's build folder, which Git ignores and `cargo clean` empties.
-fn target_folder(root: &Path) -> Result<PathBuf, String> {
-    let folder = env::var_os("CARGO_TARGET_DIR")
-        .map_or_else(|| root.join("target"), PathBuf::from);
-    std::path::absolute(folder)
-        .map_err(|error| format!("could not find the target folder: {error}"))
 }
 
 fn tree_id(root: &Path, snapshot: &Snapshot) -> Result<String, String> {
