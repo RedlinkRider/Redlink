@@ -732,6 +732,9 @@ pub enum LineAction {
     /// Light a plane of the sectors with the line's tag by the sector in front
     /// of the line, from the start of the level.
     TransferLight(LitPlane),
+    /// Draw the middle texture of the lines with the line's tag, or without a
+    /// tag its own, translucent. Source: Boom's `tranlump`.
+    Translucent,
     /// Push bodies from the start of the level, where the type of the sector
     /// with the line's tag has Boom's pusher bit.
     Push(PushAction),

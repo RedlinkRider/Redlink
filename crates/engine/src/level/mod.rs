@@ -10,6 +10,7 @@ mod position;
 mod report;
 mod runtime;
 mod teleport;
+mod translucent_lines;
 
 pub use actor_trace::{ActorTraceHit, ActorTracePoint, trace_actors};
 pub(crate) use actor_trace::{
@@ -46,3 +47,4 @@ pub(crate) use runtime::{
     StateTic, spawn_angle_degrees,
 };
 pub(crate) use teleport::SilentArrival;
+pub use translucent_lines::translucent_lines;

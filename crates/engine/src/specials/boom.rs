@@ -175,6 +175,7 @@ pub(super) fn numbered_line_special(
             return Some(untriggered(raw, action));
         }
         223 => return Some(untriggered(raw, LineAction::Friction)),
+        260 => return Some(untriggered(raw, LineAction::Translucent)),
         224 => {
             return Some(untriggered(raw, LineAction::Push(PushAction::Wind)));
         }

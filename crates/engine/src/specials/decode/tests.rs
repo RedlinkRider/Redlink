@@ -359,6 +359,14 @@ fn lines_213_and_261_transfer_light_under_boom_rules() {
 }
 
 #[test]
+fn line_260_is_translucent_under_boom_rules() {
+    let boom = line(260, CompatLevel::Boom);
+    assert_eq!(boom.action, LineAction::Translucent);
+    assert_eq!(boom.trigger, None);
+    assert_eq!(line(260, CompatLevel::Doom19).action, LineAction::Unknown);
+}
+
+#[test]
 fn lines_224_to_226_push_under_boom_rules() {
     for (number, action) in [
         (224, PushAction::Wind),
