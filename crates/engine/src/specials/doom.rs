@@ -13,9 +13,9 @@ use super::{
     Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
     CrusherAction, DoorAction, DoorKind, ExitKind, FloorAction, FloorTarget,
     KeyColor, KeyItem, KeyLock, LiftAction, LightAction, LightEffect,
-    LineAction, LineSpecial, PlatformAction, SectorDamage, SectorSpecial,
-    SectorTarget, SuitProtection, SurfaceModel, TeleportAction, TimedDoor,
-    Trigger,
+    LineAction, LineSpecial, PlatformAction, ScrollAction, SectorDamage,
+    SectorSpecial, SectorTarget, SuitProtection, SurfaceModel, TeleportAction,
+    TimedDoor, Trigger,
 };
 use crate::clock::tics;
 use crate::compat::CompatibilityProfile;
@@ -360,7 +360,9 @@ pub(super) fn line_special(
         48 => LineSpecial {
             raw,
             trigger: None,
-            action: LineAction::ScrollWall { texels_per_tic: 1 },
+            action: LineAction::Scroll(ScrollAction::Wall {
+                texels_per_tic: 1,
+            }),
         },
         _ => LineSpecial::unknown(raw),
     }

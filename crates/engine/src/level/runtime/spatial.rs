@@ -150,8 +150,8 @@ impl RuntimeLevel {
 /// The smallest box around a sector's lines. Source: `blockbox`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SectorBox {
-    min: MapPoint,
-    max: MapPoint,
+    pub(super) min: MapPoint,
+    pub(super) max: MapPoint,
 }
 
 impl SectorBox {

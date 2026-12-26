@@ -23,6 +23,16 @@ impl SectorMovers {
         self.previous_planes.extend(level.sectors().map(plane_heights));
     }
 
+    /// Scrolls every surface that does, and carries what stands on floors
+    /// that do.
+    pub(crate) fn scroll(
+        &mut self,
+        level: &mut RuntimeLevel,
+        player: Option<&mut PlayerBody>,
+    ) {
+        self.scrollers.step(level, player, self.clock.rate());
+    }
+
     /// Moves every door, ceiling, floor, platform and elevator, and forgets
     /// those that finished.
     pub(crate) fn move_planes(

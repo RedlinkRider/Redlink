@@ -37,6 +37,7 @@ impl RuntimeLevel {
                 special: LineSpecial::NONE,
                 tag: 0,
                 front_sidedef: None,
+                front_offsets: [0; 2],
             })
             .collect();
         let blockmap_origin = super::super::blockmap::lowest_corner(
@@ -282,6 +283,18 @@ impl RuntimeLevel {
         let line = &mut self.lines[line];
         std::mem::swap(&mut line.start, &mut line.end);
         std::mem::swap(&mut line.front, &mut line.back);
+    }
+
+    /// Gives a test line a front sidedef with texture offsets.
+    #[cfg(test)]
+    pub(crate) fn set_test_line_sidedef(
+        &mut self,
+        line: usize,
+        sidedef: usize,
+        offsets: [i32; 2],
+    ) {
+        self.lines[line].front_sidedef = Some(sidedef);
+        self.lines[line].front_offsets = offsets;
     }
 
     /// Sets a test line's tag.

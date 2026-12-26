@@ -614,6 +614,55 @@ pub enum TeleportAction {
     },
 }
 
+/// What a line scrolls for as long as the level runs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScrollAction {
+    /// The walls of its front side, along the line.
+    Wall {
+        /// Texels per tic; the texture moves left for positive ones.
+        texels_per_tic: i8,
+    },
+    /// The walls of its front side, by that side's texture offsets each tic.
+    WallByOffsets,
+    /// What has the line's tag, in the line's direction, by a 32nd of its
+    /// length. Source: Boom's `P_SpawnScrollers`.
+    Tagged {
+        /// What scrolls.
+        effect: ScrollEffect,
+        /// When it scrolls.
+        drive: ScrollDrive,
+    },
+}
+
+/// What a line with [`ScrollAction::Tagged`] scrolls.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScrollEffect {
+    /// The ceilings of the tagged sectors.
+    Ceiling,
+    /// The floors of the tagged sectors.
+    Floor {
+        /// Whether the texture scrolls.
+        scrolls: bool,
+        /// Whether the floor carries what stands on it.
+        carries: bool,
+    },
+    /// The front walls of the other lines with the tag.
+    Walls,
+}
+
+/// When a line with [`ScrollAction::Tagged`] scrolls.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScrollDrive {
+    /// All the time.
+    Constant,
+    /// While the floor or ceiling of the sector in front of the line moves,
+    /// by its speed for each unit of that move.
+    Displacement,
+    /// All the time, once the floor or ceiling of the sector in front of the
+    /// line has moved: each unit of that move changes the speed.
+    Accelerative,
+}
+
 /// The route requested by a classic level exit.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ExitKind {
@@ -652,11 +701,8 @@ pub enum LineAction {
     Platform(PlatformAction),
     /// Apply a sector light action.
     Light(LightAction),
-    /// Advances the front sidedef offset at the given rate.
-    ScrollWall {
-        /// Texture scroll speed in texels per tic.
-        texels_per_tic: u8,
-    },
+    /// Scroll textures or carry bodies from the start of the level.
+    Scroll(ScrollAction),
     /// Not defined by the active profile, or not run yet; it has no effect.
     Unknown,
 }

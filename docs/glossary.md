@@ -444,6 +444,12 @@ for a classic or community concept.
 * **Mover.** A thinker that moves a sector's floor or ceiling: a door,
   lift (platform), moving floor, moving ceiling, crusher or elevator. Source:
   `vldoor_t`, `plat_t`, `floormove_t`, `ceiling_t`; ZDoom: `DMover`.
+* **Scroller.** What a line moves for as long as the level runs: the texture of
+  a wall, floor or ceiling, or the bodies on a floor. A *displacement*
+  scroller moves only while its *control sector* does, and an *accelerative*
+  one changes its speed by that. Source: Boom's `T_Scroll` and reference.
+* **Carry.** What a floor does to the bodies on it when it moves them along
+  like a conveyor belt. Source: `sc_carry` in Boom's `T_Scroll`.
 * **Elevator.** A mover that moves a sector's floor and ceiling together, so
   the room travels. Source: Boom's `elevator_t`, `EV_DoElevator`.
 * **Saved game (savegame, save).** A level in progress kept in a file, to

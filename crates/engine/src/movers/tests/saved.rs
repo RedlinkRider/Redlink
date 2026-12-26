@@ -103,6 +103,15 @@ fn restored_lights_go_on_the_same() {
 }
 
 #[test]
+fn restored_scrollers_go_on_the_same() {
+    for special in [214, 217, 246, 248, 250, 253, 254] {
+        for tics in [0, 1, 40] {
+            check(special, 0, tics);
+        }
+    }
+}
+
+#[test]
 fn a_restored_switch_changes_back_on_time() {
     let mut level = corridor(0., p(-40., 0.), &[]);
     level.set_test_sector_tag(DOOR, 5);

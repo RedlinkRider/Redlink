@@ -271,6 +271,24 @@ The lines that teleport to a line pair with the first other two-sided line that 
 tag, the others and Doom's own four find the destination in the first untagged sector that holds one. Boom refuses that
 to 268 and 269.
 
+### Boom scrollers
+
+These work from the start of the level, like Doom's 48. The line points where things scroll, a 32nd of its length each
+tic. The control sector is the one in front of the line: a displacement scroller moves only while that sector's floor or
+ceiling does, and an accelerative one gains speed from it.
+
+| Scrolls | Constant | Displacement | Accelerative |
+|---|---|---|---|
+| Ceilings of the tagged sectors | 250 | 245 | 214 |
+| Floors of the tagged sectors | 251 | 246 | 215 |
+| What stands on the floors of the tagged sectors | 252 | 247 | 216 |
+| Floors of the tagged sectors and what stands on them | 253 | 248 | 217 |
+| Front walls of the other lines with the tag | 254 | 249 | 218 |
+| Front wall of this line, one texel to the right | 85 | | |
+| Front wall of this line, by its texture offsets | 255 | | |
+
+The renderer does not draw them scrolling yet; what stands on the floors is carried.
+
 ### Boom exits
 
 | Action | `G1` |

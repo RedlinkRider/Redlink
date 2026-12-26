@@ -17,7 +17,7 @@ What moves is in [`crates/engine/src/movers`](../../crates/engine/src/movers), w
 | `occupants.rs` | Who stands in a moving sector: crushing, fitting, riding a floor |
 | `surfaces.rs` | What can move, change or scroll on a map, for the renderer |
 
-`SectorMovers` also keeps the state of the lights and the switch textures.
+`SectorMovers` also keeps the state of the lights, the switch textures and the [scrollers](line-specials.md#scrolling).
 [`world_tic.rs`](../../crates/engine/src/world/world_tic.rs) runs one world tic, as a list of named parts in order.
 
 ## Decisions

@@ -526,6 +526,16 @@ impl RuntimeLevel {
         self.actors.near(position, radius, classic)
     }
 
+    /// Every actor that may reach into `sector`, in no particular order.
+    pub(crate) fn actors_near_sector(
+        &self,
+        sector: RuntimeSectorId,
+    ) -> impl Iterator<Item = &RuntimeActor> {
+        self.sector_box(sector)
+            .into_iter()
+            .flat_map(|bounds| self.actors.in_box(bounds.min, bounds.max))
+    }
+
     /// Updates an actor's map position and feet height if the destination is
     /// finite and belongs to a map sector. Collision resolution is performed by
     /// the position-query and movement operations, not this storage setter.

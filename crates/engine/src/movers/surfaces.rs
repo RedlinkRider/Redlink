@@ -6,7 +6,7 @@ use super::{floor, target_sectors};
 use crate::level::{RuntimeLevel, RuntimeLine, RuntimeSectorId};
 use crate::specials::{
     Activation, CeilingAction, CeilingMove, FloorAction, LineAction,
-    PlatformAction, SectorTarget,
+    PlatformAction, ScrollAction, SectorTarget,
 };
 
 /// Sectors an implemented action can move, by sector index.
@@ -94,17 +94,22 @@ fn target_indices(
     target_sectors(level, line).into_iter().map(RuntimeSectorId::index)
 }
 
-/// Texels per tic each front sidedef scrolls, by decoded sidedef index, for the
-/// lines whose action scrolls their wall. See the [example](movable_sectors).
+/// Texels per tic each front sidedef scrolls to the left, by decoded sidedef
+/// index, for Doom's scrolling lines. See the [example](movable_sectors).
 #[must_use]
 pub fn scrolling_sides(level: &RuntimeLevel) -> BTreeMap<usize, u32> {
     let mut sides = BTreeMap::<usize, u32>::new();
     for line in level.lines() {
-        if let (Some(side), LineAction::ScrollWall { texels_per_tic }) =
-            (line.front_sidedef, line.special.action)
+        let LineAction::Scroll(ScrollAction::Wall { texels_per_tic }) =
+            line.special.action
+        else {
+            continue;
+        };
+        if let (Some(side), Ok(texels)) =
+            (line.front_sidedef, u32::try_from(texels_per_tic))
         {
             let rate = sides.entry(side).or_default();
-            *rate = rate.saturating_add(u32::from(texels_per_tic));
+            *rate = rate.saturating_add(texels);
         }
     }
     sides

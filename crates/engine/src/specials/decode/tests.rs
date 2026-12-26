@@ -209,6 +209,42 @@ fn numbered_boom_teleporters_take_monsters_or_only_monsters() {
     }
 }
 
+/// The scrolling lines of Boom's reference: what scrolls, and when.
+#[test]
+fn numbered_boom_scrollers_come_in_three_series() {
+    let floor = |scrolls, carries| ScrollEffect::Floor { scrolls, carries };
+    let effects = [
+        ScrollEffect::Ceiling,
+        floor(true, false),
+        floor(false, true),
+        floor(true, true),
+        ScrollEffect::Walls,
+    ];
+    let mut scrollers = vec![
+        (85, ScrollAction::Wall { texels_per_tic: -1 }),
+        (255, ScrollAction::WallByOffsets),
+    ];
+    for (first, drive) in [
+        (214, ScrollDrive::Accelerative),
+        (245, ScrollDrive::Displacement),
+        (250, ScrollDrive::Constant),
+    ] {
+        scrollers.extend(
+            (first..).zip(
+                effects.map(|effect| ScrollAction::Tagged { effect, drive }),
+            ),
+        );
+    }
+    assert_eq!(scrollers.len(), 17);
+    for (raw, action) in scrollers {
+        let special = line(raw, CompatLevel::Boom);
+        assert_eq!(special.action, LineAction::Scroll(action), "{raw}");
+        assert_eq!(special.trigger, None);
+        let doom = line(raw, CompatLevel::Doom19);
+        assert_eq!(doom.action, LineAction::Unknown, "{raw}");
+    }
+}
+
 #[test]
 fn numbered_boom_specials_give_dooms_actions_new_triggers() {
     for (raw, classic) in [

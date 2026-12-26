@@ -10,8 +10,9 @@ use super::{
     CrusherAction, CrusherSound, DoorAction, DoorKind, ElevatorTarget,
     FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
     LiftTarget, LineAction, LineSpecial, PlaneDirection, PlatformAction,
-    SectorDamage, SectorSpecial, SectorTarget, SpecialChange, StairAction,
-    SuitProtection, SurfaceChange, SurfaceModel, TeleportAction, Trigger,
+    ScrollAction, ScrollDrive, ScrollEffect, SectorDamage, SectorSpecial,
+    SectorTarget, SpecialChange, StairAction, SuitProtection, SurfaceChange,
+    SurfaceModel, TeleportAction, Trigger,
 };
 use crate::clock::tics;
 use crate::compat::CompatibilityProfile;
@@ -184,7 +185,7 @@ pub(super) fn numbered_line_special(
         257 => (WR, doom(100)),
         258 => (SR, doom(7)),
         259 => (SR, doom(100)),
-        _ => return numbered_teleport(raw),
+        _ => return numbered_teleport(raw).or_else(|| numbered_scroll(raw)),
     };
     let trigger = Some(doom::trigger(class, false));
     Some(LineSpecial { raw, trigger, action })
@@ -221,6 +222,35 @@ fn numbered_teleport(raw: i32) -> Option<LineSpecial> {
         trigger: Some(Trigger { players, ..doom::trigger(class, true) }),
         action: LineAction::Teleport(action),
     })
+}
+
+/// Translates a numbered line that Boom added to scroll. Source:
+/// `P_SpawnScrollers`.
+fn numbered_scroll(raw: i32) -> Option<LineSpecial> {
+    let (first, drive) = match raw {
+        85 => {
+            let left = ScrollAction::Wall { texels_per_tic: -1 };
+            return Some(scroll(raw, left));
+        }
+        255 => return Some(scroll(raw, ScrollAction::WallByOffsets)),
+        214..=218 => (214, ScrollDrive::Accelerative),
+        245..=249 => (245, ScrollDrive::Displacement),
+        250..=254 => (250, ScrollDrive::Constant),
+        _ => return None,
+    };
+    let floor = |scrolls, carries| ScrollEffect::Floor { scrolls, carries };
+    let effect = match raw - first {
+        0 => ScrollEffect::Ceiling,
+        1 => floor(true, false),
+        2 => floor(false, true),
+        3 => floor(true, true),
+        _ => ScrollEffect::Walls,
+    };
+    Some(scroll(raw, ScrollAction::Tagged { effect, drive }))
+}
+
+const fn scroll(raw: i32, action: ScrollAction) -> LineSpecial {
+    LineSpecial { raw, trigger: None, action: LineAction::Scroll(action) }
 }
 
 /// Translates a special already known to be in the generalized range.

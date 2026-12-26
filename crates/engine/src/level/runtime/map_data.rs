@@ -153,6 +153,10 @@ fn runtime_lines(
             special: decode_line_special(line.special, map.format, profile),
             tag: line.tag,
             front_sidedef: line.front,
+            front_offsets: line
+                .front
+                .and_then(|side| sidedefs.get(side))
+                .map_or([0; 2], |side| [side.x_offset, side.y_offset]),
         });
     }
     Ok(lines)

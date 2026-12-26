@@ -28,6 +28,7 @@ use crate::level::{
     RestoreError, RuntimeLevel, RuntimeLine, RuntimeSector, RuntimeSectorId,
 };
 use crate::lights::SectorLights;
+use crate::scroll::{ScrolledSurface, Scrollers};
 use crate::specials::{Activation, ExitKind, KeyLock, LightAction};
 use crate::switches::Switches;
 use door::{Door, timed_doors};
@@ -62,6 +63,7 @@ pub use surfaces::{
 /// assert!(movers.door_phase(sector).is_some());
 /// assert!(movers.platform_phase(sector).is_none());
 /// assert!(!movers.switch_toggled(line)); // The door has no switch.
+/// assert_eq!(movers.scroll_offsets().count(), 0); // Nothing scrolls here.
 ///
 /// assert_eq!(movers.rate(), SimulationRate::DEFAULT);
 /// assert_eq!((movers.rate().hz(), movers.level_tics()), (35.0, 35));
@@ -93,6 +95,7 @@ pub struct SectorMovers {
     platforms: BTreeMap<RuntimeSectorId, platform::PlatformMover>,
     elevators: BTreeMap<RuntimeSectorId, elevator::ElevatorMover>,
     lights: SectorLights,
+    scrollers: Scrollers,
     switches: Switches,
     /// Not saved: every tic takes it.
     #[serde(skip)]
@@ -110,7 +113,7 @@ pub struct SectorMovers {
 }
 
 impl SectorMovers {
-    /// Starts the level's timed doors and lights. Draws random numbers for the
+    /// Starts the level's timed doors, lights and scrollers. Draws random numbers for the
     /// lights, so start each level's movers only once, after its things are
     /// placed. Source: `P_SpawnSpecials`. See the [example](Self).
     #[must_use]
@@ -124,6 +127,7 @@ impl SectorMovers {
             platforms: BTreeMap::new(),
             elevators: BTreeMap::new(),
             lights: SectorLights::new(level, rate),
+            scrollers: Scrollers::new(level),
             switches: Switches::default(),
             exit: None,
             refused_lock: None,
@@ -149,7 +153,7 @@ impl SectorMovers {
         for line in self.switches.lines() {
             level.check_line(line)?;
         }
-        Ok(())
+        self.scrollers.check_restored(level)
     }
 
     #[must_use]
@@ -193,6 +197,16 @@ impl SectorMovers {
     /// `repeatable`.
     pub(crate) fn toggle_switch(&mut self, line: usize, repeatable: bool) {
         self.switches.press(line, repeatable, self.clock.rate());
+    }
+
+    /// Every surface that scrolls, with the texels to add to its horizontal
+    /// and vertical texture coordinates, interpolated between the last two
+    /// fixed steps. A surface that several lines scroll comes once for each,
+    /// and its offsets add up. See the [example](Self).
+    pub fn scroll_offsets(
+        &self,
+    ) -> impl Iterator<Item = (ScrolledSurface, [f64; 2])> + '_ {
+        self.scrollers.offsets(self.clock.alpha())
     }
 
     /// Number of movers currently changing sector state.

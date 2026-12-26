@@ -84,6 +84,16 @@ impl RuntimeLevel {
         })
     }
 
+    /// Whether `body` stands in `sector` or reaches into it over a line.
+    /// Source: `touching_sectorlist`.
+    pub(crate) fn reaches_into(
+        &self,
+        sector: RuntimeSectorId,
+        body: PositionQueryInput,
+    ) -> bool {
+        self.opening_in(sector, body).is_some()
+    }
+
     /// The floors and ceilings around `body`, if it reaches into `sector`.
     fn opening_in(
         &self,

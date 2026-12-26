@@ -23,8 +23,9 @@ What using, crossing or shooting a line does is in
 | `use_line.rs` | Finding the lines a use reaches |
 | `teleport.rs` | Teleporting the player or a monster that uses a line |
 
-Sector light effects are in [`lights.rs`](../../crates/engine/src/lights.rs) and switch textures in
-[`switches.rs`](../../crates/engine/src/switches.rs).
+Sector light effects are in [`lights.rs`](../../crates/engine/src/lights.rs), switch textures in
+[`switches.rs`](../../crates/engine/src/switches.rs), and scrolling in
+[`scroll.rs`](../../crates/engine/src/scroll.rs).
 
 ## Decisions
 
@@ -38,10 +39,10 @@ The compatibility profile and its predicates come from [`redlink-definitions`](.
 
 * `LineSpecial` keeps the raw number for diagnostics. It adds a `Trigger` (walk, switch, manual use, or gun; once or
   repeatable; whether players or monsters may fire it) and a `LineAction`.
-* `LineAction` holds a typed action: door, floor, ceiling, platform, stairs, donut, light, teleport, exit or scrolling
-  wall. A `DoorAction`, for example, names its target (back sector or the line's tag), kind, speed in units/s, wait in
-  seconds, key lock, and what using an active door does. Numbers that the active rules do not define, and Boom's and
-  MBF's that Redlink does not run yet, are `Unknown` and have no effect.
+* `LineAction` holds a typed action: door, floor, ceiling, platform, stairs, donut, light, teleport, exit or
+  scrolling. A `DoorAction`, for example, names its target (back sector or the line's tag), kind, speed in units/s,
+  wait in seconds, key lock, and what using an active door does. Numbers that the active rules do not define, and
+  Boom's and MBF's that Redlink does not run yet, are `Unknown` and have no effect.
 * `SectorSpecial` describes light effect, damage (amount, radiation-suit protection, level exit), secret, timed door,
   Boom friction and pushers, and whether the value is recognized at all.
 
@@ -233,6 +234,28 @@ are 255 (13, 81, 138) and 35 (35, 79, 139). The switch variants 138 and 139 pres
 the tag. Special 17 starts a slow strobe in each target without an active mover and clears that sector's special.
 Existing animated effects and linedef lighting both write the live sector light.
 
+## Scrolling
+
+A line that scrolls needs no trigger: `SectorMovers` starts its scrollers with the level, as Boom's `P_SpawnScrollers`
+does, and they run until it ends. Doom has one, 48. Boom adds one the other way (85), one that moves a wall by its own
+texture offsets each tic (255), and three series of five, which scroll what has the line's tag in the line's
+direction, by a 32nd of its length:
+
+* the constant series (250 to 254) scrolls every tic;
+* the displacement series (245 to 249) scrolls by that speed for each unit the floor and ceiling of the sector in
+  front of the line move, added up, so it stands still when they do and scrolls back with them;
+* the accelerative series (214 to 218) adds that to a speed it keeps.
+
+Each scroller keeps the offset it has reached, apart from the map's own offsets, and `SectorMovers::scroll_offsets`
+gives them all, interpolated like plane heights. A line that scrolls other walls turns its direction to each of them:
+what runs along the wall moves the texture sideways, and what runs into it moves it up or down.
+
+A floor that carries adds 3/32 of its speed each tic to the momentum of every body that stands on it, even one that
+only reaches into its sector. Against the friction of a floor that settles at the speed of the floor. It carries the
+player, voodoo dolls, monsters, corpses and barrels, but nothing in the air, nothing that flies, and no
+player who passes through walls. Scrollers run after the monsters and before the planes, so they see a control
+sector's move one tic later, as in Boom.
+
 
 ## Compatibility status
 
@@ -267,6 +290,8 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
     durations, fire-flicker values and interval, and frame-partition
     independence.
   * Exclusion: the original's exact random sequence.
+* **Partial**: scrolling, Doom's 48 and Boom's 85, 214 to 218 and 245 to 255.
+  * Evidence: `scroll/tests.rs` covers each kind of surface and series, three rates, and who is carried.
 * **Implemented**: classic linedef lighting over player crossing or switch use, as listed above. Engine tests cover the
   brightness settings, slow strobe and sector special clearing, and a light button with no target.
 * **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their specials translate to `Unknown`.
@@ -274,6 +299,8 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 ## Remaining gaps
 
 * The Boom and MBF numbers that translate to `Unknown`.
+* The renderer draws only line 48 scrolling, not yet the offsets of Boom's scrollers.
+* Items and decorations are not carried yet.
 * Boom friction and pushers.
 
 ## References and provenance

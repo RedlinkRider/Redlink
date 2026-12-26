@@ -14,6 +14,8 @@
   without moving it.
 - Add `LineAction::Elevator` with an `ElevatorTarget`, and `UseOutcome::ElevatorsStarted`.
 - Give `LineAction::Teleport` a `TeleportAction`, and add `UseOutcome::Teleported`.
+- Replace `LineAction::ScrollWall` with `LineAction::Scroll`, a `ScrollAction`, and give `RuntimeLine`
+  the texture offsets of its front side.
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
 - Remove `ActionFamily` and `LineAction::Recognized`: every generalized line of Boom has a typed
   action. Replace the variants of `StairAction` with a direction, a step, a speed and two switches.
@@ -46,6 +48,9 @@
   without a visible break.
 
 - Run Boom's exits that work by a shot (197 and 198).
+
+- Let Boom's conveyors (214 to 218 and 245 to 254) carry the player, voodoo dolls, monsters and
+  other bodies on them, at a constant speed or controlled by the moves of another sector.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.
