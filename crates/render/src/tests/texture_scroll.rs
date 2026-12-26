@@ -2,9 +2,9 @@
 
 use crate::mesh::TextureScroll;
 use crate::{
-    HeightLimit, MaskedEdge, RendererSelection, SceneBatch, SceneColormap,
-    SceneMaterial, SceneUpload, SceneVertex, SurfaceKind, SurfaceSize,
-    TextureAnchor,
+    BlendOrder, HeightLimit, MaskedEdge, RendererSelection, SceneBatch,
+    SceneColormap, SceneMaterial, SceneUpload, SceneVertex, SurfaceKind,
+    SurfaceSize, TextureAnchor,
 };
 
 type Renderer = crate::Renderer<'static>;
@@ -130,6 +130,7 @@ fn upload(renderer: &mut Renderer) {
                 texels: &texels,
                 sky_projection: false,
                 cut_out: true,
+                opacity: 1.0,
             }],
             batches: &[SceneBatch {
                 material: 0,
@@ -137,6 +138,7 @@ fn upload(renderer: &mut Renderer) {
                 index_count: indices.len() as u32,
             }],
             clusters: &[],
+            blend_order: &BlendOrder::default(),
             plane_heights: &HEIGHTS,
             sector_lights: &[255],
             scroll_count: 4,

@@ -24,6 +24,8 @@
 - Pass `build_map_scene` one `SurfaceTraits` with the moving sectors, the changing planes, the
   scrolling surfaces and the borrowed lights, and `MapScene::batch_materials` a flat for each plane,
   rather than for each floor: ceilings may change their flat, too.
+- Add `SceneMaterial::opacity` and `SceneUpload::blend_order`, a `BlendOrder`: the renderer mixes
+  translucent surfaces with what lies behind them.
 - Replace `scrolling_sides` with `scrolling_surfaces`, which lists floors and ceilings, too, and no
   rates. `WallScroll` is now `TextureScroll`, an
   entry of the table that `Renderer::set_texture_scrolls` updates, and `SceneUpload` has its length.

@@ -11,10 +11,10 @@ use crate::mesh::{
     ScenePlane, SceneVertex,
 };
 use crate::{
-    HeightLimit as RenderHeightLimit, MaskedEdge as RenderMaskedEdge,
-    RenderError, Renderer, SceneColormap, SceneMaterial as RenderSceneMaterial,
-    SceneUpload, SceneVertex as RenderSceneVertex,
-    TextureAnchor as RenderTextureAnchor,
+    BlendOrder, HeightLimit as RenderHeightLimit,
+    MaskedEdge as RenderMaskedEdge, RenderError, Renderer, SceneColormap,
+    SceneMaterial as RenderSceneMaterial, SceneUpload,
+    SceneVertex as RenderSceneVertex, TextureAnchor as RenderTextureAnchor,
 };
 
 /// A material as the renderer takes it: a palette index and a coverage
@@ -260,6 +260,7 @@ impl Renderer<'_> {
                 texels: &material.texels,
                 sky_projection: descriptor.kind == SceneMaterialKind::Sky,
                 cut_out: descriptor.kind == SceneMaterialKind::MaskedWall,
+                opacity: 1.0,
             })
             .collect();
         self.set_scene(SceneUpload {
@@ -268,6 +269,7 @@ impl Renderer<'_> {
             materials: &materials,
             batches: &scene.batches,
             clusters: &scene.clusters,
+            blend_order: &BlendOrder::default(),
             plane_heights,
             sector_lights,
             scroll_count: scene.scroll_count(),

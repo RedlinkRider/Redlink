@@ -12,6 +12,8 @@ pub(super) struct UploadedMaterial {
     pub(super) bind_group: wgpu::BindGroup,
     /// Whether some texels are transparent, so drawing must discard them.
     pub(super) masked: bool,
+    /// How much of what lies behind it a translucent material covers.
+    pub(super) blended: Option<f64>,
 }
 
 #[repr(C)]
@@ -85,6 +87,8 @@ pub(super) fn upload_material(
         _sky_cap: sky_cap,
         bind_group,
         masked: cuts_out(material),
+        blended: (material.opacity < 1.0)
+            .then(|| f64::from(material.opacity.max(0.0))),
     })
 }
 

@@ -1,6 +1,8 @@
 //! Data the renderer is given: scene geometry, materials and lighting,
 //! automap lines and viewport-space pictures.
 
+use crate::BlendOrder;
+
 /// Renderer-facing textured scene vertex.
 ///
 /// The horizontal position is fixed. The live height is read from the
@@ -128,6 +130,10 @@ pub struct SceneMaterial<'a> {
     /// Whether transparent texels are cut out; otherwise they show palette
     /// index 0.
     pub cut_out: bool,
+    /// How much of what lies behind the material covers, from 0 to 1. Below 1
+    /// its batches are drawn after the world sprites, in the scene's
+    /// [`SceneUpload::blend_order`].
+    pub opacity: f32,
 }
 
 /// Number of palette entries, and so the width of a [`SceneColormap`].
@@ -159,6 +165,9 @@ pub struct SceneUpload<'a> {
     /// the clusters of a batch tile it in index order. A batch without
     /// clusters is always drawn whole.
     pub clusters: &'a [SceneCluster],
+    /// The batches whose material can be translucent. One that is missing is
+    /// not drawn while it is.
+    pub blend_order: &'a BlendOrder,
     /// `[floor, ceiling]` height of every sector, in sector order.
     pub plane_heights: &'a [f32],
     /// Light level of every sector, in sector order.

@@ -360,6 +360,7 @@ impl Renderer<'_> {
                 .unwrap_or(&self.scene_pipeline);
             scene.draw(&mut pass, pipelines);
             self.world_sprites.draw(&mut pass, writes_ids);
+            scene.draw_blended(&mut pass, pipelines);
         } else if let Some(image) = &self.image {
             image.draw(&mut pass, &self.image_pipeline, surface);
         }

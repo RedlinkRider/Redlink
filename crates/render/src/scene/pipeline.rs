@@ -73,6 +73,10 @@ pub(crate) fn create_material_layout(
 pub(crate) struct ScenePipelines {
     pub(crate) opaque: wgpu::RenderPipeline,
     pub(crate) masked: wgpu::RenderPipeline,
+    /// Blends translucent materials over the finished scene by the pass's
+    /// blend constant, without writing depth or surface IDs: what lies
+    /// behind them stays in sight.
+    pub(crate) blended: wgpu::RenderPipeline,
     /// Depth-tests scene geometry against the finished depth buffer
     /// without writing, for the occlusion probe; only on the variant
     /// without surface IDs.
@@ -166,14 +170,14 @@ fn create_pipelines(
             bind_group_layouts: &[Some(camera_layout), Some(material_layout)],
             immediate_size: 0,
         });
-    let pipeline = |fragment| {
+    let pipeline = |fragment, blended| {
         create_scene_pipeline(
             device,
             &shader,
             &layout,
             surface_format,
             surface_ids,
-            fragment,
+            (fragment, blended),
         )
     };
     let (opaque, masked) = if surface_ids {
@@ -184,8 +188,9 @@ fn create_pipelines(
     let depth_test = (!surface_ids)
         .then(|| create_depth_test_pipeline(device, &shader, camera_layout));
     ScenePipelines {
-        opaque: pipeline(opaque),
-        masked: pipeline(masked),
+        opaque: pipeline(opaque, false),
+        masked: pipeline(masked, false),
+        blended: pipeline(masked, true),
         depth_test,
     }
 }
@@ -233,17 +238,24 @@ fn create_depth_test_pipeline(
     })
 }
 
+/// A scene pipeline with the given fragment entry point and whether it blends
+/// over what is drawn.
 fn create_scene_pipeline(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
     layout: &wgpu::PipelineLayout,
     surface_format: wgpu::TextureFormat,
     surface_ids: bool,
-    fragment_entry: &str,
+    (fragment_entry, blended): (&str, bool),
 ) -> wgpu::RenderPipeline {
+    let mix = wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::Constant,
+        dst_factor: wgpu::BlendFactor::OneMinusConstant,
+        operation: wgpu::BlendOperation::Add,
+    };
     let color = Some(wgpu::ColorTargetState {
         format: surface_format,
-        blend: None,
+        blend: blended.then_some(wgpu::BlendState { color: mix, alpha: mix }),
         write_mask: wgpu::ColorWrites::ALL,
     });
     let with_ids = [
@@ -251,7 +263,11 @@ fn create_scene_pipeline(
         Some(wgpu::ColorTargetState {
             format: ID_FORMAT,
             blend: None,
-            write_mask: wgpu::ColorWrites::ALL,
+            write_mask: if blended {
+                wgpu::ColorWrites::empty()
+            } else {
+                wgpu::ColorWrites::ALL
+            },
         }),
     ];
     let targets: &[Option<wgpu::ColorTargetState>] =
@@ -273,7 +289,7 @@ fn create_scene_pipeline(
         },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: DEPTH_FORMAT,
-            depth_write_enabled: Some(true),
+            depth_write_enabled: Some(!blended),
             depth_compare: Some(wgpu::CompareFunction::Less),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),

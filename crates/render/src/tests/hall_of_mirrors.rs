@@ -1,6 +1,6 @@
 use crate::{
-    HeightLimit, RendererSelection, SceneBatch, SceneColormap, SceneMaterial,
-    SceneUpload, SceneVertex, SurfaceKind, SurfaceSize,
+    BlendOrder, HeightLimit, RendererSelection, SceneBatch, SceneColormap,
+    SceneMaterial, SceneUpload, SceneVertex, SurfaceKind, SurfaceSize,
 };
 
 type Renderer = crate::Renderer<'static>;
@@ -35,6 +35,7 @@ fn upload_floor(renderer: &mut Renderer) {
                 texels: &[0, 255],
                 sky_projection: false,
                 cut_out: false,
+                opacity: 1.0,
             }],
             batches: &[SceneBatch {
                 material: 0,
@@ -42,6 +43,7 @@ fn upload_floor(renderer: &mut Renderer) {
                 index_count: 12,
             }],
             clusters: &[],
+            blend_order: &BlendOrder::default(),
             plane_heights: &[0.0, 128.0],
             sector_lights: &[255],
             scroll_count: 0,

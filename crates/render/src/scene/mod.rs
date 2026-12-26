@@ -37,7 +37,7 @@ use crate::gpu;
 use crate::view::{PixelRect, perspective};
 use crate::visibility::{NO_SURFACE, surface_words};
 use crate::{
-    HeightLimit, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
+    BlendOrder, HeightLimit, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
     SceneCluster, SceneUpload, SceneVertex, ViewLight,
 };
 use vertex::{
@@ -96,6 +96,11 @@ pub(super) struct UploadedScene {
     pub(super) batches: Vec<SceneBatch>,
     /// Material each batch is currently drawn with, by batch index.
     pub(super) batch_materials: Vec<usize>,
+    blend_order: BlendOrder,
+    /// Batches of the blend order, far to near as last drawn.
+    far_to_near: Vec<usize>,
+    /// Where the camera is on the map.
+    eye: [f32; 2],
     culling: SceneCulling,
     culling_stats: CullingStats,
     /// Present when clusters are culled on the GPU instead of the CPU.
@@ -115,7 +120,7 @@ pub(super) struct UploadedScene {
 impl UploadedScene {
     /// Draws the parts of every batch that may be in view with its current
     /// material: opaque materials first, then masked ones, each with its
-    /// pipeline.
+    /// pipeline. Leaves the translucent ones to [`Self::draw_blended`].
     pub(super) fn draw(
         &mut self,
         pass: &mut wgpu::RenderPass<'_>,
@@ -140,10 +145,10 @@ impl UploadedScene {
             for (index, (batch, material)) in
                 self.batches.iter().zip(&self.batch_materials).enumerate()
             {
-                let Some(material) = self
-                    .materials
-                    .get(*material)
-                    .filter(|material| material.masked == masked)
+                let Some(material) =
+                    self.materials.get(*material).filter(|material| {
+                        material.masked == masked && material.blended.is_none()
+                    })
                 else {
                     continue;
                 };
@@ -171,6 +176,58 @@ impl UploadedScene {
                     },
                 );
             }
+        }
+        stats.record_time = started.elapsed();
+        self.culling_stats += stats;
+    }
+
+    /// Blends the translucent batches that may be in view over the scene and
+    /// its sprites, far to near.
+    pub(super) fn draw_blended(
+        &mut self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipelines: &ScenePipelines,
+    ) {
+        if self.blend_order.is_empty() {
+            return;
+        }
+        let started = Instant::now();
+        let mut stats = CullingStats::default();
+        self.blend_order.far_to_near(self.eye, &mut self.far_to_near);
+        pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+        pass.set_index_buffer(
+            self.index_buffer.slice(..),
+            wgpu::IndexFormat::Uint32,
+        );
+        pass.set_pipeline(&pipelines.blended);
+        pass.set_bind_group(0, &self.camera_bind_group, &[]);
+        let mut bound = None;
+        for &index in &self.far_to_near {
+            let (Some(batch), Some(&material)) =
+                (self.batches.get(index), self.batch_materials.get(index))
+            else {
+                continue;
+            };
+            let Some((bind_group, opacity)) =
+                self.materials.get(material).and_then(|material| {
+                    Some((&material.bind_group, material.blended?))
+                })
+            else {
+                continue;
+            };
+            self.culling.visible_ranges(index, batch, &mut stats, |range| {
+                if bound != Some(material) {
+                    pass.set_bind_group(1, bind_group, &[]);
+                    pass.set_blend_constant(wgpu::Color {
+                        r: opacity,
+                        g: opacity,
+                        b: opacity,
+                        a: opacity,
+                    });
+                    bound = Some(material);
+                }
+                pass.draw_indexed(range, 0, 0..1);
+            });
         }
         stats.record_time = started.elapsed();
         self.culling_stats += stats;
@@ -267,6 +324,7 @@ impl UploadedScene {
             materials,
             batches,
             clusters,
+            blend_order,
             plane_heights,
             sector_lights,
             scroll_count,
@@ -355,6 +413,9 @@ impl UploadedScene {
             })
             .collect::<Result<Vec<_>, _>>()?;
         validate_batches(indices.len(), materials.len(), batches)?;
+        if !blend_order.fits(batches.len()) {
+            return Err(RenderError::InvalidSceneBatch);
+        }
         let culling = SceneCulling::new(
             batches,
             clusters,
@@ -372,6 +433,9 @@ impl UploadedScene {
                 .iter()
                 .map(|batch| batch.material)
                 .collect(),
+            blend_order: blend_order.clone(),
+            far_to_near: Vec::new(),
+            eye: [0.0; 2],
             culling,
             culling_stats: CullingStats::default(),
             gpu_culling: None,
@@ -475,6 +539,7 @@ impl UploadedScene {
             rh::view::look_to_mat4(position, forward.normalize(), Vec3::Y);
         let view_projection = perspective(tangents) * view;
         self.culling.set_view_projection(view_projection);
+        self.eye = [position.x, -position.z];
         let sky_scale = match self.sky_mode {
             SkyMode::Stretched => tangents[1],
             SkyMode::Classic | SkyMode::Dynamic => sky_rows_per_slope(),

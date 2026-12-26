@@ -454,6 +454,9 @@ for a classic or community concept.
 * **Light transfer.** A line that lights a floor or ceiling by another sector than
   its own. Source: Boom's `floorlightsec`, `ceilinglightsec`; ZDoom:
   `Transfer_FloorLight`.
+* **Translucent.** Drawn mixed with what lies behind it, unlike a masked texture,
+  whose texels either cover it or don't, and unlike *fuzz*. Source: Boom's
+  `tranmap`, `MF_TRANSLUCENT`.
 * **Pusher.** What moves the bodies near it for as long as the level runs: *wind*, a
   *current* on the floor, or a *point* that pushes them away or pulls them near.
   Source: Boom's `pusher_t`, `T_Pusher`; ZDoom: `DPusher`.

@@ -123,6 +123,7 @@ fn gamma_brightens_colours_but_not_alpha_and_off_changes_nothing() {
     assert!(levels.windows(2).all(|pair| pair[0] < pair[1]), "{levels:?}");
 }
 
+mod blending;
 mod door_pegging;
 mod gpu;
 mod hall_of_mirrors;

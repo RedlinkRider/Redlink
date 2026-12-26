@@ -77,6 +77,7 @@ pub use crate::adapter::{AdapterProbe, AdapterReport, probe_adapters};
 pub use crate::backend::BrowserBackend;
 use crate::backend::RendererBackend;
 pub use crate::backend::RendererSelection;
+pub use crate::blend_order::BlendOrder;
 pub use crate::camera::CameraPose;
 pub use crate::color_blind::ColorBlindFilter;
 pub use crate::image::GAMMA_LEVELS;
@@ -107,6 +108,7 @@ use crate::world::WorldSprites;
 
 mod adapter;
 mod backend;
+mod blend_order;
 mod camera;
 mod color_blind;
 mod error;

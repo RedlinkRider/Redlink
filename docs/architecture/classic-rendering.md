@@ -458,8 +458,24 @@ since one crossing it would split their spans apart, so the order is the same fr
 Eternal Doom MAP28, a switch on a self-referencing line drawn over a wall's middle texture shows whole.
 
 Limitations: classic textures built from several overlapping patches cannot be used as masked middle textures in the
-original (they draw garbage); Redlink draws the composed texture. Translucent middle textures of later ports do not
-exist.
+original (they draw garbage); Redlink draws the composed texture.
+
+### Translucency
+
+A material with an `opacity` below 1 is mixed with what lies behind it, by a blending pipeline. Such batches are
+drawn after the scene and its sprites, tested against the depth buffer without writing it, so sprites show through them
+and cover them as they stand. They write no surface IDs either: the automap gets what lies behind them.
+
+They must be drawn far to near. `BlendOrder` keeps the partitions of the map's BSP that separate leaves with translucent
+batches and walks them from the camera each frame, which gives the original's order (`R_RenderBSPNode`, `R_DrawMasked`).
+Sorting by distance fails where a long wall passes a short one. A scene without translucent batches does no work.
+They are culled on the CPU even where the GPU culls the rest, as each is drawn by itself in an order that changes.
+
+Limitations:
+
+* Boom looks mixed colors up in a palette table; Redlink mixes true colors, on most systems in linear light, where a
+  bright background shows through more.
+* The spectre's fuzz is drawn after them, so behind a translucent surface it darkens that, too.
 
 ### Compatibility status
 
