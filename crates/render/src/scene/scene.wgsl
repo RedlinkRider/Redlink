@@ -306,6 +306,9 @@ fn sky_texture_row(row: f32, edges: vec2<f32>) -> f32 {
 // shading.rs.
 fn sky_cap_weight(row: f32, edges: vec2<f32>) -> f32 {
     let inside = min(row - edges.x, edges.y - row);
+    if camera.lighting.w != SKY_STRETCHED {
+        return 1.0 - clamp(inside * (1.0 / SKY_CAP_FADE_ROWS), 0.0, 1.0);
+    }
     return 1.0 - clamp(inside / max(sky_fade_rows(edges), 0.001), 0.0, 1.0);
 }
 

@@ -255,9 +255,6 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMA
 - [ ] Establish renderer performance budgets from the repeatable suite and
   optimize scene construction, culling, batching and uploads against those
   representative workloads.
-- [ ] Reduce sky edge-fade cost without changing the picture. The
-  [fixed-camera measurements](research.md#sky-shading-and-draw-order)
-  found no benefit from drawing sky last; test on other adapters too.
 - [ ] Above ~15k monsters, performance starts degrading. Start conceiving
   a way, or ways, to prevent this too.
 

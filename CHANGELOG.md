@@ -13,6 +13,8 @@
 
 ### Fixed bugs
 
+- Reduce classic sky fade arithmetic in the scene shader.
+
 - Intel Tiger Lake GT1 on Vulkan uses CPU culling to avoid the measured slower GPU path.
 
 - Wide barriers with missing step textures now show the floor or ceiling behind them.

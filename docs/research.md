@@ -33,3 +33,10 @@ drew the scene twice and was slower. It can also reveal geometry behind sky
 surfaces without a depth prepass, so the experiment does not establish
 correctness for all maps. A fade shortcut showed no consistent improvement
 and changed the combined checksum. No shader change was retained.
+
+A later trial specialized the classic and dynamic sky fade to multiply by
+the constant reciprocal of 28. Stretched skies retain their variable fade.
+On RTX 3050 Ti, MAP15 main-pass time fell from about 1.96 to 1.92 ms over
+32 fixed views. MAP01 was unchanged. Tiger Lake GT1 measurements varied
+and did not show a reliable gain. All 32 MAP15 captures matched byte for
+byte on the NVIDIA adapter. The result is limited to these workloads.
