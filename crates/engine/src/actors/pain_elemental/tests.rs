@@ -106,3 +106,51 @@ fn lost_soul_limit_can_be_disabled() {
     level.pain_attack(id, Some(player()));
     assert_eq!(lost_souls(&level).len(), 22);
 }
+
+fn boom(level: &mut RuntimeLevel) {
+    level.set_test_profile(crate::compat::CompatibilityProfile::new(
+        crate::compat::GameFamily::Doom,
+        crate::compat::CompatLevel::Boom,
+    ));
+}
+
+#[test]
+fn boom_knows_no_limit_of_lost_souls() {
+    let (mut level, id) = room(false);
+    boom(&mut level);
+    for index in 0..21 {
+        let x = -400. + f64::from(index) * 36.;
+        level.add_test_monster(point(x, 400.), LOST_SOUL);
+    }
+    level.pain_attack(id, Some(player()));
+    assert_eq!(lost_souls(&level).len(), 22);
+}
+
+#[test]
+fn boom_spits_no_lost_soul_past_a_line_that_stops_monsters() {
+    // Past the end of the wall, its extension still parts the two.
+    for (flags, spat) in [(0, 1), (super::super::chase::BLOCK_MONSTERS, 0)] {
+        let (mut level, id) = room(true);
+        boom(&mut level);
+        level.set_test_line_back(4, 0);
+        level.set_test_line_flags(4, flags);
+        level.pain_attack(id, Some(player()));
+        assert_eq!(lost_souls(&level).len(), spat);
+    }
+}
+
+#[test]
+fn a_lost_soul_spat_into_the_floor_dies_in_boom_alone() {
+    for in_boom in [false, true] {
+        let (mut level, id) = room(false);
+        if in_boom {
+            boom(&mut level);
+        }
+        let sector = level.sector_id(0).unwrap();
+        level.sector_mut(sector).unwrap().floor_height = 20.;
+        level.pain_attack(id, Some(player()));
+        let souls = lost_souls(&level);
+        let &[(_, _, alive)] = souls.as_slice() else { panic!() };
+        assert_eq!(alive, !in_boom);
+    }
+}

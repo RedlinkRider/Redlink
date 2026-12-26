@@ -227,6 +227,17 @@ impl Default for CompatibilityFlags {
 /// // The view bobs as the player walks, not as a conveyor carries them.
 /// assert!(boom.view_bobs_by_own_thrust());
 ///
+/// // Boom mends how Doom raises crushed corpses and spits lost souls.
+/// assert!(classic.crushed_corpses_rise_as_ghosts() && classic.limits_lost_souls());
+/// assert!(!boom.crushed_corpses_rise_as_ghosts() && !boom.limits_lost_souls());
+/// assert!(!boom.lost_souls_appear_behind_walls());
+///
+/// // Monsters free themselves from door tracks, walls below a sky stop shots,
+/// // and god mode stops everything.
+/// assert!(!boom.monsters_stick_in_door_tracks());
+/// assert!(!boom.walls_below_sky_swallow_shots());
+/// assert!(!boom.god_mode_has_limits());
+///
 /// // Boom's pass-through flag lets one use work several lines.
 /// assert!(boom.has_pass_use_flag());
 /// ```
@@ -370,6 +381,56 @@ impl CompatibilityProfile {
     #[must_use]
     pub fn view_bobs_by_own_thrust(self) -> bool {
         self.level.standard() != CompatibilityStandard::Vanilla
+    }
+
+    /// Whether a crushed corpse that an arch-vile raises keeps its size of
+    /// nothing. Boom's gets its class's size back. Source: `comp_vile`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn crushed_corpses_rise_as_ghosts(self) -> bool {
+        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether pain elementals stop spitting lost souls while there are many:
+    /// in classic engines, unless [`CompatibilityFlags::lost_soul_limit`] is
+    /// off. Source: `comp_pain`. See the [example](Self).
+    #[must_use]
+    pub fn limits_lost_souls(self) -> bool {
+        self.flags.lost_soul_limit
+            && matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether a pain elemental can spit a lost soul past a line that stops
+    /// monsters, or into a floor. In Boom the first is not spat, and the
+    /// second dies. Source: `comp_skull`. See the [example](Self).
+    #[must_use]
+    pub fn lost_souls_appear_behind_walls(self) -> bool {
+        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether a blocked monster always stops at the door it opens, even if
+    /// the door's track is what blocks it. Source: `comp_doorstuck`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn monsters_stick_in_door_tracks(self) -> bool {
+        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether a wall below a sky behind it swallows shots and missiles, as
+    /// one above the sky does. Source: `PTR_ShootTraverse` and
+    /// `P_XYMovement`, with Boom's `demo_compatibility`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn walls_below_sky_swallow_shots(self) -> bool {
+        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether god mode ends in a sector that ends the level, and does not
+    /// stop damage of 1000 or more. Source: `comp_god`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn god_mode_has_limits(self) -> bool {
+        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
     }
 
     /// Whether a line flag passes the player's use on to the lines behind it.

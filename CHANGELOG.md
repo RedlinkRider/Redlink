@@ -91,6 +91,10 @@
   carries, slows and pushes bodies up to its surface. The view takes the colormaps that the line
   names, such as red under lava, or a green `WATERMAP` of Redlink's own.
 
+- Play monsters, shots and god mode by Boom's rules on Boom maps: no ghosts of crushed corpses, no
+  limit of lost souls but none through walls, no monsters stuck in door tracks, no walls that
+  swallow shots below a sky, and a god mode without limits.
+
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.
 

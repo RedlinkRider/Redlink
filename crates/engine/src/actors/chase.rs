@@ -2,8 +2,8 @@
 
 use crate::level::{
     ActorId, MAX_STEP_HEIGHT, MapPoint, MoveDirection, PLAYER_RADIUS,
-    RuntimeActor, RuntimeLevel, SightBody, overlapping_solid_thing,
-    query_position,
+    RuntimeActor, RuntimeLevel, RuntimeLine, SightBody,
+    overlapping_solid_thing, query_position,
 };
 use crate::specials::{LineActivator, Trigger};
 use redlink_definitions::actors::ActorClass;
@@ -21,6 +21,9 @@ const AXIS_DEAD_ZONE: f64 = 10.0;
 const ICE_PUSH: f64 = 0.25;
 /// How far a floating monster rises or sinks per tic. Source: `FLOATSPEED`.
 pub(super) const FLOAT_SPEED: f64 = 4.0;
+/// The random byte from which a monster at a door does what it seldom does.
+/// Source: `P_Move` in MBF.
+const OTHER_CHOICE_ROLL: u8 = 230;
 
 impl RuntimeLevel {
     /// `Chase`: counts down the reaction time and threshold, turns toward the move
@@ -296,13 +299,21 @@ impl RuntimeLevel {
         if let Some(actor) = self.actor_mut(id) {
             actor.move_direction = None;
         }
+        let uses_blocker =
+            blocked.line.is_some_and(|line| blocked.lines.contains(&line));
         let used: Vec<_> = blocked
             .lines
             .into_iter()
             .filter(|&line| self.monster_activates_line(line))
             .collect();
         self.queue_monster_line_uses(id, used);
-        true
+        // QUIRK: a monster in a door's track stops there each time it opens
+        // the door, as in `P_Move`. Boom's goes on another way 9 times in 10,
+        // and as seldom if the door itself is in the way; the odds are MBF's.
+        if self.profile().monsters_stick_in_door_tracks() {
+            return true;
+        }
+        (self.random_mut().byte() >= OTHER_CHOICE_ROLL) != uses_blocker
     }
 
     /// Whether a monster walking into `line` uses it, as classic
@@ -350,7 +361,11 @@ impl RuntimeLevel {
     ) -> Result<f64, MoveBlocked> {
         let Some(query) = query_position(self, actor.body_at(destination))
         else {
-            return Err(MoveBlocked { lines: Vec::new(), float_floor: None });
+            return Err(MoveBlocked {
+                lines: Vec::new(),
+                line: None,
+                float_floor: None,
+            });
         };
         let floor = query.geometry.floor_z;
         let ceiling = query.geometry.ceiling_z;
@@ -389,19 +404,58 @@ impl RuntimeLevel {
         if !blocked {
             return Ok(floor);
         }
+        let line = self.line_in_the_way(destination, &query.contacted_lines);
         let lines = query
             .contacted_lines
             .into_iter()
             .filter(|&line| self.monster_uses_line(line))
             .collect();
-        Err(MoveBlocked { lines, float_floor: fits_opening.then_some(floor) })
+        let float_floor = fits_opening.then_some(floor);
+        Err(MoveBlocked { lines, line, float_floor })
     }
+
+    /// The one of `touched` that keeps a monster from `destination`: the first
+    /// that lets no monster pass, else the last that narrows the opening.
+    /// Source: `blockline`.
+    fn line_in_the_way(
+        &self,
+        destination: MapPoint,
+        touched: &[usize],
+    ) -> Option<usize> {
+        let stands_in = self.point_sector(destination).ok()?;
+        let sector = self.sector(stands_in)?;
+        let (mut floor, mut ceiling) =
+            (sector.floor_height, sector.ceiling_height);
+        let mut narrowest = None;
+        for &index in touched {
+            let line = self.line(index)?;
+            let Some((front, back)) =
+                self.line_sectors(line).filter(|_| !stops_monsters(line))
+            else {
+                return Some(index);
+            };
+            let opening = front.opening_with(back);
+            if opening.floor > floor || opening.ceiling < ceiling {
+                floor = floor.max(opening.floor);
+                ceiling = ceiling.min(opening.ceiling);
+                narrowest = Some(index);
+            }
+        }
+        narrowest
+    }
+}
+
+/// Whether no monster passes `line`, however its sectors lie.
+pub(super) fn stops_monsters(line: &RuntimeLine) -> bool {
+    line.is_one_sided() || line.flags & (BLOCKING | BLOCK_MONSTERS) != 0
 }
 
 /// Why classic `P_TryMove` refused a move.
 pub(super) struct MoveBlocked {
     /// The touched lines the actor uses. Source: `spechit`.
     lines: Vec<usize>,
+    /// The touched line in the way, if one is. Source: `blockline`.
+    line: Option<usize>,
     /// The floor height at the destination when the actor would fit there
     /// at another height. Source: `floatok` and `tmfloorz`.
     float_floor: Option<f64>,

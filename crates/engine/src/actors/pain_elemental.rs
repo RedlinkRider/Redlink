@@ -1,9 +1,11 @@
 //! The pain elemental, which spits lost souls.
 
+use super::chase::stops_monsters;
 use super::whole_degrees;
+use crate::level::line_trace::point_on_front_side;
 use crate::level::{
-    ActorId, ActorState, ActorTarget, RuntimeActorSpawn, RuntimeLevel,
-    SightBody, SkillLevel,
+    ActorId, ActorState, ActorTarget, MapPoint, RuntimeActor,
+    RuntimeActorSpawn, RuntimeLevel, SightBody, SkillLevel,
 };
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
@@ -53,16 +55,22 @@ impl RuntimeLevel {
         };
         // QUIRK: no lost soul while the map holds more than the limit, as in
         // `A_PainShootSkull`.
-        if self.profile().flags.lost_soul_limit
+        if self.profile().limits_lost_souls()
             && self.lost_soul_count() > MAX_LOST_SOULS
         {
             return;
         }
+        // QUIRK: Doom's may appear behind a wall or in a floor, as in
+        // `A_PainShootSkull`. Boom's do not.
+        let anywhere = self.profile().lost_souls_appear_behind_walls();
         let prestep = 4.0
             + 3.0
                 * f64::from(u16::from(spitter_radius) + u16::from(soul.radius))
                 / 2.0;
         let position = spitter.position().ahead(angle, prestep);
+        if !anywhere && self.monster_line_parts(spitter.position(), position) {
+            return;
+        }
         let spawn = RuntimeActorSpawn::of(
             soul,
             position,
@@ -79,12 +87,39 @@ impl RuntimeLevel {
         self.wake_lost_soul(soul_id, target);
         let blocked = self.actor(soul_id).is_none_or(|actor| {
             self.try_move(actor, position, soul.flags, player).is_err()
+                || !anywhere && self.is_in_floor(actor)
         });
         if blocked {
             self.damage_by_actor(soul_id, 10_000, id, player);
         } else {
             self.skull_attack(soul_id, player);
         }
+    }
+
+    /// Whether a line that stops monsters lies between two points, or its
+    /// extension does near them. Source: Boom's `Check_Sides`.
+    fn monster_line_parts(&self, a: MapPoint, b: MapPoint) -> bool {
+        let min = MapPoint { x: a.x.min(b.x), y: a.y.min(b.y) };
+        let max = MapPoint { x: a.x.max(b.x), y: a.y.max(b.y) };
+        self.line_candidates(min, max).into_iter().any(|index| {
+            self.line(index).is_some_and(|line| {
+                let (start, end) = (line.start, line.end);
+                stops_monsters(line)
+                    && start.x.min(end.x) <= max.x
+                    && start.x.max(end.x) >= min.x
+                    && start.y.min(end.y) <= max.y
+                    && start.y.max(end.y) >= min.y
+                    && point_on_front_side(a, start, end)
+                        != point_on_front_side(b, start, end)
+            })
+        })
+    }
+
+    fn is_in_floor(&self, actor: &RuntimeActor) -> bool {
+        self.point_sector(actor.position())
+            .ok()
+            .and_then(|sector| self.sector(sector))
+            .is_some_and(|sector| actor.feet_z < sector.floor_height)
     }
 
     /// The lost souls in the level, which a pain elemental counts before it

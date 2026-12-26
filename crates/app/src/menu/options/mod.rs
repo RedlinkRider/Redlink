@@ -821,7 +821,7 @@ fn compatibility_description(option: CompatibilityOption) -> &'static str {
     use CompatibilityOption as Option;
     match option {
         Option::GhostMonsters => {
-            "Arch-viles can raise crushed corpses as ghosts with zero size."
+            "Arch-viles can raise crushed corpses as ghosts with zero size. Never on Boom maps."
         }
         Option::BlockmapHitscanMisses => {
             "Hitscans can miss actors centered outside blocks crossed by the shot."
@@ -845,7 +845,7 @@ fn compatibility_description(option: CompatibilityOption) -> &'static str {
             "On MAP30, teleporting monsters and monsters spawned by boss cubes can kill whoever occupies their destination."
         }
         Option::LostSoulLimit => {
-            "Pain elementals stop spawning Lost Souls when the map already holds more than twenty."
+            "Pain elementals stop spawning Lost Souls when the map already holds more than twenty. Never on Boom maps."
         }
         Option::SoundsCutOnRemoval => {
             "Removing an actor stops its sound at once. Off, the sound plays on from the actor's last position."

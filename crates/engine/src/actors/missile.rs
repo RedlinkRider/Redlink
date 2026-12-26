@@ -397,6 +397,7 @@ impl RuntimeLevel {
         missile: &RuntimeActor,
         destination: MapPoint,
     ) -> Option<MissileOpening> {
+        let feet_z = missile.feet_z;
         let query = query_position(
             self,
             PositionQueryInput {
@@ -427,7 +428,7 @@ impl RuntimeLevel {
             let ceiling = line_opening.ceiling;
             if ceiling < opening.ceiling {
                 opening.ceiling = ceiling;
-                opening.sky_ceiling_line = self.has_sky_ceiling(back);
+                opening.sky_ceiling_line = self.swallows_shots(back, feet_z);
             }
         }
         Some(opening)
@@ -444,6 +445,22 @@ impl RuntimeLevel {
             ActorTarget::Player => player.map(|player| player.position),
             ActorTarget::Actor(id) => self.actor(id).map(|a| a.position()),
         }
+    }
+
+    /// Whether a shot that hits a wall at `z` is gone without a trace, for the
+    /// sky of the sector `behind`.
+    pub(super) fn swallows_shots(
+        &self,
+        behind: RuntimeSectorId,
+        z: f64,
+    ) -> bool {
+        // QUIRK: the wall below that sky swallows it, too, as in
+        // `P_XYMovement` and `PTR_ShootTraverse`. Boom's do not.
+        let anywhere = self.profile().walls_below_sky_swallow_shots();
+        self.has_sky_ceiling(behind)
+            && self
+                .sector(behind)
+                .is_some_and(|sector| anywhere || z > sector.ceiling_height)
     }
 
     /// Whether the sector's ceiling shows the sky.
@@ -468,7 +485,8 @@ struct MissileOpening {
     floor: f64,
     ceiling: f64,
     one_sided: bool,
-    /// Whether the line setting the lowest ceiling has a sky ceiling behind.
+    /// Whether the line setting the lowest ceiling swallows the missile for
+    /// the sky behind it.
     sky_ceiling_line: bool,
     blocking_actor: Option<ActorId>,
 }

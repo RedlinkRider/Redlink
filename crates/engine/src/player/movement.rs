@@ -360,6 +360,7 @@ impl PlayerBody {
             tic_start_view_bob: 0.0,
             tic_turn_radians: 0.0,
             in_exit_sector: false,
+            absolute_god_mode: false,
             ..*self
         };
         true

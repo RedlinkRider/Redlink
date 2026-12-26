@@ -95,8 +95,10 @@ impl RuntimeLevel {
     fn raised_size(&self, corpse: &RuntimeActor) -> Option<(f64, f64)> {
         let definition = corpse.state?.definition();
         // QUIRK: as in `A_VileChase`. Switched by the level's ghost monsters
-        // setting.
-        Some(if self.ghost_monsters() {
+        // setting, and off under Boom rules.
+        let ghosts = self.ghost_monsters()
+            && self.profile().crushed_corpses_rise_as_ghosts();
+        Some(if ghosts {
             (corpse.radius(), corpse.height * 4.0)
         } else {
             (f64::from(definition.radius), f64::from(definition.height))

@@ -12,7 +12,7 @@ const MAX_DAMAGE_COUNT: u8 = 100;
 const SECTOR_DAMAGE_TICS: u32 = 32;
 /// Chance out of 256 that a radiation suit leaks. Source: `P_Random() < 5`.
 const SUIT_LEAK_CHANCE: u8 = 5;
-/// Damage that god mode and invulnerability cannot stop. Source:
+/// Damage that invulnerability cannot stop, nor Doom's god mode. Source:
 /// `P_DamageMobj`.
 const UNBLOCKABLE_DAMAGE: u16 = 1000;
 /// Tics from a normal death blow to the death sound, which plays as the second
@@ -72,9 +72,10 @@ impl PlayerBody {
         } else {
             amount
         };
+        let god_mode = self.inventory.god_mode;
         if amount < UNBLOCKABLE_DAMAGE
-            && (self.inventory.god_mode
-                || self.inventory.powers.invulnerability_tics > 0)
+            && (god_mode || self.inventory.powers.invulnerability_tics > 0)
+            || god_mode && self.absolute_god_mode
         {
             return 0;
         }
@@ -126,12 +127,13 @@ impl PlayerBody {
 
     /// Applies the special of the sector a live player stands on for one
     /// world tic: a secret found, damage every 32 tics of level time, and on
-    /// an exit sector god mode off and an exit once health is 10 or less.
+    /// an exit sector Doom's god mode off and an exit once health is 10 or less.
     /// Returns whether to exit. Source: `P_PlayerInSpecialSector`.
     pub(crate) fn sector_tic(&mut self, level: &mut RuntimeLevel) -> bool {
         if !self.is_alive() {
             return false;
         }
+        self.absolute_god_mode = !level.profile().god_mode_has_limits();
         let sector_id = level.point_sector(self.position).ok();
         if let Some(id) = sector_id
             && level.sector(id).is_some_and(|sector| {
@@ -150,7 +152,7 @@ impl PlayerBody {
                 .flatten()
         });
         let Some(damage) = damage else { return false };
-        if damage.ends_level {
+        if damage.ends_level && !self.absolute_god_mode {
             self.inventory.god_mode = false;
         }
         let stopped = self.suit_stops(damage, level);

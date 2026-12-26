@@ -1,6 +1,7 @@
 //! Damage, and the special of the sector underfoot.
 
 use super::*;
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use redlink_definitions::{GameMission, SoundEffect};
 
 #[test]
@@ -115,16 +116,27 @@ fn exit_sector_requests_an_exit_when_health_reaches_ten() {
 }
 
 #[test]
-fn the_exit_sector_turns_god_mode_off() {
-    let mut map = level(&[]);
-    map.set_test_sector_light(0, 255, 11);
-    let mut body = PlayerBody::spawn(&map).unwrap();
-    assert!(body.toggle_god_mode());
-    let mut world = crate::World::new(map, body);
+fn the_exit_sector_turns_god_mode_off_except_in_boom() {
+    for (compat, keeps) in
+        [(CompatLevel::Doom19, false), (CompatLevel::Boom, true)]
+    {
+        let mut map = level(&[]);
+        map.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            compat,
+        ));
+        map.set_test_sector_light(0, 255, 11);
+        let mut body = PlayerBody::spawn(&map).unwrap();
+        assert!(body.toggle_god_mode());
+        let mut world = crate::World::new(map, body);
 
-    world.tick(PlayerCommand::default(), false);
+        world.tick(PlayerCommand::default(), false);
 
-    assert!(!world.body().inventory().god_mode());
+        let body = world.body_mut();
+        assert_eq!(body.inventory().god_mode(), keeps);
+        // Not even a telefrag hurts then.
+        assert_eq!(body.apply_damage(10_000) == 0, keeps);
+    }
 }
 
 #[test]

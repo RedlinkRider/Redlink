@@ -107,8 +107,9 @@ monster state.
 
 - **Vanilla:** an arch-vile raises a crushed corpse that has no height as a
   ghost monster (`A_VileChase`).
-- **Boom:** `comp_vile` restores the class's size.
-- **Default:** on. It lives in the runtime level's `set_ghost_monsters` and
+- **Boom:** restores the class's size, unless `comp_vile` is set.
+- **Default:** on for maps under Doom's rules. Maps under Boom's never have
+  ghosts, whatever the setting. It lives in the runtime level's `set_ghost_monsters` and
   has entries in Options and the F12 debug menu.
 
 ## `sky_unaffected_by_invulnerability`
@@ -210,7 +211,8 @@ monster state.
   than 20 (`A_PainShootSkull`).
 - **Boom:** spits without a limit unless `comp_pain` is set.
 - **Redlink:** the Lost Soul Limit option keeps the classic limit by default.
-  Turning it off removes the count check. Actors still use the same storage
+  Turning it off removes the count check. Maps under Boom's rules have no
+  limit, whatever the setting. Actors still use the same storage
   limits as other monsters.
 - **Boom equivalent:** `comp_pain`.
 

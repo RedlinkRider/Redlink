@@ -43,7 +43,7 @@ impl RuntimeLevel {
                         .sector(front)
                         .is_some_and(|sector| z > sector.ceiling_height);
                     if above_sky
-                        || back.is_some_and(|back| self.has_sky_ceiling(back))
+                        || back.is_some_and(|back| self.swallows_shots(back, z))
                     {
                         return;
                     }

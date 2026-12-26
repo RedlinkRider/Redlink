@@ -99,6 +99,8 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
 * deep water, drawn from above, inside and below: it hides what is under it from monsters, and carries, slows and pushes
   bodies up to its surface. The colormaps its line names color the view. Redlink's `WATERMAP` is its own, so its green
   differs from Boom's;
+* arch-viles raise crushed corpses whole, pain elementals spit without a limit but not past walls, monsters free
+  themselves from door tracks as in MBF, walls below a sky stop shots, and god mode stops all damage;
 * icy and muddy floors for every body, as in MBF, where Boom's work on players alone;
 * floors and ceilings that stop at each other, and crushing floors that wait at the body they damage;
 * doors that light the sectors their line tags, gradually as in MBF, where Boom switches the light at the end;

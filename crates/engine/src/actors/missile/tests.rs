@@ -300,3 +300,24 @@ fn missiles_explode_against_a_step_instead_of_climbing_it() {
         assert!(explosion_at_step(class, 40., 24.).is_none(), "{class:?}");
     }
 }
+
+#[test]
+fn a_wall_below_the_sky_behind_it_swallows_shots_in_doom_alone() {
+    use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
+    for (compat, below) in
+        [(CompatLevel::Doom19, true), (CompatLevel::Boom, false)]
+    {
+        let (mut level, _) = room(false);
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            compat,
+        ));
+        let sector = level.sector_id(0).unwrap();
+        let ceiling = level.sector(sector).unwrap().ceiling_height;
+        assert!(!level.swallows_shots(sector, ceiling + 1.));
+        level.sector_mut(sector).unwrap().ceiling_flat =
+            redlink_resources::LumpName::parse("F_SKY1").ok();
+        assert!(level.swallows_shots(sector, ceiling + 1.));
+        assert_eq!(level.swallows_shots(sector, ceiling), below);
+    }
+}

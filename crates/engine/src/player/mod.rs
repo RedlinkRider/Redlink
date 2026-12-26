@@ -181,6 +181,10 @@ pub struct PlayerBody {
     /// Whether the player's centre is in an exit sector, where no damage
     /// takes the last point of health. Source: `P_DamageMobj`.
     in_exit_sector: bool,
+    /// Whether god mode stops all damage by the rules of the level. Not saved:
+    /// every tic sets it.
+    #[serde(skip)]
+    absolute_god_mode: bool,
     /// Recent damage, at most [`damage::MAX_DAMAGE_COUNT`], fading by one per tic;
     /// it reddens the view. Source: `damagecount`.
     damage_count: u8,
@@ -306,6 +310,7 @@ impl PlayerBody {
             keys: PlayerKeys::default(),
             inventory,
             in_exit_sector: false,
+            absolute_god_mode: false,
             damage_count: 0,
             bonus_count: 0,
             attacker: None,

@@ -1,4 +1,5 @@
-use super::{BLOCK_MONSTERS, turn_toward};
+use super::{BLOCK_MONSTERS, MoveBlocked, turn_toward};
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::TWO_SIDED;
 use crate::level::{ActorId, MapPoint, MoveDirection, RuntimeLevel, SightBody};
 use redlink_definitions::actors::StateLabel;
@@ -169,4 +170,51 @@ fn mud_shortens_a_step_and_ice_turns_it_into_momentum() {
     assert_eq!(step_on(60.), [4., 0.]);
     let push = 8. / 4. * 1048. / 2048.;
     assert_eq!(step_on(150.), [0., push]);
+}
+
+#[test]
+fn the_first_line_no_monster_passes_or_the_last_that_narrows_is_in_the_way() {
+    let point = |x, y| MapPoint { x, y };
+    let line = |x, back| (point(x, -64.), point(x, 64.), Some(0), back, 0);
+    let lines = [
+        line(0., None),
+        line(8., Some(1)),
+        line(16., Some(2)),
+        line(24., None),
+    ];
+    let level = RuntimeLevel::test_level(
+        &[(0., 128.), (8., 128.), (0., 0.)],
+        &lines,
+        point(0., 0.),
+    );
+    let in_the_way =
+        |touched: &[usize]| level.line_in_the_way(point(0., 0.), touched);
+    assert_eq!(in_the_way(&[]), None);
+    assert_eq!(in_the_way(&[1]), Some(1));
+    assert_eq!(in_the_way(&[1, 2]), Some(2));
+    assert_eq!(in_the_way(&[2, 1]), Some(1));
+    assert_eq!(in_the_way(&[1, 3, 2, 0]), Some(3));
+}
+
+#[test]
+fn boom_monsters_seldom_stop_at_a_door_whose_track_is_in_the_way() {
+    const DOOR: usize = 4;
+    let stops = |compat, line| {
+        let (mut level, id) = room(Some(TWO_SIDED));
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            compat,
+        ));
+        level.set_test_line_special(DOOR, 1);
+        let step = |_: &i32| {
+            let blocked =
+                MoveBlocked { lines: vec![DOOR], line, float_floor: None };
+            level.blocked_step(id, blocked, false)
+        };
+        (0..1000).filter(step).count()
+    };
+    assert_eq!(stops(CompatLevel::Doom19, Some(0)), 1000);
+    // 26 of 256 random bytes are for the other choice.
+    assert!((60..150).contains(&stops(CompatLevel::Boom, Some(0))));
+    assert!((850..940).contains(&stops(CompatLevel::Boom, Some(DOOR))));
 }

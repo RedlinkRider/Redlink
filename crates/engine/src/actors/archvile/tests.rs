@@ -1,3 +1,4 @@
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{
     ActorId, ActorTarget, ActorTracePoint, MapPoint, RuntimeLevel, SightBody,
     SoundOrigin, trace_actors,
@@ -216,7 +217,15 @@ fn only_corpses_of_classes_that_rise_and_lie_in_reach_are_raised() {
 
 /// A zombieman corpse crushed into gibs, then raised by the arch-vile.
 fn raised_gibs(ghost_monsters: bool) -> (RuntimeLevel, ActorId) {
+    raised_gibs_under(CompatLevel::Doom19, ghost_monsters)
+}
+
+fn raised_gibs_under(
+    compat: CompatLevel,
+    ghost_monsters: bool,
+) -> (RuntimeLevel, ActorId) {
     let (mut level, vile) = room(ActorTarget::Player);
+    level.set_test_profile(CompatibilityProfile::new(GameFamily::Doom, compat));
     level.set_ghost_monsters(ghost_monsters);
     level.actor_mut(vile).unwrap().target = None;
     let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
@@ -253,11 +262,14 @@ fn ghost_monsters_still_walk() {
 }
 
 #[test]
-fn without_ghost_monsters_crushed_corpses_rise_whole() {
-    let (level, raised) = raised_gibs(false);
-    let actor = level.actor(raised).unwrap();
-    assert!(actor.is_alive());
-    assert_eq!((actor.radius(), actor.height()), (20., 56.));
+fn crushed_corpses_rise_whole_without_ghost_monsters_or_in_boom() {
+    for (level, raised) in
+        [raised_gibs(false), raised_gibs_under(CompatLevel::Boom, true)]
+    {
+        let actor = level.actor(raised).unwrap();
+        assert!(actor.is_alive());
+        assert_eq!((actor.radius(), actor.height()), (20., 56.));
+    }
 }
 
 #[test]
