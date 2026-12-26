@@ -80,6 +80,7 @@ impl RuntimeLevel {
             fast: false,
             respawn: false,
             collected_things: BTreeSet::new(),
+            loose_things: BTreeSet::new(),
             thing_pickup_revision: 0,
             map_format: None,
             initial_keys: keys.clone(),

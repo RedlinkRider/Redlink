@@ -168,9 +168,15 @@ impl PlayerBody {
             .keys
             .iter()
             .filter(|key| {
-                level.sector(key.sector).is_some_and(|sector| {
-                    by.touches(key.position, sector.floor_height)
-                }) && level.thing_spawned(key.id)
+                let place = level.loose_actor(key.id).map_or_else(
+                    || {
+                        let sector = level.sector(key.sector)?;
+                        Some((key.position, sector.floor_height))
+                    },
+                    |actor| Some((actor.position(), actor.feet_z())),
+                );
+                place.is_some_and(|(at, z)| by.touches(at, z))
+                    && level.thing_spawned(key.id)
             })
             .copied()
             .collect();
@@ -180,6 +186,11 @@ impl PlayerBody {
                 continue;
             };
             level.keys.retain(|other| other.id != key.id);
+            if let Some(actor) =
+                level.loose_actor(key.id).map(|actor| actor.id())
+            {
+                level.remove_actor(actor);
+            }
             level.mark_thing_collected(key.id);
             self.keys.give(key.color, key.item);
             level.emit_centered_sound(SoundEffect::ItemPickup);
@@ -195,17 +206,19 @@ impl PlayerBody {
         by: Collector,
     ) -> Vec<GameMessage> {
         let mut touched = by.touched_things(level);
-        touched.extend(by.touched_dropped_items(level));
+        touched.extend(by.touched_item_actors(level));
         let mut messages = Vec::new();
         for (source, pickup) in touched {
             let badly_injured = self.inventory.health() < 25;
-            let dropped = matches!(source, PickupSource::Dropped(_));
+            let dropped = matches!(source, PickupSource::Actor(id) if level
+                .actor(id)
+                .is_some_and(|actor| actor.is_dropped()));
             if !self.inventory.apply_pickup(pickup, level.skill(), dropped) {
                 continue;
             }
             match source {
                 PickupSource::Thing(id) => _ = level.mark_thing_collected(id),
-                PickupSource::Dropped(id) => level.collect_dropped_item(id),
+                PickupSource::Actor(id) => level.collect_item_actor(id),
             }
             self.flash_for_pickup();
             level.emit_centered_sound(match pickup {
@@ -285,35 +298,30 @@ impl Collector {
         candidates.into_iter().filter_map(touched).collect()
     }
 
-    /// The items killed monsters dropped that are touched, in actor order.
-    fn touched_dropped_items(
+    /// The items touched that are actors, in actor order: those killed
+    /// monsters dropped and the loose ones of the map.
+    fn touched_item_actors(
         self,
         level: &RuntimeLevel,
     ) -> Vec<(PickupSource, DoomPickupKind)> {
         let mut touched: Vec<_> = level
             .actors_near(self.position, ITEM_REACH)
-            .filter(|actor| {
-                actor.is_dropped()
-                    && self.touches(actor.position(), actor.feet_z())
-            })
-            .filter_map(|actor| {
-                let pickup = actor.type_id().and_then(doom_pickup_kind)?;
-                Some((actor.id(), pickup))
-            })
+            .filter(|actor| self.touches(actor.position(), actor.feet_z()))
+            .filter_map(|actor| Some((actor.id(), actor.pickup()?)))
             .collect();
         touched.sort_by_key(|&(id, _)| id);
         touched
             .into_iter()
-            .map(|(id, pickup)| (PickupSource::Dropped(id), pickup))
+            .map(|(id, pickup)| (PickupSource::Actor(id), pickup))
             .collect()
     }
 }
 
-/// Where a pickup lies: a map thing, or an item a killed monster dropped.
+/// What lies there to pick up: a map thing, or an actor.
 #[derive(Clone, Copy)]
 enum PickupSource {
     Thing(RuntimeThingId),
-    Dropped(ActorId),
+    Actor(ActorId),
 }
 
 fn key_message(color: KeyColor, item: KeyItem) -> Option<GameMessage> {

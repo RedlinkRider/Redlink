@@ -2,11 +2,14 @@
 
 use super::load::LevelOptions;
 use crate::compat::CompatibilityProfile;
+use crate::level::PositionQueryInput;
 use crate::random::GameplayRandom;
 use crate::specials::{
     KeyColor, KeyItem, LineSpecial, SectorSpecial, decode_line_special,
 };
-use crate::things::{DoomThingKind, doom_thing_appearance};
+use crate::things::{
+    DoomThingKind, DoomThingSpawnHeight, doom_thing_appearance,
+};
 use redlink_definitions::actors::{
     ActorClass, BossDeathSpecial, WeaponType, doom_actor,
 };
@@ -36,7 +39,7 @@ use bsp::validate_bsp;
 use grid::{LineGrid, ThingGrid};
 use spatial::SectorBox;
 
-use actor::ActorArena;
+use actor::{ActorArena, loose_thing_size};
 pub use actor::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, RuntimeActor,
     RuntimeActorSpawn,
@@ -456,6 +459,8 @@ struct RuntimeNode {
 ///     assert_eq!(level.thing(thing.id), Some(thing));
 ///     let spawned = level.thing_spawned(thing.id);
 ///     println!("{}: number {}, {spawned}", thing.id.index(), thing.type_id);
+///     // No floor of this level carries what lies on it.
+///     assert!(!level.thing_is_loose(thing.id));
 /// }
 /// println!("the blockmap starts at {:?}", level.blockmap_origin());
 /// # Ok::<(), Box<dyn std::error::Error>>(())
@@ -487,6 +492,8 @@ pub struct RuntimeLevel {
     pub(super) fast: bool,
     pub(super) respawn: bool,
     collected_things: BTreeSet<RuntimeThingId>,
+    /// Items and decorations on floors that carry, which are actors.
+    loose_things: BTreeSet<RuntimeThingId>,
     thing_pickup_revision: u64,
     /// The map's record encoding; a level built in a test has none.
     map_format: Option<MapFormat>,
@@ -922,17 +929,18 @@ impl RuntimeLevel {
             self.actors.remove(actor);
         }
         self.collected_things.clear();
-        self.spawn_map_monsters();
+        self.spawn_map_actors();
         self.thing_pickup_revision = self.thing_pickup_revision.wrapping_add(1);
     }
 
     /// Spawns the monsters and barrels the map places at the level's skill,
-    /// or only the barrels when monsters are off, and the voodoo dolls, which
-    /// the original spawns at any skill.
-    fn spawn_map_monsters(&mut self) {
+    /// or only the barrels when monsters are off, the voodoo dolls, which the
+    /// original spawns at any skill, and the loose things.
+    fn spawn_map_actors(&mut self) {
         if !self.is_classic_doom() {
             return;
         }
+        self.loose_things = self.things_on_carrying_floors();
         let doll_starts = self.voodoo_doll_starts();
         let placements: Vec<_> = self
             .things
@@ -940,7 +948,8 @@ impl RuntimeLevel {
             .filter(|thing| {
                 doll_starts.contains(&thing.id)
                     || (self.thing_spawned(thing.id)
-                        && self.monster_allowed(thing.type_id))
+                        && (self.thing_is_loose(thing.id)
+                            || self.monster_allowed(thing.type_id)))
             })
             .copied()
             .collect();
@@ -949,6 +958,13 @@ impl RuntimeLevel {
                 Some(definition) => self.spawn_map_monster(&thing, definition),
                 None if doll_starts.contains(&thing.id) => {
                     self.spawn_voodoo_doll(&thing)
+                }
+                None if self.thing_is_loose(thing.id) => {
+                    let Some(appearance) = doom_thing_appearance(thing.type_id)
+                    else {
+                        continue;
+                    };
+                    self.spawn_loose_thing(&thing, appearance)
                 }
                 None => continue,
             };
@@ -975,6 +991,58 @@ impl RuntimeLevel {
     /// test has no map.
     fn is_classic_doom(&self) -> bool {
         self.map_format == Some(MapFormat::Doom)
+    }
+
+    /// Whether the map thing is loose: an item or a decoration that a floor
+    /// may carry, so that an [actor](Self::actors) with its ID stands for it
+    /// from the start of the level. The rest never move. See the
+    /// [example](Self).
+    #[must_use]
+    pub fn thing_is_loose(&self, id: RuntimeThingId) -> bool {
+        self.loose_things.contains(&id)
+    }
+
+    /// The actor that stands for the loose map thing `id`, while it lasts.
+    pub(crate) fn loose_actor(
+        &self,
+        id: RuntimeThingId,
+    ) -> Option<&RuntimeActor> {
+        self.thing_is_loose(id)
+            .then(|| self.actors().find(|actor| actor.map_thing == Some(id)))
+            .flatten()
+    }
+
+    /// The items and decorations on the floors that carry when the level
+    /// starts. Anything elsewhere never touches such a floor, as nothing else
+    /// moves it.
+    fn things_on_carrying_floors(&self) -> BTreeSet<RuntimeThingId> {
+        let carrying: BTreeSet<_> = self
+            .lines()
+            .filter(|line| line.special.action.carries())
+            .flat_map(|line| self.sectors_with_tag(line.tag))
+            .collect();
+        if carrying.is_empty() {
+            return BTreeSet::new();
+        }
+        let stands_there = |thing: &&RuntimeThing| {
+            doom_thing_appearance(thing.type_id).is_some_and(|appearance| {
+                let (radius, height) = loose_thing_size(appearance);
+                let body = PositionQueryInput {
+                    position: thing.position,
+                    feet_z: thing.height,
+                    radius,
+                    height,
+                    ignore_actor: None,
+                    missile: false,
+                };
+                appearance.spawn_height == DoomThingSpawnHeight::Floor
+                    && self
+                        .sectors_reached(body)
+                        .iter()
+                        .any(|sector| carrying.contains(sector))
+            })
+        };
+        self.things.iter().filter(stands_there).map(|thing| thing.id).collect()
     }
 
     /// Whether this map thing exists in a single-player game at the selected
@@ -1040,9 +1108,11 @@ impl RuntimeLevel {
         self.thing_pickup_revision
     }
 
-    /// Removes a dropped item the player picked up.
-    pub(crate) fn collect_dropped_item(&mut self, id: ActorId) {
-        if self.actors.remove(id).is_some() {
+    /// Takes away the item that is actor `id`, which also counts as collected
+    /// if the map placed it.
+    pub(crate) fn collect_item_actor(&mut self, id: ActorId) {
+        if let Some(item) = self.actors.remove(id) {
+            self.collected_things.extend(item.map_thing);
             self.thing_pickup_revision =
                 self.thing_pickup_revision.wrapping_add(1);
         }

@@ -7,7 +7,8 @@ use super::{
     world_position,
 };
 use redlink_engine::{
-    DoomThingSpawnHeight, MapPoint, RuntimeLevel, doom_thing_appearance,
+    CompatLevel, DoomThingSpawnHeight, MapPoint, PlayerBody, PlayerCommand,
+    RuntimeLevel, World, doom_thing_appearance,
 };
 use redlink_render::{
     CameraPose, MaterialTexels, RenderError, Renderer, RendererSelection,
@@ -280,11 +281,15 @@ mod room {
 
 /// The room's stimpack is the only thing `resources` has a picture for.
 fn stimpack_only() -> (WorldThingSprites, RuntimeLevel) {
+    let level = room::level().unwrap();
+    (stimpack_sprites(&level), level)
+}
+
+fn stimpack_sprites(level: &RuntimeLevel) -> WorldThingSprites {
     let mut resources = ResourceStore::new();
     resources.mount_wad_bytes("test.wad", sprite_wad(&["STIMA0"])).unwrap();
     let (_, palette) = resources.decode_game_palettes().unwrap();
-    let level = room::level().unwrap();
-    (WorldThingSprites::decode(&resources, &level, &palette), level)
+    WorldThingSprites::decode(&resources, level, &palette)
 }
 
 #[test]
@@ -296,25 +301,27 @@ fn a_thing_without_its_picture_leaves_the_others_in_place() {
     assert_eq!(imp.type_id(), Some(3001));
 }
 
-#[test]
-fn a_rejected_upload_or_placement_can_be_tried_again() {
-    let mut renderer = match Renderer::new_headless(
-        SurfaceSize::new(64, 48),
-        RendererSelection::Auto,
-    ) {
-        Ok(renderer) => renderer,
-        Err(error) => {
-            eprintln!("SKIPPED: no headless renderer: {error}");
-            return;
-        }
-    };
-    let (mut sprites, level) = stimpack_only();
-    let lit = |rows| SceneAssets {
+fn headless_renderer() -> Option<Renderer<'static>> {
+    Renderer::new_headless(SurfaceSize::new(64, 48), RendererSelection::Auto)
+        .inspect_err(|error| {
+            eprintln!("SKIPPED: no headless renderer: {error}")
+        })
+        .ok()
+}
+
+fn lit(rows: u32) -> SceneAssets {
+    SceneAssets {
         materials: Vec::new(),
         colormap: vec![0; 256 * 4 * rows as usize],
         colormap_rows: rows,
         view_palettes: Vec::new(),
-    };
+    }
+}
+
+#[test]
+fn a_rejected_upload_or_placement_can_be_tried_again() {
+    let Some(mut renderer) = headless_renderer() else { return };
+    let (mut sprites, level) = stimpack_only();
     assert!(matches!(
         sprites.upload(&mut renderer, &lit(1)),
         Err(RenderError::InvalidWorldSpriteImage)
@@ -341,4 +348,45 @@ fn a_rejected_upload_or_placement_can_be_tried_again() {
     sprites.sync(&level, 0, frame(&raised), &mut renderer).unwrap();
     assert_eq!(sprites.uploaded.len(), 1);
     assert_eq!(sprites.uploaded[0].floor_height, 8.0);
+}
+
+#[test]
+fn a_loose_thing_is_drawn_where_its_actor_is() {
+    let Some(mut renderer) = headless_renderer() else { return };
+    let mut map = room::map();
+    // The north wall moves what lies on the room's floor east.
+    map.linedefs[1].special = 252;
+    map.things.retain(|thing| thing.type_id != 3001);
+    let profile = RuntimeLevel::start_profile(&map, CompatLevel::Boom);
+    let options = Default::default();
+    let level =
+        RuntimeLevel::start(&map, profile, &|_| None, &[], options, None)
+            .unwrap();
+    let mut sprites = stimpack_sprites(&level);
+    assert_eq!((sprites.placements.len(), sprites.loose.len()), (0, 1));
+    sprites.upload(&mut renderer, &lit(32)).unwrap();
+
+    let body = PlayerBody::spawn(&level).unwrap();
+    let mut world = World::new(level, body);
+    let south = -std::f64::consts::FRAC_PI_2;
+    let camera = CameraPose::from_map(0.0, 64.0, 8.0, south, 0.0).unwrap();
+    for tics in [0, 8] {
+        for _ in 0..tics {
+            world.tick(PlayerCommand::default(), false);
+        }
+        let frame = ThingFrame {
+            camera,
+            view_tangents: VIEW_TANGENTS_320_200,
+            plane_heights: &[0.0, 128.0, 0.0, 0.0],
+            sector_lights: &[160, 160],
+            interpolation_alpha: 1.0,
+        };
+        sprites.sync(world.level(), 0, frame, &mut renderer).unwrap();
+        let at = world.level().actors().next().unwrap().position();
+        assert_eq!(at.x > 0.0, tics > 0);
+        assert_eq!(sprites.uploaded.len(), 1);
+        let expected = world_position(at.x, at.y, 0.0).unwrap();
+        assert_eq!(sprites.uploaded[0].position, expected);
+        assert_eq!(sprites.uploaded[0].light_level, 160);
+    }
 }

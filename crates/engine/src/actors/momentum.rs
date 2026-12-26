@@ -107,7 +107,7 @@ impl RuntimeLevel {
         let [x, y, _] = &mut actor.momentum;
         *x = x.clamp(-MAX_MOVE, MAX_MOVE);
         *y = y.clamp(-MAX_MOVE, MAX_MOVE);
-        // An item has no health either, but no states.
+        // An item or a decoration has no health either, but no states.
         let corpse = actor.health == 0 && actor.state.is_some();
         let mut flags = actor.flags();
         flags.dropoff |= corpse || self.profile().momentum_crosses_ledges();

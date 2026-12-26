@@ -50,7 +50,7 @@
 - Run Boom's exits that work by a shot (197 and 198).
 
 - Let Boom's conveyors (214 to 218 and 245 to 254) carry the player, voodoo dolls, monsters,
-  corpses and dropped items, at a constant speed or controlled by the moves of another sector.
+  corpses, items and decorations, at a constant speed or controlled by the moves of another sector.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.

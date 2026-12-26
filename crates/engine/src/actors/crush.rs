@@ -94,6 +94,24 @@ impl RuntimeLevel {
         self.opening_in(sector, body).is_some()
     }
 
+    /// The sector `body` stands in and every one it reaches into over a
+    /// line, with repeats. Source: `P_CreateSecNodeList`.
+    pub(crate) fn sectors_reached(
+        &self,
+        body: PositionQueryInput,
+    ) -> Vec<RuntimeSectorId> {
+        let Some(query) = query_position(self, body) else {
+            return Vec::new();
+        };
+        let lines = query.contacted_lines.iter();
+        lines
+            .filter_map(|&line| self.line(line))
+            .flat_map(|line| [line.front, line.back])
+            .flatten()
+            .chain([query.geometry.sector])
+            .collect()
+    }
+
     /// The floors and ceilings around `body`, if it reaches into `sector`.
     fn opening_in(
         &self,

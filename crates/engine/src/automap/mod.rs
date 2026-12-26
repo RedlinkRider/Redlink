@@ -307,6 +307,7 @@ pub fn thing_triangles(
         .filter(|thing| {
             level.thing_spawned(thing.id)
                 && !level.thing_collected(thing.id)
+                && !level.thing_is_loose(thing.id)
                 && crate::doom_thing_appearance(thing.type_id).is_some()
         })
         .map(|thing| (thing.position, thing.angle_degrees));

@@ -36,6 +36,7 @@ impl WorldThingSprites {
         let mut result = Self {
             images: Vec::new(),
             placements: Vec::new(),
+            loose: HashMap::new(),
             actor_images: HashMap::new(),
             uploaded: Vec::new(),
             next: Vec::new(),
@@ -48,10 +49,17 @@ impl WorldThingSprites {
             return result;
         }
         let mut decoder = SpriteDecoder::new(resources, palette);
-        result.placements = level
+        let placements: Vec<_> = level
             .things()
             .filter_map(|thing| decoder.placement(level, thing))
             .collect();
+        for placement in placements {
+            if level.thing_is_loose(placement.id) {
+                result.loose.insert(placement.id, placement);
+            } else {
+                result.placements.push(placement);
+            }
+        }
         result.group_placements();
         for key in actor_keys(level) {
             result

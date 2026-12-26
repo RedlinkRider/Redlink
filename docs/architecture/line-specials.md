@@ -252,10 +252,13 @@ what runs along the wall moves the texture sideways, and what runs into it moves
 
 A floor that carries adds 3/32 of its speed each tic to the momentum of every body that stands on it, even one that
 only reaches into its sector. Against the friction of a floor that settles at the speed of the floor. It carries the
-player, voodoo dolls, monsters, corpses, barrels and dropped items, but nothing in the air, nothing that flies, and no
-player who passes through walls. Scrollers run after the monsters and before the planes, so they see a control
+player, voodoo dolls, monsters, corpses, barrels, items and decorations, but nothing in the air, nothing that flies, and
+no player who passes through walls. Scrollers run after the monsters and before the planes, so they see a control
 sector's move one tic later, as in Boom.
 
+Items and decorations are plain map things that never move, except the [loose things](../glossary.md#redlink-terms):
+those that reach a floor that carries when the level starts. An actor stands for each from then on, so the rules for
+moving, falling, blocking, picking up and saving actors serve them too. Hanging decorations never touch the floor.
 
 ## Compatibility status
 
@@ -300,7 +303,6 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 
 * The Boom and MBF numbers that translate to `Unknown`.
 * The renderer draws only line 48 scrolling, not yet the offsets of Boom's scrollers.
-* The map's own items and decorations are not carried yet.
 * Boom friction and pushers.
 
 ## References and provenance

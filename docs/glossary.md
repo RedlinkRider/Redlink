@@ -627,6 +627,9 @@ where it lives.
 * **Language data.** The original strings by source name: one common file
   and one per game mission. A game finds only its mission's strings and the
   common ones.
+* **Loose thing.** An item or a decoration of the map that a floor may carry,
+  so an actor stands for it from the start of the level. All others stay map
+  things, which never move. Code: `RuntimeLevel::thing_is_loose`.
 * **Map data.** A map's lumps decoded into plain records, listed in the
   order the lumps list them: what the engine builds a level from. Code:
   `MapData` in `redlink-definitions`.

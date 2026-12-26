@@ -7,6 +7,7 @@ use super::{
     SightBody, SkillLevel,
 };
 use crate::level::PositionQueryInput;
+use crate::things::{DoomPickupKind, DoomThingAppearance, doom_pickup_kind};
 use redlink_definitions::actors::{
     ActorDefinition, ActorFlags, StateLabel, doom_actor,
 };
@@ -199,6 +200,18 @@ pub struct RuntimeActor {
     pub(crate) shot_sector: Option<RuntimeSectorId>,
 }
 
+/// The radius and height the original gives an item or a decoration: 20 and
+/// 16, unless it blocks and says otherwise. Source: `mobjinfo`.
+pub(super) fn loose_thing_size(appearance: DoomThingAppearance) -> (f64, f64) {
+    if appearance.blocking {
+        let size = [appearance.blocking_radius, appearance.blocking_height];
+        let [radius, height] = size.map(f64::from);
+        (radius, height)
+    } else {
+        (20.0, 16.0)
+    }
+}
+
 impl RuntimeActor {
     /// This actor's body moved to `position`, for a position query that
     /// ignores the actor itself.
@@ -299,8 +312,15 @@ impl RuntimeActor {
             && self.state.is_none_or(|state| state.definition().flags.shootable)
     }
 
-    /// The flags of the actor's class; none for an item, which has
-    /// no states.
+    /// What the player gets by touching this actor, if it is an item, dropped
+    /// or loose.
+    pub(crate) fn pickup(&self) -> Option<DoomPickupKind> {
+        let item = self.dropped || self.state.is_none();
+        self.type_id.filter(|_| item).and_then(doom_pickup_kind)
+    }
+
+    /// The flags of the actor's class; none for an item or a decoration,
+    /// which has no states.
     pub(crate) fn flags(&self) -> ActorFlags {
         self.state.map(|state| state.definition().flags).unwrap_or_default()
     }
@@ -427,6 +447,39 @@ impl RuntimeLevel {
             .ok_or(ActorSpawnError::OutsideLevel)?;
         let grounded = spawn.feet_z == sector.floor_height;
         self.actors.spawn(spawn, grounded, None, None, 0)
+    }
+
+    /// Spawns a [loose thing](RuntimeLevel::thing_is_loose) where the map
+    /// places it, with the size the original gives it.
+    pub(crate) fn spawn_loose_thing(
+        &mut self,
+        thing: &RuntimeThing,
+        appearance: DoomThingAppearance,
+    ) -> Result<ActorId, ActorSpawnError> {
+        let floor = self
+            .sector(thing.sector)
+            .ok_or(ActorSpawnError::OutsideLevel)?
+            .floor_height;
+        let (radius, height) = loose_thing_size(appearance);
+        let id = self.actors.spawn(
+            RuntimeActorSpawn {
+                position: thing.position,
+                feet_z: floor + thing.height,
+                radius,
+                height,
+                health: 0,
+                solid: appearance.blocking,
+            },
+            thing.height == 0.0,
+            Some(thing.id),
+            Some(thing.type_id),
+            spawn_angle_degrees(thing.angle_degrees),
+        )?;
+        // Without health it would not block.
+        if let Some(actor) = self.actor_mut(id) {
+            actor.solid = appearance.blocking;
+        }
+        Ok(id)
     }
 
     pub(crate) fn spawn_map_monster(

@@ -103,6 +103,7 @@ impl RuntimeLevel {
                 .filter(|thing| {
                     is_interactive_thing(thing.type_id)
                         && self.thing_spawned(thing.id)
+                        && !self.thing_is_loose(thing.id)
                 })
                 .collect();
         };
@@ -117,7 +118,9 @@ impl RuntimeLevel {
         found
             .into_iter()
             .filter_map(|index| self.things.get(index))
-            .filter(|thing| self.thing_spawned(thing.id))
+            .filter(|thing| {
+                self.thing_spawned(thing.id) && !self.thing_is_loose(thing.id)
+            })
             .collect()
     }
 

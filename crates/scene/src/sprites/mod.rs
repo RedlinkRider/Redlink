@@ -234,6 +234,8 @@ fn direction_index(actor_angle: u16, toward_camera: f64) -> usize {
 pub struct WorldThingSprites {
     images: Vec<SpriteImage>,
     placements: Vec<ThingPlacement>,
+    /// The pictures of the loose map things, which actors stand for.
+    loose: HashMap<RuntimeThingId, ThingPlacement>,
     /// Rotations of every sprite frame an actor's states show, spawn first.
     actor_images: HashMap<ActorImagesKey, Vec<ActorFrameImages>>,
     uploaded: Vec<WorldSprite>,
@@ -345,7 +347,8 @@ impl WorldThingSprites {
             }
         }
         for actor in level.actors() {
-            if let Some(sprite) = self.actor_sprite(level, actor, &frame, &view)
+            if let Some(sprite) =
+                self.actor_sprite(level, actor, level_tics, &frame, &view)
                 && self.in_view(&sprite, &frame)
             {
                 next.push(sprite);
@@ -367,6 +370,7 @@ impl WorldThingSprites {
         &self,
         level: &RuntimeLevel,
         actor: &RuntimeActor,
+        level_tics: u32,
         frame: &ThingFrame<'_>,
         view: &OverheadView,
     ) -> Option<WorldSprite> {
@@ -374,10 +378,23 @@ impl WorldThingSprites {
         if state.is_some_and(|state| state.definition().flags.no_sector) {
             return None;
         }
-        let (position, feet_z) =
-            actor.interpolated_pose(frame.interpolation_alpha);
-        if !view.may_see(position, self.reach) {
+        let (at, feet_z) = actor.interpolated_pose(frame.interpolation_alpha);
+        if !view.may_see(at, self.reach) {
             return None;
+        }
+        let sector = level.point_sector(actor.position()).ok()?;
+        let sector_light = *frame.sector_lights.get(sector.index())?;
+        let floor_index = sector.index().checked_mul(2)?;
+        let floor_height =
+            frame.plane_heights.get(floor_index).copied().or_else(|| {
+                level.sector(sector).map(|sector| sector.floor_height as f32)
+            })?;
+        let position = world_position(at.x, at.y, feet_z)?;
+        if let Some(thing) = actor.map_thing().filter(|_| state.is_none())
+            && let Some(placement) = self.loose.get(&thing)
+        {
+            let sprite = placement.sprite_at(level_tics, sector_light);
+            return Some(WorldSprite { position, floor_height, ..sprite });
         }
         let key = match state {
             Some(state) => ActorImagesKey::Class(state.definition().class),
@@ -392,24 +409,18 @@ impl WorldThingSprites {
                 })
             })
             .or_else(|| frames.first())?;
-        let dx = view.eye.x - position.x;
-        let dy = view.eye.y - position.y;
+        let dx = view.eye.x - at.x;
+        let dy = view.eye.y - at.y;
         let toward_camera = dy.atan2(dx).to_degrees();
         let direction = direction_index(actor.angle_degrees(), toward_camera);
-        let sector = level.point_sector(actor.position()).ok()?;
         let light_level = if state.is_some_and(|state| state.is_bright()) {
             FULL_BRIGHT
         } else {
-            *frame.sector_lights.get(sector.index())?
+            sector_light
         };
-        let floor_index = sector.index().checked_mul(2)?;
-        let floor_height =
-            frame.plane_heights.get(floor_index).copied().or_else(|| {
-                level.sector(sector).map(|sector| sector.floor_height as f32)
-            })?;
         Some(WorldSprite {
             image: *images.images.get(direction)?,
-            position: world_position(position.x, position.y, feet_z)?,
+            position,
             floor_height,
             light_level,
             fuzz: state.is_some_and(|state| state.definition().flags.shadow),

@@ -5,6 +5,7 @@ use crate::{
 };
 use std::f64::consts::{PI, TAU};
 
+mod loose_things;
 mod saved;
 mod shot_lines;
 

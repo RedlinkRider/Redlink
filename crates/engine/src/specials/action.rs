@@ -707,6 +707,19 @@ pub enum LineAction {
     Unknown,
 }
 
+impl LineAction {
+    /// Whether the line lets floors carry what stands on them.
+    pub(crate) const fn carries(self) -> bool {
+        matches!(
+            self,
+            Self::Scroll(ScrollAction::Tagged {
+                effect: ScrollEffect::Floor { carries: true, .. },
+                ..
+            })
+        )
+    }
+}
+
 /// A translated line special.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LineSpecial {
