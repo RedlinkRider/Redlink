@@ -30,18 +30,12 @@ pub(super) fn validate_bsp(
     check_for_loops(nodes)
 }
 
-/// Every partition has a direction and every child exists, checked node by
-/// node, right child before left.
+/// Check that both children exist, right child before left.
 fn check_nodes(
     nodes: &[RuntimeNode],
     subsector_count: usize,
 ) -> Result<(), RuntimeMapError> {
     for (index, node) in nodes.iter().enumerate() {
-        if node.direction.x == 0.0 && node.direction.y == 0.0 {
-            return Err(RuntimeMapError::ZeroLengthBspPartition {
-                node: index,
-            });
-        }
         for child in [node.right, node.left] {
             match child {
                 MapNodeChild::Node(child) if child >= nodes.len() => {
@@ -132,13 +126,17 @@ pub(super) fn point_subsector(
                 let node = nodes
                     .get(index)
                     .ok_or(RuntimeLookupError::InvalidBspTraversal)?;
-                // Positive is the partition's right-hand (front) side, the
-                // same orientation geometry reconstruction clips with. A
-                // point exactly on the partition belongs to the back child,
-                // as in classic Doom.
+                // QUIRK: R_PointOnSide returns side 0 for every point
+                // when both partition components are zero.
                 let side = (point.x - node.origin.x) * node.direction.y
                     - (point.y - node.origin.y) * node.direction.x;
-                child = if side > 0.0 { node.right } else { node.left };
+                child = if side > 0.0
+                    || (node.direction.x == 0.0 && node.direction.y == 0.0)
+                {
+                    node.right
+                } else {
+                    node.left
+                };
             }
         }
     }

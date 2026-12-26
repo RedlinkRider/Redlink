@@ -125,7 +125,8 @@ impl RuntimeLevel {
     }
 
     /// Finds the sector containing a finite horizontal point through the BSP. A
-    /// point outside the map gets the sector the BSP leads to.
+    /// point outside the map gets the sector the BSP leads to. At a node
+    /// with a zero-length partition, lookup always follows the right child.
     /// See the [example](Self).
     ///
     /// # Errors

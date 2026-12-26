@@ -441,6 +441,34 @@ fn point_lookup_uses_classic_bsp_sides() {
 }
 
 #[test]
+fn zero_length_partition_always_selects_the_right_child() {
+    let mut level = level();
+    level.nodes[0].direction = MapPoint { x: 0.0, y: 0.0 };
+    assert_eq!(validate_bsp(&level.nodes, 2), Ok(()));
+    for x in [-1.0, 0.0, 1.0] {
+        assert_eq!(
+            level.point_sector(MapPoint { x, y: 0.0 }),
+            Ok(RuntimeSectorId(0))
+        );
+    }
+}
+
+#[test]
+fn zero_length_partition_still_requires_a_valid_left_child() {
+    let mut level = level();
+    level.nodes[0].direction = MapPoint { x: 0.0, y: 0.0 };
+    level.nodes[0].left = MapNodeChild::Subsector(2);
+    assert_eq!(
+        validate_bsp(&level.nodes, 2),
+        Err(RuntimeMapError::MissingBspChild {
+            node: 0,
+            kind: "subsector",
+            index: 2,
+        })
+    );
+}
+
+#[test]
 fn mutable_sector_state_is_independent_of_topology() {
     let mut level = level();
     let sector = level.point_sector(MapPoint { x: 1.0, y: 0.0 }).unwrap();

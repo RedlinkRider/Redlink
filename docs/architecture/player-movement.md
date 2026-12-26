@@ -54,7 +54,8 @@ not renderer mesh construction or window event handling.
   never are, so a passage exactly as wide as the body stops it in practice. The margin is the original's position step:
   it absorbs floating-point rounding, yet a body hugging a wall stays too far from flush to enter such a passage.
 * Point lookup descends into a BSP node's right child for points strictly on the partition's right-hand side and into
-  its left child otherwise, including points on the partition. Geometry reconstruction clips with the same orientation.
+  its left child otherwise, including points on the partition. A zero-length partition always leads to the right
+  child, as in Doom's `R_PointOnSide`. Both children still have to exist.
 * Player spawn selects the map start matching a `DoomPlayerNumber` from the current Doom map. Duplicate starts for a
   slot resolve to the last thing in map order, matching classic Doom. The current single-player app selects slot one and
   keeps that slot when restarting after death.

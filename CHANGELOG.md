@@ -11,6 +11,7 @@
 
 ### Fixed bugs
 
+- Maps with zero-length BSP partitions now load, including REKKR E1M5, E3M5 and E3M6.
 - A line without the two-sided flag is a solid wall even if it has two sides, as in the original.
   Its middle texture was cut to the opening between the sectors, and could leave a hole.
 - No thin gap shows between a wall and the floor or ceiling where a map's nodes file a strip of a

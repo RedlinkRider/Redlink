@@ -665,7 +665,8 @@ pub enum RuntimeMapError {
         index: usize,
     },
     #[error("BSP node {node} has a zero-length partition")]
-    /// A BSP node has a zero-length partition line.
+    /// Retained for source compatibility. Loading now accepts zero-length
+    /// partitions and no longer returns this error.
     ZeroLengthBspPartition {
         /// Index of the affected BSP node.
         node: usize,
