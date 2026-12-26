@@ -16,7 +16,8 @@
 - Give `LineAction::Teleport` a `TeleportAction`, and add `UseOutcome::Teleported`.
 - Replace `LineAction::ScrollWall` with `LineAction::Scroll`, a `ScrollAction`, and give `RuntimeLine`
   the texture offsets of its front side.
-- Add `LineAction::Friction`, and `LineAction::Push` with a `PushAction`.
+- Add `LineAction::Friction`, `LineAction::Push` with a `PushAction`, and `LineAction::TransferLight`
+  with a `LitPlane`.
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
 - Remove `ActionFamily` and `LineAction::Recognized`: every generalized line of Boom has a typed
   action. Replace the variants of `StairAction` with a direction, a step, a speed and two switches.

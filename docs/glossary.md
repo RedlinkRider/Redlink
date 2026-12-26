@@ -451,6 +451,9 @@ for a classic or community concept.
   a wall, floor or ceiling, or the bodies on a floor. A *displacement*
   scroller moves only while its *control sector* does, and an *accelerative*
   one changes its speed by that. Source: Boom's `T_Scroll` and reference.
+* **Light transfer.** A line that lights a floor or ceiling by another sector than
+  its own. Source: Boom's `floorlightsec`, `ceilinglightsec`; ZDoom:
+  `Transfer_FloorLight`.
 * **Pusher.** What moves the bodies near it for as long as the level runs: *wind*, a
   *current* on the floor, or a *point* that pushes them away or pulls them near.
   Source: Boom's `pusher_t`, `T_Pusher`; ZDoom: `DPusher`.

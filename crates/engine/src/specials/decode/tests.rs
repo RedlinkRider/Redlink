@@ -348,6 +348,17 @@ fn line_223_sets_friction_under_boom_rules() {
 }
 
 #[test]
+fn lines_213_and_261_transfer_light_under_boom_rules() {
+    for (number, plane) in [(213, LitPlane::Floor), (261, LitPlane::Ceiling)] {
+        let light = line(number, CompatLevel::Boom);
+        assert_eq!(light.action, LineAction::TransferLight(plane));
+        assert_eq!(light.trigger, None);
+        let doom = line(number, CompatLevel::Doom19);
+        assert_eq!(doom.action, LineAction::Unknown);
+    }
+}
+
+#[test]
 fn lines_224_to_226_push_under_boom_rules() {
     for (number, action) in [
         (224, PushAction::Wind),

@@ -9,10 +9,10 @@ use super::{
     Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
     CrusherAction, CrusherSound, DoorAction, DoorKind, ElevatorTarget,
     FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
-    LiftTarget, LineAction, LineSpecial, PlaneDirection, PlatformAction,
-    PushAction, ScrollAction, ScrollDrive, ScrollEffect, SectorDamage,
-    SectorSpecial, SectorTarget, SpecialChange, StairAction, SuitProtection,
-    SurfaceChange, SurfaceModel, TeleportAction, Trigger,
+    LiftTarget, LineAction, LineSpecial, LitPlane, PlaneDirection,
+    PlatformAction, PushAction, ScrollAction, ScrollDrive, ScrollEffect,
+    SectorDamage, SectorSpecial, SectorTarget, SpecialChange, StairAction,
+    SuitProtection, SurfaceChange, SurfaceModel, TeleportAction, Trigger,
 };
 use crate::clock::tics;
 use crate::compat::CompatibilityProfile;
@@ -166,6 +166,14 @@ pub(super) fn numbered_line_special(
         220 => (WR, floor_to_next),
         221 => (S1, floor_to_next),
         222 => (SR, floor_to_next),
+        213 => {
+            let action = LineAction::TransferLight(LitPlane::Floor);
+            return Some(untriggered(raw, action));
+        }
+        261 => {
+            let action = LineAction::TransferLight(LitPlane::Ceiling);
+            return Some(untriggered(raw, action));
+        }
         223 => return Some(untriggered(raw, LineAction::Friction)),
         224 => {
             return Some(untriggered(raw, LineAction::Push(PushAction::Wind)));

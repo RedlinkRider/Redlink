@@ -10,6 +10,7 @@ use super::super::{
 };
 use crate::compat::{CompatLevel, GameFamily};
 use crate::level::friction::sector_friction;
+use crate::level::light_transfer::borrowed_lights;
 use crate::specials::{decode_line_special, decode_sector_special};
 
 #[cfg(test)]
@@ -271,6 +272,7 @@ impl RuntimeLevel {
         self.initial_lines.clone_from(&self.lines);
         self.initial_sectors.clone_from(&self.sectors);
         self.sector_friction = sector_friction(&self.lines, &self.sectors);
+        self.borrowed_lights = borrowed_lights(&self.lines, &self.sectors);
     }
 
     /// Puts a switch texture on the front side of a test line.

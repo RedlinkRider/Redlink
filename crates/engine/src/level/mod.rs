@@ -3,6 +3,7 @@
 mod actor_trace;
 mod exit;
 mod friction;
+mod light_transfer;
 pub(crate) mod line_trace;
 mod load;
 mod position;
@@ -17,6 +18,7 @@ pub(crate) use actor_trace::{
 };
 pub use exit::MapExitRoute;
 pub(crate) use friction::{Friction, body_bounce, player_bounce};
+pub use light_transfer::BorrowedLight;
 pub use line_trace::{LineCrossing, line_crossings};
 pub use load::LevelOptions;
 #[cfg(test)]

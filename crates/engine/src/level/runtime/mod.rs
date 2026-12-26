@@ -39,7 +39,7 @@ use bsp::validate_bsp;
 use grid::{LineGrid, ThingGrid};
 use spatial::SectorBox;
 
-use super::Friction;
+use super::{BorrowedLight, Friction};
 use actor::{ActorArena, loose_thing_size};
 pub use actor::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, RuntimeActor,
@@ -456,6 +456,11 @@ struct RuntimeNode {
 /// assert_eq!(level.ceiling_flat(behind.index()), None);
 /// assert_eq!(level.sectors().len(), 2);
 ///
+/// // No line lends a floor or ceiling here the light of another sector.
+/// assert_eq!(level.borrowed_lights().count(), 0);
+/// let light_of = |id| Some(level.sector(id)?.light_level);
+/// assert_eq!(level.light_on_bodies(start.sector, light_of), Some(room.light_level));
+///
 /// for thing in level.things() {
 ///     assert_eq!(level.thing(thing.id), Some(thing));
 ///     let spawned = level.thing_spawned(thing.id);
@@ -481,6 +486,8 @@ pub struct RuntimeLevel {
     sector_boxes: Vec<Option<SectorBox>>,
     /// The friction lines give sectors, by sector index.
     pub(super) sector_friction: BTreeMap<usize, Friction>,
+    /// The light of planes lit by another sector.
+    pub(super) borrowed_lights: BTreeMap<usize, BorrowedLight>,
     subsector_sectors: Vec<RuntimeSectorId>,
     /// Linedef of every seg in seg order; `None` for a seg without one.
     seg_lines: Vec<Option<usize>>,

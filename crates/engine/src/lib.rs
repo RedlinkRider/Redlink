@@ -103,13 +103,14 @@ pub use intermission::{
 };
 pub use level::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, ActorTraceHit,
-    ActorTracePoint, DoomPlayerNumber, LevelOptions, LineCrossing,
-    MAX_STEP_HEIGHT, MapExitRoute, MapPoint, PLAYER_HEIGHT, PLAYER_RADIUS,
-    PlayerStart, PositionCheck, PositionQueryInput, PositionQueryResult,
-    RestoreError, RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeLine,
-    RuntimeLookupError, RuntimeMapError, RuntimeSector, RuntimeSectorId,
-    RuntimeThing, RuntimeThingId, SightBody, SkillLevel, SoundEvent,
-    SoundOrigin, check_position, line_crossings, query_position, trace_actors,
+    ActorTracePoint, BorrowedLight, DoomPlayerNumber, LevelOptions,
+    LineCrossing, MAX_STEP_HEIGHT, MapExitRoute, MapPoint, PLAYER_HEIGHT,
+    PLAYER_RADIUS, PlayerStart, PositionCheck, PositionQueryInput,
+    PositionQueryResult, RestoreError, RuntimeActor, RuntimeActorSpawn,
+    RuntimeLevel, RuntimeLine, RuntimeLookupError, RuntimeMapError,
+    RuntimeSector, RuntimeSectorId, RuntimeThing, RuntimeThingId, SightBody,
+    SkillLevel, SoundEvent, SoundOrigin, check_position, line_crossings,
+    query_position, trace_actors,
 };
 pub use movers::{
     DoorPhase, PlatformPhase, SectorMovers, UseOutcome,
@@ -127,10 +128,10 @@ pub use specials::{
     CrusherAction, CrusherSound, DoorAction, DoorKind, ElevatorTarget,
     ExitKind, FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
     LiftTarget, LightAction, LightEffect, LineAction, LineActivator,
-    LineSpecial, PlaneDirection, PlatformAction, PushAction, ScrollAction,
-    ScrollDrive, ScrollEffect, SectorDamage, SectorSpecial, SectorTarget,
-    SpecialChange, StairAction, SuitProtection, SurfaceChange, SurfaceModel,
-    TeleportAction, TimedDoor, Trigger, decode_line_special,
+    LineSpecial, LitPlane, PlaneDirection, PlatformAction, PushAction,
+    ScrollAction, ScrollDrive, ScrollEffect, SectorDamage, SectorSpecial,
+    SectorTarget, SpecialChange, StairAction, SuitProtection, SurfaceChange,
+    SurfaceModel, TeleportAction, TimedDoor, Trigger, decode_line_special,
     decode_sector_special,
 };
 pub use things::{

@@ -614,6 +614,16 @@ pub enum TeleportAction {
     },
 }
 
+/// The plane that a line lights by another sector. Source: Boom's
+/// `floorlightsec` and `ceilinglightsec`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LitPlane {
+    /// The floor of the tagged sectors.
+    Floor,
+    /// The ceiling of the tagged sectors.
+    Ceiling,
+}
+
 /// How a line pushes bodies for as long as the level runs, as hard as it is
 /// long. Source: Boom's `P_SpawnPushers`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -719,6 +729,9 @@ pub enum LineAction {
     /// Give the sectors with the line's tag the friction of its length, as
     /// long as their type has Boom's friction bit. Source: `P_SpawnFriction`.
     Friction,
+    /// Light a plane of the sectors with the line's tag by the sector in front
+    /// of the line, from the start of the level.
+    TransferLight(LitPlane),
     /// Push bodies from the start of the level, where the type of the sector
     /// with the line's tag has Boom's pusher bit.
     Push(PushAction),
