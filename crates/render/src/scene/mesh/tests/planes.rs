@@ -177,10 +177,12 @@ fn self_referencing_leaf_draws_the_rooms_floor_and_ceiling() {
         &store.decode_map(id).unwrap(),
         &WallTextureCatalog::default(),
         &flat_catalog(&["ROOMFLAT", "TRIMFLAT"]),
-        &BTreeSet::new(),
         &TextureRules::classic(),
-        &BTreeSet::new(),
-        &BTreeSet::from([ScenePlane::floor(0), ScenePlane::ceiling(0)]),
+        &SurfaceTraits {
+            changing_planes: [ScenePlane::floor(0), ScenePlane::ceiling(0)]
+                .into(),
+            ..SurfaceTraits::default()
+        },
     )
     .unwrap();
     for index in 0..2 {

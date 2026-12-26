@@ -390,7 +390,7 @@ struct ScenePlaneBatch {
 /// use std::collections::BTreeSet;
 ///
 /// use redlink_render::mesh::{
-///     PlaneKind, ScenePlane, ScrollingSurface, TextureRules, build_map_scene,
+///     PlaneKind, ScenePlane, ScrollingSurface, SurfaceTraits, TextureRules, build_map_scene,
 /// };
 /// use redlink_render::{SceneAssets, SceneSources};
 /// use redlink_resources::{LumpName, ResourceStore};
@@ -406,10 +406,8 @@ struct ScenePlaneBatch {
 /// // scrolls and changes in one that is played.
 /// let mut rules = TextureRules::classic();
 /// let first_floor = ScrollingSurface::Plane(ScenePlane { sector: 0, kind: PlaneKind::Floor });
-/// let scrolling = BTreeSet::from([first_floor]);
-/// let scene = build_map_scene(
-///     map, textures, &flats, &BTreeSet::new(), &rules, &scrolling, &BTreeSet::new(),
-/// )?;
+/// let traits = SurfaceTraits { scrolling: BTreeSet::from([first_floor]), ..Default::default() };
+/// let scene = build_map_scene(map, textures, &flats, &rules, &traits)?;
 /// let sources = SceneSources {
 ///     textures, flats: &flats, palette: &palette, palettes: &palettes, colormaps: &colormaps,
 /// };
@@ -607,6 +605,23 @@ pub enum SceneError {
     TooManyColormaps,
 }
 
+/// What an engine knows about the surfaces of a map that its geometry doesn't
+/// tell. The default is a map where nothing changes. See the
+/// [example](MapScene).
+#[derive(Clone, Debug, Default)]
+pub struct SurfaceTraits {
+    /// Sectors whose planes can move (see `redlink_engine::movable_sectors`).
+    /// Spans bounded by them are kept even when they have no height at load
+    /// time.
+    pub moving: BTreeSet<usize>,
+    /// Planes whose flat can change; only those follow
+    /// [`MapScene::batch_materials`].
+    pub changing_planes: BTreeSet<ScenePlane>,
+    /// Surfaces whose texture can scroll; only those follow
+    /// [`MapScene::texture_scrolls`].
+    pub scrolling: BTreeSet<ScrollingSurface>,
+}
+
 /// What the walls and planes of a map are built from.
 #[derive(Clone, Copy)]
 struct SceneInputs<'a> {
@@ -637,13 +652,8 @@ impl SceneInputs<'_> {
 
 /// Builds the textured walls, floors, ceilings and sky of a map.
 ///
-/// `moving` lists sectors whose planes can move (see
-/// `redlink_engine::movable_sectors`); spans bounded by them are kept even when
-/// they have no height at load time. `changing_planes` lists the planes whose
-/// flat can change; only those follow [`MapScene::batch_materials`].
-/// `scrolling` lists the surfaces whose texture can scroll; only those follow
-/// [`MapScene::texture_scrolls`]. `rules` names the textures that animate and
-/// the switch pairs.
+/// `rules` names the textures that animate and the switch pairs, and `traits`
+/// what can move, change and scroll.
 ///
 /// One-sided lines produce a floor-to-ceiling wall. Two-sided lines produce
 /// lower and upper spans only where adjacent sector heights differ, preserving
@@ -662,10 +672,8 @@ pub fn build_map_scene(
     map: &DecodedMap,
     textures: &WallTextureCatalog,
     flats: &FlatCatalog,
-    moving: &BTreeSet<usize>,
     rules: &TextureRules,
-    scrolling: &BTreeSet<ScrollingSurface>,
-    changing_planes: &BTreeSet<ScenePlane>,
+    traits: &SurfaceTraits,
 ) -> Result<MapScene, SceneError> {
     if map.format() != MapFormat::Doom {
         return Err(SceneError::UnsupportedMapFormat(map.format()));
@@ -685,7 +693,7 @@ pub fn build_map_scene(
         }),
     );
     let sky = Sky::for_map(map.name(), textures, &sky_tops);
-    let scroll_entries = scrolling.iter().copied().zip(0..).collect();
+    let scroll_entries = traits.scrolling.iter().copied().zip(0..).collect();
     let inputs = SceneInputs {
         vertices: &vertices,
         sidedefs: &sidedefs,
@@ -693,8 +701,8 @@ pub fn build_map_scene(
         textures,
         flats,
         sky,
-        moving,
-        changing_planes,
+        moving: &traits.moving,
+        changing_planes: &traits.changing_planes,
         scroll_entries: &scroll_entries,
     };
     let mut mesh = MeshBuffers::default();

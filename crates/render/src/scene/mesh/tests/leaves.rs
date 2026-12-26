@@ -103,10 +103,8 @@ impl MapFixture {
             &store.decode_map(id).unwrap(),
             &WallTextureCatalog::default(),
             &flat_catalog(&["ROOMFLAT"]),
-            &BTreeSet::new(),
             &TextureRules::classic(),
-            &BTreeSet::new(),
-            &BTreeSet::new(),
+            &SurfaceTraits::default(),
         )
         .unwrap()
     }

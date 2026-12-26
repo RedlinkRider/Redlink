@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use redlink_resources::{FlatCatalog, LumpName, ResourceStore};
 
-use crate::mesh::{MapScene, TextureRules, build_map_scene};
+use crate::mesh::{MapScene, SurfaceTraits, TextureRules, build_map_scene};
 use crate::{
     CameraPose, MaterialTexels, RendererSelection, SceneAssets, SurfaceSize,
 };
@@ -189,15 +189,13 @@ fn door_scene() -> (MapScene, SceneAssets) {
     let id = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
     let map = resources.decode_map(id).unwrap();
     let textures = resources.decode_wall_textures().unwrap();
-    let doors = (0..FACE_FLAGS.len()).map(|room| 2 * room + 1).collect();
+    let moving = (0..FACE_FLAGS.len()).map(|room| 2 * room + 1).collect();
     let scene = build_map_scene(
         &map,
         &textures,
         &FlatCatalog::default(),
-        &doors,
         &TextureRules::classic(),
-        &BTreeSet::new(),
-        &BTreeSet::new(),
+        &SurfaceTraits { moving, ..SurfaceTraits::default() },
     )
     .unwrap();
     let materials = scene

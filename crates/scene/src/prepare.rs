@@ -9,7 +9,7 @@ use redlink_engine::{
 };
 use redlink_render::mesh::{
     MapScene, PlaneKind, SceneError, ScenePlane, ScrollingSurface,
-    TextureRules, build_map_scene,
+    SurfaceTraits, TextureRules, build_map_scene,
 };
 use redlink_render::{RenderError, SceneAssets, SceneSources};
 use redlink_resources::{
@@ -55,11 +55,19 @@ pub fn build_level_mesh(
         map,
         textures,
         flats,
-        &movable_sectors(level),
         &TextureRules::with_definitions(animated.as_deref(), switches),
-        &scrolling_surfaces(level).into_iter().map(drawn_surface).collect(),
-        &changing_planes(level),
+        &surface_traits(level),
     )?)
+}
+
+/// What the lines and sectors of a level can do to its surfaces.
+fn surface_traits(level: &RuntimeLevel) -> SurfaceTraits {
+    let scrolling = scrolling_surfaces(level).into_iter().map(drawn_surface);
+    SurfaceTraits {
+        moving: movable_sectors(level),
+        changing_planes: changing_planes(level),
+        scrolling: scrolling.collect(),
+    }
 }
 
 /// Writes how far each texture of `scene` has scrolled, for

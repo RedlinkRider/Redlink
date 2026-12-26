@@ -20,10 +20,11 @@
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
 - Remove `ActionFamily` and `LineAction::Recognized`: every generalized line of Boom has a typed
   action. Replace the variants of `StairAction` with a direction, a step, a speed and two switches.
-- Pass `build_map_scene` the changing planes, and `MapScene::batch_materials` a flat for each plane,
-  rather than for each floor: ceilings may change their flat, too.
-- Replace `scrolling_sides` with `scrolling_surfaces`, which lists floors and ceilings, too, and
-  pass `build_map_scene` those surfaces instead of rates. `WallScroll` is now `TextureScroll`, an
+- Pass `build_map_scene` one `SurfaceTraits` with the moving sectors, the changing planes and the
+  scrolling surfaces, and `MapScene::batch_materials` a flat for each plane, rather than for each
+  floor: ceilings may change their flat, too.
+- Replace `scrolling_sides` with `scrolling_surfaces`, which lists floors and ceilings, too, and no
+  rates. `WallScroll` is now `TextureScroll`, an
   entry of the table that `Renderer::set_texture_scrolls` updates, and `SceneUpload` has its length.
   `SceneVertex::resolve` takes how far the texture has scrolled up.
 

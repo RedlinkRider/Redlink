@@ -397,10 +397,8 @@ fn resolving_initial_heights_reproduces_initial_vertices() {
         &map,
         &textures,
         &FlatCatalog::default(),
-        &BTreeSet::new(),
         &TextureRules::classic(),
-        &BTreeSet::new(),
-        &BTreeSet::new(),
+        &SurfaceTraits::default(),
     )
     .unwrap();
     let heights: Vec<f32> = map
@@ -429,10 +427,8 @@ fn walls_with_undefined_textures_are_built_without_one() {
         &map,
         &ResourceStore::new().decode_wall_textures().unwrap(),
         &FlatCatalog::default(),
-        &BTreeSet::new(),
         &TextureRules::classic(),
-        &BTreeSet::new(),
-        &BTreeSet::new(),
+        &SurfaceTraits::default(),
     )
     .unwrap();
     assert!(scene.materials.is_empty());

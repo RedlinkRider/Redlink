@@ -227,10 +227,11 @@ fn builds_one_sided_wall_with_its_scroll_entry() {
         &map,
         &textures,
         &FlatCatalog::default(),
-        &BTreeSet::new(),
         &TextureRules::classic(),
-        &BTreeSet::from([ScrollingSurface::Side(0)]),
-        &BTreeSet::new(),
+        &SurfaceTraits {
+            scrolling: [ScrollingSurface::Side(0)].into(),
+            ..SurfaceTraits::default()
+        },
     )
     .unwrap();
     assert_eq!(scene.vertices.len(), 4);
@@ -268,10 +269,8 @@ fn builds_scene_without_a_player_start() {
         &map,
         &textures,
         &FlatCatalog::default(),
-        &BTreeSet::new(),
         &TextureRules::classic(),
-        &BTreeSet::new(),
-        &BTreeSet::new(),
+        &SurfaceTraits::default(),
     )
     .unwrap();
     assert_eq!(scene.vertices.len(), 4);
