@@ -9,7 +9,7 @@ use redlink_engine::{
     SimulationRate, SkillLevel, World,
 };
 
-use super::digest::{Digest, deep};
+use super::digest::Digest;
 use super::{Game, Probe};
 
 /// Maps with more monsters than this play a third as long.
@@ -224,7 +224,7 @@ impl Session {
             }
             let use_line = script.below(25) == 0;
             let outcome = world.advance(command, use_line, step);
-            outcomes.debug(&outcome);
+            outcomes.outcome(&outcome);
             if let Some(exit) = outcome.exit_request {
                 exits.push(format!("{tic}:{exit:?}"));
             }
@@ -240,11 +240,10 @@ impl Session {
                 marks.push(format!("{:04x}", total.value() & 0xffff));
             }
             if tic % 350 == 349 {
-                marks.push(deep(level, movers, body));
+                marks.push(map_parts(level));
             }
         }
-        let (level, movers, body) =
-            (world.level(), world.movers(), world.body());
+        let level = world.level();
         format!(
             "{name}: draws {} total {:016x} outcomes {:016x} exits [{}] \
              kills {:?}\n    {}\n    {}\n",
@@ -254,9 +253,15 @@ impl Session {
             exits.join(" "),
             level.kill_totals(),
             marks.join(" "),
-            deep(level, movers, body)
+            map_parts(level)
         )
     }
+}
+
+fn map_parts(level: &RuntimeLevel) -> String {
+    let mut digest = Digest::new();
+    digest.map_parts(level);
+    format!("map {:016x}", digest.value())
 }
 
 /// Moves the player next to a random living monster, trying four sides

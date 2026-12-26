@@ -7,10 +7,10 @@ use std::fmt::Write as _;
 use redlink_engine::{
     LevelOptions, LineActivator, LineCrossing, MapPoint, PlayerBody,
     PlayerCommand, RuntimeLevel, RuntimeLine, SimulationRate, SkillLevel,
-    TicOutcome, World,
+    World,
 };
 
-use super::digest::{Digest, deep};
+use super::digest::Digest;
 use super::{Game, Probe};
 
 /// At most about this many lines per map, after one of each special.
@@ -59,18 +59,17 @@ pub(super) fn lines(probe: &Probe, game: &Game) -> String {
                 let events = meet(&mut world, (*index, line), meeting);
                 digest.text(&events);
                 run_on(&mut world, tics, &mut digest);
-                let (level, movers, body) =
-                    (world.level(), world.movers(), world.body());
+                let level = world.level();
                 digest.number(level.random_draws() - first_draw);
-                digest.player(body);
-                digest.actors(level);
-                digest.text(&deep(level, movers, body));
+                digest.player(world.body());
+                digest.level(level);
+                digest.map_parts(level);
             }
             let _ = writeln!(
                 text,
-                "{} line {index} {:?} {:016x}",
+                "{} line {index} special {} {:016x}",
                 map.as_str(),
-                line.special.action,
+                line.special.raw,
                 digest.value()
             );
             map_digest.number(digest.value());
@@ -146,16 +145,12 @@ fn meet(
 }
 
 /// Runs the level for `tics` with the player standing still, digesting
-/// each outcome that is not empty and the sectors and movers every fifth
-/// tic and the last.
+/// each outcome, and the sectors and movers every fifth tic and the last.
 fn run_on(world: &mut World, tics: u64, digest: &mut Digest) {
     let step = SimulationRate::DEFAULT.step_seconds();
     for tic in 0..tics {
         let outcome = world.advance(PlayerCommand::default(), false, step);
-        if outcome != TicOutcome::default() {
-            digest.debug(&outcome);
-            digest.number(tic);
-        }
+        digest.outcome(&outcome);
         if tic % 5 == 0 || tic + 1 == tics {
             digest.sectors(world.level());
             digest.movers(world.level(), world.movers());

@@ -53,7 +53,7 @@ pub(super) fn pickups(probe: &Probe, game: &Game) -> String {
                 let mut digest = Digest::new();
                 for _ in 0..3 {
                     let command = PlayerCommand::default();
-                    digest.debug(&world.advance(command, false, step));
+                    digest.outcome(&world.advance(command, false, step));
                 }
                 digest.player(world.body());
                 let _ = writeln!(

@@ -123,7 +123,8 @@
   number, the sectors they act on and a spot to stand on there with `--special N`.
 
 - Move `redlink dev probe` to a program of its own, `redlink-probe`, which the game no longer
-  contains. Run it with `cargo run --release -p redlink-devtools`.
+  contains. Run it with `cargo run --release -p redlink-devtools`. A new field in an engine struct
+  no longer changes its digests.
 
 ## v0.11.0
 

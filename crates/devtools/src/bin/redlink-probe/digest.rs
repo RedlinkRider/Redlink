@@ -1,11 +1,13 @@
 //! The digest the probe records: FNV-1a over the bits of every value, so a
-//! change of one bit anywhere changes it.
+//! change of one bit anywhere changes it. The state of the level, the movers and
+//! the player is read by name, never as the `Debug` text of a whole struct, so a
+//! new field leaves every digest the same until it changes play.
 
 use std::fmt::Debug;
 
 use redlink_engine::{
     ActorState, ActorTarget, AmmoType, MapPoint, PlayerBody, RuntimeLevel,
-    SectorMovers, WeaponType,
+    SectorMovers, TicOutcome, WeaponType,
 };
 
 const OFFSET: u64 = 14_695_981_039_346_656_037;
@@ -77,7 +79,7 @@ impl Digest {
         self.number(0xff);
     }
 
-    /// Everything `Debug` shows, private fields included.
+    /// The `Debug` text of a small value, such as an engine call's answer.
     pub(super) fn debug(&mut self, value: &dyn Debug) {
         self.text(&format!("{value:?}"));
     }
@@ -218,37 +220,32 @@ impl Digest {
             }
         }
     }
-}
 
-/// Digests of everything `Debug` shows of the level, the movers and the
-/// player, private fields included.
-pub(super) fn deep(
-    level: &RuntimeLevel,
-    movers: &SectorMovers,
-    body: &PlayerBody,
-) -> String {
-    let mut world = Digest::new();
-    for actor in level.actors() {
-        world.debug(actor);
+    /// What the map's own parts hold that few tics change: things, line
+    /// specials, and the sectors' specials, tags and ceiling flats.
+    pub(super) fn map_parts(&mut self, level: &RuntimeLevel) {
+        for thing in level.things() {
+            self.flag(level.thing_collected(thing.id));
+            self.flag(level.thing_spawned(thing.id));
+        }
+        for line in level.lines() {
+            self.signed(i64::from(line.special.raw));
+            self.number(u64::from(line.flags));
+        }
+        for sector in level.sectors() {
+            self.signed(i64::from(sector.special.raw));
+            self.flag(sector.special.secret);
+            self.signed(i64::from(sector.tag));
+            self.text(
+                sector.ceiling_flat.as_ref().map_or("-", |flat| flat.as_str()),
+            );
+        }
     }
-    for sector in level.sectors() {
-        world.debug(sector);
+
+    pub(super) fn outcome(&mut self, outcome: &TicOutcome) {
+        self.debug(&outcome.restart);
+        self.debug(&outcome.use_outcome);
+        self.debug(&outcome.exit_request);
+        self.debug(&outcome.messages);
     }
-    for line in level.lines() {
-        world.debug(line);
-    }
-    for thing in level.things() {
-        world.flag(level.thing_collected(thing.id));
-        world.flag(level.thing_spawned(thing.id));
-    }
-    let mut mover_digest = Digest::new();
-    mover_digest.debug(movers);
-    let mut body_digest = Digest::new();
-    body_digest.debug(body);
-    format!(
-        "deep {:016x} movers {:016x} body {:016x}",
-        world.value(),
-        mover_digest.value(),
-        body_digest.value()
-    )
 }
