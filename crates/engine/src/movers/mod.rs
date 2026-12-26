@@ -1,6 +1,6 @@
-//! Sector movers and what starts them: doors, floors, ceilings, platforms,
-//! lights and switches, the activation of lines, and the world tic that runs
-//! everything in order.
+//! Sector movers and what starts them: doors, floors, ceilings, platforms and
+//! elevators, the activation of lines, and the world tic that runs everything
+//! in order.
 //!
 //! Movers and lights advance with the world tic, in fixed steps at a
 //! configurable [`SimulationRate`].
@@ -13,12 +13,10 @@ mod ceiling;
 mod door;
 mod elevator;
 mod floor;
-mod light;
 mod new_surface;
 mod occupants;
 mod platform;
 mod surfaces;
-mod switch;
 mod teleport;
 mod use_line;
 mod world_tic;
@@ -31,11 +29,11 @@ use crate::clock::{FixedStepClock, SimulationRate};
 use crate::level::{
     RestoreError, RuntimeLevel, RuntimeLine, RuntimeSector, RuntimeSectorId,
 };
-use crate::specials::{Activation, ExitKind, KeyLock};
+use crate::lights::SectorLights;
+use crate::specials::{Activation, ExitKind, KeyLock, LightAction};
+use crate::switches::Switches;
 use door::{Door, timed_doors};
 use floor::FloorMover;
-use light::SectorLights;
-use switch::Switches;
 
 pub use activation::UseOutcome;
 pub use door::DoorPhase;
@@ -221,6 +219,21 @@ impl SectorMovers {
         self.platforms.get(&sector).map(|platform| platform.phase)
     }
 
+    /// Changes the light of the sectors tagged by `line`. A sector with a
+    /// moving door or floor does not start strobing.
+    pub(super) fn apply_light(
+        &mut self,
+        level: &mut RuntimeLevel,
+        line: usize,
+        action: LightAction,
+    ) {
+        let rate = self.clock.rate();
+        self.lights.apply(level, line, action, rate, |sector| {
+            self.doors.contains_key(&sector)
+                || self.floors.contains_key(&sector)
+        });
+    }
+
     /// Whether this sector's floor plane can accept another floor mover.
     pub(super) fn floor_slot_available(
         &self,
@@ -324,4 +337,4 @@ const fn plane_heights(sector: &RuntimeSector) -> [f64; 2] {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

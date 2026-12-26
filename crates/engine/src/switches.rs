@@ -36,7 +36,7 @@ impl Switches {
     }
 
     /// Every line with a changed texture or a pending change.
-    pub(super) fn lines(&self) -> impl Iterator<Item = usize> + '_ {
+    pub(crate) fn lines(&self) -> impl Iterator<Item = usize> + '_ {
         self.toggled.iter().chain(self.buttons.keys()).copied()
     }
 

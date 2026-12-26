@@ -7,7 +7,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::SectorMovers;
 use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
 use crate::specials::{LightAction, LightEffect, SectorSpecial};
@@ -83,14 +82,14 @@ impl SectorLights {
     }
 
     /// The sector of every effect.
-    pub(super) fn sectors(&self) -> impl Iterator<Item = RuntimeSectorId> + '_ {
+    pub(crate) fn sectors(&self) -> impl Iterator<Item = RuntimeSectorId> + '_ {
         self.lights.iter().map(|light| light.sector)
     }
 
     /// The sectors whose light flickers, strobes or burns like fire, with
     /// the brighter light of their effect. A glow changes slowly and is left
     /// out.
-    pub(super) fn steady(
+    pub(crate) fn steady(
         &self,
     ) -> impl Iterator<Item = (RuntimeSectorId, i32)> + '_ {
         self.lights
@@ -99,7 +98,7 @@ impl SectorLights {
             .map(|light| (light.sector, light.max_light))
     }
 
-    pub(super) fn start_slow_strobe(
+    pub(crate) fn start_slow_strobe(
         &mut self,
         level: &mut RuntimeLevel,
         sector: RuntimeSectorId,
@@ -271,14 +270,17 @@ impl SectorLight {
     }
 }
 
-impl SectorMovers {
-    /// Changes the light of the sectors a line's tag selects. Source:
-    /// `EV_LightTurnOn`, `EV_TurnTagLightsOff`, `EV_StartLightStrobing`.
-    pub(super) fn apply_light(
+impl SectorLights {
+    /// Changes the light of the sectors a line's tag selects. A sector that
+    /// `is_busy` does not start strobing. Source: `EV_LightTurnOn`,
+    /// `EV_TurnTagLightsOff`, `EV_StartLightStrobing`.
+    pub(crate) fn apply(
         &mut self,
         level: &mut RuntimeLevel,
         line: usize,
         action: LightAction,
+        rate: SimulationRate,
+        is_busy: impl Fn(RuntimeSectorId) -> bool,
     ) {
         let Some(tag) = level.line(line).map(|line| line.tag) else {
             return;
@@ -303,14 +305,8 @@ impl SectorMovers {
                     darkest_neighbour(level, id, current)
                 }
                 LightAction::StartSlowStrobe => {
-                    if !self.doors.contains_key(&id)
-                        && !self.floors.contains_key(&id)
-                    {
-                        self.lights.start_slow_strobe(
-                            level,
-                            id,
-                            self.clock.rate(),
-                        );
+                    if !is_busy(id) {
+                        self.start_slow_strobe(level, id, rate);
                     }
                     continue;
                 }
@@ -366,7 +362,7 @@ fn darkest_neighbour(
 /// Lights every sector tagged `tag` between the darkest and the brightest
 /// light around it: `amount` is 0 for the first and 1 for the second. Source:
 /// MBF's `EV_LightTurnOnPartway`.
-pub(super) fn light_partway(level: &mut RuntimeLevel, tag: i32, amount: f64) {
+pub(crate) fn light_partway(level: &mut RuntimeLevel, tag: i32, amount: f64) {
     let amount = amount.clamp(0.0, 1.0);
     let tagged: Vec<_> = level.tagged_sectors(tag).collect();
     for id in tagged {

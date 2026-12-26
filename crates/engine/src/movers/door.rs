@@ -6,9 +6,10 @@ use redlink_definitions::SoundEffect;
 use serde::{Deserialize, Serialize};
 
 use super::occupants::{MoverOccupant, actors_fit_sector};
-use super::{SectorMovers, UseOutcome, light};
+use super::{SectorMovers, UseOutcome};
 use crate::clock::SimulationRate;
 use crate::level::{RuntimeLevel, RuntimeSectorId};
+use crate::lights::light_partway;
 use crate::specials::{
     ActiveDoorUse, DoorAction, DoorKind, LineAction, TimedDoor, doom,
 };
@@ -197,7 +198,7 @@ impl Door {
         let height = self.open_height - state.floor_height;
         if height != 0.0 {
             let open = (state.ceiling_height - state.floor_height) / height;
-            light::light_partway(level, self.light_tag, open);
+            light_partway(level, self.light_tag, open);
         }
     }
 

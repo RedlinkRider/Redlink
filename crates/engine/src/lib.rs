@@ -61,7 +61,7 @@
 )]
 
 // The simulation's modules use only the ones before them: specials, level,
-// actors, player, movers, world. See docs/architecture/crates.md.
+// actors, player, lights and switches, movers, world. See docs/architecture/crates.md.
 mod actors;
 mod automap;
 mod cheats;
@@ -70,10 +70,12 @@ mod compat;
 mod finale;
 mod intermission;
 pub(crate) mod level;
+mod lights;
 mod movers;
 mod player;
 mod random;
 mod specials;
+mod switches;
 mod things;
 mod tic_command;
 mod world;

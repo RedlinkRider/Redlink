@@ -24,8 +24,10 @@ What happens then is in [`crates/engine/src/movers`](../../crates/engine/src/mov
 | `use_line.rs`, `activation.rs` | Finding the line a use reaches; use, crossing and shot activation |
 | `door.rs`, `floor.rs`, `ceiling.rs`, `platform.rs`, `elevator.rs` | Starting and stepping each kind of mover |
 | `occupants.rs` | Who stands in a moving sector: crushing, fitting, riding a floor |
-| `light.rs`, `switch.rs` | Sector light effects and switch textures |
 | `surfaces.rs` | What can move, change or scroll on a map, for the renderer |
+
+Sector light effects are in [`lights.rs`](../../crates/engine/src/lights.rs) and switch textures in
+[`switches.rs`](../../crates/engine/src/switches.rs). `SectorMovers` keeps the state of both.
 
 ## Decisions
 
@@ -471,7 +473,7 @@ platforms and switches have their own `tests.rs`, and so does the decoding in `c
 
 * **Partial**: classic sector light effects (types 1, 2, 3, 4, 8, 12, 13 and 17, and the same effects in Boom
   generalized sector types).
-  * Evidence: `crates/engine/src/movers/light/tests.rs` covers strobe
+  * Evidence: `crates/engine/src/lights/tests.rs` covers strobe
     timing at three rates, the black fallback, the random start window, the
     glow trace at the classic rate and its bounds at a finer one, flicker
     durations, fire-flicker values and interval, and frame-partition

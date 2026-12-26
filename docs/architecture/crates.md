@@ -66,7 +66,7 @@ a short, readable snippet. An API that forces a workaround is a defect in the li
 The simulation in `redlink-engine` is a chain of modules. Each may use the ones before it, never the ones after it:
 
 ```text
-specials ─► level ─► actors ─► player ─► movers ─► world
+specials ─► level ─► actors ─► player ─► lights, switches ─► movers ─► world
 ```
 
 | Module | Holds |
@@ -75,7 +75,9 @@ specials ─► level ─► actors ─► player ─► movers ─► world
 | `level` | The state of the map and its actors, the questions the others ask about it, such as whether a body fits, and the operations that change it. |
 | `actors` | What monsters, missiles and effects do, and what the player's shots hit. |
 | `player` | The player's body, movement, weapon, inventory and view. |
-| `movers` | Doors, floors, lifts, lights and switches, what using or crossing a line does, and the order of a world tic. |
+| `lights` | Sector light effects. |
+| `switches` | Which switch textures are exchanged, and until when. |
+| `movers` | Doors, floors, ceilings, lifts and elevators, what using or crossing a line does, and the order of a world tic. |
 | `world` | A level, its movers and its player together, advanced in tics. |
 
 When an earlier module has something to tell a later one, it leaves a record that the later one takes. A monster's hit
