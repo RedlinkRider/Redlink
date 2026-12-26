@@ -58,7 +58,7 @@ fn vertex_at(x: f32, z: f32) -> SceneVertex {
         masked: None,
         light: VertexLight { sector: 0, surface: SurfaceKind::Plane },
         owner: SurfaceOwner::Subsector(0),
-        wall_scroll: Default::default(),
+        scroll: Default::default(),
     }
 }
 

@@ -365,7 +365,7 @@ pub(super) fn append_plane(
             masked: None,
             light: VertexLight { sector: plane.sector, surface: drawn.surface },
             owner: SurfaceOwner::Subsector(drawn.subsector),
-            wall_scroll: super::WallScroll::default(),
+            scroll: super::TextureScroll::default(),
         });
     }
     let first_index = to_index(mesh.indices.len())?;

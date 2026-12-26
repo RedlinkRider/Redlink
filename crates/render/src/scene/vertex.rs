@@ -211,8 +211,8 @@ pub(super) fn gpu_vertex(
         shade: [light_sector, surface],
         surface_id: vertex.surface_id.unwrap_or(NO_SURFACE),
         scroll: [
-            vertex.wall_scroll.texels_per_tic,
-            u32::from(vertex.wall_scroll.texture_width),
+            vertex.scroll.texels_per_tic,
+            u32::from(vertex.scroll.texture_width),
         ],
     })
 }
@@ -260,8 +260,8 @@ fn masked_vertex(
         shade,
         surface_id: vertex.surface_id.unwrap_or(NO_SURFACE),
         scroll: [
-            vertex.wall_scroll.texels_per_tic,
-            u32::from(vertex.wall_scroll.texture_width),
+            vertex.scroll.texels_per_tic,
+            u32::from(vertex.scroll.texture_width),
         ],
     })
 }

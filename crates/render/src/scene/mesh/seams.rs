@@ -212,7 +212,7 @@ mod tests {
     use glam::Vec3;
 
     use super::super::{
-        ScenePlane, SurfaceKind, SurfaceOwner, VertexLight, WallScroll,
+        ScenePlane, SurfaceKind, SurfaceOwner, TextureScroll, VertexLight,
         unlimited,
     };
     use super::*;
@@ -226,7 +226,7 @@ mod tests {
             masked: None,
             light: VertexLight { sector: 0, surface: SurfaceKind::Plane },
             owner: SurfaceOwner::Subsector(0),
-            wall_scroll: WallScroll::default(),
+            scroll: TextureScroll::default(),
         }
     }
 

@@ -273,7 +273,7 @@ impl MaskedEdge {
 
 /// Horizontal texture motion of a wall. A zero rate leaves the UV static.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct WallScroll {
+pub struct TextureScroll {
     /// Horizontal texture movement in texels per world tic.
     pub texels_per_tic: u32,
     /// Texture width in texels, used to wrap the scroll.
@@ -289,7 +289,7 @@ pub struct SceneVertex {
     /// Repeating normalized texture coordinates at the initial heights.
     pub uv: [f32; 2],
     /// Horizontal wall texture motion for this vertex.
-    pub wall_scroll: WallScroll,
+    pub scroll: TextureScroll,
     /// Sector planes the live vertex height follows.
     pub height: VertexHeight,
     /// Plane pegging the live vertical texture coordinate; `None` keeps

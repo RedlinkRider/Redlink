@@ -231,8 +231,7 @@ fn builds_one_sided_wall_with_its_sidedef_scroll_rate() {
     .unwrap();
     assert_eq!(scene.vertices.len(), 4);
     assert!(scene.vertices.iter().all(|vertex| {
-        vertex.wall_scroll
-            == WallScroll { texels_per_tic: 2, texture_width: 64 }
+        vertex.scroll == TextureScroll { texels_per_tic: 2, texture_width: 64 }
     }));
     assert_eq!(scene.indices, [0, 1, 2, 0, 2, 3]);
     assert_eq!(

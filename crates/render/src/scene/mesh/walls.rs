@@ -9,7 +9,7 @@ use super::switches::{WallPart, switch_part};
 use super::{
     HeightLimit, MaskedEdge, PlaneKind, SceneError, SceneInputs, SceneMaterial,
     SceneMaterialKind, ScenePlane, ScenePlaneBatch, SceneVertex, SurfaceKind,
-    SurfaceOwner, TextureAnchor, VertexHeight, VertexLight, WallScroll,
+    SurfaceOwner, TextureAnchor, TextureScroll, VertexHeight, VertexLight,
     finite_f32, unlimited,
 };
 
@@ -353,7 +353,7 @@ impl WallBuilder<'_> {
                 surface: SurfaceKind::Plane,
             },
             owner: SurfaceOwner::Line(self.line),
-            wall_scroll: WallScroll::default(),
+            scroll: TextureScroll::default(),
         };
         let first_index = self.mesh.push_quad([
             vertex(left, bottom as f32, span.bottom),
@@ -442,7 +442,7 @@ impl WallBuilder<'_> {
             sector: side.sector,
             surface: if span.sky { SurfaceKind::Sky } else { ends.surface() },
         };
-        let wall_scroll = self.wall_scroll(texture.width);
+        let scroll = self.scroll(texture.width);
         let vertex = |[x, z]: [f32; 2], y: f32, u, height| SceneVertex {
             position: Vec3::new(x, y, z),
             uv: [u, (anchor - y) / texture_height],
@@ -455,7 +455,7 @@ impl WallBuilder<'_> {
             masked: None,
             light,
             owner: SurfaceOwner::Line(self.line),
-            wall_scroll,
+            scroll,
         };
         self.push_wall(
             [
@@ -513,7 +513,7 @@ impl WallBuilder<'_> {
         let nudge = self.side.masked_steps as f32 * MASKED_NUDGE / length;
         let ([x1, z1], [x2, z2]) = (left, right);
         let (nudge_x, nudge_z) = ((z1 - z2) * nudge, (x2 - x1) * nudge);
-        let wall_scroll = self.wall_scroll(texture.width);
+        let scroll = self.scroll(texture.width);
         let vertex = |[x, z]: [f32; 2], y: f32, u, edge| SceneVertex {
             position: Vec3::new(x + nudge_x, y, z + nudge_z),
             uv: [u, (top_of_texture - y) / texture_height],
@@ -523,7 +523,7 @@ impl WallBuilder<'_> {
             masked: Some(edge),
             light: VertexLight { sector: side.sector, surface: ends.surface() },
             owner: SurfaceOwner::Line(self.line),
-            wall_scroll,
+            scroll,
         };
         self.push_wall(
             [
@@ -584,8 +584,8 @@ impl WallBuilder<'_> {
         edge.resolve_with(height, None)
     }
 
-    const fn wall_scroll(&self, texture_width: u16) -> WallScroll {
-        WallScroll { texels_per_tic: self.side.scroll_rate, texture_width }
+    const fn scroll(&self, texture_width: u16) -> TextureScroll {
+        TextureScroll { texels_per_tic: self.side.scroll_rate, texture_width }
     }
 
     /// Appends a quad given as bottom-left, bottom-right, top-right and

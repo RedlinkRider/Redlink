@@ -334,7 +334,7 @@ fn render_vertex(
             .map_err(|_| RenderError::TooManyScenePlanes)?,
         surface: vertex.light.surface,
         surface_id: vertex.owner.id(),
-        wall_scroll: vertex.wall_scroll,
+        scroll: vertex.scroll,
     })
 }
 

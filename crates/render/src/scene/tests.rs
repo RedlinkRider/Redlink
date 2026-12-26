@@ -70,7 +70,7 @@ fn vertex() -> SceneVertex {
         light_sector: 1,
         surface: SurfaceKind::BrightWall,
         surface_id: Some(9),
-        wall_scroll: Default::default(),
+        scroll: Default::default(),
     }
 }
 
@@ -95,11 +95,11 @@ fn vertices_pack_plane_references_and_anchor() {
 #[test]
 fn wall_scroll_reaches_opaque_and_masked_vertices() {
     let scroll =
-        crate::mesh::WallScroll { texels_per_tic: 2, texture_width: 64 };
+        crate::mesh::TextureScroll { texels_per_tic: 2, texture_width: 64 };
     let walls = [
-        SceneVertex { wall_scroll: scroll, ..vertex() },
+        SceneVertex { scroll, ..vertex() },
         SceneVertex {
-            wall_scroll: scroll,
+            scroll,
             ..masked(MaskedEdge {
                 floors: [0, 2],
                 on_floor: false,

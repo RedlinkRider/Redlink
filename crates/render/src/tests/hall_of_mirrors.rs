@@ -21,7 +21,7 @@ fn upload_floor(renderer: &mut Renderer) {
             light_sector: 0,
             surface: SurfaceKind::Plane,
             surface_id: None,
-            wall_scroll: crate::mesh::WallScroll::default(),
+            scroll: crate::mesh::TextureScroll::default(),
         },
     );
     let colormap = [255, 0, 0, 255].repeat(256 * 32);

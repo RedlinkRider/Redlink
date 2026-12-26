@@ -30,7 +30,7 @@ pub struct SceneVertex {
     /// interpret it; `u32::MAX` is reserved.
     pub surface_id: Option<u32>,
     /// Horizontal wall texture rate and its width in texels.
-    pub wall_scroll: crate::mesh::WallScroll,
+    pub scroll: crate::mesh::TextureScroll,
 }
 
 /// Which classic light falloff a surface uses.
