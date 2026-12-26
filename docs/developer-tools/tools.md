@@ -279,6 +279,8 @@ private, such as a monster's momentum, shows only through what it does in later 
 single engine calls are digested as their `Debug` text, and `numbers.txt` prints decoded specials
 that way, so a change to one of those types changes the files that ask for it.
 
+A geometry audit of DOOM1, DOOM2, Freedoom 1 and Freedoom 2 covered 109 maps with no unexplained missing surfaces. This checks generated surface coverage, not all BSP traversal or visual ordering behavior. Zero-length partitions and wide untextured steps have separate regression tests.
+
 The `dev map-geometry` report without `--audit` is an integrity report, not a visual-correctness score. It records
 closed seg chains, bounded and rejected BSP cells, and convex polygons accepted for fan
 triangulation. It deliberately does not report a “rendered subsector” total: emitting triangles does

@@ -62,6 +62,8 @@ thing positions. Median ms, as the range over three runs (RTX 3050 Ti) or two (I
 
 Culling on the CPU was the faster of the two on every map, most clearly on the Intel GPU. The owner keeps both.
 
+A release build at 1280x720 also measured 32 fixed Comatose MAP01 views using Vulkan. On Intel UHD Tiger Lake GT1 the main pass took about 1.66 ms per view with CPU culling and 2.03 ms with GPU culling. On RTX 3050 Ti, warmed CPU runs took about 0.30 ms and GPU runs about 0.36 ms. GPU culling reduced CPU draw recording time. These main-pass timings exclude the compute pass and screenshot readback. A trial that stably compacted and merged visible ranges produced matching pixels but left the main-pass gap essentially unchanged. The cost of indirect submission remains a subject for measurement.
+
 ## Decision
 
 Clusters are culled against the view frustum, on the GPU where the device supports indirect multi-draw counts and on the

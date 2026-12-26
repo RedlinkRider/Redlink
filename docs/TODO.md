@@ -225,7 +225,6 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMA
 
 ## Later: dangling fixes
 
-- [ ] Node handling overall seems to be buggy, regressions included.
 - [ ] Find why culling clusters on the GPU takes longer than on the CPU, most
   clearly on the Intel GPU (see
   [Measurements](architecture/visibility.md#measurements)), and close the gap.
