@@ -1,0 +1,32 @@
+# Level exits, intermission and finale
+
+This document records what happens from a level's exit to the start of the next one, and at the end of a game. What
+requests an exit is in [Exits](line-specials.md#exits).
+
+The app consumes player exit requests through Doom I and Doom II campaign routes, preserves player resources across
+maps, and loads destinations from the already mounted resource stack. IWAD profiles declare whether their campaigns use
+episode maps or numbered maps; Freedoom Phase 2 keeps its distinct profile while using the numbered-map layout. The
+engine's `Intermission` runs the stats, next location and finale in tics and names the next map; the app draws the page
+it shows. The 320×200 composition scales per axis to fill the viewport, including the original 50/320 left and right
+margins. Pages use IWAD backgrounds, labels, fonts and number patches.
+
+The stats page counts kills, items and secrets up by 2% a tic and the time and par time by three seconds a tic, pausing
+a second before each, as `WI_updateStats` does; Attack or Use shows them in full, and a second press advances. Par times
+come from the definitions crate's `par_seconds`. The next-location page also advances after four seconds. In Doom's
+first three episodes, the episode map animates behind both pages from the definitions crate's `episode_map` data. The
+next-location page splats the finished levels, and the secret level once a secret exit was taken, and blinks the "you
+are here" pointer at the level entered.
+
+Use restarts the level for a dead player inside `World::advance`, which tells the app to reset its view. Dying clears
+the secret exit, as the original's player rebirth does.
+
+The finale types its story text over a tiled flat at three tics a character, from the definitions crate's `finale_text`
+data and the original strings. In Doom the text stands 250 tics once typed, then wipes to the end picture, or after
+episode 3 to the bunny scroll and its spelled-out end, as `F_Ticker` and `F_BunnyScroll` do. In Doom II, Attack or Use
+after 50 tics moves on; after MAP30 it wipes to the cast call.
+
+The definitions crate's `CAST_CALL` data names each actor class in `castorder`'s order; each walks its `See` states,
+attacks after twelve state changes, alternating melee and missile, and dies on Attack or Use, as `F_CastTicker` and
+`F_CastResponder` do. The original restarts the cast when Attack or Use is pressed and kills on other keys; Redlink
+kills on Attack or Use. Each frame is drawn front on over `BOSSBACK`, mirrored when its lump stores it as another
+frame's mirror, with the name beneath.

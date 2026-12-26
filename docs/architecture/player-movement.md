@@ -108,7 +108,7 @@ decoded WAD map --> RuntimeLevel --> PlayerBody update --> camera adapter
 `RuntimeLevel` holds linedefs with front/back sector references, validated BSP nodes and subsector-to-sector
 associations for point lookup, mutable floor/ceiling heights, the player-one start and the rebuilt line grid. Lines and
 sectors carry specials and tags translated under the level's compatibility profile. Sector movers change plane heights
-through fixed-step engine operations described in [Line specials and sector movers](sector-movers.md); collision reads
+through fixed-step engine operations described in [Sector movers](sector-movers.md); collision reads
 the current heights on every query, so an opening door admits the body without further coupling.
 
 Every decoded map thing is copied into `RuntimeLevel` with its map-order index, position, height, angle, editor type,
@@ -280,8 +280,8 @@ floor and ceiling of the sector under its centre (`CF_NOCLIP`, `MF_NOCLIP` in `P
 
 The current implementation excludes jumping, crouching, slopes, 3D floors, portals, polyobjects and historical demo
 synchronization. Monsters
-and weapons are described in [Actor architecture](actors.md), and the specials that movement triggers in [Line specials
-and sector movers](sector-movers.md). Free flight is a developer mode, not the normal player controller.
+and weapons are described in [Actor architecture](actors.md), and the specials that movement triggers in [Line and
+sector specials](line-specials.md). Free flight is a developer mode, not the normal player controller.
 
 ## Future pressure
 

@@ -104,8 +104,8 @@ the intermission to the next map. Switches and movers play their sounds; see
 
 No deviation that would be a defect is known. A few small differences are
 deliberate, such as an open-and-stay door that restarts instead of getting a
-second mover. See [Line specials and sector
-movers](architecture/sector-movers.md).
+second mover. See [Line and sector
+specials](architecture/line-specials.md).
 
 ### Crossing actions
 

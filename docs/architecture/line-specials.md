@@ -1,0 +1,286 @@
+# Line and sector specials
+
+This document records how Redlink interprets line and sector specials across games and compatibility generations, what
+activates them, and what they do apart from moving planes: teleports, exits, keys and light. Doors, floors, ceilings
+and platforms are in [Sector movers](sector-movers.md). The [action reference](../linedef-action-reference.md) lists
+every action number.
+
+## Source files
+
+What a number means is in [`crates/engine/src/specials`](../../crates/engine/src/specials):
+
+| File | Holds |
+|---|---|
+| `action.rs` | The typed model: triggers, actions, sector specials |
+| `decode.rs`, `doom.rs`, `boom.rs` | Choosing a numbering scheme, and the two schemes |
+
+What using, crossing or shooting a line does is in
+[`crates/engine/src/activation`](../../crates/engine/src/activation):
+
+| File | Holds |
+|---|---|
+| `mod.rs` | Whether a line's special accepts the activation; running it; its switch and sound |
+| `use_line.rs` | Finding the lines a use reaches |
+| `teleport.rs` | Teleporting the player or a monster that uses a line |
+
+Sector light effects are in [`lights.rs`](../../crates/engine/src/lights.rs) and switch textures in
+[`switches.rs`](../../crates/engine/src/switches.rs).
+
+## Decisions
+
+### Specials translate into a typed semantic model
+
+A special number means different things in different rule sets. Doom 1.2 lacks 99–141, Boom adds generalized bit-field
+specials and numbered extended specials, MBF and MBF21 add more, and Heretic, Hexen, Strife and the UDMF namespaces each
+number specials differently. Redlink therefore never dispatches on raw numbers in gameplay code. When `RuntimeLevel` is
+built, each line and sector special is translated once into a format-independent model in `crates/engine/src/specials`.
+The compatibility profile and its predicates come from [`redlink-definitions`](../../crates/definitions/src/compat.rs).
+
+* `LineSpecial` keeps the raw number for diagnostics. It adds a `Trigger` (walk, switch, manual use, or gun; once or
+  repeatable; whether players or monsters may fire it) and a `LineAction`.
+* `LineAction` holds a typed action: door, floor, ceiling, platform, stairs, donut, light, teleport, exit or scrolling
+  wall. A `DoorAction`, for example, names its target (back sector or the line's tag), kind, speed in units/s, wait in
+  seconds, key lock, and what using an active door does. Numbers that the active rules do not define, and Boom's and
+  MBF's that Redlink does not run yet, are `Unknown` and have no effect.
+* `SectorSpecial` describes light effect, damage (amount, radiation-suit protection, level exit), secret, timed door,
+  Boom friction and pushers, and whether the value is recognized at all.
+
+Each numbering scheme has its own catalog. Today that is classic Doom (`specials/doom.rs`) and Boom generalized specials
+(`specials/boom.rs`). The `decode_line_special` and `decode_sector_special` helpers select a catalog from the map format
+and compatibility profile. Movers and triggers consume only the model, so one door implementation serves classic manual
+doors, classic switch doors and Boom generalized doors alike.
+
+Alternatives considered:
+
+* **Dispatch on raw numbers per scheme**, as classic engines and PrBoom do. This is simplest for one scheme, but every
+  effect would be reimplemented or branched per numbering, and compatibility differences would be spread across gameplay
+  code.
+* **Translate everything into ZDoom/Hexen-style parameterized specials**, as GZDoom does with its translation tables.
+  This is mature and aligns with UDMF namespaces that use ZDoom numbering. But it makes a third-party numbering
+  Redlink's internal API, and its untyped integer arguments give up exhaustive matching. A ZDoom-namespace translator
+  can still target the typed model later.
+
+### Map encoding, action dialect, and compatibility profile
+
+The [game content model](game-content.md) defines these terms and their relationship to IWAD profiles and campaign
+editions.
+
+Map encoding is a property of each map. Doom binary, Hexen binary, UDMF, and Doom 64 describe how records are stored and
+decoded. IWAD identity and game edition describe content and campaign defaults, not record encoding.
+
+The action dialect determines how decoded line and sector action values are interpreted. It depends on the map encoding
+and its declared action namespace or game family. The compatibility profile then selects behavior changes within an
+action dialect. These are separate inputs to action translation.
+
+Redlink currently translates Doom binary maps using its implemented Doom action tables. Hexen binary, UDMF, Doom 64,
+unknown encodings, and non-Doom action game families have no configured action parameters yet. Runtime map conversion
+returns an error naming the map and missing support. It does not silently treat those maps' action values as empty.
+
+### Compatibility profiles
+
+`CompatibilityProfile` has two axes:
+
+* **`GameFamily`**: Doom, Heretic, Hexen or Strife. This decides which numbering exists at all. Doom, Doom II, Final
+  Doom, Freedoom and Chex Quest share one line-special numbering, so IWAD differences inside the Doom family are not
+  special-table differences. Map-specific behavior, such as the boss deaths that move the sectors tagged 666 and 667,
+  comes from the definitions crate's boss death data, not from the special tables.
+* **`CompatLevel`**: a named behavior profile. Historical Doom releases (Doom 1.2, 1.666, 1.9, Ultimate Doom, Final
+  Doom) are variants of the Vanilla standard; Boom 2.02, MBF, MBF21 and ID24 remain distinct standards. Complevel
+  numbers are port-specific aliases, not the identity of a standard.
+
+Behavior that differs between generations is asked of the profile through a named predicate, never by comparing levels
+at the call site. Implemented predicates are:
+
+* `has_doom_1666_specials`: 99–141 exist.
+* `has_generalized_specials`: Boom bit-field specials exist.
+* `zero_tag_selects_untagged_sectors`: classic engines apply a tagged action on a tag-0 line to every untagged sector;
+  Boom made such lines inert, except those that only change light (`P_CheckTag`).
+* `shares_sector_mover_slot`: vanilla floor and ceiling movers share a sector slot. Mover ownership and zero-tag
+  targeting are separate choices.
+* `counts_busy_stairs`: stairs grow by a step at each busy sector they pass over and look for further tagged sectors
+  only past the last step built. Boom's stairs do neither.
+* `uses_up_idle_triggers`: a once-only line that is crossed or shot is used up even when it started nothing. Boom keeps
+  it for another try.
+* `ignores_missing_textures`: a side without a texture does not count for the shortest texture a floor moves by. Classic
+  engines count it as the first texture.
+* `doors_light_tagged_sectors`: a door opened through its own line lights the sectors its tag selects.
+* `has_pass_use_flag`: Boom's line flag 512 passes a use on to the lines behind it.
+* `has_texture_definition_lumps`: Boom's `ANIMATED` and `SWITCHES` lumps replace the built-in animated ranges and switch
+  pairs; see [Classic scene rendering](classic-rendering.md).
+
+The default is Doom 1.9 in the Vanilla standard. This controls action behavior only: Redlink does not impose original
+vanilla map-size limits. The engine's `compatibility_for_map` switches the profile's family to Strife when the decoded
+map identifies Strife data. Runtime conversion rejects unsupported encodings, including Hexen binary and UDMF. MBF,
+MBF21 and ID24 remain named standards without configured action parameters, so runtime conversion rejects those
+profiles.
+
+`ResourceStore::compat_level` chooses the level, once for the whole WAD that holds the map. The base IWAD is Doom 1.9.
+For an add-on, its own `COMPLVL` lump decides (`vanilla`, `boom`, `mbf` or `mbf21`; the last two run under Boom rules
+with a warning). Without one, any line or sector special that exists only from Boom on, in any of the WAD's maps, gives
+Boom, and the log names the first one found. Everything else is Doom 1.9. The player cannot override the choice yet, and
+UMAPINFO is not read.
+
+## Use action
+
+`SectorMovers::use_line` traces 64 map units from the body's centre along its yaw. Lines are visited nearest first, with
+ties going to the lower index. A line without a special ends the trace when it leaves no opening (one-sided, or a closed
+two-sided opening). The first line with any special, known or not, ends the trace whether or not it can be used. Under
+Boom rules one flagged 512 (`ML_PASSUSE`) does not, even where it leaves no opening, so one use can work several. Only
+use-activated triggers (switch and manual) fire, and only from the line's front side, where the body is strictly right
+of start→end. These rules follow classic behavior. A one-shot special is consumed only when its action started
+something. Holding the use key does not repeat it. The app binds it to E and Space by default.
+
+The activation code separates trigger eligibility, typed effect dispatch, and the feedback applied afterward. The use
+path clears a successful one-shot and presses the switch of a successful one. A press changes the texture, clicks and,
+on a repeatable line, starts the timer that changes it back, but only on a line whose front side shows a switch texture
+(`RuntimeLevel::has_switch_texture`, from the pairs given when the level is built). Exit switches sound without one.
+Other activation paths can apply their own feedback rules to the same effect dispatcher.
+
+## Walk-over activation
+
+Player movement passes every accepted linedef crossing to the specials. All classic walk-over actions run from either
+side, except teleports, which need a crossing from the front. Under Doom 1.9 a once-only special clears after the
+attempt even if no target was available; under Boom only when something started. A repeatable one stays active. Crossing
+never presses a switch texture.
+
+Monsters trigger the few walk-over actions the original allows them: door 4, lifts 10 and 88, and teleports 39, 97, 125
+and 126. The last two refuse players. Boom adds more [teleports](#teleports) for them.
+
+Boom's generalized lines run by the same rule, whichever way they are activated, and say themselves whether monsters may
+activate them. A monster that walks into a generalized push or switch line it may activate uses it. Doors flagged secret
+stay shut to monsters, except classic 4 and 46. Crossing or shooting a locked door without its key grunts and shows the
+same message as using it.
+
+## Shot activation
+
+Classic shot activations 24, 46, and 47 run when a hitscan attack reaches their line: one it stops at, or an open one it
+passes through. The player's guns, fist and chainsaw trigger all three; monsters' bullets trigger only 46. The switch
+texture changes even when no mover can start; under Boom only when something started, except that Boom always presses
+46, which Redlink does not. Missiles and splash damage do not activate lines.
+
+## Keys
+
+The player collects any of the six classic card and skull things within pickup reach: their boxes overlap (36 units on
+each axis) and the key is at most 8 units below and 56 above the feet, whichever sector it lies in. Classic locked doors
+accept either key of the requested colour. The inventory survives teleportation. Keys are taken away on leaving a level,
+as in `G_PlayerFinishLevel`. Keys not spawned at the current skill cannot be collected. The game shows the pickup
+message, the gold tint and the keys on the status bar; the pickup sound plays.
+
+## Teleports
+
+Player teleports 39 and 97 look up classic type-14 destinations by tagged sector in map order, then by thing order
+within that sector. A successful front-side crossing places the player at the destination, sets yaw, resets momentum,
+and holds movement and turning for 18 classic tics. The movement update drops its remaining displacement. Special 39
+clears after the crossing attempt, including a backside crossing or an absent destination. Redlink rejects destinations
+that cannot fit a player and skips destination things not spawned at the current skill.
+
+The player telefrags whatever stands at the destination. Monsters teleport through the same lines and through 125 and
+126, but telefrag only on MAP30; elsewhere an occupied destination stops them. Teleport fog appears where the body left
+and 20 units in front of where it arrives. Each fog plays the teleport sound from itself.
+
+[`activation/teleport.rs`](../../crates/engine/src/activation/teleport.rs) teleports the player and
+[`actors/teleport.rs`](../../crates/engine/src/actors/teleport.rs) every other body, by the line's `TeleportAction`.
+Under Boom rules a teleporter can be a switch, 174 or 195: the player uses it, and a monster that walks into it does so
+too unless the line is secret. It presses its switch only when the body arrives.
+
+Boom's silent teleports, 207 to 210 and for monsters alone 268 and 269, leave no fog, sound or pause. The body keeps its
+height above the floor, and its momentum turns with it. As in Boom, it turns by the line's angle less the destination's,
+plus 90 degrees. Walking straight over the line it thus comes out facing as the destination does only when that is
+square to the line; at other angles it turns the opposite way. Helion does the same. Like Boom, a silent teleport does
+not check that the player fits. Source: `EV_SilentTeleport`.
+
+The line-to-line teleports, 243, 244 and 262 to 267, take the body to another line at the same place along it, turned as
+that line is to the first. It leaves by the front of that line, or in the reversed 262 to 265 by the back. Its height is
+kept above the higher of the two floors there. The player arrives as far past the exit line as past the entry, goes on
+with the rest of the tic's move, and is drawn as if walking on, so that the teleport does not show; Helion does the
+same. A player without room there, a monster and a voodoo doll arrive on the line itself, as in Boom, nudged by up to
+10/65536 of a unit to its right side. Source: `EV_SilentLineTeleport`.
+
+## Exits
+
+Classic exits 11 and 51 request the normal and secret routes on switch use and consume the switch. Walk exits 52 and 124
+request those routes without clearing the line. The engine retains the first request until the host consumes it. The app
+freezes simulation and releases the active map scene as soon as it accepts a campaign exit, then advances the profile's
+intermission and mounted-resource map transition. It keeps the final intermission page visible while the next map loads.
+
+## Sector light effects
+
+Sector types that animate light start an effect when `SectorMovers` is created, and the effects advance in the same
+fixed steps as movers. They write `RuntimeSector::light_level`; rendering reads the live value (see [Classic scene
+rendering](classic-rendering.md)).
+
+* **Random flicker** (type 1) alternates between the sector's light and its darkest neighbour's: bright for 1 or 65
+  tics, dark for 1 to 8.
+* **Strobes** (types 2, 3, 4, 12, 13) stay dark for 15 (fast) or 35 (slow) tics and bright for 5. Synchronized types
+  start together; the others start after 1 to 8 tics. A strobe with no darker neighbour blinks to black.
+* **Glow** (type 8) ramps at 280 light units per second between the two lights and turns around before a step that would
+  reach either.
+* **Fire flicker** (type 17) every 4 tics dims the full light by 0, 16, 32 or 48, bounded below by the darkest neighbour
+  plus 16.
+
+Tic durations are converted to seconds and rounded to whole steps, so they are exact at the default 35 Hz and at any
+multiple of it; at other rates a one-tic duration can be off by up to half a step. Random timing draws from the
+[level's random numbers](player-movement.md#world-tic-and-gameplay-randomness), not from a reproduction of the classic
+random table, so the sequence differs from the original while the distribution of durations is the same.
+
+## Linedef lighting
+
+Classic specials 12 and 80 set tagged sectors to the brightest adjacent light. In sector order, the first positive
+result also supplies the remaining targets, as in the released source. Special 104 dims targets to the lower of their
+current light and their neighbours' light, reading each target's neighbours when it runs. The remaining light settings
+are 255 (13, 81, 138) and 35 (35, 79, 139). The switch variants 138 and 139 press their button even if no sector matches
+the tag. Special 17 starts a slow strobe in each target without an active mover and clears that sector's special.
+Existing animated effects and linedef lighting both write the live sector light.
+
+
+## Compatibility status
+
+The engine tests named below are in `crates/engine/src`. `activation/tests/` has one file each for keys, switches,
+teleports and Boom's triggers. Lights, switch textures and the decoding in `specials` have their own `tests.rs`. The
+status of what moves is in [Sector movers](sector-movers.md#compatibility-status).
+
+* **Partial**: classic Doom line-special translation (1–141) and sector types (1–17) under the Doom family.
+  * Evidence: `specials/decode/tests.rs` checks that every classic number
+    except the unused 78 and 85 is defined; that Doom 1.2 lacks 99–141;
+    triggers and monster permissions against the released source; door
+    targets, speeds, waits and every key colour; and sector effects.
+  * Measured (not committed) by translating every map of DOOM1.WAD
+    (contributor-supplied shareware) and Freedoom 0.13 `freedoom2.wad`: 427 and
+    3,256 special lines, with zero unknown line specials and zero unrecognized
+    sector specials. Every map's scene built with the movable-sector set.
+  * Every classic number has a typed action that runs. See the [action inventory](../linedef-action-reference.md).
+* **Partial**: Boom generalized line specials (0x2F80–0x7FFF) and generalized sector bits.
+  * Every generalized family decodes and runs. `doors.rs`, `floors.rs` and `ceilings.rs` in `movers/tests/`, and
+    `movers/platform/tests.rs`, cover every target, speed and change.
+* **Partial**: Boom's numbered line specials.
+  * The [action reference](../linedef-action-reference.md#boom-numbered-linedefs) lists the numbers that run.
+    `specials/decode/tests.rs` checks their triggers against Boom's reference; `ceilings.rs` and
+    `floors.rs` in `movers/tests/` cover the actions Doom lacks.
+  * The others, and MBF's 271 and 272, translate to `Unknown`. Translating the Ancient Aliens maps found, for example,
+    242, 260, 271 and 272.
+* **Partial**: classic sector light effects (types 1, 2, 3, 4, 8, 12, 13 and 17, and the same effects in Boom
+  generalized sector types).
+  * Evidence: `crates/engine/src/lights/tests.rs` covers strobe
+    timing at three rates, the black fallback, the random start window, the
+    glow trace at the classic rate and its bounds at a finer one, flicker
+    durations, fire-flicker values and interval, and frame-partition
+    independence.
+  * Exclusion: the original's exact random sequence.
+* **Implemented**: classic linedef lighting over player crossing or switch use, as listed above. Engine tests cover the
+  brightness settings, slow strobe and sector special clearing, and a light button with no target.
+* **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their specials translate to `Unknown`.
+
+## Remaining gaps
+
+* The Boom and MBF numbers that translate to `Unknown`.
+* Boom friction and pushers.
+
+## References and provenance
+
+* Classic triggers, monster permissions, door speeds, waits, key colours and sector types were derived from id
+  Software's released Doom source (linuxdoom-1.10, GPL-2.0) by reading its special dispatch functions.
+* Doom 1.2 versus 1.666 availability comes from the Unofficial Doom Specs 1.666. Its trigger columns contain known
+  errors (for example 105 and 111, and the manual target of 46), so the source was preferred where they disagree.
+* Boom generalized bit layouts and parameters come from the prboom-plus sources (GPL-2.0-or-later).
+
+Only facts were used; no code was copied or translated.

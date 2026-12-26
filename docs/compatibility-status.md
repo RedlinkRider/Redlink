@@ -74,7 +74,8 @@ profile, and hand the player their damage and the items they touch. The
 ## Boom and MBF features
 
 **Partial.** Add-on WADs made for Boom, MBF or MBF21 run under Boom rules. What works, with its evidence in the
-[sector mover record](architecture/sector-movers.md#compatibility-status):
+records of [line specials](architecture/line-specials.md#compatibility-status) and
+[sector movers](architecture/sector-movers.md#compatibility-status):
 
 * choosing the rules from `COMPLVL` or the specials the maps use;
 * `ANIMATED` and `SWITCHES` lumps;

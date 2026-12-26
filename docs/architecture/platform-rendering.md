@@ -440,7 +440,7 @@ repeating floor and ceiling flats. `F_SKY1` planes are drawn as the classic sky 
 once in their opening. Classic animated textures and flats change through a per-batch material table. Separately, the
 engine now builds gameplay-owned runtime topology, locates sectors through the loaded BSP, rebuilds an overflow-safe
 collision line grid, and simulates player collision, stepping, gravity, wall sliding and grounded damping. Actors, every
-classic line and sector special and all their movers run on the world tic; see [Line specials and sector
+classic line and sector special and all their movers run on the world tic; see [Sector
 movers](sector-movers.md) and [Actor architecture](actors.md).
 
 The map runtime is deliberately split into BSP traversal and geometry modules, but that boundary must not imply that seg

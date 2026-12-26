@@ -183,12 +183,12 @@ ID represents.
 | --- | --- | --- |
 | WAD lookup, overrides, and decoded records | `redlink-resources` | [Current resource implementation](resources.md#current-implementation) |
 | Movement and collision | `redlink-engine::player` and `level` | [Collision contract](player-movement.md#collision-and-movement-contract) |
-| Special definitions and decoding, and sector behavior | `redlink-engine::specials` and `movers` | [Typed special translation](sector-movers.md#specials-translate-into-a-typed-semantic-model) · [Compatibility status](sector-movers.md#compatibility-status) |
+| Special definitions and decoding, activation, and sector behavior | `redlink-engine::specials`, `activation` and `movers` | [Typed special translation](line-specials.md#specials-translate-into-a-typed-semantic-model) · [Compatibility status](line-specials.md#compatibility-status) · [Sector movers](sector-movers.md) |
 | Shared IWAD identity types and compatibility profiles | `redlink-definitions` | [Game content model](game-content.md) |
-| Compatibility level of a WAD | `ResourceStore::compat_level` | [Compatibility profiles](sector-movers.md#compatibility-profiles) |
-| Game family from decoded map evidence | `redlink-engine::compatibility_for_map` | [Compatibility profiles](sector-movers.md#compatibility-profiles) |
+| Compatibility level of a WAD | `ResourceStore::compat_level` | [Compatibility profiles](line-specials.md#compatibility-profiles) |
+| Game family from decoded map evidence | `redlink-engine::compatibility_for_map` | [Compatibility profiles](line-specials.md#compatibility-profiles) |
 | Device-independent actions and camera input values | `redlink-input` | [Platform and rendering architecture](platform-rendering.md#current-scope) |
-| Per-map encoding and action interpretation | `redlink-definitions::MapFormat` and `redlink-engine::specials` | [Map encoding and action dialect](sector-movers.md#map-encoding-action-dialect-and-compatibility-profile) |
+| Per-map encoding and action interpretation | `redlink-definitions::MapFormat` and `redlink-engine::specials` | [Map encoding and action dialect](line-specials.md#map-encoding-action-dialect-and-compatibility-profile) |
 | CPU geometry and surface ownership | `redlink-render::mesh` | [Scene source](../../crates/render/src/scene/mesh/mod.rs) · [Height-dependent wall geometry](classic-rendering.md#decision-an-opening-relative-vertex-form) |
 | GPU uploads, culling, shading, or presentation | `redlink-render` | [Renderer responsibilities](platform-rendering.md#responsibilities) · [Visibility and culling](visibility.md#decision) · [Palette and colormap shading](classic-rendering.md#decision-palette-indices-and-the-colormap-on-the-gpu) |
 | Screen fonts, layout helpers, HUDs, the menu pages and the developer menu | `redlink-ui` | [Presentation UI ownership](presentation-ui.md) |
@@ -227,8 +227,8 @@ ID represents.
 - The [specials](../../crates/engine/src/specials/mod.rs) say what a line or sector number means, and the
   [movers](../../crates/engine/src/movers/mod.rs) carry it out. [One world
   tic](../../crates/engine/src/world/world_tic.rs) lists everything that happens in a tic, in order, and
-  [activation](../../crates/engine/src/activation/mod.rs) runs what a line does. The other files are in [Source
-  files](sector-movers.md#source-files).
+  [activation](../../crates/engine/src/activation/mod.rs) runs what a line does. The other files are in the
+  lists of [line specials](line-specials.md#source-files) and [sector movers](sector-movers.md#source-files).
 - The [map exit routes](../../crates/engine/src/level/exit.rs) name the map and finale that follow an exit; the app
   tells them which maps the loaded archives hold.
 - The [intermission](../../crates/engine/src/intermission/mod.rs) and [finale](../../crates/engine/src/finale/mod.rs)

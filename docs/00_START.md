@@ -25,7 +25,9 @@ Subsystem work must also follow the relevant architecture documents:
 * [Verification methodology](verification.md) for which check proves which claim, and how to run and report it.
 * [Player feel audit](vanilla-feel-audit.md) for how player movement, view and weapon behaviour compare with the original source.
 * [Classic scene rendering](architecture/classic-rendering.md) for sector lighting, the sky, masked middle textures, texture animation and switch textures: the classic software-renderer behaviors reproduced on the GPU.
-* [Line specials and sector movers](architecture/sector-movers.md) for special translation, compatibility profiles, activation, doors, floors, lifts and crushers, the world tic and GPU plane heights.
+* [Line and sector specials](architecture/line-specials.md) for special translation, compatibility profiles, activation, teleports, exits, keys and sector light.
+* [Sector movers](architecture/sector-movers.md) for doors, floors, ceilings, lifts and elevators, the world tic and GPU plane heights.
+* [Level exits, intermission and finale](architecture/level-progression.md) for what happens between levels and at the end of a game.
 * [Visibility and culling](architecture/visibility.md) for which map geometry a frame submits: requirements, measurements and decisions.
 * [Actor architecture](architecture/actors.md) for actor definitions, their states and action functions, and implemented actor behavior.
 * [Developer tools](developer-tools/README.md) for the `redlink dev` tools, the `--dev-*` switches and

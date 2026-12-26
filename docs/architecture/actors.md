@@ -222,7 +222,7 @@ front; one-shot lines are used up from either side, but under Boom rules only by
 floor at the teleport destination, takes the destination's angle and stops. Teleport fog appears at both ends. Unlike
 the player it does not telefrag: a shootable actor or the player overlapping the destination refuses the teleport. On
 MAP30 it does telefrag, as in the original, behind the `monsters_telefrag_on_map30` compatibility flag. Boom's silent
-teleports leave no fog and keep the actor's height and momentum; see [Teleports](sector-movers.md#teleports). Missiles
+teleports leave no fog and keep the actor's height and momentum; see [Teleports](line-specials.md#teleports). Missiles
 move by their own path and never cross specials. The other walk-over specials monsters may trigger, door 4 and lifts 10
 and 88, are queued on the level; the sector movers run them after the actors step, in the same world tic, through the
 player's walk-over path.

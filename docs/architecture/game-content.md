@@ -84,7 +84,7 @@ Hexen or UDMF fields.
    alone does not establish map or gameplay compatibility.
 
 The [resource architecture](resources.md#map-encoding-and-action-rules) documents decoding and ownership. The [specials
-architecture](sector-movers.md#map-encoding-action-dialect-and-compatibility-profile) documents action interpretation
+architecture](line-specials.md#map-encoding-action-dialect-and-compatibility-profile) documents action interpretation
 and execution.
 
 ## Compatibility-note vocabulary
