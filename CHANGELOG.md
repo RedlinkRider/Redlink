@@ -61,7 +61,7 @@
   direction, floors and ceilings, smoothly between tics.
 
 - Make floors icy or muddy by Boom's line 223: the player, monsters and everything that slides move
-  on them as in MBF.
+  on them as in MBF, and bounce off walls on ice.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.

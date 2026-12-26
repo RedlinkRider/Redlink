@@ -95,3 +95,34 @@ fn a_wall_whose_line_runs_through_the_body_does_not_stop_a_short_slide() {
     let hit = body.nearest_slide_line(&map, PlayerVector { x: 10., y: 0. });
     assert_eq!(hit, None);
 }
+
+/// Momentum after a hit on the wall at x = 20 at `speed`, and whether the
+/// player grunts, on the floor a line of `length` makes.
+fn hit_wall(classic: bool, length: f64, [x, y]: [f64; 2]) -> ([f64; 2], bool) {
+    let mut map = level(&[(p(20., 100.), p(20., -100.), Some(0), None, 0)]);
+    map.set_test_friction(length);
+    map.set_classic_wall_sliding(classic);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.velocity = PlayerVector { x, y }.scale(TIC_RATE);
+    let kept = body.friction(&map).kept();
+    body.run_tics(&map, PlayerCommand::default(), 1);
+    let PlayerVector { x, y } = body.momentum().scale(1.0 / kept);
+    ([x, y], body.grunts)
+}
+
+#[test]
+fn a_player_on_ice_bounces_off_a_wall_hit_hard() {
+    let near = |[x, y]: [f64; 2], [to_x, to_y]: [f64; 2]| {
+        (x - to_x).abs() < 1e-9 && (y - to_y).abs() < 1e-9
+    };
+    // Classic sliding turns only what is left of the move at the wall.
+    for (classic, share) in [(true, 0.6), (false, 1.0)] {
+        let (left, grunts) = hit_wall(classic, 150., [10., 4.]);
+        assert!(near(left, [-5. * share, 2. * share]), "{left:?}");
+        assert!(grunts);
+        for (length, speed) in [(150., [10., 12.]), (60., [10., 4.])] {
+            let (left, grunts) = hit_wall(classic, length, speed);
+            assert!(left[0] == 0. && !grunts, "{left:?}");
+        }
+    }
+}

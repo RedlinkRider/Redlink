@@ -12,7 +12,8 @@ use super::{
 use crate::actors::CORPSE_SLIDE_SPEED;
 use crate::level::{
     Friction, MapPoint, PLAYER_HEIGHT, PositionCheck, PositionQueryInput,
-    RuntimeLevel, SilentArrival, check_position, sector_position,
+    RuntimeLevel, SilentArrival, check_position, player_bounce,
+    sector_position,
 };
 use crate::tic_command::{TicCommand, clamp_move};
 
@@ -158,7 +159,7 @@ impl PlayerBody {
     }
 
     /// The friction of the floor the body stands on. Source: `P_GetFriction`.
-    fn friction(&self, level: &RuntimeLevel) -> Friction {
+    pub(super) fn friction(&self, level: &RuntimeLevel) -> Friction {
         if self.inventory.no_clipping {
             return Friction::NORMAL;
         }
@@ -215,7 +216,7 @@ impl PlayerBody {
             if self.vertical_momentum < 0.0 {
                 if self.vertical_momentum < -SQUAT_SPEED {
                     self.view_height_change = self.vertical_momentum / 8.0;
-                    self.hard_landing |= self.is_alive();
+                    self.grunts |= self.is_alive();
                 }
                 self.vertical_momentum = 0.0;
             }
@@ -269,6 +270,24 @@ impl PlayerBody {
             x: limit(self.own_velocity.x, velocity.x),
             y: limit(self.own_velocity.y, velocity.y),
         };
+    }
+
+    /// Bounces off the wall that runs `along`, with a grunt, if the body
+    /// stands on ice and `momentum` per tic hits it hard. Returns the
+    /// momentum left. Source: `P_HitSlideLine`.
+    pub(super) fn bounce_on_ice(
+        &mut self,
+        level: &RuntimeLevel,
+        momentum: PlayerVector,
+        along: PlayerVector,
+    ) -> Option<PlayerVector> {
+        if !self.friction(level).is_ice() {
+            return None;
+        }
+        let PlayerVector { x, y } = momentum;
+        let [x, y] = player_bounce([x, y], [along.x, along.y])?;
+        self.grunts = true;
+        Some(PlayerVector { x, y })
     }
 
     /// Adds the thrust of the tic command, less of it on ice and in mud. The

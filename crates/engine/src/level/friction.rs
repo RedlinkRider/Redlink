@@ -27,6 +27,10 @@ const MIN_THRUST: i32 = 32;
 /// four times this it doubles again. Source: `MORE_FRICTION_MOMENTUM`.
 const FOOTING_SPEED: f64 = 15000.0 / FRACTION_UNIT as f64;
 
+/// The momentum per tic a player needs to bounce off a wall on ice rather
+/// than slide along it. Source: `P_HitSlideLine` in MBF.
+const BOUNCE_SPEED: f64 = 4.0;
+
 /// How a floor slows a body and how well the body can push off from it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Friction {
@@ -142,6 +146,42 @@ impl RuntimeLevel {
             .min_by_key(|friction| friction.kept)
             .unwrap_or(Friction::NORMAL)
     }
+}
+
+/// What a wall that runs `along` leaves of the momentum of a player on ice
+/// who hits it hard, closer to head-on than to along it: half, turned away.
+/// `None` when they slide instead. Source: `P_HitSlideLine`.
+pub(crate) fn player_bounce(
+    momentum: [f64; 2],
+    along: [f64; 2],
+) -> Option<[f64; 2]> {
+    let ([kept_x, kept_y], [into_x, into_y]) = split_at_wall(momentum, along);
+    let head_on = into_x.hypot(into_y) > kept_x.hypot(kept_y);
+    (head_on && approx_distance(momentum) > BOUNCE_SPEED)
+        .then_some([(kept_x - into_x) / 2.0, (kept_y - into_y) / 2.0])
+}
+
+/// What a wall that runs `along` leaves of the momentum of any other body on
+/// ice: all that runs along it, and half of the rest, turned away. Source:
+/// `P_XYMovement` in MBF.
+pub(crate) fn body_bounce(momentum: [f64; 2], along: [f64; 2]) -> [f64; 2] {
+    let ([kept_x, kept_y], [into_x, into_y]) = split_at_wall(momentum, along);
+    [kept_x - into_x / 2.0, kept_y - into_y / 2.0]
+}
+
+/// The parts of `momentum` along a wall and into it.
+fn split_at_wall(
+    [x, y]: [f64; 2],
+    [along_x, along_y]: [f64; 2],
+) -> ([f64; 2], [f64; 2]) {
+    let length_squared = along_x * along_x + along_y * along_y;
+    let share = if length_squared > 0.0 {
+        (x * along_x + y * along_y) / length_squared
+    } else {
+        0.0
+    };
+    let kept = [share * along_x, share * along_y];
+    (kept, [x - kept[0], y - kept[1]])
 }
 
 /// The original's cheap distance: the sum of the axes less half the smaller.

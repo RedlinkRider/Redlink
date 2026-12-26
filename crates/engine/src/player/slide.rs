@@ -144,7 +144,8 @@ impl PlayerBody {
 
     /// Moves up to the nearest wall the box's leading corners run into and
     /// keeps the rest of the momentum along it. When no wall is found, as
-    /// against a thing, the body tries each axis alone. Source:
+    /// against a thing, the body tries each axis alone. On ice it may bounce
+    /// off the wall, by the original's approximate length as well. Source:
     /// `P_SlideMove`.
     fn slide_move<L: Borrow<RuntimeLevel>>(
         &mut self,
@@ -169,9 +170,17 @@ impl PlayerBody {
             if rest <= 0.0 {
                 return ControlFlow::Continue(());
             }
-            let Some(line) = (*level).borrow().line(line) else { break };
-            let slide =
-                hit_slide_line(line, self.position, momentum.scale(rest));
+            let map = (*level).borrow();
+            let Some(line) = map.line(line) else { break };
+            let rest = momentum.scale(rest);
+            let along = offset_between(line.start, line.end);
+            let slide = match self.bounce_on_ice(map, rest, along) {
+                Some(bounce) if along.x != 0.0 && along.y != 0.0 => {
+                    bounce.scale(approximate_distance(rest) / rest.length())
+                }
+                Some(bounce) => bounce,
+                None => hit_slide_line(line, self.position, rest),
+            };
             self.slide_at(slide.scale(TIC_RATE));
             let target = add_point(self.position, slide);
             if self.try_move(level, target, after_step)? {

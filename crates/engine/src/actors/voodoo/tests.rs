@@ -214,3 +214,19 @@ fn a_doll_that_moves_over_an_item_gives_it_to_the_player() {
     let messages = body.collect_through_dolls(&mut level);
     assert_eq!(messages, [GameMessage::Shells]);
 }
+
+#[test]
+fn a_doll_on_ice_bounces_off_a_wall_like_the_player() {
+    let (mut level, id, mut movers, mut body) = game();
+    level.set_test_friction(150.);
+    level.set_actor_pose(id, point(490., 0.), 0.0);
+    push(&mut level, &mut movers, &mut body, id, (10., 4.));
+    let [east, north, _] = level.actor(id).unwrap().momentum;
+    let kept = 62463. / 65536.;
+    assert_eq!([east, north], [-5. * kept, 2. * kept]);
+    let grunt = |sound: &crate::SoundEvent| {
+        sound.origin == crate::SoundOrigin::Actor(id)
+            && sound.effect == redlink_definitions::SoundEffect::Grunt
+    };
+    assert!(level.take_sound_events().any(|sound| grunt(&sound)));
+}

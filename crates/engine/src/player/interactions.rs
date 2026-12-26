@@ -49,7 +49,7 @@ impl PlayerBody {
                 &mut on_crossing,
             );
         }
-        if std::mem::take(&mut self.hard_landing) {
+        if std::mem::take(&mut self.grunts) {
             level.emit_player_sound(SoundEffect::Grunt);
         }
         messages.extend(self.collect_at_blocked_moves(level));

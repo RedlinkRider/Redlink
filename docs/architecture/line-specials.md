@@ -277,9 +277,14 @@ one. This is MBF's form for every profile that has line 223. In Boom, friction w
 * A monster takes shorter steps in mud. On ice, a step that fits adds a quarter of itself, times the thrust, to the
   momentum, which then moves the monster.
 * Whatever slides on the floor keeps its momentum by the floor's friction.
+* A player on ice who hits a wall faster than 4 units per tic, and closer to head-on than to along it, bounces off with
+  half the momentum and a grunt (`P_HitSlideLine`). So does a voodoo doll. Otherwise they slide along the wall as usual.
+* Any other body that slides into a wall on ice keeps what runs along it, and half of the rest, turned away
+  (`P_XYMovement`). One-sided lines, steps and low openings count as walls; a line that only blocks stops the body.
 
 **Deviation:** MBF moves a monster on ice by its full step, which runs the lines it crosses, and then puts it back. In
-Redlink a line runs when the momentum carries the monster over it.
+Redlink a line runs when the momentum carries the monster over it. A bounce ends the tic's move, where MBF tries the
+rest of a move over 15 units and may bounce again.
 
 ## Compatibility status
 
@@ -319,7 +324,7 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
     `tests/texture_scroll.rs` covers the texels drawn on walls, hung textures, floors and projected floors.
 * **Implemented**: friction, Boom's 223 with its sector bit, in MBF's form.
   * Evidence: `level/friction/tests.rs` covers the values of a length, footing, the lowest floor and the sector bit;
-    the tests of `player`, `actors/momentum` and `actors/chase` cover how each body moves.
+    the tests of `player`, `actors/momentum`, `actors/chase` and `actors/voodoo` cover how each body moves and bounces.
 * **Implemented**: classic linedef lighting over player crossing or switch use, as listed above. Engine tests cover the
   brightness settings, slow strobe and sector special clearing, and a light button with no target.
 * **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their specials translate to `Unknown`.

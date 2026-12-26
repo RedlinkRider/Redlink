@@ -4,12 +4,10 @@
 use std::borrow::Borrow;
 use std::ops::ControlFlow;
 
-#[cfg(test)]
-use super::TIC_RATE;
 use super::contact::{
     blocking_actor_normal, blocking_thing_normal, square_normal,
 };
-use super::{PlayerBody, PlayerVector, add_point, offset_between};
+use super::{PlayerBody, PlayerVector, TIC_RATE, add_point, offset_between};
 use crate::level::{
     MAX_STEP_HEIGHT, MapPoint, PLAYER_HEIGHT, PositionCheck, RuntimeLevel,
     box_segment_contact, check_position,
@@ -25,6 +23,8 @@ struct Obstacle {
     /// Unit direction to slide away in; `None` when the move does not go
     /// into it, so sliding cannot help.
     normal: Option<PlayerVector>,
+    /// Whether `normal` is that of a line.
+    line: bool,
 }
 
 impl PlayerBody {
@@ -68,7 +68,7 @@ impl PlayerBody {
         let mut step = horizontal_displacement.scale(1.0 / f64::from(steps));
         for _ in 0..steps {
             let from = self.position;
-            self.advance_step((*level).borrow(), step);
+            step = self.advance_step((*level).borrow(), step);
             if after_step(level, self, from).is_break() {
                 step = self.turned_by_silent_teleport(step)?;
             }
@@ -76,24 +76,34 @@ impl PlayerBody {
         ControlFlow::Continue(())
     }
 
+    /// Takes one substep, and returns the next one: the same, unless the
+    /// body bounced off a wall.
     fn advance_step(
         &mut self,
         level: &RuntimeLevel,
         horizontal_delta: PlayerVector,
-    ) {
-        self.move_horizontally(level, horizontal_delta);
+    ) -> PlayerVector {
+        let next = self
+            .move_horizontally(level, horizontal_delta)
+            .unwrap_or(horizontal_delta);
         // Derived from the resolved position so every horizontal path,
         // including a slide off a ledge, agrees on support. Feet below a
         // floor just stepped onto stay there until the tic's vertical move.
         if let Some(bounds) = check_position(level, self.position) {
             self.grounded = self.feet_z <= bounds.floor_z;
         }
+        next
     }
 
     /// Moves by `delta`, sliding along each constraint that rejects the
     /// remaining displacement. A fully blocked body keeps its position and
-    /// loses its horizontal velocity.
-    fn move_horizontally(&mut self, level: &RuntimeLevel, delta: PlayerVector) {
+    /// loses its horizontal velocity. One that bounces off a wall on ice
+    /// stays for this substep; its turned `delta` is returned.
+    fn move_horizontally(
+        &mut self,
+        level: &RuntimeLevel,
+        delta: PlayerVector,
+    ) -> Option<PlayerVector> {
         let tolerance = delta.length() * 1e-9;
         let mut remaining = delta;
         let mut normals = [PlayerVector::ZERO; MAX_SLIDE_PASSES];
@@ -102,9 +112,20 @@ impl PlayerBody {
             let Some(obstacle) = self.obstacle_at(level, attempted, remaining)
             else {
                 self.position = attempted;
-                return;
+                return None;
             };
             let Some(normal) = obstacle.normal else { break };
+            let velocity_into = self.velocity.dot(normal);
+            let along = PlayerVector { x: -normal.y, y: normal.x };
+            if obstacle.line
+                && velocity_into < 0.0
+                && let Some(left) =
+                    self.bounce_on_ice(level, self.momentum(), along)
+            {
+                let step = delta.length() / self.momentum().length();
+                self.slide_at(left.scale(TIC_RATE));
+                return Some(left.scale(step));
+            }
             let into = remaining.dot(normal);
             let Some(slot) = normals.get_mut(pass) else { break };
             remaining = remaining.add(normal.scale(-into));
@@ -118,12 +139,12 @@ impl PlayerBody {
             {
                 break;
             }
-            let velocity_into = self.velocity.dot(normal);
             if velocity_into < 0.0 {
                 self.slide_at(self.velocity.add(normal.scale(-velocity_into)));
             }
         }
         self.slide_at(PlayerVector::ZERO);
+        None
     }
 
     /// What keeps the body, moving by `delta`, out of `attempted`: a line
@@ -157,7 +178,7 @@ impl PlayerBody {
         });
         let normal =
             line.or(thing.filter(moves_into)).or(actor.filter(moves_into));
-        Some(Obstacle { normal })
+        Some(Obstacle { normal, line: line.is_some() })
     }
 
     pub(super) fn can_enter(self, check: PositionCheck) -> bool {

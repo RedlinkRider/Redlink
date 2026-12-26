@@ -5,9 +5,11 @@ use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::chase::FLOAT_SPEED;
 use crate::level::{
-    ActorId, Friction, MapPoint, PlayerHit, RuntimeActor, RuntimeLevel,
-    SightBody, query_position,
+    ActorId, Friction, MAX_STEP_HEIGHT, MapPoint, PlayerHit,
+    PositionBlockReason, RuntimeActor, RuntimeLevel, SightBody, SoundOrigin,
+    body_bounce, player_bounce, query_position,
 };
+use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::ActorFlags;
 
 /// Fall per tic gravity adds. Source: `GRAVITY`.
@@ -150,7 +152,8 @@ impl RuntimeLevel {
 
     /// Moves actor `id` by its horizontal momentum in the original's steps.
     /// Returns the floor at the end, or `None` when a step was blocked, which
-    /// stops the actor, or when there was no move. A teleport ends the move.
+    /// stops the actor, or when there was no move. A teleport ends the move,
+    /// and so does a bounce off a wall on ice.
     fn step_by_momentum(
         &mut self,
         id: ActorId,
@@ -169,11 +172,27 @@ impl RuntimeLevel {
                 y: actor.position().y + step_y,
             };
             let (from, feet_z) = (actor.position(), actor.feet_z);
+            let doll = actor.is_voodoo_doll();
             let mut accepted = self
                 .try_move(actor, destination, flags, player)
                 .map(|floor_z| (destination, floor_z))
                 .ok();
-            if accepted.is_none() && actor.is_voodoo_doll() {
+            if accepted.is_none()
+                && let Some([x, y]) = self.bounce_on_ice(actor, destination)
+            {
+                if doll {
+                    let origin = SoundOrigin::Actor(id);
+                    self.emit_positioned_sound(
+                        origin,
+                        SoundEffect::Grunt,
+                        from,
+                    );
+                }
+                let actor = self.actor_mut(id)?;
+                (actor.momentum[0], actor.momentum[1]) = (x, y);
+                return floor.or(Some(feet_z));
+            }
+            if accepted.is_none() && doll {
                 accepted = self.doll_slide(actor, destination, flags, player);
                 if let Some((reached, _)) = accepted
                     && let Some(doll) = self.actor_mut(id)
@@ -201,6 +220,50 @@ impl RuntimeLevel {
             floor = Some(floor_z);
         }
         floor
+    }
+
+    /// What is left of the momentum of an actor on ice after it hits a wall
+    /// on its way to `destination`, or `None` if it does not bounce. A
+    /// voodoo doll bounces like the player. Source: `P_XYMovement` in MBF.
+    fn bounce_on_ice(
+        &self,
+        actor: &RuntimeActor,
+        destination: MapPoint,
+    ) -> Option<[f64; 2]> {
+        if !self.friction_of(actor).is_ice() {
+            return None;
+        }
+        let line = self.line(self.wall_struck(actor, destination)?)?;
+        let along = [line.end.x - line.start.x, line.end.y - line.start.y];
+        let [x, y, _] = actor.momentum;
+        if actor.is_voodoo_doll() {
+            player_bounce([x, y], along)
+        } else {
+            Some(body_bounce([x, y], along))
+        }
+    }
+
+    /// The wall that keeps `actor` out of `destination`: a one-sided line, a
+    /// step too high or an opening too low. A line that only has a blocking
+    /// flag is none. Source: `blockline` in `PIT_CheckLine`.
+    fn wall_struck(
+        &self,
+        actor: &RuntimeActor,
+        destination: MapPoint,
+    ) -> Option<usize> {
+        let check = query_position(self, actor.body_at(destination))?.geometry;
+        let feet_z = actor.feet_z.max(check.floor_z);
+        if check.blocking_line.is_some() {
+            let flagged = PositionBlockReason::ExplicitlyBlocking;
+            let wall = check.blocking_reason != Some(flagged);
+            check.blocking_line.filter(|_| wall)
+        } else if check.floor_z - actor.feet_z > MAX_STEP_HEIGHT {
+            check.floor_constraint_line
+        } else if check.ceiling_z - feet_z < actor.height {
+            check.ceiling_constraint_line
+        } else {
+            None
+        }
     }
 
     /// Where a voodoo doll ends up when its move to `destination` is blocked,

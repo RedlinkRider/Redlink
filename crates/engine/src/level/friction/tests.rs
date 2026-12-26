@@ -102,3 +102,20 @@ fn a_new_sector_type_turns_friction_on_and_off() {
     map.set_test_sector_light(ROOM_A, 255, 0);
     assert!(!under(&map, p(-60., 0.), 0.).is_ice());
 }
+
+#[test]
+fn a_hard_hit_turns_a_player_away_from_a_wall_with_half_the_speed() {
+    let (north, slanted) = ([0., 64.], [-90., 90.]);
+    assert_eq!(player_bounce([10., 4.], north), Some([-5., 2.]));
+    assert_eq!(player_bounce([4., 10.], north), None);
+    assert_eq!(player_bounce([4., 0.], north), None);
+    let [x, y] = player_bounce([10., 2.], slanted).unwrap();
+    assert!((x + 1.).abs() < 1e-9 && (y + 5.).abs() < 1e-9, "{x} {y}");
+}
+
+#[test]
+fn a_wall_halves_only_the_part_of_a_body_s_momentum_into_it() {
+    assert_eq!(body_bounce([10., 4.], [0., 64.]), [-5., 4.]);
+    assert_eq!(body_bounce([1., 0.], [0., -64.]), [-0.5, 0.]);
+    assert_eq!(body_bounce([3., 4.], [0., 0.]), [-1.5, -2.]);
+}

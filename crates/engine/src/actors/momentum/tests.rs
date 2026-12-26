@@ -241,3 +241,25 @@ fn an_actor_slides_far_on_ice_unless_it_flies() {
     assert_eq!(momentum(&level, id)[0], 62463. / 65536.);
     assert_eq!(momentum(&level, flyer)[0], 0.90625);
 }
+
+/// The momentum of a zombieman that slides east at 10 and north at 4 units
+/// per tic into `lines` on the floor a line of `length` makes.
+fn slide_into(back: Option<usize>, flags: u32, length: f64) -> [f64; 2] {
+    let wall = (point(128., -64.), point(128., 64.), Some(0), back, flags);
+    let mut level =
+        RuntimeLevel::test_level(&[(0., 256.)], &[wall], point(-300., 0.));
+    let id = level.add_test_monster(point(100., 0.), ZOMBIEMAN);
+    level.set_test_friction(length);
+    level.actor_mut(id).unwrap().momentum = [10., 4., 0.];
+    level.step_actors(None);
+    let [x, y, _] = momentum(&level, id);
+    [x, y]
+}
+
+#[test]
+fn an_actor_on_ice_bounces_off_a_wall_but_not_a_blocking_line() {
+    let kept = 62463. / 65536.;
+    assert_eq!(slide_into(None, 0, 150.), [-5. * kept, 4. * kept]);
+    assert_eq!(slide_into(Some(0), 1, 150.), [0., 0.]);
+    assert_eq!(slide_into(None, 0, 60.), [0., 0.]);
+}

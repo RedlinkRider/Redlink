@@ -16,19 +16,18 @@ pub(crate) use actor_trace::{
     segment_diagonal_fraction,
 };
 pub use exit::MapExitRoute;
-pub(crate) use friction::Friction;
+pub(crate) use friction::{Friction, body_bounce, player_bounce};
 pub use line_trace::{LineCrossing, line_crossings};
 pub use load::LevelOptions;
 #[cfg(test)]
-pub(crate) use position::{
-    BLOCKING_LINE, CONTACT_TOLERANCE, PositionBlockReason,
-};
+pub(crate) use position::{BLOCKING_LINE, CONTACT_TOLERANCE};
 pub use position::{
     MAX_STEP_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PositionCheck,
     PositionQueryInput, PositionQueryResult, check_position, query_position,
 };
 pub(crate) use position::{
-    box_segment_contact, overlapping_solid_thing, sector_position,
+    PositionBlockReason, box_segment_contact, overlapping_solid_thing,
+    sector_position,
 };
 #[cfg(test)]
 pub(crate) use runtime::TWO_SIDED;

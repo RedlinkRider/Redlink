@@ -43,7 +43,7 @@ Things that keep moving:
 
 - [x] **11. Scrolling, simulation.** Walls, floors, ceilings and carried things: 85, 214 to 218 and 245 to 255.
 - [x] **12. Scrolling, drawing.**
-- [ ] **13. Friction.** 223 and its sector bit.
+- [x] **13. Friction.** 223 and its sector bit.
 - [ ] **14. Wind, current and point pushers.** 224 to 226, their sector bit, and things 5001 and 5002.
 
 Light, translucency and sky:
