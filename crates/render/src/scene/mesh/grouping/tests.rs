@@ -9,7 +9,13 @@ fn interleaved_materials_become_one_batch_each() {
     let mut indices = vec![0, 1, 2, 10, 11, 12, 3, 4, 5, 13, 14, 15];
     let mut batches =
         vec![batch(0, 0, 3), batch(1, 3, 3), batch(0, 6, 3), batch(1, 9, 3)];
-    group_by_material(&mut indices, &mut batches, &mut [], &mut Vec::new());
+    group_by_material(
+        &mut indices,
+        &mut batches,
+        &mut [],
+        &mut [],
+        &mut Vec::new(),
+    );
     assert_eq!(indices, [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15]);
     assert_eq!(batches, [batch(0, 0, 6), batch(1, 6, 6)]);
 }
@@ -23,6 +29,7 @@ fn switch_batches_stay_separate_and_follow_their_surface() {
         &mut indices,
         &mut batches,
         &mut switches,
+        &mut [],
         &mut Vec::new(),
     );
     assert_eq!(batches, [batch(0, 0, 6), batch(0, 6, 3)]);
@@ -37,7 +44,13 @@ fn every_index_is_kept() {
     let mut indices: Vec<u32> = (0..30).collect();
     let mut batches: Vec<_> =
         (0..10).map(|i| batch(i % 3, i as u32 * 3, 3)).collect();
-    group_by_material(&mut indices, &mut batches, &mut [], &mut Vec::new());
+    group_by_material(
+        &mut indices,
+        &mut batches,
+        &mut [],
+        &mut [],
+        &mut Vec::new(),
+    );
     let mut sorted = indices.clone();
     sorted.sort_unstable();
     assert_eq!(sorted, (0..30).collect::<Vec<u32>>());
@@ -112,7 +125,13 @@ fn changing_planes_merge_only_with_the_same_plane() {
         ScenePlaneBatch { batch: 1, plane: ScenePlane::floor(5) },
         ScenePlaneBatch { batch: 3, plane: ScenePlane::floor(4) },
     ];
-    group_by_material(&mut indices, &mut batches, &mut [], &mut planes);
+    group_by_material(
+        &mut indices,
+        &mut batches,
+        &mut [],
+        &mut [],
+        &mut planes,
+    );
     assert_eq!(batches, [batch(0, 0, 3), batch(0, 3, 6), batch(0, 9, 3)]);
     assert_eq!(indices, [6, 7, 8, 0, 1, 2, 9, 10, 11, 3, 4, 5]);
     assert_eq!(

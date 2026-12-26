@@ -21,6 +21,16 @@ struct MapFixture {
 
 impl MapFixture {
     fn scene(&self) -> MapScene {
+        self.scene_with(&WallTextureCatalog::default(), BTreeSet::new())
+    }
+
+    /// The scene with `WALLA` in the middle of every side, if `textures` has
+    /// it.
+    fn scene_with(
+        &self,
+        textures: &WallTextureCatalog,
+        translucent: BTreeSet<usize>,
+    ) -> MapScene {
         let vertices: Vec<_> = self
             .vertices
             .iter()
@@ -40,6 +50,7 @@ impl MapFixture {
             .iter()
             .flat_map(|sector| {
                 let mut side = [0_u8; 30];
+                side[20..25].copy_from_slice(b"WALLA");
                 side[28..].copy_from_slice(&sector.to_le_bytes());
                 side
             })
@@ -101,10 +112,10 @@ impl MapFixture {
         let id = store.find_map(LumpName::parse("MAP01").unwrap()).unwrap();
         build_map_scene(
             &store.decode_map(id).unwrap(),
-            &WallTextureCatalog::default(),
+            textures,
             &flat_catalog(&["ROOMFLAT"]),
             &TextureRules::classic(),
-            &SurfaceTraits::default(),
+            &SurfaceTraits { translucent, ..SurfaceTraits::default() },
         )
         .unwrap()
     }
@@ -381,4 +392,76 @@ fn a_plane_goes_on_past_an_untextured_step() {
         past.into_iter().collect::<Vec<_>>(),
         [(1, false, 128), (1, true, 0)]
     );
+}
+
+/// A 128 by 64 room with a line of one sector along its middle, line 4, which
+/// the partition at x = 64 cuts in two.
+const CUT_LINE: MapFixture = MapFixture {
+    vertices: &[
+        [0, 0],
+        [0, 64],
+        [128, 64],
+        [128, 0],
+        [0, 32],
+        [128, 32],
+        [64, 32],
+    ],
+    lines: &[
+        (0, 1, 0, None),
+        (1, 2, 1, None),
+        (2, 3, 2, None),
+        (3, 0, 3, None),
+        (4, 5, 4, Some(5)),
+    ],
+    sides: &[0; 6],
+    segs: &[
+        [0, 1, 0, 0],
+        [4, 6, 4, 0],
+        [6, 4, 4, 1],
+        [2, 3, 2, 0],
+        [6, 5, 4, 0],
+        [5, 6, 4, 1],
+    ],
+    subsectors: &[[3, 0], [3, 3]],
+    nodes: &[([64, 0, 0, 64], 1, 0)],
+    sectors: &[[0, 128]],
+};
+
+/// X and horizontal texture coordinate of both ends of each translucent
+/// quad, farthest from `eye` first.
+fn blended_ends(scene: &MapScene, eye: [f32; 2]) -> Vec<[(f32, f32); 2]> {
+    let mut batches = Vec::new();
+    scene.blend_order.far_to_near(eye, &mut batches);
+    let ends = |batch: usize| {
+        let batch = scene.batches[batch];
+        assert_eq!(
+            scene.materials[batch.material].kind,
+            SceneMaterialKind::TranslucentWall
+        );
+        assert_eq!(batch.index_count, 6);
+        let first = batch.first_index as usize;
+        [first, first + 1].map(|corner| {
+            let vertex = scene.vertices[scene.indices[corner] as usize];
+            (vertex.position.x, vertex.uv[0])
+        })
+    };
+    batches.into_iter().map(ends).collect()
+}
+
+#[test]
+fn a_translucent_line_is_cut_and_ordered_by_the_bsp() {
+    let textures = texture_catalog();
+    let scene = CUT_LINE.scene_with(&textures, BTreeSet::from([4]));
+    // Each side's columns run from its own left end. In a leaf, the segs
+    // that come first cover the others.
+    let west = [[(64.0, 1.0), (0.0, 2.0)], [(0.0, 0.0), (64.0, 1.0)]];
+    let east = [[(128.0, 0.0), (64.0, 1.0)], [(64.0, 1.0), (128.0, 2.0)]];
+    assert_eq!(blended_ends(&scene, [10.0, 10.0]), [east, west].concat());
+    assert_eq!(blended_ends(&scene, [90.0, 10.0]), [west, east].concat());
+
+    let opaque = CUT_LINE.scene_with(&textures, BTreeSet::new());
+    assert!(opaque.blend_order.is_empty());
+    assert!(opaque.materials.iter().all(|material| {
+        material.kind != SceneMaterialKind::TranslucentWall
+    }));
 }

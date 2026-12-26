@@ -15,6 +15,7 @@ mod seams;
 mod sector_lines;
 mod sky;
 mod switches;
+mod translucent;
 mod walls;
 
 pub use animation::{AnimatedRange, SceneAnimation};
@@ -25,11 +26,13 @@ use planes::append_planes;
 use sky::{SKY_FLAT, Sky, sky_group_tops};
 pub use switches::SceneSwitch;
 use switches::isolate_batches;
+use translucent::{SidePiece, blend_order, blended_batches, side_pieces};
 use walls::{PendingSwitch, WallEnds, WallLine, WallSide, append_line_walls};
 
 /// Texels along each side of a flat. Must match `scene.wgsl`.
 const FLAT_SIZE: u16 = 64;
 
+use crate::BlendOrder;
 pub use crate::upload::{SceneBatch, SceneCluster, SurfaceKind};
 
 /// Which textures animate and which are switches in a scene.
@@ -372,6 +375,8 @@ pub enum SceneMaterialKind {
     /// A two-sided line's middle texture, whose transparent texels are cut
     /// out.
     MaskedWall,
+    /// A middle texture that is translucent besides.
+    TranslucentWall,
     /// A floor or ceiling flat.
     Flat,
     /// A wall texture rendered with sky projection on a mutable floor.
@@ -468,6 +473,8 @@ pub struct MapScene {
     pub animations: Vec<SceneAnimation>,
     /// Surfaces whose texture a switch press exchanges.
     pub switches: Vec<SceneSwitch>,
+    /// The order in which the batches of translucent textures blend.
+    pub blend_order: BlendOrder,
     plane_batches: Vec<ScenePlaneBatch>,
     plane_materials: HashMap<LumpName, usize>,
     scroll_entries: BTreeMap<ScrollingSurface, u32>,
@@ -623,6 +630,8 @@ pub struct SurfaceTraits {
     /// The sector whose light each plane borrows, for the planes that are
     /// not in the light of their own.
     pub borrowed_lights: BTreeMap<ScenePlane, usize>,
+    /// Lines whose middle texture is translucent, by index.
+    pub translucent: BTreeSet<usize>,
 }
 
 /// What the walls and planes of a map are built from.
@@ -675,7 +684,8 @@ impl SceneInputs<'_> {
 /// Builds the textured walls, floors, ceilings and sky of a map.
 ///
 /// `rules` names the textures that animate and the switch pairs, and `traits`
-/// what can move, change and scroll, and which planes borrow their light.
+/// what can move, change and scroll, which planes borrow their light, and which
+/// lines are translucent.
 ///
 /// One-sided lines produce a floor-to-ceiling wall. Two-sided lines produce
 /// lower and upper spans only where adjacent sector heights differ, preserving
@@ -729,8 +739,11 @@ pub fn build_map_scene(
         borrowed_lights: &traits.borrowed_lights,
     };
     let mut mesh = MeshBuffers::default();
-    let pending = append_walls(map, &inputs, &rules.switches, &mut mesh)?;
+    let pieces = side_pieces(map, &vertices, &traits.translucent);
+    let pending =
+        append_walls(map, &inputs, &rules.switches, &pieces, &mut mesh)?;
     let mut switches = isolate_switches(&pending, &mut mesh);
+    let mut blended = blended_batches(&mesh);
     let diagnostics = append_planes(map, &inputs, &mut mesh)?;
     // Before the animations, which add frames only of materials in use.
     let plane_materials = add_plane_materials(&inputs, &mut mesh);
@@ -749,6 +762,7 @@ pub fn build_map_scene(
         &mut mesh.indices,
         &mut mesh.batches,
         &mut switches,
+        &mut blended,
         &mut mesh.plane_batches,
     );
     let clusters = grouping::cluster_by_cell(
@@ -765,6 +779,7 @@ pub fn build_map_scene(
         clusters,
         animations,
         switches,
+        blend_order: blend_order(map, blended),
         plane_batches: mesh.plane_batches,
         plane_materials,
         scroll_entries,
@@ -794,6 +809,7 @@ fn append_walls(
     map: &DecodedMap,
     inputs: &SceneInputs<'_>,
     switches: &[[LumpName; 2]],
+    pieces: &HashMap<(usize, usize), Vec<SidePiece>>,
     mesh: &mut MeshBuffers,
 ) -> Result<Vec<(usize, PendingSwitch)>, SceneError> {
     let mut pending = Vec::new();
@@ -817,6 +833,10 @@ fn append_walls(
                 .get(&(index, side))
                 .copied()
                 .unwrap_or(0),
+            translucent: pieces
+                .get(&(index, side))
+                .map(Vec::as_slice)
+                .unwrap_or_default(),
             faced,
         };
         let line = WallLine {

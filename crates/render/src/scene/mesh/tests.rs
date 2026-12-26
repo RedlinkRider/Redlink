@@ -201,8 +201,7 @@ impl WallFixture {
         end: (f64, f64),
         mesh: &mut MeshBuffers,
     ) -> Option<PendingSwitch> {
-        let side =
-            WallSide { scroll_entry: None, masked_steps: 0, faced: true };
+        let side = WallSide { faced: true, ..WallSide::default() };
         let line = WallLine {
             index,
             linedef,

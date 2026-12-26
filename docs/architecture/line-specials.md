@@ -246,6 +246,15 @@ the last on the map counts.
 actors and the player's weapon take the light halfway between the floor's and the ceiling's
 (`RuntimeLevel::light_on_bodies`), as `R_Subsector` does and, for the weapon, MBF.
 
+## Translucent lines
+
+Line 260 makes the middle texture of the two-sided lines with its tag translucent, on both sides, and without a tag its
+own (`translucent_lines`). They cover 66% of what lies behind them, Boom's default (`tran_filter_pct`).
+[Translucency](classic-rendering.md#translucency) says how they are drawn.
+
+Boom's line may name a table of mixed colors, a lump of 64 KiB, in place of its middle texture. Redlink takes the name
+for no texture, as Boom does, but draws the lines at the same 66%.
+
 ## Scrolling
 
 A line that scrolls needs no trigger: `SectorMovers` starts its scrollers with the level, as Boom's `P_SpawnScrollers`
@@ -354,6 +363,10 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 * **Implemented**: light transfer, Boom's 213 and 261.
   * Evidence: `level/light_transfer/tests.rs` covers the lines and the light on bodies; the mesh tests in
     `redlink-render` cover the light of planes, and where a sky closes beside borrowed light.
+* **Partial**: translucent lines, Boom's 260.
+  * Evidence: `level/translucent_lines/tests.rs` covers the lines; the mesh tests in `redlink-render` cover how they are
+    cut and ordered, and its `tests/blending.rs` the colors drawn before walls and sprites, from both sides.
+  * Exclusion: tables of mixed colors that a map names.
 * **Implemented**: scrolling, Doom's 48 and Boom's 85, 214 to 218 and 245 to 255.
   * Evidence: `scroll/tests.rs` covers each kind of surface and series, three rates, and who is carried; the renderer's
     `tests/texture_scroll.rs` covers the texels drawn on walls, hung textures, floors and projected floors.

@@ -281,6 +281,11 @@ These work from the start of the level, on the sectors with the line's tag.
 | 213 | The floor |
 | 261 | The ceiling |
 
+### Boom translucency
+
+Line 260 draws the middle texture of the two-sided lines with its tag translucent, from the start of the level; with tag
+0, its own. See [Translucent lines](architecture/line-specials.md#translucent-lines).
+
 ### Boom friction
 
 Line 223 gives the sectors with its tag a friction by the line's length, from the start of the level: ice above 100 map

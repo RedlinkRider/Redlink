@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use redlink_engine::{
     RuntimeLevel, RuntimeSectorId, ScrolledSurface, SectorMovers,
     changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors,
-    scrolling_surfaces,
+    scrolling_surfaces, translucent_lines,
 };
 use redlink_render::mesh::{
     MapScene, PlaneKind, SceneError, ScenePlane, ScrollingSurface,
@@ -68,6 +68,7 @@ fn surface_traits(level: &RuntimeLevel) -> SurfaceTraits {
         changing_planes: changing_planes(level),
         scrolling: scrolling.collect(),
         borrowed_lights: borrowed_lights(level),
+        translucent: translucent_lines(level),
     }
 }
 

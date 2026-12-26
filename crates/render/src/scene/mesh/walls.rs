@@ -6,6 +6,7 @@ use redlink_resources::{LumpName, MapLinedef, MapSidedef, MapVertex};
 use super::buffers::MeshBuffers;
 use super::masked_order::MASKED_NUDGE;
 use super::switches::{WallPart, switch_part};
+use super::translucent::{BlendedQuad, SidePiece};
 use super::{
     HeightLimit, MaskedEdge, PlaneKind, SceneError, SceneInputs, SceneMaterial,
     SceneMaterialKind, ScenePlane, ScenePlaneBatch, SceneVertex, SurfaceKind,
@@ -19,23 +20,25 @@ const LOWER_UNPEGGED: u32 = 0x10;
 
 /// A linedef and what decides how its walls are drawn.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct WallLine {
+pub(super) struct WallLine<'a> {
     pub(super) index: usize,
     pub(super) linedef: MapLinedef,
     /// Its ends as seen from the front.
     pub(super) ends: WallEnds,
-    pub(super) front: WallSide,
-    pub(super) back: WallSide,
+    pub(super) front: WallSide<'a>,
+    pub(super) back: WallSide<'a>,
 }
 
 /// How one side of a linedef is drawn, beyond its sidedef.
 #[derive(Clone, Copy, Debug, Default)]
-pub(super) struct WallSide {
+pub(super) struct WallSide<'a> {
     /// Where to find how far its textures have scrolled.
     pub(super) scroll_entry: Option<u32>,
     /// Overlapping middles in the plane of this side's masked middle that
     /// the original draws before it.
     pub(super) masked_steps: u32,
+    /// The parts that a translucent middle is drawn in; empty for others.
+    pub(super) translucent: &'a [SidePiece],
     /// Whether the opposite sector has an edge facing this side.
     pub(super) faced: bool,
 }
@@ -87,7 +90,7 @@ impl WallEnds {
 /// Appends the walls of both sides of a linedef. `switches` are the texture
 /// pairs a press exchanges.
 pub(super) fn append_line_walls(
-    line: &WallLine,
+    line: &WallLine<'_>,
     switches: &[[LumpName; 2]],
     inputs: &SceneInputs<'_>,
     mesh: &mut MeshBuffers,
@@ -163,7 +166,7 @@ pub(super) struct WallBuilder<'a> {
     /// Linedef whose walls are being appended.
     pub(super) line: usize,
     /// Side being appended.
-    pub(super) side: WallSide,
+    pub(super) side: WallSide<'a>,
     /// Part of the side being appended that a switch press changes, with
     /// its replacement texture.
     pub(super) switch_part: Option<(WallPart, LumpName)>,
@@ -473,7 +476,8 @@ impl WallBuilder<'_> {
             // The sky replaces the upper texture, so no switch shows there.
             (!span.sky).then_some(span.part),
             SceneMaterialKind::Wall,
-        )
+        )?;
+        Ok(())
     }
 
     /// Appends the masked middle texture of one side of a two-sided line.
@@ -519,6 +523,10 @@ impl WallBuilder<'_> {
         let ([x1, z1], [x2, z2]) = (left, right);
         let (nudge_x, nudge_z) = ((z1 - z2) * nudge, (x2 - x1) * nudge);
         let scroll = self.scroll(texture.width);
+        let pieces = self.side.translucent;
+        let is_switch =
+            self.switch_part.is_some_and(|(part, _)| part == WallPart::Middle);
+        let (owner, mut blended) = (SurfaceOwner::Line(self.line), Vec::new());
         let vertex = |[x, z]: [f32; 2], y: f32, u, edge| SceneVertex {
             position: Vec3::new(x + nudge_x, y, z + nudge_z),
             uv: [u, (top_of_texture - y) / texture_height],
@@ -527,20 +535,41 @@ impl WallBuilder<'_> {
             texture_anchor: None,
             masked: Some(edge),
             light: VertexLight { sector: side.sector, surface: ends.surface() },
-            owner: SurfaceOwner::Line(self.line),
+            owner,
             scroll,
         };
-        self.push_wall(
-            [
-                vertex(left, bottom, u_left, bottom_edge),
-                vertex(right, bottom, u_right, bottom_edge),
-                vertex(right, top, u_right, top_edge),
-                vertex(left, top, u_left, top_edge),
-            ],
-            material_name,
-            Some(WallPart::Middle),
-            SceneMaterialKind::MaskedWall,
-        )
+        let mut push = |ends: [f32; 2], kind| {
+            // Exact at both ends, and the same where two pieces meet.
+            let between = |a: f32, b: f32, share| a * (1.0 - share) + b * share;
+            let [(left, u_left), (right, u_right)] = ends.map(|share| {
+                let end = [between(x1, x2, share), between(z1, z2, share)];
+                (end, between(u_left, u_right, share))
+            });
+            self.push_wall(
+                [
+                    vertex(left, bottom, u_left, bottom_edge),
+                    vertex(right, bottom, u_right, bottom_edge),
+                    vertex(right, top, u_right, top_edge),
+                    vertex(left, top, u_left, top_edge),
+                ],
+                material_name,
+                Some(WallPart::Middle),
+                kind,
+            )
+        };
+        let Some(first) = pieces.first() else {
+            push([0.0, 1.0], SceneMaterialKind::MaskedWall)?;
+            return Ok(());
+        };
+        // A press changes one quad, so a switch stays whole.
+        let whole = [SidePiece::whole(first.leaf)];
+        for &piece in if is_switch { &whole } else { pieces } {
+            let ends = piece.ends.map(|share| share as f32);
+            let first_index = push(ends, SceneMaterialKind::TranslucentWall)?;
+            blended.push(BlendedQuad { piece, first_index });
+        }
+        self.mesh.blended.extend(blended);
+        Ok(())
     }
 
     fn masked_top_edge(
@@ -601,14 +630,15 @@ impl WallBuilder<'_> {
     /// Appends a quad given as bottom-left, bottom-right, top-right and
     /// top-left corners. `part` is the side texture it shows, if any; the
     /// quad of the side's switch part becomes the line's switch surface.
-    /// `kind` says whether transparent texels are cut out.
+    /// `kind` says whether transparent texels are cut out. Returns the quad's
+    /// first index. A translucent quad gets a batch of its own.
     fn push_wall(
         &mut self,
         corners: [SceneVertex; 4],
         material_name: LumpName,
         part: Option<WallPart>,
         kind: SceneMaterialKind,
-    ) -> Result<(), SceneError> {
+    ) -> Result<u32, SceneError> {
         let first_index = self.mesh.push_quad(corners)?;
         if let Some((switch_part, other)) = self.switch_part
             && part == Some(switch_part)
@@ -623,7 +653,12 @@ impl WallBuilder<'_> {
         let material = self
             .mesh
             .material_index(SceneMaterial { name: material_name, kind });
-        self.mesh.extend_batch(material, first_index)
+        if kind == SceneMaterialKind::TranslucentWall {
+            self.mesh.push_batch(material, first_index)?;
+        } else {
+            self.mesh.extend_batch(material, first_index)?;
+        }
+        Ok(first_index)
     }
 }
 

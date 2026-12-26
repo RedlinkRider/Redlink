@@ -11,11 +11,15 @@ use crate::mesh::{
     ScenePlane, SceneVertex,
 };
 use crate::{
-    BlendOrder, HeightLimit as RenderHeightLimit,
-    MaskedEdge as RenderMaskedEdge, RenderError, Renderer, SceneColormap,
-    SceneMaterial as RenderSceneMaterial, SceneUpload,
-    SceneVertex as RenderSceneVertex, TextureAnchor as RenderTextureAnchor,
+    HeightLimit as RenderHeightLimit, MaskedEdge as RenderMaskedEdge,
+    RenderError, Renderer, SceneColormap, SceneMaterial as RenderSceneMaterial,
+    SceneUpload, SceneVertex as RenderSceneVertex,
+    TextureAnchor as RenderTextureAnchor,
 };
+
+/// How much of what lies behind it a translucent texture covers. Source:
+/// Boom's `tran_filter_pct`, 66 by default.
+const TRANSLUCENT_OPACITY: f32 = 0.66;
 
 /// A material as the renderer takes it: a palette index and a coverage
 /// byte per texel.
@@ -175,6 +179,7 @@ impl SceneAssets {
                 match material.kind {
                     SceneMaterialKind::Wall
                     | SceneMaterialKind::MaskedWall
+                    | SceneMaterialKind::TranslucentWall
                     | SceneMaterialKind::Sky => sources
                         .textures
                         .get(material.name)
@@ -259,8 +264,15 @@ impl Renderer<'_> {
                 height: u32::from(material.height),
                 texels: &material.texels,
                 sky_projection: descriptor.kind == SceneMaterialKind::Sky,
-                cut_out: descriptor.kind == SceneMaterialKind::MaskedWall,
-                opacity: 1.0,
+                cut_out: matches!(
+                    descriptor.kind,
+                    SceneMaterialKind::MaskedWall
+                        | SceneMaterialKind::TranslucentWall
+                ),
+                opacity: match descriptor.kind {
+                    SceneMaterialKind::TranslucentWall => TRANSLUCENT_OPACITY,
+                    _ => 1.0,
+                },
             })
             .collect();
         self.set_scene(SceneUpload {
@@ -269,7 +281,7 @@ impl Renderer<'_> {
             materials: &materials,
             batches: &scene.batches,
             clusters: &scene.clusters,
-            blend_order: &BlendOrder::default(),
+            blend_order: &scene.blend_order,
             plane_heights,
             sector_lights,
             scroll_count: scene.scroll_count(),

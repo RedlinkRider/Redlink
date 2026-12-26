@@ -39,6 +39,7 @@ fn scene_with(
         clusters: Vec::new(),
         animations,
         switches: Vec::new(),
+        blend_order: crate::BlendOrder::default(),
         plane_batches: Vec::new(),
         plane_materials: Default::default(),
         scroll_entries: Default::default(),

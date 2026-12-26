@@ -22,8 +22,9 @@
 - Remove `ActionFamily` and `LineAction::Recognized`: every generalized line of Boom has a typed
   action. Replace the variants of `StairAction` with a direction, a step, a speed and two switches.
 - Pass `build_map_scene` one `SurfaceTraits` with the moving sectors, the changing planes, the
-  scrolling surfaces and the borrowed lights, and `MapScene::batch_materials` a flat for each plane,
-  rather than for each floor: ceilings may change their flat, too.
+  scrolling surfaces, the borrowed lights and the translucent lines, and
+  `MapScene::batch_materials` a flat for each plane, rather than for each floor: ceilings may change
+  their flat, too.
 - Add `SceneMaterial::opacity` and `SceneUpload::blend_order`, a `BlendOrder`: the renderer mixes
   translucent surfaces with what lies behind them.
 - Replace `scrolling_sides` with `scrolling_surfaces`, which lists floors and ceilings, too, and no
@@ -72,6 +73,9 @@
 
 - Light floors and ceilings by another sector with Boom's lines 213 and 261, and what stands there
   by both.
+
+- Draw glass, force fields and other lines that Boom's line 260 makes translucent so, in the right
+  order and with monsters and items behind them.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.

@@ -1,5 +1,6 @@
 //! The geometry of a scene while it is being built.
 
+use super::translucent::BlendedQuad;
 use super::{
     SceneBatch, SceneError, SceneMaterial, ScenePlaneBatch, SceneVertex,
 };
@@ -17,6 +18,8 @@ pub(super) struct MeshBuffers {
     pub(super) batches: Vec<SceneBatch>,
     /// The batches of floors whose flat can change.
     pub(super) plane_batches: Vec<ScenePlaneBatch>,
+    /// The quads of translucent textures.
+    pub(super) blended: Vec<BlendedQuad>,
 }
 
 impl MeshBuffers {

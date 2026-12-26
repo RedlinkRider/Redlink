@@ -2,6 +2,7 @@
 //! and the renderer issues one draw call per material, and splits each
 //! batch into clusters by map cell, so that view culling can skip them.
 
+use super::translucent::SidePiece;
 use super::{
     SceneBatch, SceneCluster, ScenePlane, ScenePlaneBatch, SceneSwitch,
     SceneVertex,
@@ -15,23 +16,30 @@ enum MaterialOwner {
     Static,
     Plane(ScenePlane),
     Switch,
+    Blended,
 }
 
 /// Rewrites `indices` so the batches of each material are contiguous and
 /// merges them. Switch batches stay separate, since a switch press changes
-/// only its own surface's material; `switches` are updated to the new batch
-/// order. Order within a material is kept. Batches whose range lies outside
+/// only its own surface's material, and `blended` ones, since their order
+/// changes with the view; both are updated to the new batch order. Order within a material is kept. Batches whose range lies outside
 /// `indices` are dropped.
 pub(super) fn group_by_material(
     indices: &mut Vec<u32>,
     batches: &mut Vec<SceneBatch>,
     switches: &mut [SceneSwitch],
+    blended: &mut [(SidePiece, usize)],
     planes: &mut Vec<ScenePlaneBatch>,
 ) {
     let mut owners = vec![MaterialOwner::Static; batches.len()];
     for changing in planes.iter() {
         if let Some(owner) = owners.get_mut(changing.batch) {
             *owner = MaterialOwner::Plane(changing.plane);
+        }
+    }
+    for (_, batch) in blended.iter() {
+        if let Some(owner) = owners.get_mut(*batch) {
+            *owner = MaterialOwner::Blended;
         }
     }
     for switch in switches.iter() {
@@ -65,7 +73,10 @@ pub(super) fn group_by_material(
         match grouped.last_mut() {
             Some(last)
                 if owner == last_owner
-                    && owner != Some(MaterialOwner::Switch)
+                    && !matches!(
+                        owner,
+                        Some(MaterialOwner::Switch | MaterialOwner::Blended)
+                    )
                     && last.material == batch.material =>
             {
                 last.index_count += batch.index_count;
@@ -75,6 +86,11 @@ pub(super) fn group_by_material(
         last_owner = owner;
         if let Some(slot) = new_position.get_mut(old) {
             *slot = grouped.len().checked_sub(1);
+        }
+    }
+    for (_, batch) in blended.iter_mut() {
+        if let Some(Some(position)) = new_position.get(*batch) {
+            *batch = *position;
         }
     }
     for switch in switches.iter_mut() {

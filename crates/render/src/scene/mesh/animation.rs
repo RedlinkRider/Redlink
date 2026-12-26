@@ -139,7 +139,9 @@ pub(super) fn add_animations(
             continue;
         }
         let sequence = match kind {
-            SceneMaterialKind::Wall | SceneMaterialKind::MaskedWall => {
+            SceneMaterialKind::Wall
+            | SceneMaterialKind::MaskedWall
+            | SceneMaterialKind::TranslucentWall => {
                 textures.sequence(first, last)
             }
             SceneMaterialKind::Flat => flats.sequence(first, last),
@@ -151,9 +153,13 @@ pub(super) fn add_animations(
         else {
             continue;
         };
-        // A wall range animates both solid and cut-out uses.
+        // A wall range animates every use of its textures.
         let kinds: &[SceneMaterialKind] = if kind == SceneMaterialKind::Wall {
-            &[SceneMaterialKind::Wall, SceneMaterialKind::MaskedWall]
+            &[
+                SceneMaterialKind::Wall,
+                SceneMaterialKind::MaskedWall,
+                SceneMaterialKind::TranslucentWall,
+            ]
         } else {
             &[kind]
         };
