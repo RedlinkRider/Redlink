@@ -172,3 +172,26 @@ fn a_blocked_monster_leaves_a_once_only_boom_teleporter_for_later() {
     let line = level.line(TELEPORTER_LINE).unwrap();
     assert_eq!(line.special.raw, 268);
 }
+
+#[test]
+fn a_monster_teleported_line_to_line_lands_on_the_other_line() {
+    let (mut level, _) = boom_room(0);
+    // The wall in the west, given a back, runs south like the teleporter.
+    let exit = 3;
+    level.set_test_line_tag(exit, 1);
+    level.set_test_line_back(exit, 0);
+    for (special, lands_at, angle) in [(267, -200., 270), (265, 200., 90)] {
+        level.set_test_line_special(TELEPORTER_LINE, special);
+        let id = level.add_test_monster(point(110., 200.), ZOMBIEMAN);
+        level.actor_mut(id).unwrap().angle_degrees = 90;
+        slide(&mut level, id, 30.);
+        let actor = level.actor(id).unwrap();
+        assert!((actor.position().x + 512.).abs() < 0.001, "{special}");
+        assert!((actor.position().y - lands_at).abs() < 0.001, "{special}");
+        assert_eq!(actor.angle_degrees(), angle);
+        // The drawn movement ends on the line and began as far before it.
+        let (drawn, _) = actor.interpolated_pose(0.);
+        assert!(((drawn.x + 512.).abs() - 30.).abs() < 0.001, "{special}");
+        level.remove_actor(id);
+    }
+}

@@ -65,23 +65,26 @@ const fn outcome(line: usize, arrived: bool) -> UseOutcome {
 
 /// Moves the player as `line` asks, telefragging what stands there. Returns
 /// whether the player arrived. Source: `EV_Teleport`, and Boom's
-/// `EV_SilentTeleport`.
+/// `EV_SilentTeleport`
+/// and `EV_SilentLineTeleport`.
 fn teleport_player(
     level: &mut RuntimeLevel,
     body: &mut PlayerBody,
     line: usize,
     action: TeleportAction,
 ) -> bool {
-    match action {
-        TeleportAction::Classic => teleport_with_fog(level, body, line),
-        TeleportAction::Silent => {
-            let Some(arrival) = level.silent_arrival(line) else {
-                return false;
-            };
-            level.telefrag_at(arrival.position);
-            body.teleport_silently(level, arrival)
+    let arrival = match action {
+        TeleportAction::Classic => {
+            return teleport_with_fog(level, body, line);
         }
-    }
+        TeleportAction::Silent => level.silent_arrival(line),
+        TeleportAction::SilentLine { reversed } => {
+            level.silent_line_arrival(line, body.position(), reversed, true)
+        }
+    };
+    let Some(arrival) = arrival else { return false };
+    level.telefrag_at(arrival.position);
+    body.teleport_silently(level, arrival)
 }
 
 fn teleport_with_fog(

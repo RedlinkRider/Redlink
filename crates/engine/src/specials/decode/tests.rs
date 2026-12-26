@@ -178,7 +178,9 @@ fn numbered_boom_specials_have_the_triggers_of_its_reference() {
 #[test]
 fn numbered_boom_teleporters_take_monsters_or_only_monsters() {
     use Activation::{Switch, Walk};
-    use TeleportAction::{Classic, Silent};
+    use TeleportAction::{Classic, Silent, SilentLine};
+    let to_front = SilentLine { reversed: false };
+    let to_back = SilentLine { reversed: true };
     for (raw, triggered, players, action) in [
         (174, (Switch, false), true, Classic),
         (195, (Switch, true), true, Classic),
@@ -186,6 +188,14 @@ fn numbered_boom_teleporters_take_monsters_or_only_monsters() {
         (208, (Walk, true), true, Silent),
         (209, (Switch, false), true, Silent),
         (210, (Switch, true), true, Silent),
+        (243, (Walk, false), true, to_front),
+        (244, (Walk, true), true, to_front),
+        (262, (Walk, false), true, to_back),
+        (263, (Walk, true), true, to_back),
+        (264, (Walk, false), false, to_back),
+        (265, (Walk, true), false, to_back),
+        (266, (Walk, false), false, to_front),
+        (267, (Walk, true), false, to_front),
         (268, (Walk, false), false, Silent),
         (269, (Walk, true), false, Silent),
     ] {

@@ -366,3 +366,108 @@ fn a_monster_walking_into_a_switch_teleporter_uses_it() {
         assert_eq!(arrived, teleports, "{special}");
     }
 }
+
+/// The corridor with `special` on the west door line and its tag on the east
+/// one too, 16 units further, which fronts on room B.
+fn paired_lines(special: i32) -> (RuntimeLevel, SectorMovers) {
+    let mut level = corridor(128., p(-60., 8.), &[]);
+    level.set_test_profile(CompatibilityProfile::new(
+        GameFamily::Doom,
+        CompatLevel::Boom,
+    ));
+    for line in [WEST_DOOR_LINE, EAST_DOOR_LINE] {
+        level.set_test_line_tag(line, 5);
+        level.set_test_line_special(line, 0);
+        level.set_test_line_flags(line, 0x0004);
+    }
+    level.set_test_line_special(WEST_DOOR_LINE, special);
+    let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    (level, movers)
+}
+
+#[test]
+fn a_line_to_line_teleport_does_not_break_the_players_stride() {
+    for classic_wall_sliding in [true, false] {
+        // Different starts put the crossing at different parts of a tic.
+        for start in [-60., -57., -54., -51., -48., -45.] {
+            let (mut level, mut movers) = paired_lines(244);
+            let mut profile = level.profile();
+            profile.flags.classic_wall_sliding = classic_wall_sliding;
+            level.set_test_profile(profile);
+            level.set_test_line_special(WEST_DOOR_LINE, 244);
+            let mut body = PlayerBody::spawn(&level).unwrap();
+            assert!(body.teleport_to(&level, p(start, 8.), 0));
+            let forward = PlayerCommand { forward: 1., ..Default::default() };
+            let stand = PlayerCommand::default();
+            body.run_tics(&level, stand, 18);
+            // The same walk without the teleport.
+            let mut straight = body;
+            let mut teleported = false;
+            for _ in 0..13 {
+                straight.run_tics(&level, forward, 1);
+                body.run_tics_with_crossings(
+                    &mut level,
+                    forward,
+                    1,
+                    |level, body, crossing| {
+                        let flow =
+                            movers.cross_player_line(level, body, crossing);
+                        teleported |= flow.is_break();
+                        flow
+                    },
+                );
+                let ahead = if teleported { 16. } else { 0. };
+                for alpha in [0., 0.5, 1.] {
+                    let (at, eye_z, yaw) = body.view_pose(alpha);
+                    let (at_straight, eye_z_straight, yaw_straight) =
+                        straight.view_pose(alpha);
+                    assert!(close(at.x, at_straight.x + ahead), "{start}");
+                    assert!(close(at.y, at_straight.y), "{start}");
+                    assert!(close(eye_z, eye_z_straight), "{start}");
+                    assert!(close(yaw.sin(), yaw_straight.sin()));
+                }
+            }
+            assert!(teleported);
+        }
+    }
+}
+
+#[test]
+fn a_reversed_line_to_line_teleport_leaves_by_the_back() {
+    let (mut level, mut movers) = paired_lines(263);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    assert!(body.teleport_to(&level, p(3., 8.), 0));
+    let flow = movers.cross_player_line(&mut level, &mut body, OVER_THE_LINE);
+    assert!(flow.is_break());
+    assert!(close(body.position().x, 13.) && close(body.position().y, -8.));
+    assert!(close(body.yaw_radians().cos(), -1.));
+}
+
+#[test]
+fn a_player_without_room_past_the_exit_line_lands_on_it() {
+    // Boom lands the player behind a line that steps down, for the view.
+    for (floor, behind) in [(0., false), (-40., true)] {
+        let (mut level, mut movers) = paired_lines(243);
+        let mut body = PlayerBody::spawn(&level).unwrap();
+        assert!(body.teleport_to(&level, p(3., 8.), 0));
+        level.set_test_planes(ROOM_B, (floor, floor + 50.));
+        let flow =
+            movers.cross_player_line(&mut level, &mut body, OVER_THE_LINE);
+        assert!(flow.is_break());
+        assert!((body.position().x - 16.).abs() < 0.001);
+        assert_eq!(body.position().x <= 16., behind);
+        assert_eq!(body.feet_z(), 0.);
+        assert_eq!(line_special(&level), 0);
+    }
+}
+
+#[test]
+fn a_line_to_line_teleport_needs_a_tag() {
+    let (mut level, mut movers) = paired_lines(244);
+    let mut body = PlayerBody::spawn(&level).unwrap();
+    for line in [WEST_DOOR_LINE, EAST_DOOR_LINE] {
+        level.set_test_line_tag(line, 0);
+    }
+    let flow = movers.cross_player_line(&mut level, &mut body, OVER_THE_LINE);
+    assert!(flow.is_continue());
+}

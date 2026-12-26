@@ -83,6 +83,7 @@ impl PlayerBody {
         self.tic_start_view_z = self.view_z;
         self.tic_start_view_bob = self.view_bob;
         self.tic_turn_radians = 0.0;
+        self.silent_teleport = None;
         let tic = if self.is_alive() {
             self.inventory.powers.advance(1);
             let tic = self.tic_command(command);
@@ -304,6 +305,7 @@ impl PlayerBody {
             teleport_hold_tics: TELEPORT_HOLD_TICS,
             tic_start_position: position,
             blocked_moves: slide::BlockedMoves::default(),
+            silent_teleport: None,
             tic_start_view_z: bounds.floor_z + self.view_height,
             tic_start_view_bob: 0.0,
             tic_turn_radians: 0.0,
@@ -329,8 +331,10 @@ impl PlayerBody {
         let rise = arrival.floor_z - bounds.floor_z;
         self.velocity = PlayerVector { x, y };
         self.yaw_radians += arrival.turn_radians;
+        self.tic_start_position =
+            arrival.drawn_start(self.position, self.tic_start_position);
         self.position = arrival.position;
-        self.tic_start_position = arrival.position;
+        self.silent_teleport = Some(arrival);
         self.feet_z += rise;
         self.view_z += rise;
         self.tic_start_view_z += rise;

@@ -65,13 +65,13 @@ impl PlayerBody {
         let steps = (horizontal_displacement.length() / MAX_SUBSTEP_DISTANCE)
             .ceil()
             .max(1.0) as u32;
+        let mut step = horizontal_displacement.scale(1.0 / f64::from(steps));
         for _ in 0..steps {
             let from = self.position;
-            self.advance_step(
-                (*level).borrow(),
-                horizontal_displacement.scale(1.0 / f64::from(steps)),
-            );
-            after_step(level, self, from)?;
+            self.advance_step((*level).borrow(), step);
+            if after_step(level, self, from).is_break() {
+                step = self.turned_by_silent_teleport(step)?;
+            }
         }
         ControlFlow::Continue(())
     }

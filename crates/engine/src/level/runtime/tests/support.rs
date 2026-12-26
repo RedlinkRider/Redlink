@@ -149,6 +149,12 @@ impl RuntimeLevel {
         }
     }
 
+    /// Gives a test line a back side in `sector`.
+    #[cfg(test)]
+    pub(crate) fn set_test_line_back(&mut self, line: usize, sector: usize) {
+        self.lines[line].back = Some(RuntimeSectorId(sector));
+    }
+
     /// Sets a test sector's floor and ceiling heights.
     #[cfg(test)]
     pub(crate) fn set_test_planes(

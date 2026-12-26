@@ -42,6 +42,9 @@
   and 269), which keep the speed and height of what they carry. Teleporters without a tag find a
   destination in a sector without one under Boom rules, too.
 
+- Run Boom's line-to-line teleports (243, 244 and 262 to 267), which lead from one line to another
+  without a visible break.
+
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.
 

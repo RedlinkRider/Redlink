@@ -87,13 +87,33 @@ impl PlayerBody {
             };
             remaining = remaining.add(step.scale(-1.0));
             let target = add_point(self.position, step);
-            if !self.try_move(level, target, after_step)? {
-                self.slide_move(level, after_step)?;
+            let flow = match self.try_move(level, target, after_step) {
+                ControlFlow::Continue(true) => ControlFlow::Continue(()),
+                ControlFlow::Continue(false) => {
+                    self.slide_move(level, after_step)
+                }
+                ControlFlow::Break(()) => ControlFlow::Break(()),
+            };
+            if flow.is_break() {
+                remaining = self.turned_by_silent_teleport(remaining)?;
             }
             if remaining == PlayerVector::ZERO {
                 return ControlFlow::Continue(());
             }
         }
+    }
+
+    /// What is left of a move that a crossed line broke off: `rest`, turned
+    /// with the body, after a silent teleport, and otherwise nothing.
+    pub(super) fn turned_by_silent_teleport(
+        &mut self,
+        rest: PlayerVector,
+    ) -> ControlFlow<(), PlayerVector> {
+        let Some(arrival) = self.silent_teleport.take() else {
+            return ControlFlow::Break(());
+        };
+        let [x, y] = arrival.turned([rest.x, rest.y]);
+        ControlFlow::Continue(PlayerVector { x, y })
     }
 
     /// Moves to `to` if the body fits there. Source: `P_TryMove`.

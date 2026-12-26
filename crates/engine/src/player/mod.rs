@@ -2,6 +2,7 @@
 
 use crate::level::{
     DoomPlayerNumber, MapPoint, PLAYER_HEIGHT, RuntimeLevel, SightBody,
+    SilentArrival,
 };
 use crate::random::GameplayRandom;
 use crate::specials::KeyLock;
@@ -161,6 +162,10 @@ pub struct PlayerBody {
     /// Not saved: every tic takes them.
     #[serde(skip)]
     blocked_moves: slide::BlockedMoves,
+    /// The silent teleport that just broke off the move, whose rest goes on
+    /// where it led. Not saved: every tic clears it.
+    #[serde(skip)]
+    silent_teleport: Option<SilentArrival>,
     tic_start_view_z: f64,
     tic_start_view_bob: f64,
     tic_turn_radians: f64,
@@ -286,6 +291,7 @@ impl PlayerBody {
             pending_mouse_strafe: 0.0,
             tic_start_position: start.position,
             blocked_moves: slide::BlockedMoves::default(),
+            silent_teleport: None,
             tic_start_view_z: feet_z + PLAYER_EYE_HEIGHT,
             tic_start_view_bob: 0.0,
             tic_turn_radians: 0.0,

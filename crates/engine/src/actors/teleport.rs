@@ -76,16 +76,21 @@ impl RuntimeLevel {
         action: TeleportAction,
         player: Option<SightBody>,
     ) -> bool {
-        match action {
+        let arrival = match action {
             TeleportAction::Classic => {
-                self.teleport_actor_with_fog(id, line, player)
+                return self.teleport_actor_with_fog(id, line, player);
             }
-            TeleportAction::Silent => {
-                self.silent_arrival(line).is_some_and(|arrival| {
-                    self.teleport_actor_silently(id, arrival, player)
+            TeleportAction::Silent => self.silent_arrival(line),
+            TeleportAction::SilentLine { reversed } => {
+                self.actor(id).and_then(|actor| {
+                    let from = actor.position();
+                    self.silent_line_arrival(line, from, reversed, false)
                 })
             }
-        }
+        };
+        arrival.is_some_and(|arrival| {
+            self.teleport_actor_silently(id, arrival, player)
+        })
     }
 
     /// Classic `EV_Teleport`: the actor lands on the floor at the teleport
@@ -137,12 +142,13 @@ impl RuntimeLevel {
         arrival: SilentArrival,
         player: Option<SightBody>,
     ) -> bool {
-        let Some(actor) = self.actor(id).copied() else { return false };
-        let Some(here) = query_position(self, actor.body_at(actor.position()))
+        let Some(before) = self.actor(id).copied() else { return false };
+        let Some(here) =
+            query_position(self, before.body_at(before.position()))
         else {
             return false;
         };
-        let feet_z = actor.feet_z - here.geometry.floor_z + arrival.floor_z;
+        let feet_z = before.feet_z - here.geometry.floor_z + arrival.floor_z;
         if !self.clears_landing(id, arrival.position, player)
             || !self.set_actor_pose(id, arrival.position, feet_z)
         {
@@ -156,7 +162,11 @@ impl RuntimeLevel {
                 f64::from(actor.angle_degrees)
                     + arrival.turn_radians.to_degrees(),
             );
-            actor.previous_pose = (arrival.position, feet_z);
+            let (start, start_z) = before.previous_pose;
+            actor.previous_pose = (
+                arrival.drawn_start(before.position(), start),
+                start_z + feet_z - before.feet_z,
+            );
         }
         true
     }

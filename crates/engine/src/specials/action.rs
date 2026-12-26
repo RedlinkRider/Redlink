@@ -606,6 +606,12 @@ pub enum TeleportAction {
     /// above the floor and the momentum, which turns with the body. Source:
     /// Boom's `EV_SilentTeleport`.
     Silent,
+    /// To the first other two-sided line with the same tag, silently too, at
+    /// the same place along it. Source: Boom's `EV_SilentLineTeleport`.
+    SilentLine {
+        /// Whether to leave by the back of that line, not by its front.
+        reversed: bool,
+    },
 }
 
 /// The route requested by a classic level exit.

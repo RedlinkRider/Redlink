@@ -430,6 +430,13 @@ plus 90 degrees. Walking straight over the line it thus comes out facing as the 
 square to the line; at other angles it turns the opposite way. Helion does the same. Like Boom, a silent teleport does
 not check that the player fits. Source: `EV_SilentTeleport`.
 
+The line-to-line teleports, 243, 244 and 262 to 267, take the body to another line at the same place along it, turned as
+that line is to the first. It leaves by the front of that line, or in the reversed 262 to 265 by the back. Its height is
+kept above the higher of the two floors there. The player arrives as far past the exit line as past the entry, goes on
+with the rest of the tic's move, and is drawn as if walking on, so that the teleport does not show; Helion does the
+same. A player without room there, a monster and a voodoo doll arrive on the line itself, as in Boom, nudged by up to
+10/65536 of a unit to its right side. Source: `EV_SilentLineTeleport`.
+
 ## Exits
 
 Classic exits 11 and 51 request the normal and secret routes on switch use and consume the switch. Walk exits 52 and 124

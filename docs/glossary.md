@@ -375,7 +375,9 @@ for a classic or community concept.
   `MT_TELEPORTMAN`; DECORATE: `TeleportDest`.
 * **Silent teleport.** A Boom teleport without fog, sound or pause, which
   keeps the height above the floor and turns the momentum with the body.
-  Source: `EV_SilentTeleport`; community: silent teleporter.
+  A line-to-line teleport is a silent one that leads to another linedef.
+  Source: `EV_SilentTeleport`, `EV_SilentLineTeleport`; community: silent
+  teleporter, silent line teleporter.
 * **Telefrag.** The kill of whatever stands where a body teleports: the
   player always telefrags, monsters only on MAP30. Source: `PIT_StompThing`;
   community: telefrag.

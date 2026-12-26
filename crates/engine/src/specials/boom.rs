@@ -192,7 +192,9 @@ pub(super) fn numbered_line_special(
 /// them, or only monsters.
 fn numbered_teleport(raw: i32) -> Option<LineSpecial> {
     use Class::{S1, SR, W1, WR};
-    use TeleportAction::{Classic, Silent};
+    use TeleportAction::{Classic, Silent, SilentLine};
+    let to_front = SilentLine { reversed: false };
+    let to_back = SilentLine { reversed: true };
     let (class, players, action) = match raw {
         174 => (S1, true, Classic),
         195 => (SR, true, Classic),
@@ -200,6 +202,14 @@ fn numbered_teleport(raw: i32) -> Option<LineSpecial> {
         208 => (WR, true, Silent),
         209 => (S1, true, Silent),
         210 => (SR, true, Silent),
+        243 => (W1, true, to_front),
+        244 => (WR, true, to_front),
+        262 => (W1, true, to_back),
+        263 => (WR, true, to_back),
+        264 => (W1, false, to_back),
+        265 => (WR, false, to_back),
+        266 => (W1, false, to_front),
+        267 => (WR, false, to_front),
         268 => (W1, false, Silent),
         269 => (WR, false, Silent),
         _ => return None,

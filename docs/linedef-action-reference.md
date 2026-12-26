@@ -262,9 +262,14 @@ Monsters may use these, too. Those for monsters alone refuse players.
 | Same action as 39, teleport | | | 174 | 195 |
 | Teleport silently to a destination | 207 | 208 | 209 | 210 |
 | Teleport monsters alone silently to a destination | 268 | 269 | | |
+| Teleport silently to a line's front | 243 | 244 | | |
+| Teleport silently to a line's back | 262 | 263 | | |
+| Teleport monsters alone silently to a line's front | 266 | 267 | | |
+| Teleport monsters alone silently to a line's back | 264 | 265 | | |
 
-Without a tag, all of them and Doom's own four find the destination in the first untagged sector that holds one.
-Boom refuses that to 268 and 269.
+The lines that teleport to a line pair with the first other two-sided line that has their tag, and need one. Without a
+tag, the others and Doom's own four find the destination in the first untagged sector that holds one. Boom refuses that
+to 268 and 269.
 
 ### Sources
 
