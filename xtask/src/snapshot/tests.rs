@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 
-use super::{Snapshot, export, git, tree_id};
+use super::{Snapshot, export, git, lock, tree_id};
 
 /// An empty repository in a temporary folder, removed when dropped.
 struct Repository(PathBuf);
@@ -96,4 +96,18 @@ fn a_revision_that_does_not_exist_is_an_error() {
     let snapshot = Snapshot::Revision("no-such-commit".to_owned());
 
     assert!(tree_id(&repository.0, &snapshot).is_err());
+}
+
+#[test]
+fn a_second_run_is_refused_until_the_first_ends() {
+    let folder = env::temp_dir().join(format!("xtask-lock-{}", process::id()));
+
+    let first = lock(&folder).unwrap();
+    let during = lock(&folder);
+    drop(first);
+    let after = lock(&folder);
+    fs::remove_dir_all(&folder).unwrap();
+
+    assert!(during.is_err());
+    assert!(after.is_ok());
 }

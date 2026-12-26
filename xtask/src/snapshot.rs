@@ -1,7 +1,7 @@
 //! Checks exactly what a commit holds or will hold, in a copy of its own, so
 //! changes that are not part of it cannot hide a failure.
 
-use std::fs;
+use std::fs::{self, File, TryLockError};
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
@@ -35,6 +35,7 @@ pub(crate) fn check(root: &Path, snapshot: &Snapshot) -> ExitCode {
 /// Returns the ID of the tree that passed.
 fn run(root: &Path, snapshot: &Snapshot) -> Result<String, String> {
     let folder = target_folder(root)?.join("snapshot-check");
+    let _lock = lock(&folder)?;
     let tree = tree_id(root, snapshot)?;
     let source = folder.join("source");
     export(root, &tree, &folder.join("index"), &source)?;
@@ -56,7 +57,26 @@ fn run(root: &Path, snapshot: &Snapshot) -> Result<String, String> {
     }
 }
 
-fn tree_id(root: &Path, snapshot: &Snapshot) -> Result<String, String> {
+/// Keeps `folder` to this run until the returned file is dropped. A second run
+/// would swap the files the first one is building.
+pub(crate) fn lock(folder: &Path) -> Result<File, String> {
+    let failed =
+        |error| format!("could not lock {}: {error}", folder.display());
+    fs::create_dir_all(folder).map_err(failed)?;
+    let file = File::create(folder.join("lock")).map_err(failed)?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(TryLockError::WouldBlock) => {
+            Err(format!("another run is using {}", folder.display()))
+        }
+        Err(TryLockError::Error(error)) => Err(failed(error)),
+    }
+}
+
+pub(crate) fn tree_id(
+    root: &Path,
+    snapshot: &Snapshot,
+) -> Result<String, String> {
     match snapshot {
         Snapshot::Staged => git(root, None, &["write-tree"]),
         Snapshot::Revision(revision) => {
@@ -73,7 +93,7 @@ fn tree_id(root: &Path, snapshot: &Snapshot) -> Result<String, String> {
 /// Makes `source` hold the files of `tree`. The copy and its `index` stay for
 /// the next run, so only files that differ are written and Cargo rebuilds
 /// only what they affect.
-fn export(
+pub(crate) fn export(
     root: &Path,
     tree: &str,
     index: &Path,

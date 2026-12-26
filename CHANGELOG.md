@@ -130,6 +130,9 @@
   `cargo xtask check --commit REV`, whatever else the working tree holds. The check now runs its
   tests and its lints at the same time.
 
+- Compare how a commit and what is staged play with `cargo xtask compare-play BASE`, which builds
+  and runs `redlink-probe` for both.
+
 ## v0.11.0
 
 Released on 2026-12-25.

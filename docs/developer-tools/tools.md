@@ -222,13 +222,21 @@ digests per subject to the folder OUT, the WAD's subjects once per WAD:
   seconds of play.
 
 With `--against BASE` it compares each file with an earlier run's folder, prints `DIFF` and the name
-of each that differs, and fails; or prints `SAME` and the number of files. Record the base from the
-commit before a change, then compare:
+of each that differs, and fails; or prints `SAME` and the number of files. It also fails when no WAD
+matches or a WAD can't be played, such as a PWAD without its Freedoom IWAD.
+
+`cargo xtask compare-play BASE` does both runs for what is staged and the commit BASE. It builds the
+probe of each, plays both and compares them. Options after BASE go to both probes; without `--wads`
+they play the WADs of the current folder:
 
 ```sh
-cargo run --release -p redlink-devtools -- probe-base
-cargo run --release -p redlink-devtools -- probe-new --against probe-base
+cargo xtask compare-play HEAD --wads ~/wads
 ```
+
+Everything it builds and records is in `compare-play` in the target folder, which one run at a time
+can use. It keeps each probe it built, so the base of a series is built once. BASE must be a commit
+that has `redlink-probe`. Use `--quick` for a first look only: it misses changes that a full run
+finds.
 
 The digests read positions, health, heights, lights, specials and the like by name, so a new or
 renamed field in an engine struct leaves them the same until it changes play. State the engine keeps

@@ -53,8 +53,16 @@ struct ProbeRun {
 
 fn main() -> ExitCode {
     match run_probe(&ProbeRun::parse(), io::stdout().lock()) {
-        Ok(0) => ExitCode::SUCCESS,
-        Ok(differences) => {
+        Ok(Verdict::Fine) => ExitCode::SUCCESS,
+        Ok(Verdict::NoWads) => {
+            eprintln!("no WAD to play");
+            ExitCode::FAILURE
+        }
+        Ok(Verdict::Unplayed(wads)) => {
+            eprintln!("{wads} WADs could not be played");
+            ExitCode::FAILURE
+        }
+        Ok(Verdict::Different(differences)) => {
             eprintln!("{differences} files differ from the earlier run");
             ExitCode::FAILURE
         }
@@ -63,6 +71,19 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// How a run ended. One that left out a WAD proves nothing about it, so it
+/// never counts as the same.
+#[derive(Debug, Eq, PartialEq)]
+enum Verdict {
+    /// Every WAD was played, and no file differs from an earlier run's.
+    Fine,
+    NoWads,
+    /// How many WADs have no recorded games.
+    Unplayed(usize),
+    /// How many files differ from the earlier run.
+    Different(usize),
 }
 
 /// The settings every subject reads.
@@ -100,6 +121,10 @@ impl Subject {
             Self::Lines(wad) => per_wad("lines", wad),
             Self::Games(wad) => per_wad("games", wad),
         }
+    }
+
+    const fn is_games(&self) -> bool {
+        matches!(self, Self::Games(_))
     }
 
     fn record(&self, probe: &Probe) -> Result<String, DevToolError> {
@@ -149,14 +174,17 @@ fn subjects(run: &ProbeRun) -> Result<Vec<Subject>, DevToolError> {
 }
 
 /// Records every subject into `run.output`, on all processor threads, and
-/// compares with `run.against` if given. Returns how many files differ.
+/// compares with `run.against` if given.
 fn run_probe(
     run: &ProbeRun,
     mut report: impl Write,
-) -> Result<usize, DevToolError> {
-    fs::create_dir_all(&run.output)?;
+) -> Result<Verdict, DevToolError> {
     let probe = Probe { wads: run.wads.clone(), quick: run.quick };
     let subjects = subjects(run)?;
+    if !subjects.iter().any(Subject::is_games) {
+        return Ok(Verdict::NoWads);
+    }
+    fs::create_dir_all(&run.output)?;
     let next = AtomicUsize::new(0);
     let failures = Mutex::new(Vec::new());
     let threads = thread::available_parallelism().map_or(1, usize::from);
@@ -173,16 +201,15 @@ fn run_probe(
                     if let Err(error) = written
                         && let Ok(mut failures) = failures.lock()
                     {
-                        failures
-                            .push(format!("{}: {error}", subject.file_name()));
+                        failures.push((subject, error));
                     }
                 }
             });
         }
     });
     let failures = failures.into_inner().unwrap_or_default();
-    for failure in &failures {
-        writeln!(report, "failed {failure}")?;
+    for (subject, error) in &failures {
+        writeln!(report, "failed {}: {error}", subject.file_name())?;
     }
     writeln!(
         report,
@@ -190,10 +217,19 @@ fn run_probe(
         subjects.len() - failures.len(),
         run.output.display()
     )?;
-    match &run.against {
-        Some(base) => compare(base, &run.output, report),
-        None => Ok(0),
+    let unplayed =
+        failures.iter().filter(|(subject, _)| subject.is_games()).count();
+    if unplayed > 0 {
+        return Ok(Verdict::Unplayed(unplayed));
     }
+    let differences = match &run.against {
+        Some(base) => compare(base, &run.output, report)?,
+        None => 0,
+    };
+    Ok(match differences {
+        0 => Verdict::Fine,
+        _ => Verdict::Different(differences),
+    })
 }
 
 /// Reports each file of `base` that `output` lacks or holds differently, and
@@ -290,5 +326,38 @@ impl Game {
     ) -> Result<LoadedLevel, String> {
         start_level(&self.store, map, &self.palette, options)
             .map_err(|error| format!("{error} | {error:?}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{env, fs, io, process};
+
+    use super::{ProbeRun, Verdict, run_probe};
+
+    #[test]
+    fn a_run_that_left_out_a_wad_is_never_fine() {
+        let folder =
+            env::temp_dir().join(format!("redlink-probe-{}", process::id()));
+        let wads = folder.join("wads");
+        fs::create_dir_all(&wads).unwrap();
+        fs::write(wads.join("broken.wad"), "not a WAD").unwrap();
+        let verdict = |only: &str| {
+            let run = ProbeRun {
+                output: folder.join("out"),
+                wads: wads.clone(),
+                against: None,
+                quick: true,
+                only: Some(only.to_owned()),
+            };
+            run_probe(&run, io::sink()).unwrap()
+        };
+
+        let missing = verdict("missing");
+        let broken = verdict("broken");
+        fs::remove_dir_all(&folder).unwrap();
+
+        assert_eq!(missing, Verdict::NoWads);
+        assert_eq!(broken, Verdict::Unplayed(1));
     }
 }

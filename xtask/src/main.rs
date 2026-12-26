@@ -1,7 +1,9 @@
-//! Runs the workspace's checks and counts its source lines.
+//! Runs the workspace's checks, compares how two versions play and counts the
+//! workspace's source lines.
 
 #![forbid(unsafe_code)]
 
+mod compare_play;
 mod docs;
 mod snapshot;
 mod stats;
@@ -96,6 +98,9 @@ fn main() -> ExitCode {
         Ok(XtaskCommand::Check(Some(snapshot))) => {
             snapshot::check(&workspace_root, &snapshot)
         }
+        Ok(XtaskCommand::ComparePlay { base, options }) => {
+            compare_play::run(&workspace_root, &base, &options)
+        }
         Ok(XtaskCommand::Stats) => stats::run(),
         Err(message) => {
             error!(%message);
@@ -108,6 +113,12 @@ fn main() -> ExitCode {
 enum XtaskCommand {
     /// Check the working tree, or a snapshot instead.
     Check(Option<Snapshot>),
+    /// Compare how the `base` commit and the index play. `options` are the
+    /// probe's.
+    ComparePlay {
+        base: String,
+        options: Vec<String>,
+    },
     Stats,
 }
 
@@ -128,13 +139,20 @@ fn parse_command(
         ["check", "--commit", revision] => Ok(XtaskCommand::Check(Some(
             Snapshot::Revision(revision.to_owned()),
         ))),
+        ["compare-play", base, ref options @ ..] if !base.starts_with('-') => {
+            Ok(XtaskCommand::ComparePlay {
+                base: base.to_owned(),
+                options: options.iter().map(ToString::to_string).collect(),
+            })
+        }
         ["stats"] => Ok(XtaskCommand::Stats),
         _ => Err(usage().to_owned()),
     }
 }
 
 const fn usage() -> &'static str {
-    "usage: cargo xtask check [--staged | --commit REV] | cargo xtask stats"
+    "usage: cargo xtask check [--staged | --commit REV] | \
+     cargo xtask compare-play BASE [PROBE OPTIONS] | cargo xtask stats"
 }
 
 fn run_required_checks(workspace_root: &Path) -> ExitCode {
@@ -394,6 +412,19 @@ mod tests {
         );
         assert!(parse(&["check", "--commit"]).is_err());
         assert!(parse(&["check", "--stagd"]).is_err());
+    }
+
+    #[test]
+    fn compare_play_takes_a_commit_and_leaves_the_rest_to_the_probe() {
+        assert_eq!(
+            parse(&["compare-play", "main", "--only", "freedoom"]),
+            Ok(XtaskCommand::ComparePlay {
+                base: "main".to_owned(),
+                options: vec!["--only".to_owned(), "freedoom".to_owned()],
+            })
+        );
+        assert!(parse(&["compare-play"]).is_err());
+        assert!(parse(&["compare-play", "--quick"]).is_err());
     }
 
     #[test]

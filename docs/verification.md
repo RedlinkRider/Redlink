@@ -55,8 +55,9 @@ Unit tests use small rooms built in code. They can't show that 68 real maps stil
 
 This is the main tool for refactoring, and for any change that should affect only some cases. The *probe*,
 [`redlink-probe`](developer-tools/tools.md), plays real maps by script and writes a fingerprint of everything that
-happened. Run it before the first change and after every commit, and compare the files. It covers most of the points
-below. For what it doesn't reach, write a temporary one the same way.
+happened. [`cargo xtask compare-play BASE`](developer-tools/tools.md) runs it for the commit before the first change
+and for what is staged, and compares the files. Do that after every step. It covers most of the points below. For what
+it doesn't reach, write a temporary one the same way.
 
 1. Add a temporary probe in a copy of the repository, as an example or a test module. It may use private code. It is
    never committed.
