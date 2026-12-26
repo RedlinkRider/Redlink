@@ -291,7 +291,7 @@ positive directions as the original splits them, with the same checks as a monst
 and under Boom rules momentum carries anything over them. Under Boom rules an actor that blocks nothing, such as a
 corpse or an item, also passes through solid bodies, as in Boom's `PIT_CheckThing`. A blocked step stops the actor. On
 the floor, friction keeps 0.90625 of the momentum each tic and stops it below 1/16 unit, except for a corpse still
-sliding off a step.
+sliding off a step. Boom's [ice and mud](line-specials.md#friction) keep more and less of it.
 
 Monster hits on the player are queued with their damage and inflictor: the attacking monster, or its missile. The sector
 movers push the player away from the inflictor by the same rule, with the player's mass of 100, before applying the

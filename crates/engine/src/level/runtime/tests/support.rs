@@ -8,6 +8,8 @@ use super::super::{
     RuntimeSectorId, RuntimeThing, RuntimeThingId, SkillLevel,
     TeleportDestination,
 };
+use crate::compat::{CompatLevel, GameFamily};
+use crate::level::friction::sector_friction;
 use crate::specials::{decode_line_special, decode_sector_special};
 
 #[cfg(test)]
@@ -173,6 +175,27 @@ impl RuntimeLevel {
         self.sectors[sector].tag = tag;
     }
 
+    /// Gives every sector the friction that a line of `length` sets.
+    #[cfg(test)]
+    pub(crate) fn set_test_friction(&mut self, length: f64) {
+        self.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            CompatLevel::Boom,
+        ));
+        let mut line = self.lines[0].clone();
+        line.special = decode_line_special(
+            223,
+            redlink_resources::MapFormat::Doom,
+            self.profile,
+        );
+        (line.start, line.tag) = (MapPoint { x: 0.0, y: 0.0 }, 223);
+        line.end = MapPoint { x: length, y: 0.0 };
+        for sector in &mut self.sectors {
+            (sector.tag, sector.special.friction) = (223, true);
+        }
+        self.sector_friction = sector_friction(&[line], &self.sectors);
+    }
+
     #[cfg(test)]
     pub(crate) fn set_test_blockmap_origin(&mut self, origin: MapPoint) {
         self.blockmap_origin = origin;
@@ -242,6 +265,7 @@ impl RuntimeLevel {
     pub(crate) fn set_test_start(&mut self) {
         self.initial_lines.clone_from(&self.lines);
         self.initial_sectors.clone_from(&self.sectors);
+        self.sector_friction = sector_friction(&self.lines, &self.sectors);
     }
 
     /// Puts a switch texture on the front side of a test line.

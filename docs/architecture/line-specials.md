@@ -261,6 +261,26 @@ Items and decorations are plain map things that never move, except the [loose th
 those that reach a floor that carries when the level starts. An actor stands for each from then on, so the rules for
 moving, falling, blocking, picking up and saving actors serve them too. Hanging decorations never touch the floor.
 
+## Friction
+
+A line 223 sets the friction of the sectors with its tag, read once when the level starts. Its length gives two values
+(`P_SpawnFriction`): the share of its momentum a body keeps each tic, and the thrust it gets from pushing off. A line
+over 100 units long makes ice, which keeps more and thrusts less. A shorter one makes mud, which keeps less and thrusts
+less, but gives up to eight times the thrust as the body speeds up. At 100 units the floor is all but normal. The bit in
+the sector's type switches the friction on, and a line that changes the type switches it with that.
+
+`RuntimeLevel::friction_under` finds the friction for a body: the lowest among the floors it touches and doesn't stand
+above, so mud counts before ice. Bodies in the air, those that fly and those that pass through walls have the normal
+one. This is MBF's form for every profile that has line 223. In Boom, friction works on players alone.
+
+* The player's thrust shrinks on both. The view bobs by the effort: on ice as elsewhere, in mud less.
+* A monster takes shorter steps in mud. On ice, a step that fits adds a quarter of itself, times the thrust, to the
+  momentum, which then moves the monster.
+* Whatever slides on the floor keeps its momentum by the floor's friction.
+
+**Deviation:** MBF moves a monster on ice by its full step, which runs the lines it crosses, and then puts it back. In
+Redlink a line runs when the momentum carries the monster over it.
+
 ## Compatibility status
 
 The engine tests named below are in `crates/engine/src`. `activation/tests/` has one file each for keys, switches,
@@ -297,6 +317,9 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 * **Implemented**: scrolling, Doom's 48 and Boom's 85, 214 to 218 and 245 to 255.
   * Evidence: `scroll/tests.rs` covers each kind of surface and series, three rates, and who is carried; the renderer's
     `tests/texture_scroll.rs` covers the texels drawn on walls, hung textures, floors and projected floors.
+* **Implemented**: friction, Boom's 223 with its sector bit, in MBF's form.
+  * Evidence: `level/friction/tests.rs` covers the values of a length, footing, the lowest floor and the sector bit;
+    the tests of `player`, `actors/momentum` and `actors/chase` cover how each body moves.
 * **Implemented**: classic linedef lighting over player crossing or switch use, as listed above. Engine tests cover the
   brightness settings, slow strobe and sector special clearing, and a light button with no target.
 * **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their specials translate to `Unknown`.
@@ -304,7 +327,7 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 ## Remaining gaps
 
 * The Boom and MBF numbers that translate to `Unknown`.
-* Boom friction and pushers.
+* Boom pushers.
 
 ## References and provenance
 

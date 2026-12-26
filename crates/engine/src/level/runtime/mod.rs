@@ -39,6 +39,7 @@ use bsp::validate_bsp;
 use grid::{LineGrid, ThingGrid};
 use spatial::SectorBox;
 
+use super::Friction;
 use actor::{ActorArena, loose_thing_size};
 pub use actor::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, RuntimeActor,
@@ -478,6 +479,8 @@ pub struct RuntimeLevel {
     sectors: Vec<RuntimeSector>,
     initial_sectors: Vec<RuntimeSector>,
     sector_boxes: Vec<Option<SectorBox>>,
+    /// The friction lines give sectors, by sector index.
+    pub(super) sector_friction: BTreeMap<usize, Friction>,
     subsector_sectors: Vec<RuntimeSectorId>,
     /// Linedef of every seg in seg order; `None` for a seg without one.
     seg_lines: Vec<Option<usize>>,

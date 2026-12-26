@@ -1,6 +1,5 @@
 //! The eye, palette and colormap.
 
-use super::super::movement::FRICTION;
 use super::*;
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::SkillLevel;

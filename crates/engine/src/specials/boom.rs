@@ -166,6 +166,10 @@ pub(super) fn numbered_line_special(
         220 => (WR, floor_to_next),
         221 => (S1, floor_to_next),
         222 => (SR, floor_to_next),
+        223 => {
+            let action = LineAction::Friction;
+            return Some(LineSpecial { raw, trigger: None, action });
+        }
         227 => (W1, elevator(ElevatorTarget::NextHigherFloor)),
         228 => (WR, elevator(ElevatorTarget::NextHigherFloor)),
         229 => (S1, elevator(ElevatorTarget::NextHigherFloor)),

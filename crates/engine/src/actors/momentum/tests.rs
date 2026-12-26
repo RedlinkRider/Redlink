@@ -228,3 +228,16 @@ fn a_ceiling_never_pushes_a_floating_monster_through_the_floor() {
         assert!(feet_z >= 0., "{ceiling}: {feet_z}");
     }
 }
+
+#[test]
+fn an_actor_slides_far_on_ice_unless_it_flies() {
+    let (mut level, id) = room(point(0., 0.), false);
+    level.set_test_friction(150.);
+    let flyer = level.add_test_monster(point(0., 200.), CACODEMON);
+    for id in [id, flyer] {
+        level.actor_mut(id).unwrap().momentum = [1., 0., 0.];
+    }
+    level.step_actors(None);
+    assert_eq!(momentum(&level, id)[0], 62463. / 65536.);
+    assert_eq!(momentum(&level, flyer)[0], 0.90625);
+}

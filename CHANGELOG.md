@@ -16,6 +16,7 @@
 - Give `LineAction::Teleport` a `TeleportAction`, and add `UseOutcome::Teleported`.
 - Replace `LineAction::ScrollWall` with `LineAction::Scroll`, a `ScrollAction`, and give `RuntimeLine`
   the texture offsets of its front side.
+- Add `LineAction::Friction`.
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
 - Remove `ActionFamily` and `LineAction::Recognized`: every generalized line of Boom has a typed
   action. Replace the variants of `StairAction` with a direction, a step, a speed and two switches.
@@ -58,6 +59,9 @@
 
 - Draw everything Boom's lines scroll (85, 214 to 218, 245 to 251 and 253 to 255): walls in any
   direction, floors and ceilings, smoothly between tics.
+
+- Make floors icy or muddy by Boom's line 223: the player, monsters and everything that slides move
+  on them as in MBF.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.

@@ -2,7 +2,7 @@
 
 use std::ops::ControlFlow;
 
-use super::super::movement::{FRICTION, STOP_SPEED, THRUST_PER_MOVE};
+use super::super::movement::{STOP_SPEED, THRUST_PER_MOVE};
 use super::*;
 use crate::{LineCrossing, TicInput, World};
 
@@ -481,4 +481,52 @@ fn a_dead_player_half_off_a_step_slides_on_only_with_the_vanilla_flag() {
     };
     assert_eq!(slide(true), -2. * TIC_RATE);
     assert!(slide(false) > -2. * TIC_RATE);
+}
+
+/// Momentum per tic east, and the part the view bobs by, after `tics` tics of
+/// running on the floor a line of `length` makes.
+fn run_on(length: f64, tics: u32) -> [f64; 2] {
+    let mut map = level(&[wall(20_000.)]);
+    map.set_test_friction(length);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    let full = PlayerCommand { forward: 1., ..Default::default() };
+    body.run_tics(&map, full, tics);
+    [body.velocity.x, body.own_velocity.x].map(|speed| speed / TIC_RATE)
+}
+
+#[test]
+fn ice_starts_slowly_keeps_sliding_and_bobs_as_elsewhere() {
+    let (kept, thrust) = (62463. / 65536., 1048. / 2048.);
+    let [speed, own] = run_on(150., 1);
+    assert!((speed - 50. / 32. * thrust * kept).abs() < 1e-9);
+    assert!((own - 50. / 32. * FRICTION).abs() < 1e-9);
+
+    let mut map = level(&[wall(20_000.)]);
+    map.set_test_friction(150.);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.velocity.x = 10. * TIC_RATE;
+    body.run_tics(&map, PlayerCommand::default(), 1);
+    assert!((body.momentum().x - 10. * kept).abs() < 1e-9);
+}
+
+#[test]
+fn mud_slows_the_run_and_the_bob_with_it() {
+    let (kept, thrust) = (59146. / 65536., 236. / 2048.);
+    let [speed, own] = run_on(96., 1);
+    assert!((speed - 50. / 32. * thrust * kept).abs() < 1e-9);
+    assert!((own - 50. / 32. * thrust * FRICTION).abs() < 1e-9);
+    let [normal, _] = run_on(100.5, 100);
+    let [settled, _] = run_on(60., 100);
+    assert!(settled < normal / 4., "{settled} of {normal}");
+}
+
+#[test]
+fn a_body_that_passes_walls_ignores_friction() {
+    let mut map = level(&[wall(20_000.)]);
+    map.set_test_friction(150.);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    body.inventory.no_clipping = true;
+    body.velocity.x = 10. * TIC_RATE;
+    body.run_tics(&map, PlayerCommand::default(), 1);
+    assert!((body.momentum().x - 10. * FRICTION).abs() < 1e-9);
 }

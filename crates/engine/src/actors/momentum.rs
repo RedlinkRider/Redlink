@@ -5,8 +5,8 @@ use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::chase::FLOAT_SPEED;
 use crate::level::{
-    ActorId, MapPoint, PlayerHit, RuntimeActor, RuntimeLevel, SightBody,
-    query_position,
+    ActorId, Friction, MapPoint, PlayerHit, RuntimeActor, RuntimeLevel,
+    SightBody, query_position,
 };
 use redlink_definitions::actors::ActorFlags;
 
@@ -16,8 +16,6 @@ const GRAVITY: f64 = 1.0;
 const MAX_MOVE: f64 = 30.0;
 /// Momentum below which friction stops an actor. Source: `STOPSPEED`.
 const STOP_SPEED: f64 = 1.0 / 16.0;
-/// Momentum kept per tic on the floor. Source: `FRICTION`, `0xe800`.
-const FRICTION: f64 = 0.90625;
 /// Momentum per tic above which a corpse half off a step keeps sliding.
 /// Source: `FRACUNIT/4` in `P_XYMovement`.
 pub(crate) const CORPSE_SLIDE_SPEED: f64 = 0.25;
@@ -130,14 +128,24 @@ impl RuntimeLevel {
         if sliding_off_step {
             return;
         }
+        let kept = self.friction_of(actor).kept();
         let Some(actor) = self.actor_mut(id) else { return };
         if x.abs() < STOP_SPEED && y.abs() < STOP_SPEED {
             actor.momentum[0] = 0.0;
             actor.momentum[1] = 0.0;
         } else {
-            actor.momentum[0] *= FRICTION;
-            actor.momentum[1] *= FRICTION;
+            actor.momentum[0] *= kept;
+            actor.momentum[1] *= kept;
         }
+    }
+
+    /// The friction of the floor `actor` stands on. Source: `P_GetFriction`.
+    pub(super) fn friction_of(&self, actor: &RuntimeActor) -> Friction {
+        let flags = actor.flags();
+        if flags.no_gravity || flags.no_clip {
+            return Friction::NORMAL;
+        }
+        self.friction_under(actor.body_at(actor.position()))
     }
 
     /// Moves actor `id` by its horizontal momentum in the original's steps.

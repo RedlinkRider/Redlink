@@ -16,6 +16,9 @@ pub(super) const BLOCK_MONSTERS: u32 = 0x0002;
 /// Line flag that hides a line on the automap; monsters do not use it.
 /// Distance along an axis within which `Chase` does not walk along it.
 const AXIS_DEAD_ZONE: f64 = 10.0;
+/// The share of a step on ice that a walking monster adds to its momentum.
+/// Source: `P_Move` in MBF.
+const ICE_PUSH: f64 = 0.25;
 /// How far a floating monster rises or sinks per tic. Source: `FLOATSPEED`.
 pub(super) const FLOAT_SPEED: f64 = 4.0;
 
@@ -204,7 +207,8 @@ impl RuntimeLevel {
     /// actor that only lacks the height to move rises or sinks 4 units
     /// instead. A step blocked by lines the actor uses stops the actor and
     /// counts as a successful move; the doors among them are queued for the
-    /// sector movers to open.
+    /// sector movers to open. In mud the step is shorter. On ice the actor
+    /// pushes off instead, and its momentum carries it.
     fn move_actor(&mut self, id: ActorId, player: Option<SightBody>) -> bool {
         let Some(actor) = self.actor(id) else { return false };
         let (Some(direction), Some(state)) =
@@ -213,7 +217,10 @@ impl RuntimeLevel {
             return false;
         };
         let definition = state.definition();
-        let speed = f64::from(definition.speed);
+        let [momentum_x, momentum_y, _] = actor.momentum;
+        let momentum = [momentum_x, momentum_y];
+        let friction = self.friction_of(actor);
+        let speed = friction.walking_step(definition.speed, momentum);
         let (step_x, step_y) = direction.step();
         let destination = MapPoint {
             x: actor.position().x + speed * step_x,
@@ -221,6 +228,14 @@ impl RuntimeLevel {
         };
         let from = actor.position();
         match self.try_move(actor, destination, definition.flags, player) {
+            Ok(_) if friction.is_ice() => {
+                let push = speed * ICE_PUSH * friction.thrust(momentum);
+                let Some(actor) = self.actor_mut(id) else { return false };
+                actor.momentum[0] += push * step_x;
+                actor.momentum[1] += push * step_y;
+                actor.in_float = false;
+                true
+            }
             Ok(floor_z) => {
                 let feet_z =
                     if definition.flags.float { actor.feet_z } else { floor_z };

@@ -340,6 +340,14 @@ fn classic_sector_types_translate_their_effects() {
 }
 
 #[test]
+fn line_223_sets_friction_under_boom_rules() {
+    let friction = line(223, CompatLevel::Boom);
+    assert_eq!(friction.action, LineAction::Friction);
+    assert_eq!(friction.trigger, None);
+    assert_eq!(line(223, CompatLevel::Doom19).action, LineAction::Unknown);
+}
+
+#[test]
 fn boom_sector_bits_add_damage_secret_friction_and_pushers() {
     // Flicker light, 10-point damage, secret.
     let mixed = sector(0x80 | (2 << 5) | 1, CompatLevel::Boom);

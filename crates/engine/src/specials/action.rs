@@ -703,6 +703,9 @@ pub enum LineAction {
     Light(LightAction),
     /// Scroll textures or carry bodies from the start of the level.
     Scroll(ScrollAction),
+    /// Give the sectors with the line's tag the friction of its length, as
+    /// long as their type has Boom's friction bit. Source: `P_SpawnFriction`.
+    Friction,
     /// Not defined by the active profile, or not run yet; it has no effect.
     Unknown,
 }
@@ -811,7 +814,7 @@ pub struct SectorSpecial {
     pub secret: bool,
     /// Optional timed-door behavior encoded by the special.
     pub timed_door: Option<TimedDoor>,
-    /// Boom friction from the sector's tagged transfer lines.
+    /// Whether the friction that lines give the sector works.
     pub friction: bool,
     /// Boom wind, current and point pushers.
     pub pushers: bool,

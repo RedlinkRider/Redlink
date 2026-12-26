@@ -444,6 +444,9 @@ for a classic or community concept.
 * **Mover.** A thinker that moves a sector's floor or ceiling: a door,
   lift (platform), moving floor, moving ceiling, crusher or elevator. Source:
   `vldoor_t`, `plat_t`, `floormove_t`, `ceiling_t`; ZDoom: `DMover`.
+* **Friction.** How much of its momentum a body on the floor loses each tic. Boom's
+  line 223 makes a floor *ice*, which takes less, or *mud*, which takes more; both
+  make it harder to push off. Source: `P_SpawnFriction`, `P_GetFriction`.
 * **Scroller.** What a line moves for as long as the level runs: the texture of
   a wall, floor or ceiling, or the bodies on a floor. A *displacement*
   scroller moves only while its *control sector* does, and an *accelerative*

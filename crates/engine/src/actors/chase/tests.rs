@@ -152,3 +152,21 @@ fn floating_monsters_rise_over_ledges_too_high_to_step() {
     assert_eq!(reached(CACODEMON), (true, true));
     assert_eq!(reached(ZOMBIEMAN), (false, false));
 }
+
+/// How far the zombieman gets toward the east, and its momentum, by one step
+/// on the floor a line of `length` makes.
+fn step_on(length: f64) -> [f64; 2] {
+    let (mut level, id) = room(None);
+    level.set_test_friction(length);
+    level.actor_mut(id).unwrap().move_direction = Some(MoveDirection::East);
+    assert!(level.move_actor(id, None));
+    let actor = level.actor(id).unwrap();
+    [actor.position().x, actor.momentum[0]]
+}
+
+#[test]
+fn mud_shortens_a_step_and_ice_turns_it_into_momentum() {
+    assert_eq!(step_on(60.), [4., 0.]);
+    let push = 8. / 4. * 1048. / 2048.;
+    assert_eq!(step_on(150.), [0., push]);
+}

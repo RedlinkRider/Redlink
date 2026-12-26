@@ -2,6 +2,7 @@
 
 mod actor_trace;
 mod exit;
+mod friction;
 pub(crate) mod line_trace;
 mod load;
 mod position;
@@ -15,6 +16,7 @@ pub(crate) use actor_trace::{
     segment_diagonal_fraction,
 };
 pub use exit::MapExitRoute;
+pub(crate) use friction::Friction;
 pub use line_trace::{LineCrossing, line_crossings};
 pub use load::LevelOptions;
 #[cfg(test)]

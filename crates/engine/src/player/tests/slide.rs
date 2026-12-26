@@ -1,6 +1,5 @@
 //! The classic wall sliding.
 
-use super::super::movement::FRICTION;
 use super::*;
 
 #[test]

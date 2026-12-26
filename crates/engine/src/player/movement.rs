@@ -11,8 +11,8 @@ use super::{
 };
 use crate::actors::CORPSE_SLIDE_SPEED;
 use crate::level::{
-    MapPoint, PLAYER_HEIGHT, PositionCheck, RuntimeLevel, SilentArrival,
-    check_position, sector_position,
+    Friction, MapPoint, PLAYER_HEIGHT, PositionCheck, PositionQueryInput,
+    RuntimeLevel, SilentArrival, check_position, sector_position,
 };
 use crate::tic_command::{TicCommand, clamp_move};
 
@@ -26,8 +26,6 @@ const SQUAT_SPEED: f64 = 8.0 * GRAVITY;
 pub(super) const THRUST_PER_MOVE: f64 = 2048.0 / 65536.0;
 /// Most momentum along either axis, in map units per tic. Source: `MAXMOVE`.
 pub(super) const MAX_MOMENTUM: f64 = 30.0;
-/// What ground friction leaves of the momentum each tic. Source: `FRICTION`.
-pub(super) const FRICTION: f64 = 0xE800 as f64 / 65536.0;
 /// Momentum below this on both axes, with no move held, stops the player.
 /// Source: `STOPSPEED`.
 pub(super) const STOP_SPEED: f64 = 0x1000 as f64 / 65536.0;
@@ -87,7 +85,7 @@ impl PlayerBody {
         let tic = if self.is_alive() {
             self.inventory.powers.advance(1);
             let tic = self.tic_command(command);
-            self.turn_and_thrust(tic);
+            self.turn_and_thrust((*level).borrow(), tic);
             if self.grounded {
                 self.settle_view_height();
             }
@@ -115,7 +113,7 @@ impl PlayerBody {
 
     /// Turns and, on the ground, thrusts by the tic command, except in the
     /// pause after a teleport. Source: `P_MovePlayer`.
-    fn turn_and_thrust(&mut self, tic: TicCommand) {
+    fn turn_and_thrust(&mut self, level: &RuntimeLevel, tic: TicCommand) {
         if self.teleport_hold_tics > 0 {
             self.teleport_hold_tics -= 1;
             return;
@@ -123,7 +121,7 @@ impl PlayerBody {
         self.tic_turn_radians = f64::from(tic.turn) / TURN_UNITS * TAU;
         self.yaw_radians += self.tic_turn_radians;
         if self.grounded {
-            self.thrust_by_command(tic);
+            self.thrust_by_command(self.friction(level), tic);
         }
     }
 
@@ -153,9 +151,19 @@ impl PlayerBody {
             self.velocity = PlayerVector::ZERO;
             self.own_velocity = PlayerVector::ZERO;
         } else {
-            self.velocity = self.velocity.scale(FRICTION);
-            self.own_velocity = self.own_velocity.scale(FRICTION);
+            self.velocity = self.velocity.scale(self.friction(level).kept());
+            self.own_velocity =
+                self.own_velocity.scale(Friction::NORMAL.kept());
         }
+    }
+
+    /// The friction of the floor the body stands on. Source: `P_GetFriction`.
+    fn friction(&self, level: &RuntimeLevel) -> Friction {
+        if self.inventory.no_clipping {
+            return Friction::NORMAL;
+        }
+        let body = PositionQueryInput::player(self.position, self.feet_z);
+        level.friction_under(body)
     }
 
     /// Whether the dead body moves fast enough, half off a step, to slide
@@ -263,7 +271,10 @@ impl PlayerBody {
         };
     }
 
-    fn thrust_by_command(&mut self, tic: TicCommand) {
+    /// Adds the thrust of the tic command, less of it on ice and in mud. The
+    /// view bobs by the effort: on ice as elsewhere, and less in mud, where
+    /// the player gets nowhere. Source: `P_MovePlayer`.
+    fn thrust_by_command(&mut self, floor: Friction, tic: TicCommand) {
         let forward = PlayerVector {
             x: self.yaw_radians.cos(),
             y: self.yaw_radians.sin(),
@@ -275,8 +286,11 @@ impl PlayerBody {
             .scale(f64::from(tic.forward_move))
             .add(right.scale(f64::from(tic.side_move)))
             .scale(THRUST_PER_MOVE * TIC_RATE);
-        self.velocity = self.velocity.add(push);
-        self.own_velocity = self.own_velocity.add(push);
+        let PlayerVector { x, y } = self.momentum();
+        let thrust = floor.thrust([x, y]);
+        let effort = if floor.is_ice() { 1.0 } else { thrust };
+        self.velocity = self.velocity.add(push.scale(thrust));
+        self.own_velocity = self.own_velocity.add(push.scale(effort));
     }
 
     /// Moves the body to `position`, as a teleporter does, when it fits there.

@@ -5,6 +5,7 @@ use std::ops::Range;
 
 use redlink_definitions::GameMission;
 
+use super::super::friction::sector_friction;
 use super::grid::{build_line_grid, build_thing_grid};
 use super::spatial::sector_boxes;
 use super::{
@@ -56,7 +57,9 @@ impl RuntimeLevel {
         let (thing_grid, overflow_blocking_things) = build_thing_grid(&things);
         let keys = key_pickups(&things);
         let sector_boxes = sector_boxes(&lines, sectors.len());
+        let sector_friction = sector_friction(&lines, &sectors);
         Self {
+            sector_friction,
             initial_lines: lines.clone(),
             lines,
             switch_lines: BTreeSet::new(),

@@ -26,6 +26,9 @@ fn spawn_errors_keep_their_type_when_propagated() {
     }
 }
 
+/// What a normal floor leaves of the momentum each tic.
+const FRICTION: f64 = 0.90625;
+
 type Line = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
 fn p(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }

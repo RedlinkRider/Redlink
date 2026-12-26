@@ -45,7 +45,7 @@ translated values, and gameplay systems consume those values.
 | Boom generalized linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Trigger and decoded door, floor, ceiling, crusher, lift or stair parameters | All run when used, crossed or shot, by players and by the monsters they admit. |
 | Boom numbered linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Mostly Doom's actions with another trigger | The numbers [listed below](#boom-numbered-linedefs) run. The others do nothing yet. |
 | Classic Doom sector types | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Light, damage, secret, timed door, or unrecognized marker | Types 1–17 are decoded, with unused values remaining unrecognized. All their effects run. |
-| Boom generalized sector types | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | Light, damage and secrets run. Friction and pushers do not yet have runtime behavior. |
+| Boom generalized sector types | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | Light, damage, secrets and friction run. Pushers do not yet have runtime behavior. |
 
 [`decode.rs`](../crates/engine/src/specials/decode.rs) selects a catalog using map format and compatibility
 profile. The public helpers are `decode_line_special` and
@@ -270,6 +270,12 @@ Monsters may use these, too. Those for monsters alone refuse players.
 The lines that teleport to a line pair with the first other two-sided line that has their tag, and need one. Without a
 tag, the others and Doom's own four find the destination in the first untagged sector that holds one. Boom refuses that
 to 268 and 269.
+
+### Boom friction
+
+Line 223 gives the sectors with its tag a friction by the line's length, from the start of the level: ice above 100 map
+units, mud below, and a normal floor at 100. It works only while the sector's type has the friction bit (256).
+[Friction](architecture/line-specials.md#friction) says how bodies move on both.
 
 ### Boom scrollers
 
