@@ -208,7 +208,12 @@ fn run_dev_command(
                 io::stdout().lock(),
             )?;
         }
-        DevCommand::MapGeometry => inspect_map_geometry(request)?,
+        DevCommand::MapGeometry { audit: false } => {
+            inspect_map_geometry(request)?;
+        }
+        DevCommand::MapGeometry { audit: true } => {
+            startup::audit_map_geometry(request)?;
+        }
         DevCommand::Specials { numbers } => {
             startup::inspect_specials(request, &numbers)?;
         }

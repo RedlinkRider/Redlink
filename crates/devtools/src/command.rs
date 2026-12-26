@@ -38,7 +38,12 @@ pub enum DevCommand {
     Gpu,
     /// Build the selected map's scene and report its plane geometry, then
     /// exit.
-    MapGeometry,
+    MapGeometry {
+        /// Account for every floor and ceiling of the map -warp selects, or of
+        /// every map, instead. Fails when one is missing without a reason.
+        #[arg(long)]
+        audit: bool,
+    },
     /// List the line specials of the map -warp selects, or of every map: how
     /// many lines have each and what it means there, then exit.
     Specials {

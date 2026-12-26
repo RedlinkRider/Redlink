@@ -18,6 +18,28 @@ map planes headlessly:
 cargo run -p redlink -- dev map-geometry -iwad DOOM1.WAD
 ```
 
+With `--audit` it checks instead that the scene has the floor and ceiling of every subsector, on the
+map `-warp` selects or on every map of the mounted WADs:
+
+```sh
+cargo run --release -p redlink -- dev map-geometry --audit -iwad freedoom1.wad
+```
+
+It works out the area of each subsector from the map's nodes and lines, and subtracts the triangles
+of the finished scene. Each subsector without a plane, or with a gap in it, has a tab-separated row
+with the reason, the area in square map units and a spot to look at. These reasons are fine:
+
+* `no area`: the nodes leave the subsector less than half a unit of width.
+* `outside the map`: all of it lies behind one-sided walls.
+* `covered by others`: the planes of other subsectors cover all of it, as where a node builder's
+  rounding puts a short seg on the wrong side of a partition. Look at a large one with
+  `dev snapshot`; the audit doesn't compare heights or flats.
+* `unreachable`: no node leads to it, so the original doesn't draw it either.
+
+Any other gap is `unexplained`. The last line gives the totals, and the command fails if a gap is
+unexplained or a map can't be loaded. The audit doesn't check walls, or what the graphics card
+draws.
+
 `redlink dev iwad` requires `--iwad` and reads nothing else. It prints the game Redlink recognizes
 in that WAD and its lumps in order, tab-separated: index, namespace, name as Redlink looks it up,
 name as written in the WAD, and size in bytes.
@@ -244,7 +266,7 @@ private, such as a monster's momentum, shows only through what it does in later 
 single engine calls are digested as their `Debug` text, and `numbers.txt` prints decoded specials
 that way, so a change to one of those types changes the files that ask for it.
 
-The `dev map-geometry` report is an integrity report, not a visual-correctness score. It records
+The `dev map-geometry` report without `--audit` is an integrity report, not a visual-correctness score. It records
 closed seg chains, bounded and rejected BSP cells, and convex polygons accepted for fan
 triangulation. It deliberately does not report a “rendered subsector” total: emitting triangles does
 not establish correct sector coverage, absence of void slabs, or correct appearance from a player

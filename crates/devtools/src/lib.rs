@@ -6,6 +6,8 @@
 mod actor_sim;
 mod command;
 pub mod frame_stats;
+#[cfg(not(target_arch = "wasm32"))]
+mod geometry_audit;
 mod level;
 mod reports;
 #[cfg(not(target_arch = "wasm32"))]
@@ -30,6 +32,8 @@ use thiserror::Error;
 
 pub use crate::actor_sim::{ActorSimRun, missiles_in_flight};
 pub use crate::command::DevCommand;
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::geometry_audit::write_geometry_audit;
 pub use crate::level::{
     LoadedLevel, start_level, write_actor_sim_report,
     write_map_geometry_report, write_world_sim_report,
@@ -73,6 +77,11 @@ pub enum DevToolError {
     MountedIwadUnavailable,
     #[error("resource metadata is unavailable for directory entry {0}")]
     ResourceMetadataUnavailable(usize),
+    #[error(
+        "{unexplained} missing planes are unexplained, and {failed_maps} maps \
+         could not be loaded"
+    )]
+    GeometryAudit { unexplained: usize, failed_maps: usize },
     #[error("could not decode baseline PNG: {0}")]
     PngDecode(#[from] png::DecodingError),
     #[error("unsupported baseline PNG format")]

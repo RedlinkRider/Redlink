@@ -141,6 +141,22 @@ pub(super) fn inspect_map_geometry(
     Ok(())
 }
 
+/// Accounts for the floors and ceilings of the selected map, or of every map
+/// without `-warp`.
+#[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
+pub(super) fn audit_map_geometry(
+    request: &LaunchRequest,
+) -> Result<(), AppError> {
+    let (resources, _) = mount_request_resources(request)?;
+    redlink_devtools::write_geometry_audit(
+        &resources,
+        &selected_maps(request, &resources)?,
+        request.level_options(),
+        std::io::stdout().lock(),
+    )?;
+    Ok(())
+}
+
 /// Runs the selected map's actors headlessly and prints their report.
 #[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
 pub(super) fn inspect_actor_sim(

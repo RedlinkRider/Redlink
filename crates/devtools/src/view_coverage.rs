@@ -191,22 +191,26 @@ pub(crate) fn standing_eye(
 /// even outside the map, so this asks for a sector on the near side of the
 /// first line in each of four directions.
 fn is_inside(level: &RuntimeLevel, point: MapPoint) -> bool {
+    [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)]
+        .into_iter()
+        .all(|direction| sector_toward(level, point, direction))
+}
+
+/// Whether the first line from `point` in a direction has a sector on the
+/// near side.
+pub(crate) fn sector_toward(
+    level: &RuntimeLevel,
+    point: MapPoint,
+    (dx, dy): (f64, f64),
+) -> bool {
     const REACH: f64 = 65_536.0;
-    [(REACH, 0.0), (-REACH, 0.0), (0.0, REACH), (0.0, -REACH)].into_iter().all(
-        |(dx, dy)| {
-            let far = MapPoint { x: point.x + dx, y: point.y + dy };
-            line_crossings(level, point, far).next().is_some_and(|crossing| {
-                level.line(crossing.line).is_some_and(|line| {
-                    let near = if crossing.from_front {
-                        line.front
-                    } else {
-                        line.back
-                    };
-                    near.is_some()
-                })
-            })
-        },
-    )
+    let far = MapPoint { x: point.x + dx * REACH, y: point.y + dy * REACH };
+    line_crossings(level, point, far).next().is_some_and(|crossing| {
+        level.line(crossing.line).is_some_and(|line| {
+            let near = if crossing.from_front { line.front } else { line.back };
+            near.is_some()
+        })
+    })
 }
 
 #[cfg(test)]
