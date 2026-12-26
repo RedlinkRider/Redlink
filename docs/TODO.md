@@ -228,6 +228,10 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMA
 - [ ] Node handling overall seems to be buggy, regressions included.
 - [ ] Load maps whose BSP nodes have a zero-length partition, such as
   REKKR.wad E1M5, E3M5 and E3M6, as the original does.
+- [ ] Fill steps without a texture on barriers wider than `WIDEST_BARRIER`
+  (128) with the plane behind them, as the original does per view. Today
+  such a gap shows the hall of mirrors
+  (`render/src/scene/mesh/planes/open_steps.rs`).
 - [ ] Find why culling clusters on the GPU takes longer than on the CPU, most
   clearly on the Intel GPU (see
   [Measurements](architecture/visibility.md#measurements)), and close the gap.
