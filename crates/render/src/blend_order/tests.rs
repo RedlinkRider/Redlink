@@ -22,6 +22,17 @@ fn row() -> [MapNode; 3] {
 }
 
 #[test]
+fn zero_length_partition_blends_the_right_child_last() {
+    let leaf = MapNodeChild::Subsector;
+    let node = MapNode { dy: 0, ..upright(0, leaf(1), leaf(0)) };
+    let leaves = BTreeMap::from([(0, vec![5]), (1, vec![7])]);
+    let order = BlendOrder::new(&[node], &leaves);
+    for x in [-32.0, 0.0, 32.0] {
+        assert_eq!(seen_from(&order, x), [5, 7]);
+    }
+}
+
+#[test]
 fn batches_come_far_to_near_from_every_leaf() {
     let leaves = (0..4).map(|leaf| (leaf, vec![leaf * 10])).collect();
     let order = BlendOrder::new(&row(), &leaves);

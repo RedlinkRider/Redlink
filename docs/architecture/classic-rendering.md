@@ -526,6 +526,9 @@ pair at load time by the original's visiting order from a point 16 units in fron
 since one crossing it would split their spans apart, so the order is the same from wherever both can be seen. In
 Eternal Doom MAP28, a switch on a self-referencing line drawn over a wall's middle texture shows whole.
 
+At a zero-length partition, Doom's `R_PointOnSide` always selects the right child first. For both masked middles and
+translucent walls, the right child therefore draws last, over the left child, regardless of the viewer's position.
+
 Limitations: classic textures built from several overlapping patches cannot be used as masked middle textures in the
 original (they draw garbage); Redlink draws the composed texture.
 

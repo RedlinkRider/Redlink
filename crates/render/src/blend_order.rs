@@ -34,6 +34,12 @@ use redlink_resources::{MapNode, MapNodeChild};
 /// assert_eq!(batches, [7, 5]);
 /// order.far_to_near([-32.0, 0.0], &mut batches);
 /// assert_eq!(batches, [5, 7]);
+///
+/// // With no direction, the right child covers the left from either side.
+/// let node = MapNode { dy: 0, ..node };
+/// let order = BlendOrder::new(&[node], &BTreeMap::from([(0, vec![5]), (1, vec![7])]));
+/// order.far_to_near([-32.0, 0.0], &mut batches);
+/// assert_eq!(batches, [7, 5]);
 /// ```
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BlendOrder {
@@ -117,10 +123,11 @@ impl BlendOrder {
     }
 
     /// Replaces `batches` with every batch, those farther from `eye`, a point
-    /// on the map, first. See the [example](Self).
+    /// on the map, first. At a zero-length partition the left child's
+    /// batches always precede the right child's. See the [example](Self).
     pub fn far_to_near(&self, eye: [f32; 2], batches: &mut Vec<usize>) {
         batches.clear();
-        let [x, y] = eye.map(f64::from);
+        let eye = eye.map(f64::from);
         let mut pending = vec![self.root];
         while let Some(child) = pending.pop() {
             match child {
@@ -133,9 +140,11 @@ impl BlendOrder {
                     let Some(partition) = self.partitions.get(index) else {
                         continue;
                     };
-                    let [start_x, start_y] = partition.start;
-                    let [dx, dy] = partition.direction;
-                    let right = (x - start_x) * dy - (y - start_y) * dx > 0.0;
+                    let right = right_is_near(
+                        eye,
+                        partition.start,
+                        partition.direction,
+                    );
                     let (near, far) = if right {
                         (partition.right, partition.left)
                     } else {
@@ -151,6 +160,16 @@ impl BlendOrder {
     pub(crate) fn fits(&self, count: usize) -> bool {
         self.leaves.iter().flatten().all(|batch| *batch < count)
     }
+}
+
+/// Which child the front-to-back BSP walk visits first.
+pub(crate) fn right_is_near(
+    [x, y]: [f64; 2],
+    [start_x, start_y]: [f64; 2],
+    [dx, dy]: [f64; 2],
+) -> bool {
+    // QUIRK: R_PointOnSide always returns side 0 for a zero-length partition.
+    (x - start_x) * dy - (y - start_y) * dx > 0.0 || (dx == 0.0 && dy == 0.0)
 }
 
 /// The last node, or the only leaf of a map without nodes.

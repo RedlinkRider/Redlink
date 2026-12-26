@@ -163,9 +163,11 @@ fn visit_order(nodes: &[MapNode], view: MapVertex) -> HashMap<usize, usize> {
         if std::mem::replace(seen, true) {
             continue;
         }
-        let right = (view.x - f64::from(node.x)) * f64::from(node.dy)
-            - (view.y - f64::from(node.y)) * f64::from(node.dx)
-            > 0.0;
+        let right = crate::blend_order::right_is_near(
+            [view.x, view.y],
+            [node.x, node.y].map(f64::from),
+            [node.dx, node.dy].map(f64::from),
+        );
         let (near, far) = if right {
             (node.right, node.left)
         } else {
@@ -195,6 +197,22 @@ mod tests {
         assert_eq!(overlap_view(&long, &facing_west), None);
         let beyond = (3, 0, point(512.0, 256.0), point(512.0, 300.0));
         assert_eq!(overlap_view(&long, &beyond), None);
+    }
+
+    #[test]
+    fn zero_length_partition_visits_the_right_child_first() {
+        let node = MapNode {
+            x: 0,
+            y: 0,
+            dx: 0,
+            dy: 0,
+            right: MapNodeChild::Subsector(1),
+            left: MapNodeChild::Subsector(0),
+        };
+        for x in [-5.0, 0.0, 5.0] {
+            let order = visit_order(&[node], point(x, 0.0));
+            assert!(order[&1] < order[&0]);
+        }
     }
 
     #[test]

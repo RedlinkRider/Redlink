@@ -226,6 +226,9 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMA
 ## Later: dangling fixes
 
 - [ ] Node handling overall seems to be buggy, regressions included.
+  - [ ] Avoid drawing the same floor twice across a zero-length BSP partition.
+    Set the direction in `STRIP_PAST_ROCK` to (0, 0). Each leaf should draw
+    only its own 64 by 64 room. Leaf 0 also draws the floor of room 1.
 - [ ] Fill steps without a texture on barriers wider than `WIDEST_BARRIER`
   (128) with the plane behind them, as the original does per view. Today
   such a gap shows the hall of mirrors
