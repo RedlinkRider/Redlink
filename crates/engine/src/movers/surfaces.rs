@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::{floor, target_sectors};
 use crate::level::{RuntimeLevel, RuntimeLine, RuntimeSectorId};
+use crate::scroll::{ScrolledSurface, Scrollers};
 use crate::specials::{
     Activation, CeilingAction, CeilingMove, FloorAction, LineAction,
     PlatformAction, ScrollAction, SectorTarget,
@@ -19,6 +20,7 @@ use crate::specials::{
 /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
 /// use redlink_engine::{
 ///     changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors, scrolling_sides,
+///     scrolling_surfaces,
 /// };
 ///
 /// let level = room::level()?;
@@ -27,6 +29,7 @@ use crate::specials::{
 /// assert!(changing_floor_surfaces(&level).is_empty());
 /// assert!(changing_ceiling_surfaces(&level).is_empty());
 /// assert!(scrolling_sides(&level).is_empty());
+/// assert!(scrolling_surfaces(&level).is_empty());
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[must_use]
@@ -113,6 +116,15 @@ pub fn scrolling_sides(level: &RuntimeLevel) -> BTreeMap<usize, u32> {
         }
     }
     sides
+}
+
+/// Everything whose texture scrolls during play. The
+/// [offsets](crate::SectorMovers::scroll_offsets) name these surfaces and no
+/// other. See the [example](movable_sectors).
+#[must_use]
+pub fn scrolling_surfaces(level: &RuntimeLevel) -> BTreeSet<ScrolledSurface> {
+    let scrollers = Scrollers::new(level);
+    scrollers.offsets(1.0).map(|(surface, _)| surface).collect()
 }
 
 /// Sectors whose rendered floor flats can change during play.

@@ -23,7 +23,9 @@ const SPEED_PER_LENGTH: f64 = 1.0 / 32.0;
 const CARRY_FACTOR: f64 = 0.09375;
 
 /// Something whose texture scrolls. See the [example](crate::SectorMovers).
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(
+    Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize,
+)]
 pub enum ScrolledSurface {
     /// The walls of a sidedef, by its index in the map.
     Side(usize),

@@ -245,3 +245,22 @@ fn only_doom_s_own_line_scrolls_under_its_rules() {
         assert_eq!(offsets(&scrollers).len(), scrolling, "{special}");
     }
 }
+
+#[test]
+fn what_can_scroll_is_what_the_offsets_name() {
+    let mut level = level(0);
+    assert!(crate::scrolling_surfaces(&level).is_empty());
+
+    let sector = level.sector_id(ROOM_B).unwrap();
+    for (special, surface) in [
+        (48, ScrolledSurface::Side(20)),
+        (250, ScrolledSurface::Ceiling(sector)),
+        (251, ScrolledSurface::Floor(sector)),
+    ] {
+        level.set_test_line_special(LINE, special);
+        assert_eq!(crate::scrolling_surfaces(&level), [surface].into());
+    }
+    // It carries, and the floor itself stands still.
+    level.set_test_line_special(LINE, 252);
+    assert!(crate::scrolling_surfaces(&level).is_empty());
+}
