@@ -1,10 +1,7 @@
 use redlink_engine::CompatLevel;
 
 use super::*;
-
-#[path = "../../../engine/tests/support/room.rs"]
-#[expect(dead_code, reason = "the room also serves tests that need a player")]
-mod room;
+use crate::tests::room;
 
 /// The engine's test room with a line that selects the room by its tag, and
 /// a wall that carries a special no compatibility level knows.

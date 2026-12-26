@@ -188,8 +188,7 @@ pub(crate) fn standing_eye(
 }
 
 /// Whether `point` is in a sector. The BSP gives every point a subsector,
-/// even outside the map, so this asks for a sector on the near side of the
-/// first line in each of four directions.
+/// even outside the map, so this asks for a sector in each of four directions.
 fn is_inside(level: &RuntimeLevel, point: MapPoint) -> bool {
     [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)]
         .into_iter()
@@ -197,7 +196,8 @@ fn is_inside(level: &RuntimeLevel, point: MapPoint) -> bool {
 }
 
 /// Whether the first line from `point` in a direction has a sector on the
-/// near side.
+/// near side. Lines with one sector on both sides don't count: they bound
+/// nothing, and may also lie outside the map.
 pub(crate) fn sector_toward(
     level: &RuntimeLevel,
     point: MapPoint,
@@ -205,12 +205,14 @@ pub(crate) fn sector_toward(
 ) -> bool {
     const REACH: f64 = 65_536.0;
     let far = MapPoint { x: point.x + dx * REACH, y: point.y + dy * REACH };
-    line_crossings(level, point, far).next().is_some_and(|crossing| {
-        level.line(crossing.line).is_some_and(|line| {
+    line_crossings(level, point, far)
+        .filter_map(|crossing| {
+            let line = level.line(crossing.line)?;
             let near = if crossing.from_front { line.front } else { line.back };
-            near.is_some()
+            (line.front != line.back).then_some(near)
         })
-    })
+        .next()
+        .is_some_and(|near| near.is_some())
 }
 
 #[cfg(test)]

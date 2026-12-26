@@ -3,6 +3,10 @@ use redlink_resources::ResourceStore;
 
 use super::*;
 
+#[path = "../../engine/tests/support/room.rs"]
+#[expect(dead_code, reason = "the room also serves tests that need a player")]
+pub(crate) mod room;
+
 #[test]
 fn resource_report_contains_mounted_iwad_entries() {
     let mut bytes = b"IWAD".to_vec();

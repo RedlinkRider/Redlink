@@ -1,6 +1,9 @@
 use std::collections::HashSet;
 
+use redlink_definitions::{CompatLevel, MapLinedef, MapVertex};
+
 use super::*;
+use crate::tests::room;
 
 #[test]
 fn only_transparent_pixels_count_as_uncovered() {
@@ -22,4 +25,41 @@ fn successive_views_face_every_way_and_look_up_and_down() {
     assert_eq!(level, 4);
     assert!(first.iter().any(|(_, pitch)| *pitch < 0.0));
     assert!(first.iter().any(|(_, pitch)| *pitch > 0.0));
+}
+
+#[test]
+fn a_line_with_one_sector_on_both_sides_bounds_nothing() {
+    let mut map = room::map();
+    // One such line west of the room's center, one in the void to the east.
+    for x in [-64.0, 256.0] {
+        let start = map.vertices.len();
+        map.vertices.extend([-64.0, 64.0].map(|y| MapVertex { x, y }));
+        let side = map.linedefs[0].front;
+        map.linedefs.push(MapLinedef {
+            start,
+            end: start + 1,
+            front: side,
+            back: side,
+            flags: 4,
+            special: 0,
+            tag: 0,
+        });
+    }
+    let profile = RuntimeLevel::start_profile(&map, CompatLevel::Doom19);
+    let level = RuntimeLevel::start(
+        &map,
+        profile,
+        &|_| None,
+        &[],
+        LevelOptions::default(),
+        None,
+    )
+    .unwrap();
+    let toward =
+        |x, direction| sector_toward(&level, MapPoint { x, y: 0.0 }, direction);
+
+    assert!(toward(0.0, (-1.0, 0.0)));
+    assert!(!toward(224.0, (1.0, 0.0)));
+    // From beyond the line, the first other one is the back of a wall.
+    assert!(!toward(300.0, (-1.0, 0.0)));
 }
