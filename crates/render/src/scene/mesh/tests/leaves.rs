@@ -253,12 +253,33 @@ fn open_leaves_are_reconstructed_from_partitions_and_seg_half_planes() {
     assert_eq!(area(&left) + area(&right), 128.0 * 64.0);
 }
 
-/// The diagonal room with its bottom-right corner missing walls: the lower
-/// leaf keeps only the bottom wall and is open to the void on its right.
-const UNBOUNDED_LEAF: MapFixture = MapFixture {
+/// The diagonal room without the SEG of its right wall: only the line still
+/// bounds the lower leaf there.
+const LEAF_MISSING_A_SEG: MapFixture = MapFixture {
     segs: &[[0, 1, 0, 0], [1, 2, 1, 0], [3, 0, 3, 0]],
     subsectors: &[[2, 0], [1, 2]],
     ..OPEN_LEAVES
+};
+
+#[test]
+fn a_leaf_the_nodes_leave_open_ends_at_the_lines_of_its_sector() {
+    let scene = LEAF_MISSING_A_SEG.scene();
+
+    assert!(scene.diagnostics.rejected_bsp_cell_indices.is_empty());
+    assert_eq!(floor_areas(&scene, 1), [(0, 128.0 * 32.0)]);
+    // No surface reaches past the room.
+    assert!(scene.vertices.iter().all(|vertex| {
+        (0.0..=128.0).contains(&vertex.position.x)
+            && (0.0..=64.0).contains(&-vertex.position.z)
+    }));
+}
+
+/// The diagonal room without its right wall: the lower leaf is open to the
+/// void there.
+const UNBOUNDED_LEAF: MapFixture = MapFixture {
+    lines: &[(0, 1, 0, None), (1, 2, 1, None), (3, 0, 3, None)],
+    segs: &[[0, 1, 0, 0], [1, 2, 1, 0], [3, 0, 2, 0]],
+    ..LEAF_MISSING_A_SEG
 };
 
 #[test]

@@ -217,21 +217,27 @@ impl LeafBuilder<'_> {
     ) -> Option<LeafPlanes> {
         let boundaries = self.boundaries(segs)?;
         let ends = self.seg_ends(segs)?;
-        let (mut pieces, cut_away) =
-            self.cut_cell(cell, segs, &boundaries, &ends);
-        pieces
-            .retain(|piece| has_area(piece) && !self.seed.edge_touches(piece));
+        let (pieces, cut_away) = self.cut_cell(cell, segs, &boundaries, &ends);
+        let (open, mut pieces): (Vec<_>, Vec<_>) = pieces
+            .into_iter()
+            .filter(|piece| has_area(piece))
+            .partition(|piece| self.seed.edge_touches(piece));
 
         let mut planes = LeafPlanes::default();
         planes.handed.extend(
-            cut_away
-                .into_iter()
-                .flat_map(|part| self.split_by_sector(part))
-                .filter(|(_, part)| {
-                    polygon_is_strictly_convex(part)
-                        && !self.seed.edge_touches(part)
-                }),
+            cut_away.into_iter().flat_map(|part| self.split_by_sector(part)),
         );
+        // The nodes can leave a leaf open past the map's edge. The lines
+        // around its sector still bound it.
+        for (around, part) in
+            open.into_iter().flat_map(|piece| self.split_by_sector(piece))
+        {
+            if sector == Some(around) {
+                pieces.push(part);
+            } else {
+                planes.handed.push((around, part));
+            }
+        }
         let strips: Vec<_> =
             boundaries.iter().zip(&ends).filter_map(facing_strip).collect();
         for piece in pieces {
@@ -276,9 +282,10 @@ impl LeafBuilder<'_> {
         self.sector_lines.surrounding(centroid(part))
     }
 
-    /// Splits a part that isn't drawn with its leaf's own sector into pieces
-    /// with the sector around each, without those in the void. A partition a
-    /// node builder rounded can leave a strip of the next room behind a wall.
+    /// Splits a part along the sector lines through it into pieces with the
+    /// sector around each, without those in the void or open to the outside.
+    /// A partition a node builder rounded can leave a strip of the next room
+    /// behind a wall.
     fn split_by_sector(
         &self,
         part: Vec<MapVertex>,
@@ -292,6 +299,10 @@ impl LeafBuilder<'_> {
         }
         pieces
             .into_iter()
+            .filter(|piece| {
+                polygon_is_strictly_convex(piece)
+                    && !self.seed.edge_touches(piece)
+            })
             .filter_map(|piece| Some((self.surrounding(&piece)?, piece)))
             .collect()
     }

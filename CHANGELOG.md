@@ -13,6 +13,8 @@
   Its middle texture was cut to the opening between the sectors, and could leave a hole.
 - No thin gap shows between a wall and the floor or ceiling where a map's nodes file a strip of a
   room with the room behind that wall, as on MAP28 and MAP29 of Doom II.
+- No thin gap shows in a floor or ceiling where a map's nodes leave a strip of a room open past the
+  edge of the map.
 - Nothing plays on after a level exit when one frame covers several tics: the
   frame ends with the tic that asked for the exit, as in the original.
 
