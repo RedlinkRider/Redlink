@@ -104,7 +104,7 @@ fn a_second_run_is_refused_until_the_first_ends() {
 
     let first = lock(&folder).unwrap();
     let during = lock(&folder);
-    drop(first);
+    first.unlock().unwrap();
     let after = lock(&folder);
     fs::remove_dir_all(&folder).unwrap();
 
