@@ -177,7 +177,10 @@ fn facing(index: usize) -> (f64, f64) {
 
 /// The eye height of a player standing at `point`, or `None` outside the map
 /// and where the ceiling is too low to stand.
-fn standing_eye(level: &RuntimeLevel, point: MapPoint) -> Option<f64> {
+pub(crate) fn standing_eye(
+    level: &RuntimeLevel,
+    point: MapPoint,
+) -> Option<f64> {
     let sector = level.sector(level.point_sector(point).ok()?)?;
     (sector.ceiling_height - sector.floor_height >= PLAYER_HEIGHT
         && is_inside(level, point))

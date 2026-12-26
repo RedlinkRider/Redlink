@@ -209,6 +209,9 @@ fn run_dev_command(
             )?;
         }
         DevCommand::MapGeometry => inspect_map_geometry(request)?,
+        DevCommand::Specials { numbers } => {
+            startup::inspect_specials(request, &numbers)?;
+        }
         DevCommand::ActorSim { tics, fire, god, at } => inspect_actor_sim(
             request,
             &redlink_devtools::ActorSimRun { tics, fire, god, at },

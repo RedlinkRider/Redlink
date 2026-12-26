@@ -14,6 +14,8 @@ mod reports;
 mod snapshot;
 #[cfg(not(target_arch = "wasm32"))]
 mod snapshot_compare;
+#[cfg(not(target_arch = "wasm32"))]
+mod specials;
 mod steps;
 #[cfg(not(target_arch = "wasm32"))]
 mod view_coverage;
@@ -39,6 +41,8 @@ pub use crate::reports::{write_gpu_report, write_resource_report};
 pub use crate::snapshot::{SnapshotView, render_snapshot, write_png};
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::snapshot_compare::compare_png;
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::specials::write_specials_report;
 pub use crate::steps::{SnapshotStep, SnapshotSteps};
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::view_coverage::{ViewCoverageRun, write_view_coverage_report};

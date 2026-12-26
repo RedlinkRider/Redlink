@@ -18,6 +18,23 @@ map planes headlessly:
 cargo run -p redlink -- dev map-geometry -iwad DOOM1.WAD
 ```
 
+`redlink dev specials` requires `--iwad`. It lists the line specials of the map `-warp` selects, or
+of every map of the mounted WADs: how many lines have each number, and the trigger and action
+Redlink gives it under that map's compatibility level. `Unknown` marks a number that does nothing.
+
+With `--special N`, or several as `--special 252,253`, it lists each line with one of these numbers
+instead: its index, tag, ends, length, sectors in front and behind, and the texture offsets and
+textures of its front side. The sectors its tag selects follow, with their heights, light, special
+and flats, and the spot with the most room for a player to stand on, or `-` if there is none. Use
+the line index for `snapshot --use` or `--cross`, and the spot for `world-sim --at` or
+`snapshot --at`. The output is tab-separated. The command builds no scene and opens no window. Use a
+release build, as large maps take minutes to load in a debug build:
+
+```sh
+cargo run --release -p redlink -- dev specials -iwad DOOM2.WAD -file PWAD.wad
+cargo run --release -p redlink -- dev specials -iwad DOOM2.WAD -file PWAD.wad -warp 1 --special 223,253
+```
+
 `redlink dev actor-sim TICS` requires `--iwad`. It builds the selected map's runtime level at the
 selected skill, runs that many world tics with player one standing still at its start, and prints
 one tab-separated row per actor: class, spawn position, first and last state, state changes,

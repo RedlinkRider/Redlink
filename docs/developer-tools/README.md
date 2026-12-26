@@ -5,8 +5,8 @@ snapshot. They live in the [`redlink-devtools`](../../crates/devtools/src/lib.rs
 `redlink` app reaches them only through its optional, default-on `devtools` feature. A build with
 `--no-default-features` holds none of them.
 
-* [Tools](tools.md): the `redlink dev` subcommands (`iwad`, `gpu`, `map-geometry`, `actor-sim`, `world-sim`,
-  `frame-stats`, `snapshot` and `view-coverage`).
+* [Tools](tools.md): the `redlink dev` subcommands (`iwad`, `gpu`, `map-geometry`, `specials`,
+  `actor-sim`, `world-sim`, `frame-stats`, `snapshot`, `view-coverage` and `probe`).
 * [Switches](switches.md): the `--dev-*` game switches, which change how the game runs.
 
 ## Rules

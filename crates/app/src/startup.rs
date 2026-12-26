@@ -177,6 +177,37 @@ pub(super) fn inspect_world_sim(
     Ok(())
 }
 
+/// The map `-warp` selects, or every map without it.
+#[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
+fn selected_maps(
+    request: &LaunchRequest,
+    resources: &ResourceStore,
+) -> Result<Vec<LumpName>, AppError> {
+    if request.warp.is_empty() {
+        Ok(resources.map_names())
+    } else {
+        Ok(vec![select_map_name(resources, &request.warp)?])
+    }
+}
+
+/// Lists the line specials of the selected map, or of every map without
+/// `-warp`.
+#[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
+pub(super) fn inspect_specials(
+    request: &LaunchRequest,
+    numbers: &[i32],
+) -> Result<(), AppError> {
+    let (resources, _) = mount_request_resources(request)?;
+    redlink_devtools::write_specials_report(
+        &resources,
+        &selected_maps(request, &resources)?,
+        request.level_options(),
+        numbers,
+        std::io::stdout().lock(),
+    )?;
+    Ok(())
+}
+
 /// Reports the view coverage of the selected map, or of every map without
 /// `-warp`.
 #[cfg(all(feature = "devtools", not(target_arch = "wasm32")))]
@@ -185,11 +216,7 @@ pub(super) fn inspect_view_coverage(
     run: &redlink_devtools::ViewCoverageRun,
 ) -> Result<(), AppError> {
     let (resources, _) = mount_request_resources(request)?;
-    let maps = if request.warp.is_empty() {
-        resources.map_names()
-    } else {
-        vec![select_map_name(&resources, &request.warp)?]
-    };
+    let maps = selected_maps(request, &resources)?;
     redlink_devtools::write_view_coverage_report(
         &resources,
         &maps,

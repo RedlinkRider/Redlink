@@ -169,6 +169,11 @@ fn developer_tools_run_only_under_dev() {
             size: "640x360".parse().unwrap(),
         })
     );
+    assert_eq!(
+        request(&["redlink", "dev", "specials", "--special", "252,253"])
+            .dev_command,
+        Some(DevCommand::Specials { numbers: vec![252, 253] })
+    );
     assert!(
         parse(&["redlink", "dev", "view-coverage", "--views", "0"]).is_err()
     );

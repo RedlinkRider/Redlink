@@ -119,6 +119,9 @@
   lines and teleport as the player would, which many Boom maps use as timers. The player takes
   the damage done to them and gets the items they touch.
 
+- List the line specials of one or all maps with `redlink dev specials`, and the lines with a given
+  number, the sectors they act on and a spot to stand on there with `--special N`.
+
 ## v0.11.0
 
 Released on 2026-12-25.

@@ -43,7 +43,7 @@ pub(crate) fn start_level(
     Ok(LoadedLevel { map, textures, level })
 }
 
-fn load_level(
+pub(crate) fn load_level(
     resources: &ResourceStore,
     map: LumpName,
     options: LevelOptions,

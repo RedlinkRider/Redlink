@@ -39,6 +39,14 @@ pub enum DevCommand {
     /// Build the selected map's scene and report its plane geometry, then
     /// exit.
     MapGeometry,
+    /// List the line specials of the map -warp selects, or of every map: how
+    /// many lines have each and what it means there, then exit.
+    Specials {
+        /// List each line with one of these numbers instead, and the sectors
+        /// its tag selects with a spot to stand on.
+        #[arg(long = "special", value_name = "N", value_delimiter = ',')]
+        numbers: Vec<i32>,
+    },
     /// Run the selected map's actors for TICS tics with player one standing
     /// still, report their states and movement, then exit.
     ActorSim {
