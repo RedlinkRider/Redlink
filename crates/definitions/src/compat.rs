@@ -218,6 +218,9 @@ impl Default for CompatibilityFlags {
 /// // A step that is already moving adds nothing to the steps after it.
 /// assert!(!boom.counts_busy_stairs());
 ///
+/// // A push may carry a monster over a ledge it would not walk off.
+/// assert!(boom.momentum_crosses_ledges());
+///
 /// // Boom's pass-through flag lets one use work several lines.
 /// assert!(boom.has_pass_use_flag());
 /// ```
@@ -335,6 +338,15 @@ impl CompatibilityProfile {
     #[must_use]
     pub fn counts_busy_stairs(self) -> bool {
         matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether momentum carries any actor over a ledge, as a conveyor does at
+    /// its end. In classic engines a ledge of more than a step stops all but
+    /// corpses and actors with `MF_DROPOFF` or `MF_FLOAT`. Source: Boom's
+    /// `dropoff` of `P_TryMove`. See the [example](Self).
+    #[must_use]
+    pub fn momentum_crosses_ledges(self) -> bool {
+        self.level.standard() != CompatibilityStandard::Vanilla
     }
 
     /// Whether a line flag passes the player's use on to the lines behind it.

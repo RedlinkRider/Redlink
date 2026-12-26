@@ -95,8 +95,9 @@ impl RuntimeLevel {
     /// Classic `P_XYMovement` for an actor that is not a missile: it moves
     /// by its horizontal momentum, at most 30 units per tic, in steps of at
     /// most 15 units in the positive directions, as the original splits
-    /// them (see [`next_move_step`]). A blocked step stops it. On the floor, friction slows it,
-    /// except a corpse still sliding off a step.
+    /// them (see [`next_move_step`]). A blocked step stops it, as does a ledge
+    /// under classic rules, unless it is a corpse. On the floor, friction
+    /// slows it, except a corpse still sliding off a step.
     pub(super) fn move_horizontally(
         &mut self,
         id: ActorId,
@@ -109,7 +110,7 @@ impl RuntimeLevel {
         *y = y.clamp(-MAX_MOVE, MAX_MOVE);
         let corpse = actor.health == 0;
         let mut flags = state.definition().flags;
-        flags.dropoff |= corpse;
+        flags.dropoff |= corpse || self.profile().momentum_crosses_ledges();
         let Some(floor) = self.step_by_momentum(id, flags, player) else {
             return;
         };

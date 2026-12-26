@@ -55,6 +55,8 @@
 
 - Light the sectors that a Boom door's line tags as the door opens, and dim them as it closes.
 
+- Let hits push living monsters over ledges under Boom rules, as Boom does.
+
 - Leave a voodoo doll at each earlier start of the player, as the original does. Dolls move, cross
   lines and teleport as the player would, which many Boom maps use as timers. The player takes
   the damage done to them and gets the items they touch.

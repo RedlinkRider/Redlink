@@ -1,3 +1,4 @@
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{
     ActorId, ActorTarget, MapPoint, PlayerHit, RuntimeLevel, SightBody,
 };
@@ -78,7 +79,7 @@ fn a_blocked_slide_stops_the_actor() {
 }
 
 #[test]
-fn corpses_slide_off_ledges_that_stop_the_living() {
+fn corpses_slide_off_ledges_that_stop_the_living_only_before_boom() {
     // A drop of 64 units beyond x = 30.
     let lines = [
         (point(-512., -512.), point(512., -512.), Some(0), None, 0),
@@ -87,12 +88,21 @@ fn corpses_slide_off_ledges_that_stop_the_living() {
         (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
         (point(30., -512.), point(30., 512.), Some(0), Some(1), 0),
     ];
-    for killed in [false, true] {
+    let classic = CompatLevel::Doom19;
+    for (rules, killed, falls) in [
+        (classic, false, false),
+        (classic, true, true),
+        (CompatLevel::Boom, false, true),
+    ] {
         let mut level = RuntimeLevel::test_level(
             &[(64., 256.), (0., 256.)],
             &lines,
             point(-300., 0.),
         );
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
         let id = level.add_test_monster(point(0., 0.), ZOMBIEMAN);
         let damage = if killed { 30 } else { 19 };
         level.damage_actor(id, damage, Some(attacker()));
@@ -100,7 +110,7 @@ fn corpses_slide_off_ledges_that_stop_the_living() {
             level.step_actors(None);
         }
         let x = level.actor(id).unwrap().position().x;
-        assert_eq!(x > 10., killed, "x = {x}");
+        assert_eq!(x > 10., falls, "x = {x}");
     }
 }
 
