@@ -288,8 +288,10 @@ tic. A hit of under 40 that kills an actor standing more than 64 units above the
 four times as hard instead, on half of such hits. Each world tic, before falling, an actor that is not a missile moves
 by its horizontal momentum as classic `P_XYMovement` does: at most 30 units, in steps of at most 15 units in the
 positive directions as the original splits them, with the same checks as a monster's step. Corpses may drop off ledges,
-and under Boom rules momentum carries anything over them. A blocked step stops the actor. On the floor, friction keeps
-0.90625 of the momentum each tic and stops it below 1/16 unit, except for a corpse still sliding off a step.
+and under Boom rules momentum carries anything over them. Under Boom rules an actor that blocks nothing, such as a
+corpse or an item, also passes through solid bodies, as in Boom's `PIT_CheckThing`. A blocked step stops the actor. On
+the floor, friction keeps 0.90625 of the momentum each tic and stops it below 1/16 unit, except for a corpse still
+sliding off a step.
 
 Monster hits on the player are queued with their damage and inflictor: the attacking monster, or its missile. The sector
 movers push the player away from the inflictor by the same rule, with the player's mass of 100, before applying the

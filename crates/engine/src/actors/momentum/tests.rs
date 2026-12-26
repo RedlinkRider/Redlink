@@ -115,6 +115,28 @@ fn corpses_slide_off_ledges_that_stop_the_living_only_before_boom() {
 }
 
 #[test]
+fn corpses_slide_through_bodies_under_boom_rules() {
+    for (rules, passes) in
+        [(CompatLevel::Doom19, false), (CompatLevel::Boom, true)]
+    {
+        let (mut level, id) = room(point(0., 0.), false);
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
+        level.add_test_monster(point(48., 0.), ZOMBIEMAN);
+        let actor = level.actor_mut(id).unwrap();
+        actor.solid = false;
+        actor.momentum[0] = 10.;
+        for _ in 0..30 {
+            level.step_actors(None);
+        }
+        let x = level.actor(id).unwrap().position().x;
+        assert_eq!(x > 48., passes, "x = {x}");
+    }
+}
+
+#[test]
 fn small_killing_hits_from_far_below_may_throw_the_actor_forward() {
     let mut directions = Vec::new();
     for draws in 0..8 {

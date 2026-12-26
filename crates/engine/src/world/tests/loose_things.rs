@@ -133,15 +133,11 @@ fn the_player_picks_loose_items_up_where_they_lie_now() {
     let mut world = start(&map(CARRY, &things), CompatLevel::Boom);
     assert_eq!(loose(&world), [CLIP, BLUE_KEY]);
     let empty_handed = world.body().inventory();
+    run(&mut world, 1);
+    assert_eq!(world.level().item_totals().0, 0);
     // The floor carries the player to the wall and the items after them.
     run(&mut world, 60);
     assert!(world.body().position().x > 100.0);
-    assert_eq!(world.level().item_totals().0, 0);
-
-    let back = PlayerCommand { forward: -1.0, ..Default::default() };
-    for _ in 0..30 {
-        world.tick(back, false);
-    }
     assert_ne!(world.body().inventory(), empty_handed);
     let blue = KeyLock::Color { color: KeyColor::Blue, item: KeyItem::Card };
     assert!(world.body().has_keys_for(blue));

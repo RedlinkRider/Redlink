@@ -65,6 +65,9 @@
 
 - Let hits push living monsters over ledges under Boom rules, as Boom does.
 
+- Let corpses and items slide through solid bodies under Boom rules, so nothing on a conveyor gets
+  stuck behind a monster or the player.
+
 - Leave a voodoo doll at each earlier start of the player, as the original does. Dolls move, cross
   lines and teleport as the player would, which many Boom maps use as timers. The player takes
   the damage done to them and gets the items they touch.

@@ -343,21 +343,27 @@ impl RuntimeLevel {
             self.line(index)
                 .is_some_and(|line| line.flags & BLOCK_MONSTERS != 0)
         };
-        let position_blocked = !query.fits()
+        let body_in_the_way = || {
+            query.blocking_actor.is_some()
+                || overlapping_solid_thing(
+                    self,
+                    destination,
+                    actor.feet_z,
+                    actor.radius(),
+                    actor.height,
+                    false,
+                )
+                .is_some()
+                || player.is_some_and(|player| {
+                    overlaps_player(actor, destination, player)
+                })
+        };
+        let stopped_by_bodies =
+            actor.solid || !self.profile().nonsolid_actors_pass_bodies();
+        let position_blocked = !query.geometry.fits()
             || (!actor.is_voodoo_doll()
                 && query.contacted_lines.iter().any(monster_line))
-            || overlapping_solid_thing(
-                self,
-                destination,
-                actor.feet_z,
-                actor.radius(),
-                actor.height,
-                false,
-            )
-            .is_some()
-            || player.is_some_and(|player| {
-                overlaps_player(actor, destination, player)
-            });
+            || (stopped_by_bodies && body_in_the_way());
         let fits_opening = !position_blocked && ceiling - floor >= actor.height;
         let blocked = !fits_opening
             || ceiling - actor.feet_z < actor.height

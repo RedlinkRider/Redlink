@@ -221,6 +221,9 @@ impl Default for CompatibilityFlags {
 /// // A push may carry a monster over a ledge it would not walk off.
 /// assert!(boom.momentum_crosses_ledges());
 ///
+/// // A corpse or an item on a conveyor slides past what blocks others.
+/// assert!(boom.nonsolid_actors_pass_bodies());
+///
 /// // The view bobs as the player walks, not as a conveyor carries them.
 /// assert!(boom.view_bobs_by_own_thrust());
 ///
@@ -349,6 +352,14 @@ impl CompatibilityProfile {
     /// `dropoff` of `P_TryMove`. See the [example](Self).
     #[must_use]
     pub fn momentum_crosses_ledges(self) -> bool {
+        self.level.standard() != CompatibilityStandard::Vanilla
+    }
+
+    /// Whether a moving actor that blocks nothing, such as a corpse or an
+    /// item on a conveyor, passes through solid bodies. Source: Boom's
+    /// `PIT_CheckThing`. See the [example](Self).
+    #[must_use]
+    pub fn nonsolid_actors_pass_bodies(self) -> bool {
         self.level.standard() != CompatibilityStandard::Vanilla
     }
 
