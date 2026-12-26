@@ -10,6 +10,8 @@ pub(super) const QUAD_INDICES: u32 = 6;
 
 #[derive(Debug, Default)]
 pub(super) struct MeshBuffers {
+    /// Batch and far edge in world XZ for each view-dependent step.
+    pub(super) step_edges: Vec<(usize, [f32; 4])>,
     pub(super) vertices: Vec<SceneVertex>,
     /// Triangles, as indices into `vertices`.
     pub(super) indices: Vec<u32>,

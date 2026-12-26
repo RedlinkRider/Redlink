@@ -442,6 +442,14 @@ impl<'window> Renderer<'window> {
         &mut self,
         scene: SceneUpload<'_>,
     ) -> Result<(), RenderError> {
+        self.set_scene_with_steps(scene, &[])
+    }
+
+    fn set_scene_with_steps(
+        &mut self,
+        scene: SceneUpload<'_>,
+        step_edges: &[(u32, [f32; 4])],
+    ) -> Result<(), RenderError> {
         let colormap = self.displayed(scene.colormap.pixels);
         let scene = SceneUpload {
             colormap: SceneColormap { pixels: &colormap, ..scene.colormap },
@@ -454,6 +462,7 @@ impl<'window> Renderer<'window> {
             &self.material_layout,
             scene,
             self.backend,
+            step_edges,
         )?;
         if let Some(pipeline) = &self.gpu_culling {
             scene.cull_on_gpu(&self.device, pipeline);

@@ -504,6 +504,8 @@ pub struct MapScene {
     pub switches: Vec<SceneSwitch>,
     /// The order in which the batches of translucent textures blend.
     pub blend_order: BlendOrder,
+    /// Vertex indices and far edges of view-dependent step planes.
+    pub(crate) step_edges: Vec<(u32, [f32; 4])>,
     plane_batches: Vec<ScenePlaneBatch>,
     plane_materials: HashMap<LumpName, usize>,
     scroll_entries: BTreeMap<ScrollingSurface, u32>,
@@ -832,6 +834,17 @@ pub fn build_map_scene(
         &mut mesh.indices,
         &mut mesh.batches,
     )?;
+    // Seams can add vertices. Collect them before grouping merges batches.
+    let mut step_edges = Vec::new();
+    for (batch, edge) in mesh.step_edges {
+        let Some(batch) = mesh.batches.get(batch) else { continue };
+        let first = batch.first_index as usize;
+        if let Some(indices) =
+            mesh.indices.get(first..first + batch.index_count as usize)
+        {
+            step_edges.extend(indices.iter().map(|&index| (index, edge)));
+        }
+    }
     grouping::group_by_material(
         &mut mesh.indices,
         &mut mesh.batches,
@@ -858,6 +871,7 @@ pub fn build_map_scene(
         animations,
         switches,
         blend_order: blend_order(map, blended),
+        step_edges,
         plane_batches: mesh.plane_batches,
         plane_materials,
         scroll_entries,

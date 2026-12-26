@@ -282,21 +282,24 @@ impl Renderer<'_> {
                 },
             })
             .collect();
-        self.set_scene(SceneUpload {
-            vertices: &vertices,
-            indices: &scene.indices,
-            materials: &materials,
-            batches: &scene.batches,
-            clusters: &scene.clusters,
-            blend_order: &scene.blend_order,
-            plane_heights,
-            sector_lights,
-            scroll_count: scene.scroll_count(),
-            colormap: SceneColormap {
-                rows: assets.colormap_rows,
-                pixels: &assets.colormap,
+        self.set_scene_with_steps(
+            SceneUpload {
+                vertices: &vertices,
+                indices: &scene.indices,
+                materials: &materials,
+                batches: &scene.batches,
+                clusters: &scene.clusters,
+                blend_order: &scene.blend_order,
+                plane_heights,
+                sector_lights,
+                scroll_count: scene.scroll_count(),
+                colormap: SceneColormap {
+                    rows: assets.colormap_rows,
+                    pixels: &assets.colormap,
+                },
             },
-        })
+            &scene.step_edges,
+        )
     }
 }
 

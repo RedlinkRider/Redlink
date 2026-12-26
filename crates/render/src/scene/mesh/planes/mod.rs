@@ -108,6 +108,7 @@ fn check_leaf<'a>(
 /// Pieces of a leaf and the planes drawn in them.
 struct ShownPart<'a> {
     shown: ShownPlanes,
+    edge: Option<[MapVertex; 2]>,
     pieces: Vec<&'a Vec<MapVertex>>,
 }
 
@@ -188,12 +189,17 @@ impl<'a> PlaneBuilder<'a> {
         for (shown, piece) in handed.chain(around) {
             match parts.iter_mut().find(|part| part.shown == shown) {
                 Some(part) => part.pieces.push(piece),
-                None => parts.push(ShownPart { shown, pieces: vec![piece] }),
+                None => parts.push(ShownPart {
+                    shown,
+                    edge: None,
+                    pieces: vec![piece],
+                }),
             }
         }
         // Split alike and drawn last, so that planes at one height agree.
         parts.push(ShownPart {
             shown: ShownPlanes::whole(sector),
+            edge: None,
             pieces: match surrounded {
                 Some(parts) => parts.iter().map(|(piece, _)| piece).collect(),
                 None => leaf.own.iter().collect(),
@@ -206,7 +212,11 @@ impl<'a> PlaneBuilder<'a> {
                 part.pieces.iter().flat_map(|piece| {
                     self.open_steps
                         .shown_past(part.shown.sector, centroid(piece))
-                        .map(|shown| ShownPart { shown, pieces: vec![*piece] })
+                        .map(|(shown, edge)| ShownPart {
+                            shown,
+                            edge,
+                            pieces: vec![*piece],
+                        })
                 })
             })
             .collect();
@@ -336,6 +346,12 @@ impl<'a> PlaneBuilder<'a> {
                     batch: mesh.batches.len(),
                     own_sky,
                 });
+            }
+            if let Some([a, b]) = part.edge
+                && surface == SurfaceKind::Plane
+            {
+                let edge = [a.x as f32, -a.y as f32, b.x as f32, -b.y as f32];
+                mesh.step_edges.push((mesh.batches.len(), edge));
             }
             append_plane(piece, &drawn, mesh)?;
         }

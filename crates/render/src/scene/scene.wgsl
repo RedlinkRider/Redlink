@@ -42,10 +42,11 @@ const NO_PLANE: u32 = 0xffffffffu;
 const LIMIT_AT_MOST: u32 = 1u;
 const LIMIT_AT_LEAST: u32 = 2u;
 const LIMIT_PAST: u32 = 3u;
+const LIMIT_EDGE: u32 = 4u;
 // Masked-edge modes start here: +1 placed from the floor, +2 bottom edge,
 // +4 and +8 same floor and ceiling, +16 and +32 no lower and upper texture,
 // +64 sky ceiling.
-const MODE_MASKED: u32 = 4u;
+const MODE_MASKED: u32 = 5u;
 
 @group(1) @binding(0)
 var wall_texture: texture_2d<f32>;
@@ -82,6 +83,8 @@ struct VertexOutput {
     @location(4) @interpolate(flat) surface_id: u32,
     // Source plane height relative to the eye; zero means no projection.
     @location(5) @interpolate(flat) projection_height: f32,
+    // Signed distances from the rays through a step's far corners.
+    @location(6) step_sides: vec2<f32>,
 };
 
 struct SurfaceOutput {
@@ -165,7 +168,7 @@ fn vertex_main(
             y = min(y, plane_height(planes.y));
         } else if planes.z == LIMIT_AT_LEAST {
             y = max(y, plane_height(planes.y));
-        } else if planes.z == LIMIT_PAST {
+        } else if planes.z == LIMIT_PAST || planes.z == LIMIT_EDGE {
             let limit = plane_height(planes.y);
             hidden = select(y >= limit, y <= limit, (planes.x & 1u) != 0u);
         }
@@ -201,6 +204,15 @@ fn vertex_main(
         v = uv.y + repeated_scroll(moved.y, FLAT_SIZE);
     }
     output.uv = vec2(u, v);
+    output.step_sides = vec2(0.0);
+    if planes.z == LIMIT_EDGE {
+        let a = uv - camera.position.xz;
+        let b = anchor - camera.position.xz;
+        let ray = output.view_offset.xz;
+        output.step_sides = vec2(a.x * ray.y - a.y * ray.x, ray.x * b.y - ray.y * b.x);
+        output.uv = world.xz / f32(FLAT_SIZE)
+            + vec2(repeated_scroll(moved.x, FLAT_SIZE), repeated_scroll(moved.y, FLAT_SIZE));
+    }
     if i32(shade.y) == SURFACE_SKY {
         // The offsets of a transferred sky, in texels; see `shade`. A
         // stretched sky has a place of its own, which only scrolling moves.
@@ -376,7 +388,7 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn fragment_masked(input: VertexOutput) -> @location(0) vec4<f32> {
     let shaded = shade(input);
-    if !shaded.covered {
+    if !shaded.covered || any(input.step_sides < vec2(0.0)) {
         discard;
     }
     return shaded.color;
@@ -391,7 +403,7 @@ fn fragment_with_surface(input: VertexOutput) -> SurfaceOutput {
 @fragment
 fn fragment_masked_with_surface(input: VertexOutput) -> SurfaceOutput {
     let shaded = shade(input);
-    if !shaded.covered {
+    if !shaded.covered || any(input.step_sides < vec2(0.0)) {
         discard;
     }
     return SurfaceOutput(shaded.color, input.surface_id);

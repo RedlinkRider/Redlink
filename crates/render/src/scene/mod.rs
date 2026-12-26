@@ -96,6 +96,7 @@ pub(super) struct UploadedScene {
     pub(super) batches: Vec<SceneBatch>,
     /// Material each batch is currently drawn with, by batch index.
     pub(super) batch_materials: Vec<usize>,
+    clipped_steps: Vec<bool>,
     blend_order: BlendOrder,
     /// Batches of the blend order, far to near as last drawn.
     far_to_near: Vec<usize>,
@@ -145,13 +146,16 @@ impl UploadedScene {
             for (index, (batch, material)) in
                 self.batches.iter().zip(&self.batch_materials).enumerate()
             {
-                let Some(material) =
-                    self.materials.get(*material).filter(|material| {
-                        material.masked == masked && material.blended.is_none()
-                    })
-                else {
+                let Some(material) = self.materials.get(*material) else {
                     continue;
                 };
+                let clipped =
+                    self.clipped_steps.get(index).copied().unwrap_or(false);
+                if (material.masked || clipped) != masked
+                    || material.blended.is_some()
+                {
+                    continue;
+                }
                 let clusters = self.culling.batch_cluster_range(index);
                 if let Some(gpu) = &self.gpu_culling
                     && !clusters.is_empty()
@@ -316,6 +320,7 @@ impl UploadedScene {
         material_layout: &wgpu::BindGroupLayout,
         data: SceneUpload<'_>,
         backend: RendererBackend,
+        step_edges: &[(u32, [f32; 4])],
     ) -> Result<Self, RenderError> {
         validate_scene(&data)?;
         let SceneUpload {
@@ -338,7 +343,7 @@ impl UploadedScene {
         {
             return Err(RenderError::WebGl2SceneTooLarge);
         }
-        let vertices = vertices
+        let mut vertices = vertices
             .iter()
             .map(|vertex| {
                 gpu_vertex(
@@ -349,6 +354,31 @@ impl UploadedScene {
                 )
             })
             .collect::<Result<Vec<_>, _>>()?;
+        // These flats have world-aligned UVs and no texture anchor.
+        // Reuse those four floats for the two endpoints.
+        for &(index, [ax, az, bx, bz]) in step_edges {
+            if let Some(v) = vertices.get_mut(index as usize)
+                && v.planes[2] == vertex::LIMIT_PAST
+            {
+                v.planes[2] = vertex::LIMIT_EDGE;
+                v.uv = [ax, az];
+                v.anchor = [bx, bz];
+            }
+        }
+        let mut clipped_steps = Vec::new();
+        if !step_edges.is_empty() {
+            for batch in batches {
+                let start = batch.first_index as usize;
+                let range = start..start + batch.index_count as usize;
+                clipped_steps.push(
+                    indices.get(range).unwrap_or_default().iter().any(|&i| {
+                        vertices
+                            .get(i as usize)
+                            .is_some_and(|v| v.planes[2] == vertex::LIMIT_EDGE)
+                    }),
+                );
+            }
+        }
         // Validated by the colormap upload to hold at least one full row.
         let lit_row = colormap
             .pixels
@@ -428,6 +458,7 @@ impl UploadedScene {
             vertex_buffer,
             index_buffer,
             materials,
+            clipped_steps,
             batches: batches.to_vec(),
             batch_materials: batches
                 .iter()

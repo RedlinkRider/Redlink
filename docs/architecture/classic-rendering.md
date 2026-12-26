@@ -265,6 +265,13 @@ such as a pit in the middle of a room. Width does not decide whether a plane sho
 left 22,080 pixels uncovered at 320×240 and 66,560 at 640×360 before the width check was removed, and none after.
 Sampling 64 views each of Eternal Doom MAP12 and MAP31 gave the same coverage as before the change.
 
+Where several different heights or flats meet an open step at load time, the builder keeps each source edge.
+The GPU clips the plane to the angle between the rays from the eye to the edge's ends, so the far edge decides
+which flat shows. The masked pass tests the two signed distances, including on frames that record surface IDs.
+The endpoints use the vertex slots otherwise reserved for UVs and the texture anchor. The shader derives the
+flat's coordinates from world position and its live scroll. Identical heights and flats need no such clipping,
+even when several sectors supply them. A later flat change does not rebuild the set of edges.
+
 Hanging the projected flat down from the step's far edge also fills the hole, but shows as a slab in the air from
 outside the map. Standing in a pit whose own walls have no texture still shows nothing past them, as in the original.
 

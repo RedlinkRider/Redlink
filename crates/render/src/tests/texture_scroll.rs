@@ -212,3 +212,69 @@ fn textures_scroll_by_their_entry_of_the_table() {
 
     assert!(renderer.set_texture_scrolls(&[[0.0; 2]; 3]).is_err());
 }
+
+#[test]
+fn the_flat_at_the_far_edge_shows_below_an_open_step() {
+    let size = SurfaceSize::new(320, 180);
+    let mut renderer =
+        match Renderer::new_headless(size, RendererSelection::Auto) {
+            Ok(renderer) => renderer,
+            Err(error) => {
+                eprintln!("SKIPPED: no headless renderer: {error}");
+                return;
+            }
+        };
+    renderer.set_screen_blocks(12);
+    let floor = quad(0, Shape::Floor, None).map(|vertex| SceneVertex {
+        height_limit: HeightLimit::Past(2),
+        ..vertex
+    });
+    let vertices = [floor, floor].concat();
+    let edges: Vec<_> = (0..8)
+        .map(|index| {
+            let x = if index < 4 { 256.0 } else { -256.0 };
+            (index, [x, -x, x, x])
+        })
+        .collect();
+    let texels = [[0, 255], [1, 255]];
+    let materials = texels.each_ref().map(|texels| SceneMaterial {
+        width: 1,
+        height: 1,
+        texels,
+        sky_projection: Default::default(),
+        cut_out: false,
+        opacity: 1.0,
+    });
+    let colormap = [255, 0, 0, 255, 0, 255, 0, 255].repeat(128 * 32);
+    renderer
+        .set_scene_with_steps(
+            SceneUpload {
+                vertices: &vertices,
+                indices: &[0, 2, 1, 0, 3, 2, 4, 6, 5, 4, 7, 6],
+                materials: &materials,
+                batches: &[0, 1].map(|material| SceneBatch {
+                    material,
+                    first_index: material as u32 * 6,
+                    index_count: 6,
+                }),
+                clusters: &[],
+                blend_order: &BlendOrder::default(),
+                plane_heights: &[0.0, 192.0, 128.0, 192.0],
+                sector_lights: &[255, 255],
+                scroll_count: 0,
+                colormap: SceneColormap { rows: 32, pixels: &colormap },
+            },
+            &edges,
+        )
+        .unwrap();
+    for (x, expected) in [(-320.0, [255, 0, 0, 255]), (320.0, [0, 255, 0, 255])]
+    {
+        renderer.set_camera([x, 41.0, 0.0], [-x, -41.0, 0.0], 0).unwrap();
+        let image = renderer.screenshot().unwrap();
+        let (pixels, _) = image.rgba.as_chunks::<4>();
+        assert_eq!(
+            pixels[(image.height / 2 * image.width + image.width / 2) as usize],
+            expected
+        );
+    }
+}

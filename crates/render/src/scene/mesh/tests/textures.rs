@@ -40,6 +40,7 @@ fn scene_with(
         animations,
         switches: Vec::new(),
         blend_order: crate::BlendOrder::default(),
+        step_edges: Vec::new(),
         plane_batches: Vec::new(),
         plane_materials: Default::default(),
         scroll_entries: Default::default(),

@@ -16,9 +16,11 @@ pub(super) const LIMIT_NONE: u32 = 0;
 pub(super) const LIMIT_AT_MOST: u32 = 1;
 pub(super) const LIMIT_AT_LEAST: u32 = 2;
 pub(super) const LIMIT_PAST: u32 = 3;
+/// A plane past a step, clipped to its far edge in the current view.
+pub(super) const LIMIT_EDGE: u32 = 4;
 /// First of four masked-edge modes: add 1 when placed from the floor and
 /// 2 for the bottom edge. Must match `scene.wgsl`.
-pub(super) const MODE_MASKED: u32 = 4;
+pub(super) const MODE_MASKED: u32 = 5;
 /// Surface codes; must match `scene.wgsl`.
 pub(super) const SURFACE_WALL: u32 = 0;
 pub(super) const SURFACE_DARK_WALL: u32 = 1;

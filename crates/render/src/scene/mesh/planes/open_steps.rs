@@ -16,10 +16,16 @@ use super::free_standing::ShownPlanes;
 use super::level_areas::{Outline, borders};
 use super::{PlaneKind, SKY_FLAT};
 
+struct Opening {
+    barrier: usize,
+    shown: ShownPlanes,
+    edge: Option<[MapVertex; 2]>,
+}
+
 pub(super) struct OpenSteps {
     barriers: Vec<Outline>,
     /// For each sector, the barriers it is part of and what shows past it.
-    past: BTreeMap<usize, Vec<(usize, ShownPlanes)>>,
+    past: BTreeMap<usize, Vec<Opening>>,
 }
 
 impl OpenSteps {
@@ -54,13 +60,14 @@ impl OpenSteps {
             }
         };
         let mut barriers = Vec::new();
-        let mut past: BTreeMap<usize, Vec<_>> = BTreeMap::new();
+        let mut past: BTreeMap<usize, Vec<Opening>> = BTreeMap::new();
         for kind in [PlaneKind::Floor, PlaneKind::Ceiling] {
             for border in borders(lines, sides, sectors, vertices, moving, kind)
             {
                 let Some(outline) = border.outline() else {
                     continue;
                 };
+                let mut openings = Vec::new();
                 for edge in &border.0 {
                     if kind == PlaneKind::Ceiling
                         && ceiling_openings.border(edge.linedef)
@@ -79,9 +86,34 @@ impl OpenSteps {
                         ceiling: kind == PlaneKind::Ceiling,
                         step: Some(step),
                     };
-                    let past = past.entry(step).or_default();
-                    if !past.contains(&(barriers.len(), shown)) {
-                        past.push((barriers.len(), shown));
+                    openings.push((step, shown, [edge.start, edge.end]));
+                }
+                // A single surrounding plane needs no clipping. Where
+                // several meet, retain the edge each one starts at.
+                let mut sources = BTreeMap::<usize, BTreeSet<_>>::new();
+                for &(step, shown, _) in &openings {
+                    if let Some(sector) = sectors.get(shown.sector) {
+                        let source = match kind {
+                            PlaneKind::Floor => {
+                                (sector.floor_height, sector.floor_flat)
+                            }
+                            PlaneKind::Ceiling => {
+                                (sector.ceiling_height, sector.ceiling_flat)
+                            }
+                        };
+                        sources.entry(step).or_default().insert(source);
+                    }
+                }
+                let mut seen = BTreeSet::new();
+                for (step, shown, edge) in openings {
+                    let multiple =
+                        sources.get(&step).is_some_and(|s| s.len() > 1);
+                    if multiple || seen.insert((step, shown.sector)) {
+                        past.entry(step).or_default().push(Opening {
+                            barrier: barriers.len(),
+                            shown,
+                            edge: multiple.then_some(edge),
+                        });
                     }
                 }
                 barriers.push(outline);
@@ -95,14 +127,14 @@ impl OpenSteps {
         &self,
         step: usize,
         point: MapVertex,
-    ) -> impl Iterator<Item = ShownPlanes> {
+    ) -> impl Iterator<Item = (ShownPlanes, Option<[MapVertex; 2]>)> {
         let past = self.past.get(&step).into_iter().flatten();
-        past.filter(move |(barrier, _)| {
+        past.filter(move |opening| {
             self.barriers
-                .get(*barrier)
+                .get(opening.barrier)
                 .is_some_and(|outline| outline.contains(point))
         })
-        .map(|(_, shown)| *shown)
+        .map(|opening| (opening.shown, opening.edge))
     }
 }
 
