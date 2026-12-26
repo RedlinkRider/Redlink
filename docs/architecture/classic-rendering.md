@@ -300,6 +300,43 @@ view or surface size, so no other screen shows through. With the flag off the te
 drawn straight into the cleared frame. On Vulkan at 1920x1080 the frame rate on Freedoom: Phase 2 MAP01 is the same
 either way (443 to 455 frames a second in four runs).
 
+## Deep water
+
+A sector with [deep water](line-specials.md#deep-water) shows other planes than its own, by where the eye is in the
+water of the sector it is in (`WaterView`). The original decides that once for the whole view, too (`R_FakeFlat`), and
+Helion draws the same three views:
+
+| Eye | Floor | Ceiling | Flats and light |
+|---|---|---|---|
+| Between the control planes, or no deep water | Control sector's floor | Its ceiling | The sector's own |
+| At or below the control sector's floor | The sector's own | Control sector's floor | The control sector's |
+| At or above the control sector's ceiling | Control sector's ceiling | The sector's own | The control sector's |
+
+### Decision: one mesh, and live tables that change with the view
+
+The mesh is the same for all three views. Each sector with deep water has a *seen sector* after the map's own ones, and
+its sides and leaves point there. So walls, steps without a texture, masked textures, culling and clusters need no rule
+of their own. Heights, light, flats and scrolling already come from tables that change during play, and
+`MapScene::add_deep_water` fills the rows of the seen sectors for the current view, from the interpolated heights of
+the map's planes. When the eye crosses the surface, only those tables change. A map without deep water has no such
+rows.
+
+* Every plane of a seen sector counts as one that moves and changes its flat.
+* A sky stays at the [highest ceiling of its group](#where-sky-surfaces-are) in the first view. The other two have a
+  flat ceiling, so such a sector has both. Two more rows per sector hide one of them (`HeightLimit::Past`).
+* Bodies and the player's weapon take the light of the control sector in the last two views
+  (`redlink_scene::lighting_sector`), as `R_AddSprites` does. The surface hides what is behind it by depth.
+
+**Deviations:** if the control sector's ceiling is sky, the surface shows its floor flat from below, as in MBF, but MBF
+then draws no floor. Below the surface seen from a dry sector, the original already takes the control sector's light;
+Redlink does so only in the views above, as Helion does.
+
+### Compatibility status
+
+* **Implemented**, without the [colormaps](../plans/boom-to-id24.md) that the control line may name.
+  * Evidence: `tests/deep_water.rs` of the mesh covers the planes, flats, light and scrolling of each view, and where
+    the eye is. Pictures of 27 places in nine add-on WADs were compared by eye with the version before.
+
 ## Plane sectors behind self-referencing linedefs
 
 Eternal Doom MAP28 exposes the void from its start when looking up and off-center. Its missing upper wall tiers already

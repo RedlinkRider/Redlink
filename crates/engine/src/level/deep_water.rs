@@ -34,13 +34,32 @@ pub(super) fn water_controls(
 }
 
 impl RuntimeLevel {
-    /// The control sector of `sector`, if it has deep water. Its planes show
-    /// where the water is now.
+    /// Every sector with deep water, and its control sector.
+    /// See the [example](Self).
+    pub fn deep_water(
+        &self,
+    ) -> impl Iterator<Item = (RuntimeSectorId, RuntimeSectorId)> + '_ {
+        self.water_controls.iter().filter_map(|(&index, &control)| {
+            Some((self.sector_id(index)?, control))
+        })
+    }
+
+    /// The control sector of `sector`, if Boom's line 242 gives it deep water:
+    /// the one whose floor is the surface. See the [example](Self).
+    #[must_use]
+    pub fn control_sector(
+        &self,
+        sector: RuntimeSectorId,
+    ) -> Option<RuntimeSectorId> {
+        self.water_controls.get(&sector.index()).copied()
+    }
+
+    /// The planes of the deep water in `sector` as they are now, if any.
     pub(crate) fn water_control(
         &self,
         sector: RuntimeSectorId,
     ) -> Option<&RuntimeSector> {
-        self.sector(*self.water_controls.get(&sector.index())?)
+        self.sector(self.control_sector(sector)?)
     }
 
     /// Whether the planes of the water in `sector` lie between two bodies, of

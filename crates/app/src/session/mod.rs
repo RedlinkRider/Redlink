@@ -25,8 +25,8 @@ use redlink_engine::{CheatInput, LevelOptions, PlayerInventory, PlayerWeapon};
 use redlink_input::{Action, InputState};
 use redlink_render::mesh::{MapScene, PlaneKind, WaterView};
 use redlink_render::{
-    Renderer, ScreenFlash, ScreenSprite, ViewLight, screen_position,
-    screen_space_size,
+    CameraPose, Renderer, ScreenFlash, ScreenSprite, ViewLight,
+    screen_position, screen_space_size,
 };
 use redlink_resources::{LumpName, ResourceStore};
 
@@ -58,7 +58,9 @@ use crate::settings::{DevSettings, RedlinkSettings, Settings};
 use crate::ui::{ScreenUi, ScreenUiId};
 use crate::weapon_sprite::WeaponLight;
 use redlink_render::ViewPalette;
-use redlink_scene::{ThingFrame, WorldThingSprites};
+use redlink_scene::{
+    ThingFrame, WorldThingSprites, lighting_sector, water_view,
+};
 use redlink_ui::{HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP, StatusFace};
 
 pub(super) struct Session {
@@ -78,6 +80,8 @@ pub(super) struct Session {
     pub(super) automap: Option<AutomapController>,
     plane_heights: FrameValue<f32>,
     sector_lights: FrameValue<i32>,
+    /// Where the camera is in deep water.
+    water_view: WaterView,
     texture_scrolls: FrameValue<[f64; 2]>,
     batch_materials: FrameValue<usize>,
     /// Virtual-screen pictures placed this frame.
@@ -731,7 +735,7 @@ impl Session {
             return;
         };
         let Some((weapon, light)) =
-            weapon_in_light(runtime, self.accessibility)
+            weapon_in_light(runtime, self.accessibility, self.water_view)
         else {
             return;
         };
@@ -922,8 +926,22 @@ impl Session {
         let Some(runtime) = &self.runtime else { return Ok(()) };
         runtime.plane_heights(self.plane_heights.next());
         runtime.sector_lights(self.sector_lights.next());
-        if let Some(scene) = &self.scene {
-            runtime.texture_scrolls(scene, self.texture_scrolls.next());
+        if let Some(scene) = &self.scene
+            && let Some((level, _)) = runtime.player()
+        {
+            let heights = self.plane_heights.next();
+            let pose = camera_pose(camera);
+            self.water_view = water_view(scene, level, &pose, heights);
+            scene.add_deep_water(
+                self.water_view,
+                heights,
+                self.sector_lights.next(),
+            );
+            runtime.texture_scrolls(
+                scene,
+                self.water_view,
+                self.texture_scrolls.next(),
+            );
         }
         self.sync_things(camera, renderer)?;
         if let Some(heights) = self.plane_heights.changed_nonempty() {
@@ -995,10 +1013,8 @@ impl Session {
             level,
             runtime.level_tics(),
             ThingFrame {
-                camera: redlink_render::CameraPose {
-                    position: camera.position.to_array(),
-                    forward: camera.forward.to_array(),
-                },
+                camera: camera_pose(camera),
+                water_view: self.water_view,
                 view_tangents: renderer.scene_view_tangents(),
                 plane_heights: self.plane_heights.next().as_slice(),
                 sector_lights: self.sector_lights.next().as_slice(),
@@ -1046,7 +1062,7 @@ impl Session {
         };
         scene.batch_materials(
             runtime.level_seconds(),
-            WaterView::default(),
+            self.water_view,
             |line| runtime.switch_toggled(line),
             |plane| {
                 let (level, _) = runtime.player()?;
@@ -1179,17 +1195,26 @@ impl Session {
     }
 }
 
+fn camera_pose(camera: Camera) -> CameraPose {
+    CameraPose {
+        position: camera.position.to_array(),
+        forward: camera.forward.to_array(),
+    }
+}
+
 /// The player's weapon and the light it is held in.
 fn weapon_in_light(
     runtime: &RuntimeController,
     accessibility: Accessibility,
+    water_view: WaterView,
 ) -> Option<(PlayerWeapon, WeaponLight)> {
     let (level, player) = runtime.player()?;
     let weapon = player.weapon().copied()?;
     let sector = level.point_sector(player.position()).ok()?;
+    let lit_by = lighting_sector(level, sector, water_view);
     let light = WeaponLight {
         light_level: level
-            .light_on_bodies(sector, |id| runtime.sector_light(id))?,
+            .light_on_bodies(lit_by, |id| runtime.sector_light(id))?,
         light_steps: accessibility.light_steps(weapon.extra_light()),
         flash: accessibility.weapon_flash_sprite,
         fixed_colormap: accessibility.fixed_colormap(player),

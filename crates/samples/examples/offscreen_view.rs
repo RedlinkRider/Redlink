@@ -16,7 +16,7 @@ use redlink_render::{CameraPose, Renderer, RendererSelection, SurfaceSize};
 // ResourceStore opens and indexes WADs. LumpName represents a name in a WAD directory.
 use redlink_resources::{LumpName, ResourceStore};
 // These two steps turn a loaded level into what the renderer draws: its geometry and its artwork.
-use redlink_scene::{build_level_mesh, decode_level_assets};
+use redlink_scene::{build_level_mesh, decode_level_assets, water_view};
 
 fn main() -> Result<(), Box<dyn Error>> {
     // Skip the program name. Each next() reads one argument; ok_or reports the usage if it is missing.
@@ -79,7 +79,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     world
         .movers()
         .interpolated_plane_heights(world.level(), &mut plane_heights);
-    let light_levels: Vec<_> =
+    let mut light_levels: Vec<_> =
         world.level().sectors().map(|sector| sector.light_level).collect();
 
     // The player gives the starting position, eye height and facing angle (yaw).
@@ -87,6 +87,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Convert the player's viewpoint to a renderer camera. Zero pitch looks straight ahead.
     let camera =
         CameraPose::from_map(position.x, position.y, eye_height, yaw, 0.0)?;
+
+    // Deep water, a feature of Boom maps, looks different from above and below.
+    let water = water_view(&scene, world.level(), &camera, &plane_heights);
+    scene.add_deep_water(water, &mut plane_heights, &mut light_levels);
 
     // Use the first view palette for the normal game colors.
     let view_palette =

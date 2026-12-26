@@ -268,9 +268,9 @@ too: nothing else has their numbers there.
 ## Deep water
 
 Line 242 gives the sectors with its tag a second floor and ceiling: those of the sector in front of it, their control
-sector, wherever they move (`RuntimeLevel::water_control`). The last such line on the map counts, and tag 0 stands for
+sector, wherever they move (`RuntimeLevel::control_sector`). The last such line on the map counts, and tag 0 stands for
 every sector without a tag, as in Boom (`heightsec`). Bodies stand on the sector's own floor and pass through the second
-one, the surface. It changes four things:
+one, the surface. [Deep water](classic-rendering.md#deep-water) says how it is drawn. It changes four more things:
 
 * **Sight.** Two bodies don't see each other if the surface, or the second ceiling, lies between them and one of them
   stands in the sector (`P_CheckSight`). One that reaches through it sees both sides. This holds for monsters and
@@ -398,10 +398,10 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 * **Implemented**: sky transfer, MBF's 271 and 272.
   * Evidence: `level/sky_transfer/tests.rs` covers the lines; in `redlink-render`, the mesh tests cover the surfaces and
     `tests/transferred_sky.rs` the texels drawn with offsets, scrolling and both directions.
-* **Partial**: deep water, Boom's 242.
+* **Implemented**: deep water, Boom's 242.
   * Evidence: `level/deep_water/tests.rs` covers the lines and sight; the tests of `scroll`, `level/friction` and
     `pushers` cover how it moves bodies.
-  * Missing: the renderer does not draw it.
+  * Exclusion: the colormaps its line may name.
 * **Implemented**: scrolling, Doom's 48 and Boom's 85, 214 to 218 and 245 to 255.
   * Evidence: `scroll/tests.rs` covers each kind of surface and series, three rates, and who is carried; the renderer's
     `tests/texture_scroll.rs` covers the texels drawn on walls, hung textures, floors and projected floors.
@@ -417,7 +417,7 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 
 ## Remaining gaps
 
-* Drawing deep water.
+* The colormaps of deep water.
 
 ## References and provenance
 

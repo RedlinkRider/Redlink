@@ -6,6 +6,7 @@ use redlink_engine::{
     LevelOptions, LineCrossing, MapPoint, PLAYER_EYE_HEIGHT, PlayerBody,
     SectorMovers, SimulationRate, World,
 };
+use redlink_render::mesh::{PlaneKind, WaterView};
 use redlink_render::{
     CameraPose, Renderer, RendererSelection, SceneAssets, Screenshot,
     SurfaceSize,
@@ -13,6 +14,7 @@ use redlink_render::{
 use redlink_resources::{LumpName, ResourceStore};
 use redlink_scene::{
     ThingFrame, WorldThingSprites, decode_level_assets, texture_scrolls,
+    water_view,
 };
 
 use crate::DevToolError;
@@ -44,21 +46,18 @@ pub fn render_snapshot(
     view: &SnapshotView,
 ) -> Result<Screenshot, DevToolError> {
     let mut level = load_level_scene(resources, map, options)?;
-    let mut scrolls = Vec::new();
-    let level_tics = if view.steps.is_empty() {
+    let (level_tics, movers) = if view.steps.is_empty() {
         let movers =
             SectorMovers::new(&mut level.loaded.level, SimulationRate::DEFAULT);
-        texture_scrolls(&level.scene, &movers, &mut scrolls);
-        movers.level_tics()
+        (movers.level_tics(), movers)
     } else {
         let player = PlayerBody::spawn(&level.loaded.level)
             .map_err(DevToolError::PlayerSpawn)?;
         let mut world = World::new(level.loaded.level, player);
         run_steps(&mut world, &view.steps);
-        let tics = world.movers().level_tics();
-        texture_scrolls(&level.scene, world.movers(), &mut scrolls);
+        let movers = world.movers().clone();
         level.loaded.level = world.into_level();
-        tics
+        (movers.level_tics(), movers)
     };
     let runtime = &level.loaded.level;
     let eye = match view.at.z {
@@ -83,9 +82,23 @@ pub fn render_snapshot(
     )?;
     renderer.set_screen_blocks(12);
     renderer.set_field_of_view_degrees(view.field_of_view_degrees);
-    let SceneFrame { assets, plane_heights, sector_lights } =
-        upload_scene(&mut renderer, resources, &level, None)?;
+    let SceneFrame { assets, plane_heights, sector_lights, water_view } =
+        upload_scene(&mut renderer, resources, &level, None, Some(&camera))?;
+    let mut scrolls = Vec::new();
+    texture_scrolls(&level.scene, &movers, water_view, &mut scrolls);
     renderer.set_texture_scrolls(&scrolls)?;
+    let mut materials = Vec::new();
+    level.scene.batch_materials(
+        movers.level_seconds(),
+        water_view,
+        |line| movers.switch_toggled(line),
+        |plane| match plane.kind {
+            PlaneKind::Floor => runtime.floor_flat(plane.sector),
+            PlaneKind::Ceiling => runtime.ceiling_flat(plane.sector),
+        },
+        &mut materials,
+    );
+    renderer.set_batch_materials(&materials)?;
     renderer.set_camera_pose(camera, level_tics)?;
     let mut things =
         WorldThingSprites::decode(resources, runtime, &level.palette);
@@ -96,6 +109,7 @@ pub fn render_snapshot(
         ThingFrame {
             camera,
             view_tangents: renderer.scene_view_tangents(),
+            water_view,
             plane_heights: &plane_heights,
             sector_lights: &sector_lights,
             interpolation_alpha: 1.0,
@@ -112,13 +126,14 @@ pub(crate) fn upload_level(
     level: &LevelScene,
     movers: &SectorMovers,
 ) -> Result<(), DevToolError> {
-    upload_scene(renderer, resources, level, Some(movers)).map(|_| ())
+    upload_scene(renderer, resources, level, Some(movers), None).map(|_| ())
 }
 
 struct SceneFrame {
     assets: SceneAssets,
     plane_heights: Vec<f32>,
     sector_lights: Vec<i32>,
+    water_view: WaterView,
 }
 
 fn upload_scene(
@@ -126,6 +141,7 @@ fn upload_scene(
     resources: &ResourceStore,
     level: &LevelScene,
     movers: Option<&SectorMovers>,
+    camera: Option<&CameraPose>,
 ) -> Result<SceneFrame, DevToolError> {
     let runtime = &level.loaded.level;
     let assets = decode_level_assets(
@@ -144,8 +160,16 @@ fn upload_scene(
             [sector.floor_height as f32, sector.ceiling_height as f32]
         }));
     }
-    let sector_lights: Vec<_> =
+    let mut sector_lights: Vec<_> =
         runtime.sectors().map(|sector| sector.light_level).collect();
+    let water_view = camera.map_or(WaterView::default(), |camera| {
+        water_view(&level.scene, runtime, camera, &plane_heights)
+    });
+    level.scene.add_deep_water(
+        water_view,
+        &mut plane_heights,
+        &mut sector_lights,
+    );
     renderer.upload_map_scene(
         &level.scene,
         &assets,
@@ -155,7 +179,7 @@ fn upload_scene(
     if let Some(palette) = assets.view_palettes.first() {
         renderer.set_palette(&palette.plain, &palette.lit)?;
     }
-    Ok(SceneFrame { assets, plane_heights, sector_lights })
+    Ok(SceneFrame { assets, plane_heights, sector_lights, water_view })
 }
 
 /// Runs `steps` with player one standing at its start, as the game's own

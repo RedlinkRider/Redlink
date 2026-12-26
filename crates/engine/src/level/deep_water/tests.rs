@@ -23,7 +23,7 @@ fn level(compat: CompatLevel, controls: &[usize]) -> RuntimeLevel {
 }
 
 fn control(level: &RuntimeLevel, sector: usize) -> Option<RuntimeSectorId> {
-    level.water_controls.get(&level.sector_id(sector)?.index()).copied()
+    level.control_sector(level.sector_id(sector)?)
 }
 
 #[test]

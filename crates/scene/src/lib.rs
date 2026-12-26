@@ -34,23 +34,59 @@
 //! }
 //! ```
 //!
+//! ## Show deep water
+//!
+//! Sectors with Boom's deep water look different from below and above their
+//! surface. Once per frame, find out where the camera is, and complete the
+//! tables of plane heights and sector lights before you send them. The first
+//! upload needs complete tables, too.
+//!
+//! ```
+//! use redlink_engine::{RuntimeLevel, RuntimeSectorId};
+//! use redlink_render::mesh::{MapScene, WaterView};
+//! use redlink_render::{CameraPose, RenderError, Renderer};
+//! use redlink_scene::{lighting_sector, water_view};
+//!
+//! fn send_tables(
+//!     scene: &MapScene,
+//!     level: &RuntimeLevel,
+//!     camera: &CameraPose,
+//!     heights: &mut Vec<f32>,
+//!     lights: &mut Vec<i32>,
+//!     renderer: &mut Renderer<'_>,
+//! ) -> Result<WaterView, RenderError> {
+//!     let view = water_view(scene, level, camera, heights);
+//!     scene.add_deep_water(view, heights, lights);
+//!     renderer.set_plane_heights(heights)?;
+//!     renderer.set_sector_lights(lights)?;
+//!     Ok(view)
+//! }
+//!
+//! /// The light on what stands in `sector`, such as the player's weapon.
+//! fn light(level: &RuntimeLevel, sector: RuntimeSectorId, view: WaterView) -> Option<i32> {
+//!     let lit_by = lighting_sector(level, sector, view);
+//!     level.light_on_bodies(lit_by, |id| Some(level.sector(id)?.light_level))
+//! }
+//! ```
+//!
 //! ## Scroll textures
 //!
 //! Once per frame, send how far the walls, floors and ceilings have scrolled.
 //!
 //! ```
 //! use redlink_engine::SectorMovers;
-//! use redlink_render::mesh::MapScene;
+//! use redlink_render::mesh::{MapScene, WaterView};
 //! use redlink_render::{RenderError, Renderer};
 //! use redlink_scene::texture_scrolls;
 //!
 //! fn scroll(
 //!     scene: &MapScene,
 //!     movers: &SectorMovers,
+//!     view: WaterView,
 //!     scrolls: &mut Vec<[f64; 2]>,
 //!     renderer: &mut Renderer<'_>,
 //! ) -> Result<(), RenderError> {
-//!     texture_scrolls(scene, movers, scrolls);
+//!     texture_scrolls(scene, movers, view, scrolls);
 //!     renderer.set_texture_scrolls(scrolls)
 //! }
 //! ```
@@ -98,9 +134,11 @@
     rustdoc::private_intra_doc_links
 )]
 
+mod deep_water;
 mod prepare;
 mod sprites;
 
+pub use deep_water::{lighting_sector, water_view};
 pub use prepare::{
     ScenePreparationError, build_level_mesh, decode_level_assets,
     texture_scrolls,

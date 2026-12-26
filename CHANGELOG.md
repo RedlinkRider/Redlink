@@ -34,7 +34,7 @@
   `SceneVertex::resolve` takes how far the texture has scrolled up.
 - Pass `MapScene::batch_materials` and `MapScene::texture_scrolls` a `WaterView`, and complete the
   tables of plane heights and sector lights with `MapScene::add_deep_water` before each upload.
-  `SurfaceTraits` lists the sectors with deep water.
+  `SurfaceTraits` lists the sectors with deep water, and `ThingFrame` has the view, too.
 - `SceneMaterial::sky_projection` is a `SkyProjection` instead of a flag, and `SurfaceTraits` lists
   the sectors with a sky of their own.
 
@@ -86,8 +86,9 @@
 - Draw the skies that MBF's lines 271 and 272 give single sectors, with their offsets, scrolling and
   animation, in every sky mode.
 
-- Let the deep water of Boom's line 242 hide what is under it from monsters, and carry, slow and
-  push bodies up to its surface. It is not drawn yet.
+- Draw the deep water of Boom's line 242 from above and below its surface, and other illusions made
+  with it, such as platforms that seem to float. It hides what is under it from monsters, and
+  carries, slows and pushes bodies up to its surface.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.

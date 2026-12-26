@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use redlink_definitions::MapNamingScheme;
 use redlink_input::{CameraInput, HeldMovement};
-use redlink_render::mesh::MapScene;
+use redlink_render::mesh::{MapScene, WaterView};
 use redlink_render::{Renderer, ScreenSprite};
 use redlink_resources::{LumpName, ResourceStore};
 use web_time::Instant;
@@ -143,7 +143,7 @@ impl SessionSetup {
         let map_naming_scheme = startup.iwad_profile.map_naming_scheme;
         let episodes = startup.episodes;
 
-        let sector_lights = startup
+        let mut sector_lights = startup
             .world
             .level()
             .sectors()
@@ -153,6 +153,11 @@ impl SessionSetup {
         runtime.restore_view_pitch(startup.saved.view_pitch);
         let mut plane_heights = Vec::new();
         runtime.plane_heights(&mut plane_heights);
+        startup.scene.add_deep_water(
+            WaterView::default(),
+            &mut plane_heights,
+            &mut sector_lights,
+        );
         let art = ScreenArt {
             pictures: startup.pictures,
             palette: startup.palette,
@@ -297,6 +302,7 @@ impl SessionSetup {
         let mut session = Session {
             plane_heights: FrameValue::new(plane_heights),
             sector_lights: FrameValue::new(sector_lights),
+            water_view: WaterView::default(),
             texture_scrolls: FrameValue::new(Vec::new()),
             batch_materials: FrameValue::new(batch_materials),
             screen_sprites: FrameValue::new(Vec::<ScreenSprite>::new()),

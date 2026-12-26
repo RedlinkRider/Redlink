@@ -10,6 +10,7 @@ use redlink_engine::{
     CompatLevel, DoomThingSpawnHeight, MapPoint, PlayerBody, PlayerCommand,
     RuntimeLevel, World, doom_thing_appearance,
 };
+use redlink_render::mesh::WaterView;
 use redlink_render::{
     CameraPose, MaterialTexels, RenderError, Renderer, RendererSelection,
     SceneAssets, SurfaceSize,
@@ -198,6 +199,7 @@ fn overhead_view(degrees: f32) -> OverheadView {
             forward: [0.0, height, -north],
         },
         view_tangents: [1.0, 0.75],
+        water_view: WaterView::Between,
         plane_heights: &[],
         sector_lights: &[],
         interpolation_alpha: 1.0,
@@ -335,6 +337,7 @@ fn a_rejected_upload_or_placement_can_be_tried_again() {
     let frame = |plane_heights| ThingFrame {
         camera,
         view_tangents: VIEW_TANGENTS_320_200,
+        water_view: WaterView::Between,
         plane_heights,
         sector_lights: &[160, 160],
         interpolation_alpha: 1.0,
@@ -377,6 +380,7 @@ fn a_loose_thing_is_drawn_where_its_actor_is() {
         let frame = ThingFrame {
             camera,
             view_tangents: VIEW_TANGENTS_320_200,
+            water_view: WaterView::Between,
             plane_heights: &[0.0, 128.0, 0.0, 0.0],
             sector_lights: &[160, 160],
             interpolation_alpha: 1.0,
@@ -405,6 +409,7 @@ fn a_thing_is_lit_by_the_planes_of_its_sector() {
     let frame = ThingFrame {
         camera: CameraPose { position: [0.0; 3], forward: [0.0, 0.0, -1.0] },
         view_tangents: VIEW_TANGENTS_320_200,
+        water_view: WaterView::Between,
         plane_heights: &[],
         sector_lights: &[100, 200],
         interpolation_alpha: 1.0,

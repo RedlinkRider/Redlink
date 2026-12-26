@@ -7,7 +7,7 @@ use redlink_engine::{
     UseOutcome, World,
 };
 use redlink_input::{CameraInput, HeldMovement, InputState};
-use redlink_render::mesh::MapScene;
+use redlink_render::mesh::{MapScene, WaterView};
 use redlink_render::{CameraPose, RenderError};
 use redlink_scene::texture_scrolls;
 use tracing::warn;
@@ -415,9 +415,10 @@ impl RuntimeController {
     pub(super) fn texture_scrolls(
         &self,
         scene: &MapScene,
+        view: WaterView,
         out: &mut Vec<[f64; 2]>,
     ) {
-        texture_scrolls(scene, self.player.world.movers(), out);
+        texture_scrolls(scene, self.player.world.movers(), view, out);
     }
 
     /// Fraction of the next world tic elapsed, for drawing moving actors.

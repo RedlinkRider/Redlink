@@ -69,13 +69,16 @@ fn surface_traits(level: &RuntimeLevel) -> SurfaceTraits {
         scrolling: scrolling.collect(),
         borrowed_lights: borrowed_lights(level),
         translucent: translucent_lines(level),
-        deep_water: BTreeMap::new(),
         skies: sky_transfers(level)
             .into_iter()
             .map(|(sector, sky)| {
                 let redlink_engine::SkyTransfer { sidedef, mirrored } = sky;
                 (sector.index(), SkyTransfer { sidedef, mirrored })
             })
+            .collect(),
+        deep_water: level
+            .deep_water()
+            .map(|(sector, control)| (sector.index(), control.index()))
             .collect(),
     }
 }
@@ -97,18 +100,19 @@ fn borrowed_lights(level: &RuntimeLevel) -> BTreeMap<ScenePlane, usize> {
 
 /// Writes how far each texture of `scene` has scrolled, for
 /// [`Renderer::set_texture_scrolls`]. `scene` must be the mesh of the level
-/// these movers belong to. See the [crate example](crate).
+/// these movers belong to, and `view` the camera's. See the [crate example](crate).
 ///
 /// [`Renderer::set_texture_scrolls`]: redlink_render::Renderer::set_texture_scrolls
 pub fn texture_scrolls(
     scene: &MapScene,
     movers: &SectorMovers,
+    view: WaterView,
     out: &mut Vec<[f64; 2]>,
 ) {
     let offsets = movers
         .scroll_offsets()
         .map(|(surface, offset)| (drawn_surface(surface), offset));
-    scene.texture_scrolls(offsets, WaterView::default(), out);
+    scene.texture_scrolls(offsets, view, out);
 }
 
 fn drawn_surface(surface: ScrolledSurface) -> ScrollingSurface {

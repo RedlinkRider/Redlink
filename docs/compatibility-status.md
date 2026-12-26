@@ -96,8 +96,8 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
 * skies that some sectors have of their own, by MBF's lines, also with offsets, scrolling and animation;
 * wind and currents that push the player, and points that push or pull everything alive near them, as in MBF, where
   Boom's points move the player alone;
-* deep water in play: it hides what is under it from monsters, carries, slows and pushes bodies up to its surface. It is
-  not drawn yet;
+* deep water, drawn from above, inside and below: it hides what is under it from monsters, and carries, slows and pushes
+  bodies up to its surface. The colormaps its line may name are not used yet;
 * icy and muddy floors for every body, as in MBF, where Boom's work on players alone;
 * floors and ceilings that stop at each other, and crushing floors that wait at the body they damage;
 * doors that light the sectors their line tags, gradually as in MBF, where Boom switches the light at the end;

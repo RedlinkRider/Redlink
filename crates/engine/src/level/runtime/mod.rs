@@ -456,6 +456,10 @@ struct RuntimeNode {
 /// assert_eq!(level.ceiling_flat(behind.index()), None);
 /// assert_eq!(level.sectors().len(), 2);
 ///
+/// // No sector has deep water.
+/// assert_eq!(level.control_sector(start.sector), None);
+/// assert_eq!(level.deep_water().count(), 0);
+///
 /// // No line lends a floor or ceiling here the light of another sector.
 /// assert_eq!(level.borrowed_lights().count(), 0);
 /// let light_of = |id| Some(level.sector(id)?.light_level);

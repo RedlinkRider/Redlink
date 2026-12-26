@@ -10,8 +10,11 @@ use redlink_engine::{
     DoomThingSpawnHeight, MapPoint, RuntimeActor, RuntimeLevel,
     RuntimeSectorId, RuntimeThingId,
 };
+use redlink_render::mesh::WaterView;
 use redlink_render::{CameraPose, MaterialTexels, SceneAssets};
 use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
+
+use crate::deep_water::lighting_sector;
 
 struct SpriteImage {
     texels: MaterialTexels,
@@ -104,6 +107,10 @@ pub struct ThingFrame<'a> {
     pub camera: CameraPose,
     /// Tangents of the scene's horizontal and vertical half view angles.
     pub view_tangents: [f32; 2],
+    /// Where the camera is in deep water; see [`water_view`].
+    ///
+    /// [`water_view`]: crate::water_view
+    pub water_view: WaterView,
     /// Interpolated floor and ceiling pairs in sector order.
     pub plane_heights: &'a [f32],
     /// The light each sector is drawn in, by sector index.
@@ -120,7 +127,8 @@ impl ThingFrame<'_> {
     ) -> Option<i32> {
         let light_of =
             |id: RuntimeSectorId| self.sector_lights.get(id.index()).copied();
-        level.light_on_bodies(sector, light_of)
+        let lit_by = lighting_sector(level, sector, self.water_view);
+        level.light_on_bodies(lit_by, light_of)
     }
 
     fn eye(&self) -> MapPoint {

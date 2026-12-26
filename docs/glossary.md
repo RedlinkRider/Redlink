@@ -458,7 +458,7 @@ for a classic or community concept.
   MBF's lines 271 and 272; ZDoom: `Static_Init`.
 * **Deep water.** A second floor and ceiling inside a sector, those of its
   *control sector*. What lies below that floor is under water. Source: Boom's
-  line 242, `heightsec`; ZDoom: `Transfer_Heights`.
+  line 242, `heightsec`; ZDoom: `Transfer_Heights`. Code: `DeepWater`.
 * **Translucent.** Drawn mixed with what lies behind it, unlike a masked texture,
   whose texels either cover it or don't, and unlike *fuzz*. Source: Boom's
   `tranmap`, `MF_TRANSLUCENT`.
@@ -652,6 +652,10 @@ where it lives.
   `MapData` in `redlink-definitions`.
 * **Scene cluster.** A run of one material's scene triangles within one map
   cell, culled as a whole. Code: `SceneCluster`.
+* **Seen sector.** The copy of a sector with deep water that the scene mesh
+  draws in its place. Its plane heights, flats and light follow where the eye
+  is in the water, while the sector itself stays as it is in play. Code:
+  `DeepWater`.
 * **View coverage.** Whether surfaces of the map cover every pixel of a world
   view. A developer tool reports the uncovered pixels, where the original
   shows a hall of mirrors. Code: `ViewCoverageRun`.
