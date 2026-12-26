@@ -57,8 +57,9 @@ fn scene(traits: SurfaceTraits) -> MapScene {
         .zip(fronts)
         .enumerate()
         .flat_map(|(line, (&[start, end], front))| {
-            let back = if line == 6 { 1 } else { -1 };
-            [start, end, 0, 0, 0, front, back]
+            let (flags, back) =
+                if line == 6 { (TWO_SIDED as i16, 1) } else { (0, -1) };
+            [start, end, flags, 0, 0, front, back]
         })
         .collect();
     let segs: Vec<_> = [(0, 0), (6, 0), (4, 0), (5, 0), (1, 0), (2, 0), (3, 0)]

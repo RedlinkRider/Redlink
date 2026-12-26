@@ -9,6 +9,8 @@
 
 ### Fixed bugs
 
+- A line without the two-sided flag is a solid wall even if it has two sides, as in the original.
+  Its middle texture was cut to the opening between the sectors, and could leave a hole.
 - Nothing plays on after a level exit when one frame covers several tics: the
   frame ends with the tic that asked for the exit, as in the original.
 

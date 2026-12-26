@@ -10,7 +10,7 @@ fn two_sided_line_emits_only_height_differences() {
         end: 1,
         front: Some(0),
         back: Some(1),
-        flags: 0,
+        flags: TWO_SIDED,
         special: 0,
         tag: 0,
     };
@@ -117,7 +117,7 @@ fn missing_step_textures_project_adjacent_planes_and_keep_transfer_owner() {
         end: 1,
         front: Some(0),
         back: Some(1),
-        flags: 0,
+        flags: TWO_SIDED,
         special: 0,
         tag: 0,
     };
@@ -158,7 +158,7 @@ fn missing_step_textures_project_adjacent_planes_and_keep_transfer_owner() {
 }
 
 #[test]
-fn back_side_texture_offset_starts_at_the_line_end_vertex() {
+fn a_line_without_the_two_sided_flag_is_solid_on_both_sides() {
     let wall = LumpName::parse("WALLA").unwrap();
     let line = MapLinedef {
         start: 0,
@@ -166,6 +166,55 @@ fn back_side_texture_offset_starts_at_the_line_end_vertex() {
         front: Some(0),
         back: Some(1),
         flags: 0,
+        special: 0,
+        tag: 0,
+    };
+    let sides = [0, 1].map(|sector| MapSidedef {
+        sector,
+        x_offset: 0,
+        y_offset: 0,
+        upper: Some(wall),
+        lower: Some(wall),
+        middle: Some(wall),
+    });
+    let fixture = WallFixture::new(&sides, &[bounds(0, 128), bounds(32, 96)]);
+
+    let mesh = fixture.walls(line, (64.0, 0.0));
+
+    // Each side shows its middle from its own floor to its own ceiling.
+    let corners: Vec<_> = mesh
+        .vertices
+        .iter()
+        .map(|vertex| (vertex.position.x, vertex.position.y))
+        .collect();
+    assert_eq!(
+        corners,
+        [
+            (0.0, 0.0),
+            (64.0, 0.0),
+            (64.0, 128.0),
+            (0.0, 128.0),
+            (64.0, 32.0),
+            (0.0, 32.0),
+            (0.0, 96.0),
+            (64.0, 96.0)
+        ]
+    );
+    assert_eq!(
+        mesh.materials,
+        [SceneMaterial { name: wall, kind: SceneMaterialKind::Wall }]
+    );
+}
+
+#[test]
+fn back_side_texture_offset_starts_at_the_line_end_vertex() {
+    let wall = LumpName::parse("WALLA").unwrap();
+    let line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: Some(1),
+        flags: TWO_SIDED,
         special: 0,
         tag: 0,
     };
@@ -277,7 +326,7 @@ fn walls_are_lit_by_their_own_sector_with_classic_axis_contrast() {
             end: 1,
             front: Some(0),
             back,
-            flags: 0,
+            flags: TWO_SIDED,
             special: 0,
             tag: 0,
         };
@@ -320,7 +369,7 @@ fn closed_door_walls(moving: &BTreeSet<usize>) -> Vec<SceneVertex> {
         end: 1,
         front: Some(0),
         back: Some(1),
-        flags: 0,
+        flags: TWO_SIDED,
         special: 1,
         tag: 0,
     };
@@ -469,7 +518,7 @@ fn masked_line_with(
         end: 1,
         front: Some(0),
         back: Some(1),
-        flags,
+        flags: flags | TWO_SIDED,
         special: 0,
         tag: 0,
     };
@@ -664,7 +713,7 @@ fn only_a_two_sided_middle_texture_cuts_out_transparent_texels() {
         end: 1,
         front: Some(0),
         back: Some(1),
-        flags: 0,
+        flags: TWO_SIDED,
         special: 0,
         tag: 0,
     };

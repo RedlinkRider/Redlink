@@ -41,7 +41,8 @@ impl MapFixture {
             .lines
             .iter()
             .flat_map(|&(start, end, front, back)| {
-                [start, end, 0, 0, 0, front, back.unwrap_or(u16::MAX)]
+                let flags = back.map_or(0, |_| TWO_SIDED as u16);
+                [start, end, flags, 0, 0, front, back.unwrap_or(u16::MAX)]
             })
             .flat_map(u16::to_le_bytes)
             .collect();

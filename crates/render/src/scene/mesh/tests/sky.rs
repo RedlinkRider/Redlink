@@ -108,7 +108,7 @@ fn sky_quads(
         end: 1,
         front: Some(0),
         back: back.map(|_| 1),
-        flags: 0,
+        flags: TWO_SIDED,
         special: 0,
         tag: 0,
     };
@@ -223,7 +223,7 @@ fn sky_closes_beside_a_ceiling_in_borrowed_light() {
         end: 1,
         front: Some(0),
         back: Some(1),
-        flags: 0,
+        flags: TWO_SIDED,
         special: 0,
         tag: 0,
     };

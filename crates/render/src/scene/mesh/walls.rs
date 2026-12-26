@@ -14,6 +14,8 @@ use super::{
     finite_f32, unlimited,
 };
 
+/// Linedef flag without which a line is a solid wall on both sides.
+pub(super) const TWO_SIDED: u32 = 0x04;
 /// Linedef flags that choose where wall textures start.
 const UPPER_UNPEGGED: u32 = 0x08;
 const LOWER_UNPEGGED: u32 = 0x10;
@@ -118,20 +120,24 @@ pub(super) fn append_line_walls(
         side: line.front,
     };
     match (front, back) {
-        (Some(front), Some(back)) => {
+        (Some(front), Some(back)) if flags & TWO_SIDED != 0 => {
             builder.append_side(ends, front, back.sector, flags)?;
             builder.switch_part = None;
             builder.side = line.back;
             builder.append_side(ends.swapped(), back, front.sector, flags)?;
         }
-        (Some(side), None) => {
-            builder.append_middle(ends, side, flags)?;
+        // Without the flag the original knows no sector behind either side.
+        // Source: `P_LoadSegs`.
+        _ => {
+            if let Some(front) = front {
+                builder.append_middle(ends, front, flags)?;
+            }
+            if let Some(back) = back {
+                builder.switch_part = None;
+                builder.side = line.back;
+                builder.append_middle(ends.swapped(), back, flags)?;
+            }
         }
-        (None, Some(side)) => {
-            builder.side = line.back;
-            builder.append_middle(ends.swapped(), side, flags)?;
-        }
-        (None, None) => {}
     }
     Ok(builder.pending_switch)
 }

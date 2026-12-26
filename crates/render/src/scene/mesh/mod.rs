@@ -739,12 +739,13 @@ impl SceneInputs<'_> {
 /// lines are translucent, and which sectors have a sky of their own or deep
 /// water.
 ///
-/// One-sided lines produce a floor-to-ceiling wall. Two-sided lines produce
-/// lower and upper spans only where adjacent sector heights differ, preserving
-/// the opening between them. Classic texture offsets and upper/lower pegging
-/// flags determine repeating UV coordinates. A middle texture on a two-sided
-/// line is drawn once in the opening. Planes whose flat is `F_SKY1`, and upper
-/// spans between two such ceilings, become sky surfaces.
+/// One-sided lines, and lines without the two-sided flag, produce a
+/// floor-to-ceiling wall. Two-sided lines produce lower and upper spans only
+/// where adjacent sector heights differ, preserving the opening between them.
+/// Classic texture offsets and upper/lower pegging flags determine repeating UV
+/// coordinates. A middle texture on a two-sided line is drawn once in the
+/// opening. Planes whose flat is `F_SKY1`, and upper spans between two such
+/// ceilings, become sky surfaces.
 /// See the [example](MapScene).
 ///
 /// # Errors

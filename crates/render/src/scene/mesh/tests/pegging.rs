@@ -22,7 +22,7 @@ fn front_corners(flags: u32, two_sided: bool) -> Vec<Corner> {
         end: 1,
         front: Some(0),
         back: two_sided.then_some(1),
-        flags,
+        flags: flags | TWO_SIDED,
         special: 0,
         tag: 0,
     };
