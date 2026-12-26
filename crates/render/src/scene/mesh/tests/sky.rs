@@ -235,7 +235,11 @@ fn sky_closes_beside_a_ceiling_in_borrowed_light() {
     ] {
         let fixture = WallFixture {
             sky_tops: Some(vec![Some(2); 3]),
-            borrowed_lights: [(plane, 2)].into(),
+            deep_water: DeepWater::new(
+                &BTreeMap::new(),
+                &[(plane, 2)].into(),
+                3,
+            ),
             ..WallFixture::new(&[side(0), side(1)], &sectors)
         };
         let vertices = fixture.walls(line, (64.0, 0.0)).vertices;

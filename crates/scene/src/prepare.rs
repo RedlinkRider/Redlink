@@ -9,7 +9,7 @@ use redlink_engine::{
 };
 use redlink_render::mesh::{
     MapScene, PlaneKind, SceneError, ScenePlane, ScrollingSurface, SkyTransfer,
-    SurfaceTraits, TextureRules, build_map_scene,
+    SurfaceTraits, TextureRules, WaterView, build_map_scene,
 };
 use redlink_render::{RenderError, SceneAssets, SceneSources};
 use redlink_resources::{
@@ -69,6 +69,7 @@ fn surface_traits(level: &RuntimeLevel) -> SurfaceTraits {
         scrolling: scrolling.collect(),
         borrowed_lights: borrowed_lights(level),
         translucent: translucent_lines(level),
+        deep_water: BTreeMap::new(),
         skies: sky_transfers(level)
             .into_iter()
             .map(|(sector, sky)| {
@@ -107,7 +108,7 @@ pub fn texture_scrolls(
     let offsets = movers
         .scroll_offsets()
         .map(|(surface, offset)| (drawn_surface(surface), offset));
-    scene.texture_scrolls(offsets, out);
+    scene.texture_scrolls(offsets, WaterView::default(), out);
 }
 
 fn drawn_surface(surface: ScrolledSurface) -> ScrollingSurface {

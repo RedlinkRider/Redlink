@@ -43,6 +43,8 @@ fn scene_with(
         plane_batches: Vec::new(),
         plane_materials: Default::default(),
         scroll_entries: Default::default(),
+        deep_water: DeepWater::default(),
+        water_sky_tops: Vec::new(),
         diagnostics: SceneDiagnostics::default(),
     }
 }
@@ -104,7 +106,13 @@ fn animated_batches_advance_every_eight_tics_from_their_own_frame() {
     let scene = scene_with(materials, &[0, 1, 2, 3, 1], vec![animation]);
     let shown = |tics: f64| {
         let mut out = Vec::new();
-        scene.batch_materials(tics / 35.0, |_| false, |_| None, &mut out);
+        scene.batch_materials(
+            tics / 35.0,
+            WaterView::Between,
+            |_| false,
+            |_| None,
+            &mut out,
+        );
         out
     };
 
@@ -123,12 +131,18 @@ fn animated_batches_advance_every_eight_tics_from_their_own_frame() {
     };
     let scene = scene_with(scene.materials.clone(), &[1, 2, 3], vec![shifted]);
     let mut out = Vec::new();
-    scene.batch_materials(0.0, |_| false, |_| None, &mut out);
+    scene.batch_materials(
+        0.0,
+        WaterView::Between,
+        |_| false,
+        |_| None,
+        &mut out,
+    );
     assert_eq!(out, [2, 3, 1]);
 }
 
 /// A catalog defining each of `names` as a one-patch 64x64 texture.
-fn texture_catalog_with(names: &[&str]) -> WallTextureCatalog {
+pub(super) fn texture_catalog_with(names: &[&str]) -> WallTextureCatalog {
     let count = names.len() as i32;
     let mut definitions = count.to_le_bytes().to_vec();
     for index in 0..count {
@@ -279,6 +293,7 @@ fn toggled_switch_batches_show_their_other_material() {
         let mut out = Vec::new();
         scene.batch_materials(
             0.0,
+            WaterView::Between,
             |line| Some(line) == toggled_line,
             |_| None,
             &mut out,
@@ -322,7 +337,13 @@ fn texture_rules_decide_what_animates_how_fast_and_which_pairs_switch() {
     let scene = scene_with(materials, &[0], animations);
     let shown = |tics: f64| {
         let mut out = Vec::new();
-        scene.batch_materials(tics / 35.0, |_| false, |_| None, &mut out);
+        scene.batch_materials(
+            tics / 35.0,
+            WaterView::Between,
+            |_| false,
+            |_| None,
+            &mut out,
+        );
         out
     };
     assert_eq!([shown(0.0), shown(2.0), shown(4.0)], [[0], [2], [0]]);
@@ -392,6 +413,7 @@ fn floor_transfer_updates_only_the_target_and_uses_its_animation() {
     let mut out = Vec::new();
     scene.batch_materials(
         0.25,
+        WaterView::Between,
         |_| false,
         |plane| (plane == changing).then_some(new),
         &mut out,

@@ -9,6 +9,7 @@ use super::switches::{WallPart, switch_part};
 use super::walls::{PendingSwitch, WallBuilder, WallSpan};
 use super::*;
 
+mod deep_water;
 mod leaves;
 mod pegging;
 mod planes;
@@ -155,7 +156,7 @@ struct WallFixture {
     moving: BTreeSet<usize>,
     changing_planes: BTreeSet<ScenePlane>,
     scroll_entries: BTreeMap<ScrollingSurface, u32>,
-    borrowed_lights: BTreeMap<ScenePlane, usize>,
+    deep_water: DeepWater,
 }
 
 impl WallFixture {
@@ -169,7 +170,7 @@ impl WallFixture {
             moving: BTreeSet::new(),
             changing_planes: BTreeSet::new(),
             scroll_entries: BTreeMap::new(),
-            borrowed_lights: BTreeMap::new(),
+            deep_water: DeepWater::default(),
         }
     }
 
@@ -184,7 +185,7 @@ impl WallFixture {
             moving: &self.moving,
             changing_planes: &self.changing_planes,
             scroll_entries: &self.scroll_entries,
-            borrowed_lights: &self.borrowed_lights,
+            deep_water: &self.deep_water,
         }
     }
 

@@ -23,7 +23,7 @@ use std::sync::Arc;
 use redlink_definitions::{GameMessage, MapNamingScheme};
 use redlink_engine::{CheatInput, LevelOptions, PlayerInventory, PlayerWeapon};
 use redlink_input::{Action, InputState};
-use redlink_render::mesh::{MapScene, PlaneKind};
+use redlink_render::mesh::{MapScene, PlaneKind, WaterView};
 use redlink_render::{
     Renderer, ScreenFlash, ScreenSprite, ViewLight, screen_position,
     screen_space_size,
@@ -1046,6 +1046,7 @@ impl Session {
         };
         scene.batch_materials(
             runtime.level_seconds(),
+            WaterView::default(),
             |line| runtime.switch_toggled(line),
             |plane| {
                 let (level, _) = runtime.player()?;

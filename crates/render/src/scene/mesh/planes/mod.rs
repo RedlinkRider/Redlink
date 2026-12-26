@@ -41,7 +41,8 @@ pub(super) fn append_planes(
     let sector_lines =
         SectorLines::new(&lines, inputs.sidedefs, inputs.vertices);
     let builder = PlaneBuilder::new(inputs, &lines, &sector_lines);
-    let leaves = bsp_cell_polygons(map, inputs.vertices, &sector_lines);
+    let leaves =
+        bsp_cell_polygons(map, inputs.sidedefs, inputs.vertices, &sector_lines);
     let mut diagnostics = SceneDiagnostics {
         subsectors_total: map.subsectors().len(),
         ..SceneDiagnostics::default()
@@ -254,24 +255,57 @@ impl<'a> PlaneBuilder<'a> {
         part: &ShownPart<'_>,
         mesh: &mut MeshBuffers,
     ) -> Result<(), SceneError> {
-        let &SceneInputs { sectors, flats, sky, changing_planes, .. } =
-            self.inputs;
+        let &SceneInputs { changing_planes, sky, .. } = self.inputs;
+        let gates = self
+            .inputs
+            .deep_water
+            .sky_gates(plane.sector)
+            .filter(|_| plane.kind == PlaneKind::Ceiling)
+            .filter(|_| sky.is_some_and(|sky| sky.top(plane.sector).is_some()));
+        if let Some([sky, other]) = gates {
+            // The sky over deep water stays up; below it, its surface shows.
+            for (changing, gate) in [(false, sky), (true, other)] {
+                let limit = HeightLimit::Past(gate);
+                self.append_limited(
+                    (plane, limit),
+                    changing,
+                    subsector,
+                    part,
+                    mesh,
+                )?;
+            }
+            return Ok(());
+        }
+        let limit = part.shown.step.map_or(HeightLimit::None, |sector| {
+            HeightLimit::Past(ScenePlane { sector, kind: plane.kind })
+        });
+        let changing = changing_planes.contains(&plane);
+        self.append_limited((plane, limit), changing, subsector, part, mesh)
+    }
+
+    /// Draws a plane while its limit allows, with a flat that may be
+    /// `changing`.
+    fn append_limited(
+        &self,
+        (plane, limit): (ScenePlane, HeightLimit),
+        changing: bool,
+        subsector: usize,
+        part: &ShownPart<'_>,
+        mesh: &mut MeshBuffers,
+    ) -> Result<(), SceneError> {
+        let &SceneInputs { sectors, flats, sky, .. } = self.inputs;
         let Some(sector) = sectors.get(plane.sector) else { return Ok(()) };
         let (height, flat) = match plane.kind {
             PlaneKind::Floor => (sector.floor_height, sector.floor_flat),
             PlaneKind::Ceiling => (sector.ceiling_height, sector.ceiling_flat),
         };
         let Some(flat) = flat else { return Ok(()) };
-        let changing = changing_planes.contains(&plane);
         let own_sky = self.inputs.own_sky(plane.sector);
         let drawn = match changing_plane_material(flat, sky, own_sky, flats) {
             Some(material) if changing => Some((material, SurfaceKind::Plane)),
             _ => plane_surface(flat, plane.kind, sky, own_sky, flats)?,
         };
         let Some((material, surface)) = drawn else { return Ok(()) };
-        let limit = part.shown.step.map_or(HeightLimit::None, |sector| {
-            HeightLimit::Past(ScenePlane { sector, kind: plane.kind })
-        });
         // A sky ceiling is drawn at its group's highest ceiling.
         let group_top = sky
             .filter(|_| {

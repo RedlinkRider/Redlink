@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use redlink_resources::{
-    DecodedMap, MapLinedef, MapNode, MapNodeChild, MapSeg, MapSubsector,
-    MapVertex, resolve_base_subsector_sector,
+    DecodedMap, MapLinedef, MapNode, MapNodeChild, MapSeg, MapSidedef,
+    MapSubsector, MapVertex, resolve_base_subsector_sector,
 };
 
 use super::partitions::{repair_bsp_partitions, split_bsp_cells};
@@ -80,6 +80,7 @@ impl LeafPlanes {
 /// as convex pieces; a rejected leaf has none.
 pub(crate) fn bsp_cell_polygons(
     map: &DecodedMap,
+    sidedefs: &[MapSidedef],
     vertices: &[MapVertex],
     sector_lines: &SectorLines,
 ) -> Vec<LeafPlanes> {
@@ -90,7 +91,6 @@ pub(crate) fn bsp_cell_polygons(
         return planes;
     };
     let lines: Vec<_> = map.linedefs().collect();
-    let sidedefs: Vec<_> = map.sidedefs().collect();
     let mut nodes: Vec<_> = map.nodes().collect();
     repair_bsp_partitions(&mut nodes, &segs, &lines, vertices);
     let cells = leaf_cells(&nodes, &seed, subsectors.len());
@@ -108,7 +108,7 @@ pub(crate) fn bsp_cell_polygons(
         let Some((segs, cell)) = leaf_segs(subsector, &segs).zip(cell) else {
             continue;
         };
-        let sector = resolve_base_subsector_sector(segs, &lines, &sidedefs)
+        let sector = resolve_base_subsector_sector(segs, &lines, sidedefs)
             .map(|(sector, _)| sector);
         if let Some(built) = builder.planes(segs, sector, cell) {
             *planes = built;

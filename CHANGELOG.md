@@ -32,6 +32,9 @@
   rates. `WallScroll` is now `TextureScroll`, an
   entry of the table that `Renderer::set_texture_scrolls` updates, and `SceneUpload` has its length.
   `SceneVertex::resolve` takes how far the texture has scrolled up.
+- Pass `MapScene::batch_materials` and `MapScene::texture_scrolls` a `WaterView`, and complete the
+  tables of plane heights and sector lights with `MapScene::add_deep_water` before each upload.
+  `SurfaceTraits` lists the sectors with deep water.
 - `SceneMaterial::sky_projection` is a `SkyProjection` instead of a flag, and `SurfaceTraits` lists
   the sectors with a sky of their own.
 

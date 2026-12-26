@@ -2,6 +2,7 @@
 
 mod animation;
 mod buffers;
+mod deep_water;
 mod faced_sides;
 mod grouping;
 mod leaves;
@@ -20,6 +21,8 @@ mod walls;
 
 pub use animation::{AnimatedRange, SceneAnimation};
 use buffers::{MeshBuffers, QUAD_INDICES};
+use deep_water::DeepWater;
+pub use deep_water::WaterView;
 use faced_sides::faced_sides;
 pub use owner::SurfaceOwner;
 use planes::append_planes;
@@ -413,7 +416,8 @@ struct ScenePlaneBatch {
 /// use std::collections::BTreeSet;
 ///
 /// use redlink_render::mesh::{
-///     PlaneKind, ScenePlane, ScrollingSurface, SurfaceTraits, TextureRules, build_map_scene,
+///     PlaneKind, ScenePlane, ScrollingSurface, SurfaceTraits, TextureRules, WaterView,
+///     build_map_scene,
 /// };
 /// use redlink_render::{SceneAssets, SceneSources};
 /// use redlink_resources::{LumpName, ResourceStore};
@@ -446,20 +450,27 @@ struct ScenePlaneBatch {
 ///         PlaneKind::Ceiling => sector.ceiling_flat,
 ///     }
 /// };
-/// scene.batch_materials(10.0, |_line| false, flat, &mut materials);
+/// let view = WaterView::Between;
+/// scene.batch_materials(10.0, view, |_line| false, flat, &mut materials);
 /// assert_eq!(materials.len(), scene.batches.len());
 ///
 /// // Two things scroll the floor.
 /// let mut scrolls = Vec::new();
-/// scene.texture_scrolls([(first_floor, [1.0, 0.0]), (first_floor, [0.5, 2.0])], &mut scrolls);
+/// let moved = [(first_floor, [1.0, 0.0]), (first_floor, [0.5, 2.0])];
+/// scene.texture_scrolls(moved, view, &mut scrolls);
 /// assert_eq!(scene.scroll_count(), 1);
 /// assert_eq!(scrolls, [[1.5, 2.0]]);
 ///
 /// // Where a vertex is, from the floor and ceiling height of each sector.
-/// let heights: Vec<f32> = map
+/// let mut heights: Vec<f32> = map
 ///     .sectors()
 ///     .flat_map(|sector| [sector.floor_height as f32, sector.ceiling_height as f32])
 ///     .collect();
+/// // This map has no deep water, so the eye is in none and the tables stay.
+/// let mut lights: Vec<i32> = map.sectors().map(|sector| sector.light_level).collect();
+/// assert_eq!(scene.water_view(0, 41.0, &heights), view);
+/// scene.add_deep_water(view, &mut heights, &mut lights);
+/// assert_eq!(lights.len(), map.sectors().len());
 /// let vertex = scene.vertices.first().ok_or("empty scene")?;
 /// println!("follows height {}", vertex.height.plane.height_index());
 /// println!("height and texture row {:?}", vertex.resolve(&heights, 41.0, 0.0));
@@ -496,6 +507,10 @@ pub struct MapScene {
     plane_batches: Vec<ScenePlaneBatch>,
     plane_materials: HashMap<LumpName, usize>,
     scroll_entries: BTreeMap<ScrollingSurface, u32>,
+    deep_water: DeepWater,
+    /// The sector at whose ceiling the sky over each sector with deep water is
+    /// drawn, if it is under the sky.
+    water_sky_tops: Vec<Option<usize>>,
     /// Geometry-conversion counts useful for validating map coverage.
     pub diagnostics: SceneDiagnostics,
 }
@@ -512,12 +527,13 @@ impl MapScene {
     /// texels to add to the horizontal and vertical texture coordinates of
     /// `surfaces`. A surface that comes several times gets the sum, one that
     /// is missing stands still, and one the scene doesn't know is ignored.
-    /// See the [example](Self).
+    /// Deep water scrolls as `view` shows it. See the [example](Self).
     ///
     /// [`Renderer::set_texture_scrolls`]: crate::Renderer::set_texture_scrolls
     pub fn texture_scrolls(
         &self,
         surfaces: impl IntoIterator<Item = (ScrollingSurface, [f64; 2])>,
+        view: WaterView,
         out: &mut Vec<[f64; 2]>,
     ) {
         out.clear();
@@ -530,16 +546,18 @@ impl MapScene {
                 sum[1] += up;
             }
         }
+        self.scroll_deep_water(view, out);
     }
 
     /// Writes the material each batch shows `level_seconds` into the level, by
     /// batch index. Animated textures and flats advance, a switch surface whose
     /// line `switch_toggled` reports shows its other texture, a plane that can
-    /// change shows the flat `flat` gives, and every other batch keeps its own
-    /// material. See the [example](Self).
+    /// change shows the flat `flat` gives, deep water those that `view` shows,
+    /// and every other batch keeps its own material. See the [example](Self).
     pub fn batch_materials(
         &self,
         level_seconds: f64,
+        view: WaterView,
         switch_toggled: impl Fn(usize) -> bool,
         flat: impl Fn(ScenePlane) -> Option<LumpName>,
         out: &mut Vec<usize>,
@@ -559,7 +577,8 @@ impl MapScene {
         }
         for changing in &self.plane_batches {
             if let Some(material) = out.get_mut(changing.batch)
-                && let Some(name) = flat(changing.plane)
+                && let Some(name) =
+                    self.deep_water.flat(changing.plane, view, &flat)
                 && let Some(replacement) = changing
                     .own_sky
                     .filter(|_| name.as_str() == SKY_FLAT)
@@ -655,6 +674,9 @@ pub struct SurfaceTraits {
     pub translucent: BTreeSet<usize>,
     /// The sectors with a sky of their own.
     pub skies: BTreeMap<usize, SkyTransfer>,
+    /// The control sector of every sector with deep water, whose planes it
+    /// shows; see [`WaterView`].
+    pub deep_water: BTreeMap<usize, usize>,
 }
 
 /// What the walls and planes of a map are built from.
@@ -672,8 +694,8 @@ struct SceneInputs<'a> {
     changing_planes: &'a BTreeSet<ScenePlane>,
     /// Table entry of each surface whose texture can scroll.
     scroll_entries: &'a BTreeMap<ScrollingSurface, u32>,
-    /// The sector whose light each plane borrows, if any.
-    borrowed_lights: &'a BTreeMap<ScenePlane, usize>,
+    /// Which sectors have deep water, and who lights each plane.
+    deep_water: &'a DeepWater,
 }
 
 impl SceneInputs<'_> {
@@ -681,9 +703,9 @@ impl SceneInputs<'_> {
         self.scroll_entries.get(&surface).copied()
     }
 
-    /// The sector whose light `plane` is drawn in.
+    /// The entry of the light table that `plane` is drawn in.
     fn light_sector(&self, plane: ScenePlane) -> usize {
-        self.borrowed_lights.get(&plane).copied().unwrap_or(plane.sector)
+        self.deep_water.light_row(plane)
     }
 
     /// Whether the planes of one kind in two sectors are lit alike as the map
@@ -695,7 +717,8 @@ impl SceneInputs<'_> {
             sector.map(|sector| sector.light_level)
         };
         light(a) == light(b)
-            && self.borrowed_lights.get(&a) == self.borrowed_lights.get(&b)
+            && self.deep_water.borrowed_light(a)
+                == self.deep_water.borrowed_light(b)
     }
 
     fn plane_scroll(&self, plane: ScenePlane) -> TextureScroll {
@@ -713,7 +736,8 @@ impl SceneInputs<'_> {
 ///
 /// `rules` names the textures that animate and the switch pairs, and `traits`
 /// what can move, change and scroll, which planes borrow their light, which
-/// lines are translucent, and which sectors have a sky of their own.
+/// lines are translucent, and which sectors have a sky of their own or deep
+/// water.
 ///
 /// One-sided lines produce a floor-to-ceiling wall. Two-sided lines produce
 /// lower and upper spans only where adjacent sector heights differ, preserving
@@ -739,12 +763,19 @@ pub fn build_map_scene(
         return Err(SceneError::UnsupportedMapFormat(map.format()));
     }
     let vertices: Vec<_> = map.vertices().collect();
-    let sidedefs: Vec<_> = map
+    let mut sidedefs: Vec<_> = map
         .sidedefs()
         .map(|side| without_undefined_textures(side, textures))
         .collect();
-    let sectors: Vec<_> = map.sectors().collect();
-    let sky_tops = sky_group_tops(
+    let mut sectors: Vec<_> = map.sectors().collect();
+    let deep_water = DeepWater::new(
+        &traits.deep_water,
+        &traits.borrowed_lights,
+        sectors.len(),
+    );
+    deep_water.add_seen_sectors(&mut sectors, &mut sidedefs);
+    let sky_tops = water_safe_sky_tops(
+        &deep_water,
         &sectors,
         map.linedefs().filter_map(|line| {
             let sector =
@@ -752,9 +783,21 @@ pub fn build_map_scene(
             Some((sector(line.front)?, sector(line.back)?))
         }),
     );
-    let scroll_entries = traits.scrolling.iter().copied().zip(0..).collect();
-    let own_skies =
-        own_skies(&traits.skies, &sidedefs, textures, &scroll_entries);
+    let scroll_entries = scroll_entries(&traits.scrolling, &deep_water);
+    let skies: BTreeMap<_, _> = traits
+        .skies
+        .iter()
+        .map(|(&sector, &sky)| (deep_water.seen(sector), sky))
+        .collect();
+    let own_skies = own_skies(&skies, &sidedefs, textures, &scroll_entries);
+    let mut moving = traits.moving.clone();
+    moving.extend(deep_water.seen_sectors());
+    let mut changing_planes = traits.changing_planes.clone();
+    changing_planes.extend(
+        deep_water.seen_sectors().flat_map(|seen| {
+            [ScenePlane::floor(seen), ScenePlane::ceiling(seen)]
+        }),
+    );
     let sky = Sky::for_map(map.name(), textures, &sky_tops, &own_skies);
     let inputs = SceneInputs {
         vertices: &vertices,
@@ -763,10 +806,10 @@ pub fn build_map_scene(
         textures,
         flats,
         sky,
-        moving: &traits.moving,
-        changing_planes: &traits.changing_planes,
+        moving: &moving,
+        changing_planes: &changing_planes,
         scroll_entries: &scroll_entries,
-        borrowed_lights: &traits.borrowed_lights,
+        deep_water: &deep_water,
     };
     let mut mesh = MeshBuffers::default();
     let pieces = side_pieces(map, &vertices, &traits.translucent);
@@ -801,6 +844,10 @@ pub fn build_map_scene(
         &mesh.vertices,
     );
 
+    let water_sky_tops = deep_water
+        .seen_sectors()
+        .map(|seen| sky.and_then(|sky| sky.top(seen)))
+        .collect();
     Ok(MapScene {
         vertices: mesh.vertices,
         indices: mesh.indices,
@@ -813,8 +860,40 @@ pub fn build_map_scene(
         plane_batches: mesh.plane_batches,
         plane_materials,
         scroll_entries,
+        deep_water,
+        water_sky_tops,
         diagnostics,
     })
+}
+
+/// [`sky_group_tops`], as sectors of the map whose ceiling is the same in every
+/// view of deep water.
+fn water_safe_sky_tops(
+    deep_water: &DeepWater,
+    sectors: &[MapSector],
+    links: impl Iterator<Item = (usize, usize)>,
+) -> Vec<Option<usize>> {
+    let highest = |seen| deep_water.highest_ceiling(seen, sectors);
+    let mut raised = sectors.to_vec();
+    for (seen, sector) in raised.iter_mut().enumerate() {
+        if let Some(top) = sectors.get(highest(seen)) {
+            sector.ceiling_height = top.ceiling_height;
+        }
+    }
+    let tops = sky_group_tops(&raised, links);
+    tops.into_iter().map(|top| top.map(highest)).collect()
+}
+
+/// The entry of the scroll table for each surface that scrolls, in some view
+/// at least.
+fn scroll_entries(
+    scrolling: &BTreeSet<ScrollingSurface>,
+    deep_water: &DeepWater,
+) -> BTreeMap<ScrollingSurface, u32> {
+    let seen = deep_water
+        .scrolling(|surface| scrolling.contains(&surface))
+        .map(ScrollingSurface::Plane);
+    scrolling.iter().copied().chain(seen).zip(0..).collect()
 }
 
 /// Takes a texture name nothing defines for no texture, as Helion does. Maps
@@ -938,8 +1017,10 @@ fn add_plane_materials(
     let changes = |kind| {
         mesh.plane_batches.iter().any(|changing| changing.plane.kind == kind)
     };
-    let floors = changes(PlaneKind::Floor);
-    let ceilings = changes(PlaneKind::Ceiling);
+    // Deep water may show either flat on both sides of its surface.
+    let swaps = inputs.deep_water.seen_sectors().next().is_some();
+    let floors = swaps || changes(PlaneKind::Floor);
+    let ceilings = swaps || changes(PlaneKind::Ceiling);
     let names = inputs.sectors.iter().flat_map(|sector| {
         [
             sector.floor_flat.filter(|_| floors),
