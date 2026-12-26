@@ -284,6 +284,35 @@ the remaining per-pixel cost of sky shading across the representative workload s
 other opaque surfaces can allow early depth rejection of hidden sky pixels, but needs controlled measurements before
 adoption.
 
+### GPU buffer layouts
+
+The renderer's `repr(C)` structs are byte-uploaded through bytemuck. Keep
+`repr(C)` on all of them. Pod derivation requires an explicit representation
+and rejects implicit padding. Field order must agree with WGSL buffer layout
+or the wgpu vertex attributes. Rust alignment alone does not establish WGSL
+uniform or storage layout.
+
+| Rust type | Bytes | Layout contract |
+| --- | ---: | --- |
+| world::Camera | 112 | world.wgsl Camera, matrix at 0, vectors at 64, 80, 96 |
+| world::GpuSprite | 52 | world.wgsl vertex inputs, offsets 0, 12, 28, 36, 44, 48 |
+| map::GpuMapLine | 20 | map.wgsl vertex inputs, offsets 0, 8, 16 |
+| map::MapUniform | 64 | map.wgsl MapView prefix, palette uploaded separately at byte 64 |
+| screen::GpuSprite | 36 | screen.wgsl vertex inputs, offsets 0, 8, 16, 32 |
+| screen::ScreenUniform | 16 | screen.wgsl Screen, vectors at 0, 8 |
+| screen::BorderUniform | 48 | screen_border.wgsl Border, vectors at 0, 16, 32 |
+| screen::FlashUniform | 16 | screen_flash.wgsl Flash, vector at 0 |
+| fuzz::FuzzUniform | 16 | world and screen shaders, vec4 at 0 |
+| wipe::MeltUniform | 16 | wipe.wgsl Melt, vec4 at 0 |
+| scene::CameraUniform | 112 | scene.wgsl Camera, matrix at 0, position at 64, forward at 80, lighting at 96 |
+| scene::GpuVertex | 64 | scene pipeline attributes at 0, 12, 20, 36, 44, 52, 56 |
+| scene::SkyUniform | 48 | scene.wgsl SkyCaps, vectors at 0, 16, 32 |
+| scene::GpuCluster | 32 | gpu_culling.wgsl Cluster, vec3 at 0 and 16, explicit padding |
+
+Vertex attributes use wgpu offsets and strides, so their packed vec3 fields
+need not have WGSL storage alignment. For uniform and storage buffers, preserve
+the explicit padding and check offsets against WGSL when changing fields.
+
 ### Draw order of clusters culled on the GPU
 
 Where two surfaces meet, both can cover the same pixel at the same depth, and the one drawn last shows. The draw order
