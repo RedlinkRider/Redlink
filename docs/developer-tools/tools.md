@@ -18,6 +18,10 @@ map planes headlessly:
 cargo run -p redlink -- dev map-geometry -iwad DOOM1.WAD
 ```
 
+`redlink dev iwad` requires `--iwad` and reads nothing else. It prints the game Redlink recognizes
+in that WAD and its lumps in order, tab-separated: index, namespace, name as Redlink looks it up,
+name as written in the WAD, and size in bytes.
+
 `redlink dev specials` requires `--iwad`. It lists the line specials of the map `-warp` selects, or
 of every map of the mounted WADs: how many lines have each number, and the trigger and action
 Redlink gives it under that map's compatibility level. `Unknown` marks a number that does nothing.

@@ -119,9 +119,8 @@ Agents MUST follow the commit-size rules in
       never modify the working tree to do so.
    2. Report the staged LOC per bucket (production, test, documentation)
       from `git diff --cached --numstat`, and the number of files.
-   3. Verify the staged snapshot in isolation: export it with
-      `git checkout-index -a --prefix=<scratch dir>/` and run
-      `cargo xtask check` there with a separate `CARGO_TARGET_DIR`.
+   3. Verify the staged snapshot in isolation with
+      `cargo xtask check --staged`.
    4. Hand over a commit message with a subject at most 72 characters,
       following the impact-prefix and mechanical-operation rules in
       [Shape of a commit](docs/engineering-standards.md#shape-of-a-commit).

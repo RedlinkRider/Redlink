@@ -234,6 +234,12 @@ Run the complete required check suite from the workspace root with:
 cargo xtask check
 ```
 
+It checks the working tree. `cargo xtask check --staged` checks exactly what is
+staged instead, and `cargo xtask check --commit REV` an existing commit. Both
+export the files to `snapshot-check` in the target folder and build there. The
+copy and its build output stay for the next run, so it rebuilds only what
+changed; `cargo clean` removes them. The snapshot runs its own xtask.
+
 The `xtask` alias and each check use `--locked` so checks never rewrite
 `Cargo.lock`. Agent runs use cargo-deny's offline mode, which checks the local
 RustSec advisory database without fetching it. In this cargo-deny release,

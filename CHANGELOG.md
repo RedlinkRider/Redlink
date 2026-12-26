@@ -126,6 +126,9 @@
   contains. Run it with `cargo run --release -p redlink-devtools`. A new field in an engine struct
   no longer changes its digests.
 
+- Check exactly what is staged with `cargo xtask check --staged`, or an existing commit with
+  `cargo xtask check --commit REV`, whatever else the working tree holds.
+
 ## v0.11.0
 
 Released on 2026-12-25.

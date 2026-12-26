@@ -9,6 +9,9 @@ snapshot. They live in the [`redlink-devtools`](../../crates/devtools/src/lib.rs
   `actor-sim`, `world-sim`, `frame-stats`, `snapshot` and `view-coverage`) and the `redlink-probe` program.
 * [Switches](switches.md): the `--dev-*` game switches, which change how the game runs.
 
+The workspace's own checks and line counts are `cargo xtask` commands, described in
+[Required verification](../engineering-standards.md#required-verification).
+
 ## Rules
 
 * This folder documents developer tools and the standalone library samples, such as

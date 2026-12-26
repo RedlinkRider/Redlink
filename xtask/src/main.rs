@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod docs;
+mod snapshot;
 mod stats;
 
 use std::env;
@@ -10,6 +11,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
+use snapshot::Snapshot;
 use tracing::{error, info};
 use tracing_subscriber::fmt::Subscriber;
 
@@ -78,8 +80,12 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     match parse_command(env::args_os().skip(1)) {
-        Ok(XtaskCommand::Check) => run_required_checks(),
+        Ok(XtaskCommand::Check(None)) => run_required_checks(&workspace_root),
+        Ok(XtaskCommand::Check(Some(snapshot))) => {
+            snapshot::check(&workspace_root, &snapshot)
+        }
         Ok(XtaskCommand::Stats) => stats::run(),
         Err(message) => {
             error!(%message);
@@ -88,40 +94,42 @@ fn main() -> ExitCode {
     }
 }
 
+#[derive(Debug, Eq, PartialEq)]
 enum XtaskCommand {
-    Check,
+    /// Check the working tree, or a snapshot instead.
+    Check(Option<Snapshot>),
     Stats,
 }
 
 fn parse_command(
-    mut arguments: impl Iterator<Item = OsString>,
+    arguments: impl Iterator<Item = OsString>,
 ) -> Result<XtaskCommand, String> {
-    let Some(subcommand) = arguments.next() else {
-        return Err(usage().to_owned());
-    };
-    let Some(subcommand) = subcommand.to_str() else {
-        return Err(usage().to_owned());
-    };
-    if arguments.next().is_some() {
-        return Err(usage().to_owned());
-    }
+    let arguments = arguments
+        .map(OsString::into_string)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| usage().to_owned())?;
+    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
 
-    match subcommand {
-        "check" => Ok(XtaskCommand::Check),
-        "stats" => Ok(XtaskCommand::Stats),
+    match arguments[..] {
+        ["check"] => Ok(XtaskCommand::Check(None)),
+        ["check", "--staged"] => {
+            Ok(XtaskCommand::Check(Some(Snapshot::Staged)))
+        }
+        ["check", "--commit", revision] => Ok(XtaskCommand::Check(Some(
+            Snapshot::Revision(revision.to_owned()),
+        ))),
+        ["stats"] => Ok(XtaskCommand::Stats),
         _ => Err(usage().to_owned()),
     }
 }
 
 const fn usage() -> &'static str {
-    "usage: cargo xtask check | cargo xtask stats"
+    "usage: cargo xtask check [--staged | --commit REV] | cargo xtask stats"
 }
 
-fn run_required_checks() -> ExitCode {
-    let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-
+fn run_required_checks(workspace_root: &Path) -> ExitCode {
     info!(check = "documents", "running workspace check");
-    match docs::check(&workspace_root) {
+    match docs::check(workspace_root) {
         Ok(problems) if problems.is_empty() => {}
         Ok(problems) => {
             for problem in problems {
@@ -141,7 +149,7 @@ fn run_required_checks() -> ExitCode {
         match Command::new("cargo")
             .arg("--locked")
             .args(*arguments)
-            .current_dir(&workspace_root)
+            .current_dir(workspace_root)
             .status()
         {
             Ok(status) if status.success() => {}
@@ -158,8 +166,7 @@ fn run_required_checks() -> ExitCode {
 
     for package in INDEPENDENT_CRATES {
         info!(package, "checking that the crate does not depend on the app");
-        if let Err(message) = check_independent_crate(&workspace_root, package)
-        {
+        if let Err(message) = check_independent_crate(workspace_root, package) {
             error!(package, %message, "crate independence check failed");
             return ExitCode::FAILURE;
         }
@@ -167,8 +174,7 @@ fn run_required_checks() -> ExitCode {
 
     for (package, allowed) in RESTRICTED_CRATES {
         info!(package, "checking which crates depend on the crate");
-        if let Err(message) =
-            check_dependents(&workspace_root, package, allowed)
+        if let Err(message) = check_dependents(workspace_root, package, allowed)
         {
             error!(package, %message, "dependent crate check failed");
             return ExitCode::FAILURE;
@@ -259,16 +265,36 @@ fn app_only_dependencies(tree: &str) -> Vec<&str> {
 #[cfg(test)]
 mod tests {
     use super::{
-        XtaskCommand, app_only_dependencies, parse_command,
+        Snapshot, XtaskCommand, app_only_dependencies, parse_command,
         unexpected_dependents,
     };
     use std::ffi::OsString;
 
+    fn parse(arguments: &[&str]) -> Result<XtaskCommand, String> {
+        parse_command(arguments.iter().map(OsString::from))
+    }
+
     #[test]
     fn stats_accepts_no_arguments_after_the_subcommand() {
-        let command = parse_command([OsString::from("stats")].into_iter());
+        assert_eq!(parse(&["stats"]), Ok(XtaskCommand::Stats));
+        assert!(parse(&["stats", "--staged"]).is_err());
+    }
 
-        assert!(matches!(command, Ok(XtaskCommand::Stats)));
+    #[test]
+    fn check_takes_the_working_tree_the_index_or_one_commit() {
+        let commit = Snapshot::Revision("main".to_owned());
+
+        assert_eq!(parse(&["check"]), Ok(XtaskCommand::Check(None)));
+        assert_eq!(
+            parse(&["check", "--staged"]),
+            Ok(XtaskCommand::Check(Some(Snapshot::Staged)))
+        );
+        assert_eq!(
+            parse(&["check", "--commit", "main"]),
+            Ok(XtaskCommand::Check(Some(commit)))
+        );
+        assert!(parse(&["check", "--commit"]).is_err());
+        assert!(parse(&["check", "--stagd"]).is_err());
     }
 
     #[test]

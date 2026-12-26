@@ -148,11 +148,12 @@ Some mistakes show only in the real program: input, menus, switching screens, la
 The working tree often holds more than the commit. Check what is staged:
 
 ```sh
-git checkout-index -a --prefix=/path/to/scratch/
-cd /path/to/scratch && CARGO_TARGET_DIR=/path/to/another/target cargo xtask check
+cargo xtask check --staged
 ```
 
-This catches a file that was never added and a commit that builds only together with the next one.
+This catches a file that was never added and a commit that builds only together with the next one. It ends with the ID
+of the tree it checked, which `git write-tree` prints for what is staged now. For an existing commit, use
+`cargo xtask check --commit REV`.
 
 ## Native target evaluation
 

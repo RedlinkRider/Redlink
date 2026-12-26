@@ -286,7 +286,7 @@ These are follow-up tasks. Current verification, review and commit rules still a
 - [ ] Define verification tiers by affected subsystem and regression risk in
   [Verification methodology](verification.md), and evaluate moving recurring
   probes into `redlink-devtools`. First check that the probes are repeatable.
-- [ ] Automate staging, line counts and the staged-snapshot check of the
+- [ ] Automate staging and line counts of the
   [commit workflow](../AGENTS.md#commits), without disturbing other staged or
   unstaged work. The owner still reviews each commit.
 - [ ] Shorten distant TODO entries to the outcome, prerequisites and a link.
