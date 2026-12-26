@@ -4,8 +4,8 @@
 
 ### Features
 
-- Check with `redlink dev map-geometry --audit` that no floor or ceiling is missing on any map of the
-  mounted WADs. It gives the reason for each gap and fails on unexplained ones.
+- Check with `redlink dev map-geometry --audit` that no floor, ceiling or wall is missing on any map
+  of the mounted WADs. It gives the reason for each gap and fails on unexplained ones.
 
 ### Fixed bugs
 

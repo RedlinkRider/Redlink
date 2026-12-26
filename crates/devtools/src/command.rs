@@ -39,8 +39,9 @@ pub enum DevCommand {
     /// Build the selected map's scene and report its plane geometry, then
     /// exit.
     MapGeometry {
-        /// Account for every floor and ceiling of the map -warp selects, or of
-        /// every map, instead. Fails when one is missing without a reason.
+        /// Account for every floor, ceiling and wall of the map -warp selects,
+        /// or of every map, instead. Fails when one is missing without a
+        /// reason.
         #[arg(long)]
         audit: bool,
     },

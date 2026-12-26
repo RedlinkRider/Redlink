@@ -1,27 +1,30 @@
-//! Accounts for every subsector's floor and ceiling in the scene of a map.
+//! Accounts for every floor, ceiling and wall in the scene of a map.
 //!
-//! What must be drawn comes from the map's nodes and lines alone, not from the
-//! scene builder's own steps, so that the audit doesn't repeat its mistakes.
+//! What must be drawn comes from the map and the original's rules, not from
+//! the scene builder's own steps, so that the audit doesn't repeat its
+//! mistakes.
 
 mod polygon;
+mod walls;
 
 use std::fmt;
 use std::io::Write;
 
 use redlink_definitions::{MapNode, MapNodeChild, MapVertex};
-use redlink_engine::{LevelOptions, MapPoint, RuntimeLevel};
-use redlink_render::mesh::{MapScene, PlaneKind, SurfaceOwner};
+use redlink_engine::{LevelOptions, MapPoint, RuntimeLevel, movable_sectors};
+use redlink_render::mesh::{MapScene, PlaneKind, SurfaceOwner, WaterView};
 use redlink_resources::{DecodedMap, LumpName, ResourceStore};
 
 use self::polygon::{
     Bounds, Polygon, centroid, doubled_area, left_of, split_by_wall,
     wide_enough, without,
 };
+use self::walls::{WallFinding, WallMap, WallReport};
 use crate::DevToolError;
-use crate::level::load_level_scene;
+use crate::level::{LevelScene, load_level_scene};
 use crate::view_coverage::sector_toward;
 
-/// Why a subsector lacks a floor or a ceiling somewhere.
+/// Why a floor, a ceiling or a wall is missing somewhere.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Reason {
     /// Nothing accounts for the gap.
@@ -34,6 +37,8 @@ enum Reason {
     OutsideMap,
     /// The planes of other subsectors cover all of it.
     CoveredByOthers,
+    /// The line side has no texture for the wall, or an undefined one.
+    NoTexture,
 }
 
 impl fmt::Display for Reason {
@@ -44,6 +49,7 @@ impl fmt::Display for Reason {
             Self::NoArea => "no area",
             Self::OutsideMap => "outside the map",
             Self::CoveredByOthers => "covered by others",
+            Self::NoTexture => "no texture",
         })
     }
 }
@@ -69,7 +75,7 @@ struct PlaneTriangle {
     corners: Polygon,
 }
 
-/// Lists every subsector of `maps` that lacks a floor or ceiling, wholly or
+/// Lists every floor, ceiling and wall of `maps` that is missing, wholly or
 /// in part, and why.
 ///
 /// # Errors
@@ -82,9 +88,9 @@ pub fn write_geometry_audit(
     options: LevelOptions,
     mut output: impl Write,
 ) -> Result<(), DevToolError> {
-    let (mut subsectors, mut explained) = (0, 0);
+    let (mut subsectors, mut walls, mut explained) = (0, 0, 0);
     let (mut unexplained, mut failed_maps) = (0, 0);
-    writeln!(output, "map\tsubsector\tplane\treason\tarea\tat")?;
+    writeln!(output, "map\telement\tpart\treason\tarea\tat")?;
     for map in maps {
         let name = map.as_str();
         let level = match load_level_scene(resources, *map, options) {
@@ -97,20 +103,26 @@ pub fn write_geometry_audit(
         };
         let (map, scene) = (&level.loaded.map, &level.scene);
         subsectors += map.subsectors().len();
+        let mut count = |reason| match reason {
+            Reason::Unexplained => unexplained += 1,
+            _ => explained += 1,
+        };
         let outside = |point| is_outside(&level.loaded.level, point);
         for finding in audit_map(map, scene, outside) {
-            if finding.reason == Reason::Unexplained {
-                unexplained += 1;
-            } else {
-                explained += 1;
-            }
+            count(finding.reason);
             write_finding(name, &finding, &mut output)?;
+        }
+        let report = audit_walls(&level);
+        walls += report.checked;
+        for finding in report.findings {
+            count(finding.reason);
+            write_wall_finding(name, &finding, &mut output)?;
         }
     }
     writeln!(
         output,
-        "{subsectors} subsectors on {} maps; planes missing: {explained} \
-         explained, {unexplained} unexplained; maps not loaded: {failed_maps}",
+        "{subsectors} subsectors and {walls} wall parts on {} maps; surfaces \
+         missing: {explained} explained, {unexplained} unexplained; maps not loaded: {failed_maps}",
         maps.len()
     )?;
     if unexplained == 0 && failed_maps == 0 {
@@ -152,10 +164,38 @@ fn write_finding(
     );
     writeln!(
         output,
-        "{map}\t{}\t{plane}\t{}\t{:.1}\t{at}",
+        "{map}\tsubsector {}\t{plane}\t{}\t{:.1}\t{at}",
         finding.subsector, finding.reason, finding.area
     )?;
     Ok(())
+}
+
+fn write_wall_finding(
+    map: &str,
+    finding: &WallFinding,
+    output: &mut impl Write,
+) -> Result<(), DevToolError> {
+    let side = if finding.side == 0 { "front" } else { "back" };
+    let moved = if finding.moved { " once moved" } else { "" };
+    let (at, height) = finding.at;
+    writeln!(
+        output,
+        "{map}\tline {} {side}\t{}{moved}\t{}\t{:.1}\t{:.1},{:.1},{height:.1}",
+        finding.line, finding.part, finding.reason, finding.area, at.x, at.y
+    )?;
+    Ok(())
+}
+
+fn audit_walls(level: &LevelScene) -> WallReport {
+    let (loaded, scene) = (&level.loaded, &level.scene);
+    let moving = movable_sectors(&loaded.level);
+    WallMap::new(&loaded.map, moving).audit(
+        (&scene.vertices, &scene.indices),
+        |name| loaded.textures.height(name).map(f64::from),
+        |heights| {
+            scene.add_deep_water(WaterView::Between, heights, &mut Vec::new());
+        },
+    )
 }
 
 fn audit_map(

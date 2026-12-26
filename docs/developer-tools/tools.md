@@ -18,16 +18,19 @@ map planes headlessly:
 cargo run -p redlink -- dev map-geometry -iwad DOOM1.WAD
 ```
 
-With `--audit` it checks instead that the scene has the floor and ceiling of every subsector, on the
-map `-warp` selects or on every map of the mounted WADs:
+With `--audit` it checks instead that the scene has every floor, ceiling and wall, on the map `-warp`
+selects or on every map of the mounted WADs:
 
 ```sh
 cargo run --release -p redlink -- dev map-geometry --audit -iwad freedoom1.wad
 ```
 
-It works out the area of each subsector from the map's nodes and lines, and subtracts the triangles
-of the finished scene. Each subsector without a plane, or with a gap in it, has a tab-separated row
-with the reason, the area in square map units and a spot to look at. These reasons are fine:
+Each missing or incomplete surface has a tab-separated row: the map, the subsector or line side, the
+part, the reason, the area in square map units, and a spot to look at, for walls with its height. The
+last line gives the totals. The command fails if a surface is `unexplained` or a map can't be loaded.
+
+For floors and ceilings it works out the area of each subsector from the map's nodes and lines, and
+subtracts the triangles of the finished scene. These reasons are fine:
 
 * `no area`: the nodes leave the subsector less than half a unit of width.
 * `outside the map`: all of it lies behind one-sided walls.
@@ -36,8 +39,14 @@ with the reason, the area in square map units and a spot to look at. These reaso
   `dev snapshot`; the audit doesn't compare heights or flats.
 * `unreachable`: no node leads to it, so the original doesn't draw it either.
 
-Any other gap is `unexplained`. The last line gives the totals, and the command fails if a gap is
-unexplained or a map can't be loaded. The audit doesn't check walls, or what the graphics card
+For walls it works out which lower, middle and upper parts the original draws on each line side that
+has segs, and subtracts the triangles that face that side. Next to a sector that can move, it also
+opens each part, and marks one that is missing only then `once moved`. One reason is fine:
+
+* `no texture`: the side has no texture there, or an undefined one, and the scene shows no
+  neighbouring flat in its place.
+
+The audit doesn't check which texture a wall shows, the sky above walls, or what the graphics card
 draws.
 
 `redlink dev iwad` requires `--iwad` and reads nothing else. It prints the game Redlink recognizes

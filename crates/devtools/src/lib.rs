@@ -78,7 +78,7 @@ pub enum DevToolError {
     #[error("resource metadata is unavailable for directory entry {0}")]
     ResourceMetadataUnavailable(usize),
     #[error(
-        "{unexplained} missing planes are unexplained, and {failed_maps} maps \
+        "{unexplained} missing surfaces are unexplained, and {failed_maps} maps \
          could not be loaded"
     )]
     GeometryAudit { unexplained: usize, failed_maps: usize },
