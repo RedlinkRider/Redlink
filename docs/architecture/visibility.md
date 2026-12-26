@@ -8,7 +8,7 @@ drawn, is covered in [Line mapping](automap.md#line-mapping).
 * The scene builder (`crates/render/src/scene/mesh/grouping.rs`) splits each material batch into clusters by 1,024-unit
   map cell.
 * Each frame every cluster's bounds are tested against the view frustum: on the GPU
-  (`crates/render/src/scene/gpu_culling.rs`) where the device supports indirect multi-draw counts, otherwise on the CPU
+  (`crates/render/src/scene/gpu_culling.rs`) where the device supports indirect multi-draw counts, except on Intel Tiger Lake GT1 over Vulkan. The CPU path runs otherwise
   (`crates/render/src/scene/culling/mod.rs`), which merges visible neighbours into one draw. A cluster's vertical bounds
   follow the live heights of the planes its vertices use (`crates/render/src/scene/culling/heights.rs`).
 * World sprites are tested on the CPU (`crates/scene/src/sprites/mod.rs`). Things that never move are first tested by
@@ -66,8 +66,8 @@ A release build at 1280x720 also measured 32 fixed Comatose MAP01 views using Vu
 
 ## Decision
 
-Clusters are culled against the view frustum, on the GPU where the device supports indirect multi-draw counts and on the
-CPU otherwise. Occlusion culling was tried behind developer switches and removed: it was slower than frustum culling on
+Clusters are culled against the view frustum on the GPU where the device supports indirect multi-draw counts, except
+that Intel Tiger Lake GT1 over Vulkan uses the CPU. Other devices without indirect counts also use the CPU. Occlusion culling was tried behind developer switches and removed: it was slower than frustum culling on
 the IWAD maps measured, and on Comatose MAP01 the main pass and culling leave less to save than sprite preparation costs.
 Neither was timed on maps that large.
 

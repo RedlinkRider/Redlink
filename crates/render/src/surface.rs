@@ -174,6 +174,11 @@ impl<'window> Renderer<'window> {
             mut screen,
             mut world_sprites,
         } = DevicePipelines::new_for_backend(&device, format, backend);
+        let gpu_culling = if prefer_cpu_culling(&adapter.get_info()) {
+            None
+        } else {
+            gpu_culling
+        };
         let scene_copy = copyable.then(|| SceneCopy::new(&device, format));
         let copy_layout = scene_copy.as_ref().map(|copy| &copy.layout);
         world_sprites.set_fuzz(&device, format, copy_layout);
@@ -445,6 +450,14 @@ async fn request_device(
         })
         .await?;
     Ok(device)
+}
+
+/// CPU culling was faster on the Tiger Lake GT1 Vulkan adapter in the
+/// Comatose measurements. Keep GPU culling available on other adapters.
+fn prefer_cpu_culling(info: &wgpu::AdapterInfo) -> bool {
+    info.backend == wgpu::Backend::Vulkan
+        && info.vendor == 0x8086
+        && info.device == 0x9a68
 }
 
 /// Whether passes can be timed on the GPU. GL timestamps were observed

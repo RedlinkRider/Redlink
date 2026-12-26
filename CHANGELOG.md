@@ -13,6 +13,8 @@
 
 ### Fixed bugs
 
+- Intel Tiger Lake GT1 on Vulkan uses CPU culling to avoid the measured slower GPU path.
+
 - Wide barriers with missing step textures now show the floor or ceiling behind them.
   When different flats meet the barrier, the view determines which one shows.
 - Maps with zero-length BSP partitions now load, including REKKR E1M5, E3M5 and E3M6.
