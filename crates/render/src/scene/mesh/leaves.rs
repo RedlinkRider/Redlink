@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use redlink_resources::{
-    DecodedMap, MapLinedef, MapNode, MapNodeChild, MapSeg, MapSidedef,
-    MapSubsector, MapVertex, resolve_base_subsector_sector,
+    DecodedMap, MapLinedef, MapNodeChild, MapSeg, MapSidedef, MapSubsector,
+    MapVertex, resolve_base_subsector_sector,
 };
 
 use super::partitions::{repair_bsp_partitions, split_bsp_cells};
@@ -93,7 +93,12 @@ pub(crate) fn bsp_cell_polygons(
     let lines: Vec<_> = map.linedefs().collect();
     let mut nodes: Vec<_> = map.nodes().collect();
     repair_bsp_partitions(&mut nodes, &segs, &lines, vertices);
-    let cells = leaf_cells(&nodes, &seed, subsectors.len());
+    let mut cells = vec![None; subsectors.len()];
+    let root = nodes
+        .len()
+        .checked_sub(1)
+        .map_or(MapNodeChild::Subsector(0), MapNodeChild::Node);
+    let shared = split_bsp_cells(&nodes, root, seed.polygon(), &mut cells);
     let builder = LeafBuilder {
         lines: &lines,
         vertices,
@@ -114,6 +119,14 @@ pub(crate) fn bsp_cell_polygons(
             *planes = built;
         }
     }
+    for group in shared {
+        let sector = |index: usize| {
+            let run = leaf_segs(subsectors.get(index)?, &segs)?;
+            resolve_base_subsector_sector(run, &lines, sidedefs)
+                .map(|(id, _)| id)
+        };
+        remove_duplicate_planes(&mut planes, &group, sector);
+    }
     planes
 }
 
@@ -126,20 +139,45 @@ pub(super) fn leaf_segs<'a>(
     segs.get(subsector.first_seg..end)
 }
 
-/// The cell the partitions leave each leaf; none for an unreachable leaf.
-fn leaf_cells(
-    nodes: &[MapNode],
-    seed: &SeedCell,
-    leaves: usize,
-) -> Vec<Option<Vec<MapVertex>>> {
-    // Without nodes, classic Doom draws subsector 0 as the whole map.
-    let root = nodes
-        .len()
-        .checked_sub(1)
-        .map_or(MapNodeChild::Subsector(0), MapNodeChild::Node);
-    let mut cells = vec![None; leaves];
-    split_bsp_cells(nodes, root, seed.polygon(), &mut cells);
-    cells
+/// A zero-length partition gives both children the same cell. A piece
+/// clipped away behind one leaf's walls can already belong to another leaf.
+/// Keep the original plane where it covers the entire replacement.
+fn remove_duplicate_planes(
+    planes: &mut [LeafPlanes],
+    group: &[usize],
+    sector: impl Fn(usize) -> Option<usize>,
+) {
+    let mut by_sector = HashMap::<usize, Vec<usize>>::new();
+    for &index in group {
+        if let Some(id) = sector(index) {
+            by_sector.entry(id).or_default().push(index);
+        }
+    }
+    for &index in group {
+        let Some(leaf) = planes.get_mut(index) else { continue };
+        let mut handed = std::mem::take(&mut leaf.handed);
+        handed.retain(|(around, piece)| {
+            !by_sector.get(around).into_iter().flatten().any(|&other| {
+                other != index
+                    && planes.get(other).is_some_and(|leaf| {
+                        leaf.own.iter().any(|own| covers(own, piece))
+                    })
+            })
+        });
+        if let Some(leaf) = planes.get_mut(index) {
+            leaf.handed = handed;
+        }
+    }
+}
+
+/// Both polygons are convex. All corners must lie inside every edge.
+fn covers(outer: &[MapVertex], inner: &[MapVertex]) -> bool {
+    let winding = signed_area(outer).signum();
+    outer.iter().zip(outer.iter().cycle().skip(1)).all(|(a, b)| {
+        inner.iter().all(|point| {
+            side(*point, *a, b.x - a.x, b.y - a.y) * winding <= 0.0
+        })
+    })
 }
 
 /// The rectangle the partitions cut into cells: the map's bounds and a wide

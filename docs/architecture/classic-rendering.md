@@ -426,6 +426,10 @@ sector around them instead of the leaf's:
 - The part that none of the leaf's SEGs faces, when that sector differs.
 - The part that the leaf's SEGs cut off. It is left out when it lies in the void.
 
+A zero-length partition leaves the same cell to both children. Both can have visible walls. If another leaf below
+that partition already covers a whole replacement piece with its own plane of the same sector, the builder drops
+the duplicate. A partial overlap keeps the piece so the rest of the floor and ceiling still shows.
+
 The sector around a part is the one that most of 16 rays from its centre meet first. The rays stop at linedefs and pass
 self-referencing ones, which can name a sector that isn't there. Taking the sector of the nearest SEG facing the part
 instead fails where the way to that SEG slips past the corner of a wall.

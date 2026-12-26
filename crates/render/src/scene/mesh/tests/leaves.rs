@@ -431,6 +431,14 @@ const STRIP_PAST_ROCK: MapFixture = MapFixture {
 };
 
 #[test]
+fn zero_length_partition_keeps_both_rooms_bounded_by_their_segs() {
+    let map = MapFixture { nodes: &[([60, 0, 0, 0], 1, 0)], ..STRIP_PAST_ROCK };
+    let scene = map.scene();
+    assert_eq!(floor_areas(&scene, 0), [(0, 64.0 * 64.0)]);
+    assert_eq!(floor_areas(&scene, 1), [(24, 64.0 * 64.0)]);
+}
+
+#[test]
 fn a_strip_of_the_next_room_is_drawn_past_the_rock_beside_it() {
     assert_eq!(
         floor_areas(&STRIP_PAST_ROCK.scene(), 1),

@@ -195,6 +195,7 @@ fn canonical_direction(dx: i64, dy: i64) -> Option<Direction> {
 }
 
 /// Assigns every reachable leaf the part of `polygon` its partitions leave.
+/// Returns groups of leaves that share a cell at a zero-length partition.
 ///
 /// Decoded BSP data is untrusted: it may be arbitrarily deep or reference a
 /// node from its own subtree. Traversal therefore uses an explicit stack and
@@ -205,14 +206,20 @@ pub(super) fn split_bsp_cells(
     root: MapNodeChild,
     polygon: Vec<MapVertex>,
     polygons: &mut [Option<Vec<MapVertex>>],
-) {
+) -> Vec<Vec<usize>> {
+    let mut shared: Vec<Vec<usize>> = Vec::new();
     let mut split = vec![false; nodes.len()];
-    let mut pending = vec![(root, polygon)];
-    while let Some((child, polygon)) = pending.pop() {
+    let mut pending = vec![(root, polygon, None::<usize>)];
+    while let Some((child, polygon, group)) = pending.pop() {
         match child {
             MapNodeChild::Subsector(index) => {
                 if let Some(cell) = polygons.get_mut(index) {
                     *cell = Some(polygon);
+                    if let Some(leaves) =
+                        group.and_then(|id| shared.get_mut(id))
+                    {
+                        leaves.push(index);
+                    }
                 }
             }
             MapNodeChild::Node(index) => {
@@ -224,14 +231,21 @@ pub(super) fn split_bsp_cells(
                 if std::mem::replace(already_split, true) {
                     continue;
                 }
+                let group = if group.is_none() && node.dx == 0 && node.dy == 0 {
+                    shared.push(Vec::new());
+                    Some(shared.len() - 1)
+                } else {
+                    group
+                };
                 let right = clip_polygon(&polygon, node, true);
                 let left = clip_polygon(&polygon, node, false);
                 // The right subtree is popped, and so assigned, first.
-                pending.push((node.left, left));
-                pending.push((node.right, right));
+                pending.push((node.left, left, group));
+                pending.push((node.right, right, group));
             }
         }
     }
+    shared
 }
 
 fn clip_polygon(

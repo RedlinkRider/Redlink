@@ -12,6 +12,8 @@
 ### Fixed bugs
 
 - Maps with zero-length BSP partitions now load, including REKKR E1M5, E3M5 and E3M6.
+- A room beyond a zero-length partition no longer draws a second copy of a neighbouring room's
+  floor and ceiling when its own walls already bound them.
 - Overlapping masked and translucent walls draw in the correct order across zero-length BSP partitions.
 - A line without the two-sided flag is a solid wall even if it has two sides, as in the original.
   Its middle texture was cut to the opening between the sectors, and could leave a hole.
