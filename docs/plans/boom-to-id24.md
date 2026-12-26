@@ -48,7 +48,7 @@ Things that keep moving:
 
 Light, translucency and sky:
 
-- [ ] **15. Light transfer.** 213 and 261.
+- [x] **15. Light transfer.** 213 and 261.
 - [ ] **16. Translucent lines.** 260 at a fixed opacity. Build it so that sprites can use it later; the general item stays
   in the [TODO](../TODO.md#later-scripting-and-boom).
 - [ ] **17. Sky transfer.** MBF's 271 and 272.

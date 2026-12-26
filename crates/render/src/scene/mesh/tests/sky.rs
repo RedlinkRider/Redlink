@@ -199,3 +199,42 @@ fn mutable_sky_floor_has_a_material_distinct_from_the_same_wall_texture() {
         })
     );
 }
+
+#[test]
+fn sky_closes_beside_a_ceiling_in_borrowed_light() {
+    let sectors = [sky_sector(128), sky_sector(96), sky_sector(256)];
+    let side = |sector| MapSidedef {
+        sector,
+        x_offset: 0,
+        y_offset: 0,
+        upper: None,
+        lower: None,
+        middle: None,
+    };
+    let line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: Some(1),
+        flags: 0,
+        special: 0,
+        tag: 0,
+    };
+    // Each side of the line closes with one quad, by its two lower corners.
+    for (plane, corners) in [
+        (ScenePlane::ceiling(1), 4),
+        (ScenePlane::floor(1), 0),
+        (ScenePlane::ceiling(2), 0),
+    ] {
+        let fixture = WallFixture {
+            sky_tops: Some(vec![Some(2); 3]),
+            borrowed_lights: [(plane, 2)].into(),
+            ..WallFixture::new(&[side(0), side(1)], &sectors)
+        };
+        let vertices = fixture.walls(line, (64.0, 0.0)).vertices;
+        let closing = vertices.iter().filter(|vertex| {
+            vertex.height.limit == HeightLimit::AtMost(ScenePlane::ceiling(2))
+        });
+        assert_eq!(closing.count(), corners, "{plane:?}");
+    }
+}

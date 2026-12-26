@@ -31,8 +31,9 @@ The row follows the classic tables:
 with their fixed-point steps and compares every light step at several depths.
 
 The light level of every sector is a storage-buffer table read in the vertex stage, like plane heights, and each vertex
-names its sector and surface kind. A wall is lit by the sector its side faces. Light changes therefore need one small
-buffer write and no vertex upload.
+names its sector and surface kind. A wall is lit by the sector its side faces, and a plane by its own sector or the one
+a [light transfer](line-specials.md#light-transfer) names. Light changes therefore need one small buffer write and no
+vertex upload.
 
 Alternatives considered:
 
@@ -414,8 +415,8 @@ it and the opening clips it. It tiles horizontally like any wall and is lit like
 Each side draws its own texture, visible from that side.
 
 The opening clips only where the original marks a plane (`markfloor`, `markceiling` in `R_StoreWallRange`): a floor or
-ceiling with the same height, flat and light on both sides does not clip, unless the opening is closed. A
-self-referencing sector's texture therefore hangs its full height outside the sector, which maps use for fake force
+ceiling with the same height, flat, light and borrowed light on both sides does not clip, unless the opening is closed.
+A self-referencing sector's texture therefore hangs its full height outside the sector, which maps use for fake force
 fields: a sector 1 unit tall whose lines carry a lower-unpegged texture offset down below its floor, switched off by
 moving the floor away. Beside a real floor or ceiling, the part beyond it stays hidden behind that plane in the depth
 buffer, where the original would draw it over the plane.

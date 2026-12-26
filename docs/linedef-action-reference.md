@@ -271,6 +271,16 @@ The lines that teleport to a line pair with the first other two-sided line that 
 tag, the others and Doom's own four find the destination in the first untagged sector that holds one. Boom refuses that
 to 268 and 269.
 
+### Boom light transfer
+
+These work from the start of the level, on the sectors with the line's tag.
+[Light transfer](architecture/line-specials.md#light-transfer) says how bodies are lit there.
+
+| Line | Lights by the sector in front of the line |
+|---|---|
+| 213 | The floor |
+| 261 | The ceiling |
+
 ### Boom friction
 
 Line 223 gives the sectors with its tag a friction by the line's length, from the start of the level: ice above 100 map

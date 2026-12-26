@@ -231,7 +231,11 @@ impl WallBuilder<'_> {
                 };
                 let closed = there.floor_height >= here.ceiling_height
                     || there.ceiling_height <= here.floor_height;
-                if here.light_level == there.light_level && !closed {
+                let lit_alike = self.inputs.lit_alike(
+                    ScenePlane::ceiling(side.sector),
+                    ScenePlane::ceiling(other),
+                );
+                if lit_alike && !closed {
                     return Ok(());
                 }
                 other
@@ -350,7 +354,7 @@ impl WallBuilder<'_> {
             }),
             masked: None,
             light: VertexLight {
-                sector: source.sector,
+                sector: self.inputs.light_sector(source),
                 surface: SurfaceKind::Plane,
             },
             owner: SurfaceOwner::Line(self.line),
@@ -550,10 +554,15 @@ impl WallBuilder<'_> {
         let (same_floor, same_ceiling) =
             match (sectors.get(side.sector), sectors.get(opposite)) {
                 (Some(a), Some(b)) => {
-                    let light = a.light_level == b.light_level;
+                    let lit_alike = |plane: fn(usize) -> ScenePlane| {
+                        self.inputs
+                            .lit_alike(plane(side.sector), plane(opposite))
+                    };
                     (
-                        light && a.floor_flat == b.floor_flat,
-                        light && a.ceiling_flat == b.ceiling_flat,
+                        a.floor_flat == b.floor_flat
+                            && lit_alike(ScenePlane::floor),
+                        a.ceiling_flat == b.ceiling_flat
+                            && lit_alike(ScenePlane::ceiling),
                     )
                 }
                 _ => (false, false),

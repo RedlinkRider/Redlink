@@ -390,3 +390,27 @@ fn a_loose_thing_is_drawn_where_its_actor_is() {
         assert_eq!(sprites.uploaded[0].light_level, 160);
     }
 }
+
+#[test]
+fn a_thing_is_lit_by_the_planes_of_its_sector() {
+    let mut map = room::map();
+    // The north wall lights the ceiling of the closet by the room.
+    map.linedefs[1].special = 261;
+    map.linedefs[1].tag = 7;
+    let profile = RuntimeLevel::start_profile(&map, CompatLevel::Boom);
+    let options = Default::default();
+    let level =
+        RuntimeLevel::start(&map, profile, &|_| None, &[], options, None)
+            .unwrap();
+    let frame = ThingFrame {
+        camera: CameraPose { position: [0.0; 3], forward: [0.0, 0.0, -1.0] },
+        view_tangents: VIEW_TANGENTS_320_200,
+        plane_heights: &[],
+        sector_lights: &[100, 200],
+        interpolation_alpha: 1.0,
+    };
+    let closet = level.tagged_sectors(7).next().unwrap();
+    assert_eq!(frame.light_on_bodies(&level, closet), Some(150));
+    let room = level.thing(level.things().next().unwrap().id).unwrap().sector;
+    assert_eq!(frame.light_on_bodies(&level, room), Some(100));
+}

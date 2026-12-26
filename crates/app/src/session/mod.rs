@@ -1187,7 +1187,8 @@ fn weapon_in_light(
     let weapon = player.weapon().copied()?;
     let sector = level.point_sector(player.position()).ok()?;
     let light = WeaponLight {
-        light_level: runtime.sector_light(sector)?,
+        light_level: level
+            .light_on_bodies(sector, |id| runtime.sector_light(id))?,
         light_steps: accessibility.light_steps(weapon.extra_light()),
         flash: accessibility.weapon_flash_sprite,
         fixed_colormap: accessibility.fixed_colormap(player),

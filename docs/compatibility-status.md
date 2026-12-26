@@ -91,6 +91,7 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
 * exits that work by a shot;
 * walls, floors and ceilings that scroll, and floors that carry what stands on them, at a constant speed or controlled
   by another sector;
+* floors and ceilings lit by another sector;
 * wind and currents that push the player, and points that push or pull everything alive near them, as in MBF, where
   Boom's points move the player alone;
 * icy and muddy floors for every body, as in MBF, where Boom's work on players alone;

@@ -289,6 +289,7 @@ impl<'a> PlaneBuilder<'a> {
             material,
             surface,
             scroll: self.inputs.plane_scroll(plane),
+            light_sector: self.inputs.light_sector(plane),
         };
         for piece in &part.pieces {
             if changing {
@@ -346,6 +347,7 @@ pub(super) struct DrawnPlane {
     pub(super) material: SceneMaterial,
     pub(super) surface: SurfaceKind,
     pub(super) scroll: TextureScroll,
+    pub(super) light_sector: usize,
 }
 
 /// Appends one convex polygon of a plane.
@@ -366,7 +368,10 @@ pub(super) fn append_plane(
             height: drawn.height,
             texture_anchor: None,
             masked: None,
-            light: VertexLight { sector: plane.sector, surface: drawn.surface },
+            light: VertexLight {
+                sector: drawn.light_sector,
+                surface: drawn.surface,
+            },
             owner: SurfaceOwner::Subsector(drawn.subsector),
             scroll,
         });

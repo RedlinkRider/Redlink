@@ -113,6 +113,16 @@ pub struct ThingFrame<'a> {
 }
 
 impl ThingFrame<'_> {
+    fn light_on_bodies(
+        &self,
+        level: &RuntimeLevel,
+        sector: RuntimeSectorId,
+    ) -> Option<i32> {
+        let light_of =
+            |id: RuntimeSectorId| self.sector_lights.get(id.index()).copied();
+        level.light_on_bodies(sector, light_of)
+    }
+
     fn eye(&self) -> MapPoint {
         MapPoint {
             x: f64::from(self.camera.position[0]),
@@ -331,9 +341,7 @@ impl WorldThingSprites {
                 continue;
             }
             let light_level = frame
-                .sector_lights
-                .get(placement.sector.index())
-                .copied()
+                .light_on_bodies(level, placement.sector)
                 .unwrap_or(placement.sprite.light_level);
             let (position, floor_height) =
                 placement.position_and_floor_at(level, frame.plane_heights);
@@ -383,7 +391,7 @@ impl WorldThingSprites {
             return None;
         }
         let sector = level.point_sector(actor.position()).ok()?;
-        let sector_light = *frame.sector_lights.get(sector.index())?;
+        let sector_light = frame.light_on_bodies(level, sector)?;
         let floor_index = sector.index().checked_mul(2)?;
         let floor_height =
             frame.plane_heights.get(floor_index).copied().or_else(|| {

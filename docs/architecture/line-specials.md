@@ -234,6 +234,18 @@ are 255 (13, 81, 138) and 35 (35, 79, 139). The switch variants 138 and 139 pres
 the tag. Special 17 starts a slow strobe in each target without an active mover and clears that sector's special.
 Existing animated effects and linedef lighting both write the live sector light.
 
+## Light transfer
+
+Lines 213 and 261 light the floor or the ceiling of the sectors with their tag by the sector in front of the line, for
+as long as the level runs (`floorlightsec`, `ceilinglightsec`). Maps use them for glowing lava in a dark cave or for
+sunlight on the floor below an opening. Changes of that sector's light show at once. If several lines light one plane,
+the last on the map counts.
+
+`RuntimeLevel::borrowed_lights` lists these planes, and the mesh
+[names the lending sector](classic-rendering.md#sector-lighting) for them. Walls keep their own sector's light. Things,
+actors and the player's weapon take the light halfway between the floor's and the ceiling's
+(`RuntimeLevel::light_on_bodies`), as `R_Subsector` does and, for the weapon, MBF.
+
 ## Scrolling
 
 A line that scrolls needs no trigger: `SectorMovers` starts its scrollers with the level, as Boom's `P_SpawnScrollers`
@@ -339,6 +351,9 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
     durations, fire-flicker values and interval, and frame-partition
     independence.
   * Exclusion: the original's exact random sequence.
+* **Implemented**: light transfer, Boom's 213 and 261.
+  * Evidence: `level/light_transfer/tests.rs` covers the lines and the light on bodies; the mesh tests in
+    `redlink-render` cover the light of planes, and where a sky closes beside borrowed light.
 * **Implemented**: scrolling, Doom's 48 and Boom's 85, 214 to 218 and 245 to 255.
   * Evidence: `scroll/tests.rs` covers each kind of surface and series, three rates, and who is carried; the renderer's
     `tests/texture_scroll.rs` covers the texels drawn on walls, hung textures, floors and projected floors.

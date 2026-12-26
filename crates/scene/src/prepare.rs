@@ -1,6 +1,6 @@
 //! Builds a level's mesh and decodes the artwork it needs.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use redlink_engine::{
     RuntimeLevel, RuntimeSectorId, ScrolledSurface, SectorMovers,
@@ -67,7 +67,23 @@ fn surface_traits(level: &RuntimeLevel) -> SurfaceTraits {
         moving: movable_sectors(level),
         changing_planes: changing_planes(level),
         scrolling: scrolling.collect(),
+        borrowed_lights: borrowed_lights(level),
     }
+}
+
+/// The sector whose light each plane borrows, for those that do.
+fn borrowed_lights(level: &RuntimeLevel) -> BTreeMap<ScenePlane, usize> {
+    let mut lights = BTreeMap::new();
+    for (sector, light) in level.borrowed_lights() {
+        for (kind, source) in [
+            (PlaneKind::Floor, light.floor),
+            (PlaneKind::Ceiling, light.ceiling),
+        ] {
+            let plane = ScenePlane { sector: sector.index(), kind };
+            lights.extend(source.map(|source| (plane, source.index())));
+        }
+    }
+    lights
 }
 
 /// Writes how far each texture of `scene` has scrolled, for

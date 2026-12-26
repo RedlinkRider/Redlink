@@ -620,6 +620,9 @@ pub struct SurfaceTraits {
     /// Surfaces whose texture can scroll; only those follow
     /// [`MapScene::texture_scrolls`].
     pub scrolling: BTreeSet<ScrollingSurface>,
+    /// The sector whose light each plane borrows, for the planes that are
+    /// not in the light of their own.
+    pub borrowed_lights: BTreeMap<ScenePlane, usize>,
 }
 
 /// What the walls and planes of a map are built from.
@@ -637,11 +640,30 @@ struct SceneInputs<'a> {
     changing_planes: &'a BTreeSet<ScenePlane>,
     /// Table entry of each surface whose texture can scroll.
     scroll_entries: &'a BTreeMap<ScrollingSurface, u32>,
+    /// The sector whose light each plane borrows, if any.
+    borrowed_lights: &'a BTreeMap<ScenePlane, usize>,
 }
 
 impl SceneInputs<'_> {
     fn scroll_entry(&self, surface: ScrollingSurface) -> Option<u32> {
         self.scroll_entries.get(&surface).copied()
+    }
+
+    /// The sector whose light `plane` is drawn in.
+    fn light_sector(&self, plane: ScenePlane) -> usize {
+        self.borrowed_lights.get(&plane).copied().unwrap_or(plane.sector)
+    }
+
+    /// Whether the planes of one kind in two sectors are lit alike as the map
+    /// starts, so that the original draws them as one. Source: `markfloor`
+    /// and `markceiling` in `R_StoreWallRange`.
+    fn lit_alike(&self, a: ScenePlane, b: ScenePlane) -> bool {
+        let light = |plane: ScenePlane| {
+            let sector = self.sectors.get(plane.sector);
+            sector.map(|sector| sector.light_level)
+        };
+        light(a) == light(b)
+            && self.borrowed_lights.get(&a) == self.borrowed_lights.get(&b)
     }
 
     fn plane_scroll(&self, plane: ScenePlane) -> TextureScroll {
@@ -653,7 +675,7 @@ impl SceneInputs<'_> {
 /// Builds the textured walls, floors, ceilings and sky of a map.
 ///
 /// `rules` names the textures that animate and the switch pairs, and `traits`
-/// what can move, change and scroll.
+/// what can move, change and scroll, and which planes borrow their light.
 ///
 /// One-sided lines produce a floor-to-ceiling wall. Two-sided lines produce
 /// lower and upper spans only where adjacent sector heights differ, preserving
@@ -704,6 +726,7 @@ pub fn build_map_scene(
         moving: &traits.moving,
         changing_planes: &traits.changing_planes,
         scroll_entries: &scroll_entries,
+        borrowed_lights: &traits.borrowed_lights,
     };
     let mut mesh = MeshBuffers::default();
     let pending = append_walls(map, &inputs, &rules.switches, &mut mesh)?;

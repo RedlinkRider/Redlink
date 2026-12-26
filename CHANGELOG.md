@@ -21,9 +21,9 @@
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
 - Remove `ActionFamily` and `LineAction::Recognized`: every generalized line of Boom has a typed
   action. Replace the variants of `StairAction` with a direction, a step, a speed and two switches.
-- Pass `build_map_scene` one `SurfaceTraits` with the moving sectors, the changing planes and the
-  scrolling surfaces, and `MapScene::batch_materials` a flat for each plane, rather than for each
-  floor: ceilings may change their flat, too.
+- Pass `build_map_scene` one `SurfaceTraits` with the moving sectors, the changing planes, the
+  scrolling surfaces and the borrowed lights, and `MapScene::batch_materials` a flat for each plane,
+  rather than for each floor: ceilings may change their flat, too.
 - Replace `scrolling_sides` with `scrolling_surfaces`, which lists floors and ceilings, too, and no
   rates. `WallScroll` is now `TextureScroll`, an
   entry of the table that `Renderer::set_texture_scrolls` updates, and `SceneUpload` has its length.
@@ -67,6 +67,9 @@
 
 - Push the player by Boom's wind and currents (224 and 225), and everything alive by its points that
   push or pull (226 with things 5001 and 5002).
+
+- Light floors and ceilings by another sector with Boom's lines 213 and 261, and what stands there
+  by both.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.

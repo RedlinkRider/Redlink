@@ -21,6 +21,7 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
         },
         surface: SurfaceKind::Plane,
         scroll: TextureScroll::default(),
+        light_sector: 0,
     };
     let mut mesh = MeshBuffers::default();
     append_plane(&polygon, &drawn(0, ScenePlane::floor(0)), &mut mesh).unwrap();
@@ -181,6 +182,7 @@ fn self_referencing_leaf_draws_the_rooms_floor_and_ceiling() {
         &SurfaceTraits {
             changing_planes: [ScenePlane::floor(0), ScenePlane::ceiling(0)]
                 .into(),
+            borrowed_lights: [(ScenePlane::ceiling(0), 1)].into(),
             ..SurfaceTraits::default()
         },
     )
@@ -195,6 +197,11 @@ fn self_referencing_leaf_draws_the_rooms_floor_and_ceiling() {
             })
             .collect();
         assert_eq!(planes, BTreeSet::from([(0, 0), (1, 128)]));
+        // The ceiling is drawn in the light it borrows, the floor in its own.
+        for vertex in &scene.vertices {
+            let borrows = vertex.height.plane.kind == PlaneKind::Ceiling;
+            assert_eq!(vertex.light.sector, usize::from(borrows));
+        }
     }
     let changing: Vec<_> =
         scene.plane_batches.iter().map(|changing| changing.plane).collect();
