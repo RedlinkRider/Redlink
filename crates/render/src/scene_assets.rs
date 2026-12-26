@@ -13,7 +13,7 @@ use crate::mesh::{
 use crate::{
     HeightLimit as RenderHeightLimit, MaskedEdge as RenderMaskedEdge,
     RenderError, Renderer, SceneColormap, SceneMaterial as RenderSceneMaterial,
-    SceneUpload, SceneVertex as RenderSceneVertex,
+    SceneUpload, SceneVertex as RenderSceneVertex, SkyProjection,
     TextureAnchor as RenderTextureAnchor,
 };
 
@@ -180,7 +180,8 @@ impl SceneAssets {
                     SceneMaterialKind::Wall
                     | SceneMaterialKind::MaskedWall
                     | SceneMaterialKind::TranslucentWall
-                    | SceneMaterialKind::Sky => sources
+                    | SceneMaterialKind::Sky
+                    | SceneMaterialKind::TransferredSky { .. } => sources
                         .textures
                         .get(material.name)
                         .ok_or(SceneError::MissingWallTexture(material.name)),
@@ -263,7 +264,13 @@ impl Renderer<'_> {
                 width: u32::from(material.width),
                 height: u32::from(material.height),
                 texels: &material.texels,
-                sky_projection: descriptor.kind == SceneMaterialKind::Sky,
+                sky_projection: match descriptor.kind {
+                    SceneMaterialKind::Sky => SkyProjection::Map,
+                    SceneMaterialKind::TransferredSky { mirrored } => {
+                        SkyProjection::Transferred { mirrored }
+                    }
+                    _ => SkyProjection::None,
+                },
                 cut_out: matches!(
                     descriptor.kind,
                     SceneMaterialKind::MaskedWall

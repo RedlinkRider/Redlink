@@ -28,7 +28,7 @@ use shading::sky_rows_per_slope;
 pub use shading::{
     SKY_CAP_FADE_ROWS, classic_colormap_row, classic_sky_texel,
     dynamic_sky_offset, sky_cap_weight, sky_texture_row,
-    stretched_sky_fade_rows, stretched_sky_row,
+    stretched_sky_fade_rows, stretched_sky_row, transferred_sky_texel,
 };
 use table::{SceneTable, scroll_values};
 use web_time::Instant;

@@ -149,6 +149,24 @@ fragment (`redlink_render::classic_sky_texel` is the CPU reference):
   the same either way. Helion also hides the topmost rows of a tall sky under its cap; Redlink shows them all. A
   stretched sky overrides it.
 
+### Skies of their own
+
+A sector that a line [gives a sky](line-specials.md#sky-transfer) shows that texture on all its `F_SKY1` planes and on
+the sky that closes above its walls (`SkyProjection::Transferred`). `redlink_render::transferred_sky_texel` is the CPU
+reference; the facts are those of MBF's `R_DrawPlanes`:
+
+* The texture's bottom lies 28 rows below the horizon, whatever its height, so Dynamic Sky changes nothing: MBF places
+  these skies as that mode does. Stretch Sky stretches them as it does the map's.
+* The side's vertical offset moves the texture within the sky's edges, round and round, as in Helion; the caps stay.
+  Stretch Sky ignores the offset, which belongs to the other placement, but not the scrolling.
+* The side's horizontal offset turns the sky by one column for each 64 texels, which makes for slow rotation.
+* Offsets and scrolling come with the sky's vertices, in place of texture coordinates, so sectors that share a texture
+  share a material.
+
+A floor or ceiling that can change its flat during play shows the right texture but without the side's offsets.
+
+### Where sky surfaces are
+
 Sky surfaces write depth, so they hide what lies beyond them. The classic renderer hides geometry behind the sky in some
 places and not in others, and Redlink places its sky surfaces to match:
 

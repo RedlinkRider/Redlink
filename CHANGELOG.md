@@ -31,6 +31,8 @@
   rates. `WallScroll` is now `TextureScroll`, an
   entry of the table that `Renderer::set_texture_scrolls` updates, and `SceneUpload` has its length.
   `SceneVertex::resolve` takes how far the texture has scrolled up.
+- `SceneMaterial::sky_projection` is a `SkyProjection` instead of a flag, and `SurfaceTraits` lists
+  the sectors with a sky of their own.
 
 ### Features
 
@@ -76,6 +78,9 @@
 
 - Draw glass, force fields and other lines that Boom's line 260 makes translucent so, in the right
   order and with monsters and items behind them.
+
+- Draw the skies that MBF's lines 271 and 272 give single sectors, with their offsets, scrolling and
+  animation, in every sky mode.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.

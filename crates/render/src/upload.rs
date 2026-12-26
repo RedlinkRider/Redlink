@@ -50,8 +50,10 @@ pub enum SurfaceKind {
     BrightWall,
     /// A floor or ceiling.
     Plane,
-    /// Sky backdrop: sampled by view direction at full brightness. The
-    /// texture coordinates and light sector of such a vertex are unused.
+    /// Sky backdrop: sampled by view direction at full brightness. The light
+    /// sector of such a vertex is unused. Its texture coordinates are the
+    /// offsets, in texels, of a [`SkyProjection::Transferred`] sky, and
+    /// unused by the map's.
     Sky,
 }
 
@@ -115,6 +117,25 @@ pub struct TextureAnchor {
     pub texture_height: f32,
 }
 
+/// How a material is projected as sky.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum SkyProjection {
+    /// It isn't, but for surfaces of [`SurfaceKind::Sky`], which show it as
+    /// the map's sky.
+    #[default]
+    None,
+    /// As the map's sky on every surface.
+    Map,
+    /// As the sky of some sectors, by [`transferred_sky_texel`], with the
+    /// offsets and the scrolling of the vertices of [`SurfaceKind::Sky`].
+    ///
+    /// [`transferred_sky_texel`]: crate::transferred_sky_texel
+    Transferred {
+        /// Whether it appears mirrored, as the map's sky does.
+        mirrored: bool,
+    },
+}
+
 /// Palette-indexed texture supplied during scene upload.
 #[derive(Clone, Copy, Debug)]
 pub struct SceneMaterial<'a> {
@@ -125,8 +146,8 @@ pub struct SceneMaterial<'a> {
     /// Two bytes per texel, row-major: the palette index, then coverage
     /// (0 is transparent, 255 opaque).
     pub texels: &'a [u8],
-    /// Whether this material requests sky projection instead of plane UVs.
-    pub sky_projection: bool,
+    /// How this material is projected as sky, instead of by plane UVs.
+    pub sky_projection: SkyProjection,
     /// Whether transparent texels are cut out; otherwise they show palette
     /// index 0.
     pub cut_out: bool,

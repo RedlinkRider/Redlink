@@ -257,7 +257,9 @@ impl WallBuilder<'_> {
             sky: true,
             part: WallPart::Top,
         };
-        self.append_span(ends, span, side, sky.texture)
+        let texture =
+            sky.own(side.sector).map_or(sky.texture, |own| own.material.name);
+        self.append_span(ends, span, side, texture)
     }
 
     /// Appends the lower, upper and masked middle of one side of a
@@ -341,6 +343,7 @@ impl WallBuilder<'_> {
         let Some(material) = super::planes::changing_plane_material(
             flat,
             self.inputs.sky,
+            self.inputs.own_sky(source.sector),
             self.inputs.flats,
         ) else {
             return Ok(());
@@ -370,9 +373,13 @@ impl WallBuilder<'_> {
             vertex(left, top as f32, span.top),
         ])?;
         if self.inputs.changing_planes.contains(&source) {
+            let own_sky = self.inputs.own_sky(source.sector);
+            let own_sky =
+                own_sky.map(|sky| self.mesh.material_index(sky.material));
             self.mesh.plane_batches.push(ScenePlaneBatch {
                 plane: source,
                 batch: self.mesh.batches.len(),
+                own_sky,
             });
         }
         let material = self.mesh.material_index(material);
@@ -450,10 +457,14 @@ impl WallBuilder<'_> {
             sector: side.sector,
             surface: if span.sky { SurfaceKind::Sky } else { ends.surface() },
         };
-        let scroll = self.scroll(texture.width);
+        let own_sky =
+            self.inputs.own_sky(side.sector).filter(|_| span.sky).copied();
+        let scroll = own_sky
+            .map_or_else(|| self.scroll(texture.width), |sky| sky.scroll);
         let vertex = |[x, z]: [f32; 2], y: f32, u, height| SceneVertex {
             position: Vec3::new(x, y, z),
-            uv: [u, (anchor - y) / texture_height],
+            uv: own_sky
+                .map_or([u, (anchor - y) / texture_height], |sky| sky.offsets),
             height,
             texture_anchor: Some(TextureAnchor {
                 plane: span.anchor,
@@ -475,7 +486,7 @@ impl WallBuilder<'_> {
             material_name,
             // The sky replaces the upper texture, so no switch shows there.
             (!span.sky).then_some(span.part),
-            SceneMaterialKind::Wall,
+            own_sky.map_or(SceneMaterialKind::Wall, |sky| sky.material.kind),
         )?;
         Ok(())
     }

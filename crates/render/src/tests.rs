@@ -128,6 +128,7 @@ mod door_pegging;
 mod gpu;
 mod hall_of_mirrors;
 mod texture_scroll;
+mod transferred_sky;
 
 #[test]
 fn only_immediate_or_mailbox_presentation_is_unpaced() {

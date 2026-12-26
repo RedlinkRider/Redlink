@@ -4,6 +4,7 @@
 use crate::gpu;
 use crate::{
     LIGHT_ROWS, PALETTE_SIZE, RenderError, SceneColormap, SceneMaterial,
+    SkyProjection,
 };
 
 pub(super) struct UploadedMaterial {
@@ -41,7 +42,7 @@ pub(super) fn upload_material(
         "Redlink sky cap colours",
         bytemuck::bytes_of(&SkyUniform {
             caps: sky_cap_indices(material, lit_row),
-            projection: [u32::from(material.sky_projection), 0, 0, 0],
+            projection: [projection_code(material.sky_projection), 0, 0, 0],
         }),
         wgpu::BufferUsages::UNIFORM,
     );
@@ -90,6 +91,16 @@ pub(super) fn upload_material(
         blended: (material.opacity < 1.0)
             .then(|| f64::from(material.opacity.max(0.0))),
     })
+}
+
+/// The shader's code for a projection. Must match its `PROJECT_` codes.
+const fn projection_code(projection: SkyProjection) -> u32 {
+    match projection {
+        SkyProjection::None => 0,
+        SkyProjection::Map => 1,
+        SkyProjection::Transferred { mirrored: true } => 2,
+        SkyProjection::Transferred { mirrored: false } => 3,
+    }
 }
 
 /// Whether drawing must discard some of the material's texels: those of a

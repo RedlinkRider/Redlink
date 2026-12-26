@@ -93,6 +93,7 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
   by another sector;
 * floors and ceilings lit by another sector;
 * translucent lines, all at Boom's default of 66%: tables of mixed colors that a map brings are not used;
+* skies that some sectors have of their own, by MBF's lines, also with offsets, scrolling and animation;
 * wind and currents that push the player, and points that push or pull everything alive near them, as in MBF, where
   Boom's points move the player alone;
 * icy and muddy floors for every body, as in MBF, where Boom's work on players alone;

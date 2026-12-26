@@ -128,7 +128,7 @@ fn upload(renderer: &mut Renderer) {
                 width: TEXTURE_SIZE.into(),
                 height: TEXTURE_SIZE.into(),
                 texels: &texels,
-                sky_projection: false,
+                sky_projection: Default::default(),
                 cut_out: true,
                 opacity: 1.0,
             }],

@@ -383,7 +383,11 @@ fn floor_transfer_updates_only_the_target_and_uses_its_animation() {
         }],
     );
     let changing = ScenePlane::ceiling(5);
-    scene.plane_batches.push(ScenePlaneBatch { plane: changing, batch: 0 });
+    scene.plane_batches.push(ScenePlaneBatch {
+        plane: changing,
+        batch: 0,
+        own_sky: None,
+    });
     scene.plane_materials.insert(new, 1);
     let mut out = Vec::new();
     scene.batch_materials(

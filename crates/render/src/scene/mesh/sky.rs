@@ -1,12 +1,19 @@
 //! The sky: its texture, and the groups of sky sectors drawn at one height.
 
-use redlink_resources::{LumpName, MapSector, WallTextureCatalog};
+use std::collections::BTreeMap;
+
+use redlink_resources::{LumpName, MapSector, MapSidedef, WallTextureCatalog};
+
+use super::{
+    SceneMaterial, SceneMaterialKind, ScrollingSurface, SkyTransfer,
+    TextureScroll,
+};
 
 /// Flat that marks a plane as open sky.
 pub(super) const SKY_FLAT: &str = "F_SKY1";
 
 /// The sky flat and the wall texture drawn in its place.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Sky<'a> {
     pub(super) flat: LumpName,
     pub(super) texture: LumpName,
@@ -14,6 +21,49 @@ pub(super) struct Sky<'a> {
     /// ceiling among the sky sectors it is connected to; see
     /// [`sky_group_tops`].
     pub(super) tops: &'a [Option<usize>],
+    /// The skies of the sectors that have one of their own.
+    pub(super) own: &'a BTreeMap<usize, OwnSky>,
+}
+
+/// The sky of one sector, taken from a sidedef. Source: MBF's lines 271 and
+/// 272, as `R_DrawPlanes` draws them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct OwnSky {
+    pub(super) material: SceneMaterial,
+    /// The offsets of the sidedef, which the sky's vertices carry in place of
+    /// texture coordinates.
+    pub(super) offsets: [f32; 2],
+    /// The scrolling of the sidedef.
+    pub(super) scroll: TextureScroll,
+}
+
+/// The sky each sector in `transfers` gets. A sidedef without an upper texture
+/// gives none, so the map's stays.
+pub(super) fn own_skies(
+    transfers: &BTreeMap<usize, SkyTransfer>,
+    sidedefs: &[MapSidedef],
+    textures: &WallTextureCatalog,
+    scroll_entries: &BTreeMap<ScrollingSurface, u32>,
+) -> BTreeMap<usize, OwnSky> {
+    let own = |transfer: &SkyTransfer| {
+        let side = sidedefs.get(transfer.sidedef)?;
+        let name = side.upper?;
+        let mirrored = transfer.mirrored;
+        let kind = SceneMaterialKind::TransferredSky { mirrored };
+        let entry = ScrollingSurface::Side(transfer.sidedef);
+        Some(OwnSky {
+            material: SceneMaterial { name, kind },
+            offsets: [side.x_offset as f32, side.y_offset as f32],
+            scroll: TextureScroll {
+                entry: scroll_entries.get(&entry).copied(),
+                texture_width: textures.get(name)?.width,
+            },
+        })
+    };
+    transfers
+        .iter()
+        .filter_map(|(&sector, transfer)| Some((sector, own(transfer)?)))
+        .collect()
 }
 
 impl<'a> Sky<'a> {
@@ -23,15 +73,21 @@ impl<'a> Sky<'a> {
         map_name: &str,
         textures: &WallTextureCatalog,
         tops: &'a [Option<usize>],
+        own: &'a BTreeMap<usize, OwnSky>,
     ) -> Option<Self> {
         let texture = classic_sky_texture(map_name)?;
         textures.get(texture)?;
-        Some(Self { flat: LumpName::parse(SKY_FLAT).ok()?, texture, tops })
+        Some(Self { flat: LumpName::parse(SKY_FLAT).ok()?, texture, tops, own })
     }
 
     /// Highest sky sector connected to `sector`, when it has a sky ceiling.
     pub(super) fn top(&self, sector: usize) -> Option<usize> {
         self.tops.get(sector).copied().flatten()
+    }
+
+    /// The sky of its own that `sector` has instead of the map's.
+    pub(super) fn own(&self, sector: usize) -> Option<&'a OwnSky> {
+        self.own.get(&sector)
     }
 }
 

@@ -454,6 +454,8 @@ for a classic or community concept.
 * **Light transfer.** A line that lights a floor or ceiling by another sector than
   its own. Source: Boom's `floorlightsec`, `ceilinglightsec`; ZDoom:
   `Transfer_FloorLight`.
+* **Sky transfer.** A line that gives sectors a sky other than the map's. Source:
+  MBF's lines 271 and 272; ZDoom: `Static_Init`.
 * **Translucent.** Drawn mixed with what lies behind it, unlike a masked texture,
   whose texels either cover it or don't, and unlike *fuzz*. Source: Boom's
   `tranmap`, `MF_TRANSLUCENT`.

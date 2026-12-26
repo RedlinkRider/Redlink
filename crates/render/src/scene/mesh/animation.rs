@@ -145,7 +145,8 @@ pub(super) fn add_animations(
                 textures.sequence(first, last)
             }
             SceneMaterialKind::Flat => flats.sequence(first, last),
-            SceneMaterialKind::Sky => None,
+            SceneMaterialKind::Sky
+            | SceneMaterialKind::TransferredSky { .. } => None,
         };
         // The original refuses ranges of fewer than two members.
         let Some((first_position, names)) =
@@ -159,6 +160,8 @@ pub(super) fn add_animations(
                 SceneMaterialKind::Wall,
                 SceneMaterialKind::MaskedWall,
                 SceneMaterialKind::TranslucentWall,
+                SceneMaterialKind::TransferredSky { mirrored: false },
+                SceneMaterialKind::TransferredSky { mirrored: true },
             ]
         } else {
             &[kind]

@@ -24,7 +24,7 @@ use super::leaves::{
 use super::polygon::{centroid, polygon_area, polygon_is_strictly_convex};
 use super::sector_lines::SectorLines;
 use super::{
-    HeightLimit, PlaneKind, SKY_FLAT, SceneDiagnostics, SceneError,
+    HeightLimit, OwnSky, PlaneKind, SKY_FLAT, SceneDiagnostics, SceneError,
     SceneInputs, SceneMaterial, SceneMaterialKind, ScenePlane, ScenePlaneBatch,
     SceneVertex, Sky, SurfaceKind, SurfaceOwner, TextureScroll, VertexHeight,
     VertexLight, finite_f32,
@@ -263,9 +263,10 @@ impl<'a> PlaneBuilder<'a> {
         };
         let Some(flat) = flat else { return Ok(()) };
         let changing = changing_planes.contains(&plane);
-        let drawn = match changing_plane_material(flat, sky, flats) {
+        let own_sky = self.inputs.own_sky(plane.sector);
+        let drawn = match changing_plane_material(flat, sky, own_sky, flats) {
             Some(material) if changing => Some((material, SurfaceKind::Plane)),
-            _ => plane_surface(flat, plane.kind, sky, flats)?,
+            _ => plane_surface(flat, plane.kind, sky, own_sky, flats)?,
         };
         let Some((material, surface)) = drawn else { return Ok(()) };
         let limit = part.shown.step.map_or(HeightLimit::None, |sector| {
@@ -288,13 +289,19 @@ impl<'a> PlaneBuilder<'a> {
             height: VertexHeight { plane, limit },
             material,
             surface,
+            own_sky: own_sky.filter(|_| surface == SurfaceKind::Sky).copied(),
             scroll: self.inputs.plane_scroll(plane),
             light_sector: self.inputs.light_sector(plane),
         };
         for piece in &part.pieces {
             if changing {
-                mesh.plane_batches
-                    .push(ScenePlaneBatch { plane, batch: mesh.batches.len() });
+                let own_sky =
+                    own_sky.map(|sky| mesh.material_index(sky.material));
+                mesh.plane_batches.push(ScenePlaneBatch {
+                    plane,
+                    batch: mesh.batches.len(),
+                    own_sky,
+                });
             }
             append_plane(piece, &drawn, mesh)?;
         }
@@ -302,17 +309,19 @@ impl<'a> PlaneBuilder<'a> {
     }
 }
 
-/// Material for a plane whose projection can change with its flat.
+/// Material for a plane whose projection can change with its flat. `own_sky`
+/// is the sky its sector has instead of the map's; here it is drawn without
+/// the offsets of its sidedef.
 pub(super) fn changing_plane_material(
     flat: LumpName,
     sky: Option<Sky<'_>>,
+    own_sky: Option<&OwnSky>,
     flats: &FlatCatalog,
 ) -> Option<SceneMaterial> {
     if let Some(sky) = sky.filter(|sky| sky.flat == flat) {
-        return Some(SceneMaterial {
-            name: sky.texture,
-            kind: SceneMaterialKind::Sky,
-        });
+        let of_map =
+            SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Sky };
+        return Some(own_sky.map_or(of_map, |own| own.material));
     }
     flats.get(flat)?;
     Some(SceneMaterial { name: flat, kind: SceneMaterialKind::Flat })
@@ -324,11 +333,13 @@ pub(super) fn plane_surface(
     flat: LumpName,
     kind: PlaneKind,
     sky: Option<Sky<'_>>,
+    own_sky: Option<&OwnSky>,
     flats: &FlatCatalog,
 ) -> Result<Option<(SceneMaterial, SurfaceKind)>, SceneError> {
     if let Some(sky) = sky.filter(|sky| sky.flat == flat) {
-        let material =
+        let of_map =
             SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Wall };
+        let material = own_sky.map_or(of_map, |own| own.material);
         return Ok(Some((material, SurfaceKind::Sky)));
     }
     if kind == PlaneKind::Ceiling && flat.as_str() == SKY_FLAT {
@@ -346,6 +357,8 @@ pub(super) struct DrawnPlane {
     pub(super) height: VertexHeight,
     pub(super) material: SceneMaterial,
     pub(super) surface: SurfaceKind,
+    /// The sky drawn, if it is not the map's.
+    pub(super) own_sky: Option<OwnSky>,
     pub(super) scroll: TextureScroll,
     pub(super) light_sector: usize,
 }
@@ -357,14 +370,16 @@ pub(super) fn append_plane(
     mesh: &mut MeshBuffers,
 ) -> Result<(), SceneError> {
     let plane = drawn.height.plane;
-    let scroll = drawn.scroll;
+    let scroll = drawn.own_sky.map_or(drawn.scroll, |sky| sky.scroll);
     let base = to_index(mesh.vertices.len())?;
     for point in polygon {
         let x = finite_f32("subsector X", point.x)?;
         let map_y = finite_f32("subsector Y", point.y)?;
         mesh.vertices.push(SceneVertex {
             position: Vec3::new(x, drawn.initial_height as f32, -map_y),
-            uv: [x / 64.0, -map_y / 64.0],
+            uv: drawn
+                .own_sky
+                .map_or([x / 64.0, -map_y / 64.0], |sky| sky.offsets),
             height: drawn.height,
             texture_anchor: None,
             masked: None,

@@ -79,7 +79,7 @@ fn upload(renderer: &mut Renderer) {
             width: 1,
             height: 1,
             texels,
-            sky_projection: false,
+            sky_projection: Default::default(),
             cut_out: false,
             opacity: if [RED, GREEN].contains(&index) { OPACITY } else { 1.0 },
         })

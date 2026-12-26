@@ -115,6 +115,51 @@ pub fn dynamic_sky_offset(texture_height: u32) -> f32 {
     texture_height.saturating_sub(CLASSIC_SKY_ROWS) as f32
 }
 
+/// Rows from the horizon to the bottom of a sky that a line transfers. Must
+/// match `scene.wgsl`. Source: the `- 28*FRACUNIT` in MBF's `R_DrawPlanes`.
+const TRANSFERRED_SKY_ROWS_BELOW: f32 = 28.0;
+/// Horizontal offset, in texels, that turns such a sky by one column. Must
+/// match `scene.wgsl`. Source: MBF adds the offset to the view angle, whose
+/// upper 10 bits are the column.
+const TRANSFERRED_SKY_OFFSET_PER_COLUMN: f32 = 64.0;
+
+/// Sky texel `[column, row]` that MBF's lines 271 and 272 show along a
+/// direction, for a texture `texture_height` rows tall and the `offsets` of
+/// the line's front side with what has scrolled. Direction and `forward` are
+/// those of [`classic_sky_texel`]. This is the reference for the transferred
+/// case of `sky_column`, `sky_row` and `shade` in the shader.
+///
+/// The texture's bottom lies 28 rows below the horizon, so a tall one shows
+/// its bottom rows as [`dynamic_sky_offset`] places them, in either mode. It
+/// appears `mirrored` as the map's sky by line 272, and as it is by 271. The
+/// vertical offset moves the texture within the sky's edges, round and round;
+/// the caps stay.
+///
+/// ```
+/// use redlink_render::transferred_sky_texel;
+///
+/// let (east, forward) = ([1.0, 0.0, 0.0], [1.0, 0.0]);
+/// let texel = |offsets, mirrored| {
+///     transferred_sky_texel(east, forward, 256, offsets, mirrored)
+/// };
+/// assert_eq!(texel([0.0, 0.0], true), [0.0, 228.0]);
+/// assert_eq!(texel([128.0, -8.0], true), [2.0, 220.0]);
+/// assert_eq!(texel([128.0, -8.0], false), [-2.0, 220.0]);
+/// ```
+#[must_use]
+pub fn transferred_sky_texel(
+    direction: [f32; 3],
+    forward: [f32; 2],
+    texture_height: u32,
+    [across, up]: [f32; 2],
+    mirrored: bool,
+) -> [f32; 2] {
+    let [column, row] = classic_sky_texel(direction, forward);
+    let column = column + across / TRANSFERRED_SKY_OFFSET_PER_COLUMN;
+    let horizon = texture_height as f32 - TRANSFERRED_SKY_ROWS_BELOW;
+    [if mirrored { column } else { -column }, row - 100.0 + horizon + up]
+}
+
 /// Sky row along `direction` when the sky is stretched to the view's height:
 /// the whole sky, texture rows `edges[0]` to `edges[1]`, spans a level view
 /// whose half height has the view slope `half_height`. This is the reference

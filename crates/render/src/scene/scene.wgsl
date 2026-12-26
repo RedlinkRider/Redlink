@@ -28,6 +28,16 @@ const SURFACE_SKY: i32 = 4;
 // How the sky's rows are placed. Must match `SkyMode` in mod.rs.
 const SKY_STRETCHED: i32 = 1;
 const SKY_DYNAMIC: i32 = 2;
+// How a material is projected as sky. Must match `projection_code` in
+// material.rs.
+const PROJECT_TRANSFERRED: u32 = 2u;
+const PROJECT_TRANSFERRED_UNMIRRORED: u32 = 3u;
+// Must match shading.rs.
+const TRANSFERRED_SKY_ROWS_BELOW: f32 = 28.0;
+const TRANSFERRED_SKY_OFFSET_PER_COLUMN: f32 = 64.0;
+// Texels of scrolling after which a transferred sky starts over: a full turn,
+// and a whole number of textures whose height is a power of two.
+const SKY_SCROLL_PERIOD: i32 = 65536;
 const NO_PLANE: u32 = 0xffffffffu;
 const LIMIT_AT_MOST: u32 = 1u;
 const LIMIT_AT_LEAST: u32 = 2u;
@@ -191,6 +201,15 @@ fn vertex_main(
         v = uv.y + repeated_scroll(moved.y, FLAT_SIZE);
     }
     output.uv = vec2(u, v);
+    if i32(shade.y) == SURFACE_SKY {
+        // The offsets of a transferred sky, in texels; see `shade`. A
+        // stretched sky has a place of its own, which only scrolling moves.
+        let scrolled =
+            vec2<f32>(moved % (SKY_SCROLL_PERIOD * SCROLL_UNITS))
+            / f32(SCROLL_UNITS);
+        let placed = select(uv.y, 0.0, camera.lighting.w == SKY_STRETCHED);
+        output.uv = vec2(uv.x, placed) + scrolled;
+    }
     output.depth = output.clip_position.w;
     output.light = vec2(sector_light(shade.x), i32(shade.y));
     output.surface_id = surface_id;
@@ -227,9 +246,12 @@ fn sky_row(direction: vec3<f32>, edges: vec2<f32>) -> f32 {
         return 0.5 * (edges.x + edges.y)
             - 0.5 * (edges.y - edges.x) * slope / camera.position.w;
     }
+    let height = f32(textureDimensions(wall_texture).y);
     var horizon = 100.0;
-    if camera.lighting.w == SKY_DYNAMIC {
-        horizon += max(f32(textureDimensions(wall_texture).y) - 128.0, 0.0);
+    if sky_caps.projection.x >= PROJECT_TRANSFERRED {
+        horizon = height - TRANSFERRED_SKY_ROWS_BELOW;
+    } else if camera.lighting.w == SKY_DYNAMIC {
+        horizon += max(height - 128.0, 0.0);
     }
     return horizon - camera.position.w * slope;
 }
@@ -301,10 +323,23 @@ fn shade(input: VertexOutput) -> Shaded {
     if sky {
         let edges = vec2(sky_caps.top.a, sky_caps.bottom.a);
         let row = sky_row(input.view_offset, edges);
-        uv = vec2(
+        var texel = vec2(
             sky_column(input.view_offset),
             sky_texture_row(row, edges),
-        ) / vec2<f32>(textureDimensions(wall_texture));
+        );
+        if sky_caps.projection.x >= PROJECT_TRANSFERRED {
+            // Mirrors `transferred_sky_texel` in shading.rs.
+            if input.light.y == SURFACE_SKY {
+                let rows = max(edges.y - edges.x, 1.0);
+                let moved = (texel.y - edges.x + input.uv.y) / rows;
+                texel.x += input.uv.x / TRANSFERRED_SKY_OFFSET_PER_COLUMN;
+                texel.y = edges.x + (moved - floor(moved)) * rows;
+            }
+            if sky_caps.projection.x == PROJECT_TRANSFERRED_UNMIRRORED {
+                texel.x = -texel.x;
+            }
+        }
+        uv = texel / vec2<f32>(textureDimensions(wall_texture));
         cap_weight = sky_cap_weight(row, edges);
         if row > 0.5 * (edges.x + edges.y) {
             cap_index = i32(sky_caps.bottom.r);

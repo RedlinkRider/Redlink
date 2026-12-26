@@ -21,8 +21,13 @@ fn classic_sky_texture_follows_episode_and_map_number() {
         assert_eq!(sky(map).as_str(), texture, "{map}");
     }
     // A map whose sky texture is not mounted has no sky surfaces.
-    assert_eq!(Sky::for_map("E1M1", &texture_catalog(), &[]), None);
+    assert_eq!(
+        Sky::for_map("E1M1", &texture_catalog(), &[], &BTreeMap::new()),
+        None
+    );
 }
+
+static NO_OWN_SKIES: BTreeMap<usize, OwnSky> = BTreeMap::new();
 
 /// A sky whose texture is the fixture catalog's only wall texture.
 pub(super) fn fixture_sky(tops: &[Option<usize>]) -> Sky<'_> {
@@ -30,6 +35,7 @@ pub(super) fn fixture_sky(tops: &[Option<usize>]) -> Sky<'_> {
         flat: LumpName::parse(SKY_FLAT).unwrap(),
         texture: LumpName::parse("WALLA").unwrap(),
         tops,
+        own: &NO_OWN_SKIES,
     }
 }
 
@@ -48,18 +54,18 @@ fn sky_flats_become_sky_surfaces_and_stay_empty_without_a_texture() {
         SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Wall };
     for kind in [PlaneKind::Floor, PlaneKind::Ceiling] {
         assert_eq!(
-            plane_surface(sky.flat, kind, Some(sky), &flats),
+            plane_surface(sky.flat, kind, Some(sky), None, &flats),
             Ok(Some((sky_material, SurfaceKind::Sky)))
         );
     }
     assert_eq!(
-        plane_surface(sky.flat, PlaneKind::Ceiling, None, &flats),
+        plane_surface(sky.flat, PlaneKind::Ceiling, None, None, &flats),
         Ok(None)
     );
     // An ordinary flat is still required to exist.
     let other = LumpName::parse("FLOOR0").unwrap();
     assert_eq!(
-        plane_surface(other, PlaneKind::Floor, Some(sky), &flats),
+        plane_surface(other, PlaneKind::Floor, Some(sky), None, &flats),
         Err(SceneError::MissingFlat(other))
     );
 }
@@ -185,6 +191,7 @@ fn mutable_sky_floor_has_a_material_distinct_from_the_same_wall_texture() {
     let sky_projection = crate::mesh::planes::changing_plane_material(
         sky.flat,
         Some(sky),
+        None,
         &flats,
     );
     assert_eq!(
@@ -236,5 +243,90 @@ fn sky_closes_beside_a_ceiling_in_borrowed_light() {
             vertex.height.limit == HeightLimit::AtMost(ScenePlane::ceiling(2))
         });
         assert_eq!(closing.count(), corners, "{plane:?}");
+    }
+}
+
+/// The sky that sidedef 1 gives sector 0, with entry 3 for its scrolling.
+fn own_sky(mirrored: bool) -> BTreeMap<usize, OwnSky> {
+    let side = |upper| MapSidedef {
+        sector: 0,
+        x_offset: 16,
+        y_offset: -8,
+        upper,
+        lower: None,
+        middle: None,
+    };
+    let name = LumpName::parse("WALLA").unwrap();
+    let transfer = |sidedef| SkyTransfer { sidedef, mirrored };
+    own_skies(
+        // Sidedef 0 has no texture and sidedef 9 does not exist.
+        &[(0, transfer(1)), (1, transfer(0)), (2, transfer(9))].into(),
+        &[side(None), side(Some(name))],
+        &texture_catalog(),
+        &[(ScrollingSurface::Side(1), 3)].into(),
+    )
+}
+
+#[test]
+fn a_transferred_sky_has_the_texture_offsets_and_scrolling_of_its_side() {
+    let skies = own_sky(false);
+    assert_eq!(skies.keys().collect::<Vec<_>>(), [&0]);
+    let kind = SceneMaterialKind::TransferredSky { mirrored: false };
+    let sky = skies[&0];
+    assert_eq!(sky.material.kind, kind);
+    assert_eq!(sky.offsets, [16.0, -8.0]);
+    assert_eq!(sky.scroll, TextureScroll { entry: Some(3), texture_width: 64 });
+}
+
+#[test]
+fn every_sky_surface_of_a_sector_shows_the_sky_of_its_own() {
+    let sectors = [sky_sector(128), sky_sector(256)];
+    let side = MapSidedef {
+        sector: 0,
+        x_offset: 5,
+        y_offset: 0,
+        upper: None,
+        lower: None,
+        middle: None,
+    };
+    let line = MapLinedef {
+        start: 0,
+        end: 1,
+        front: Some(0),
+        back: None,
+        flags: 0,
+        special: 0,
+        tag: 0,
+    };
+    let own = own_sky(true);
+    let fixture = WallFixture::new(&[side], &sectors);
+    let inputs = SceneInputs {
+        sky: Some(Sky { own: &own, ..fixture_sky(&[Some(1), Some(1)]) }),
+        ..fixture.inputs()
+    };
+    let ends = WallEnds {
+        left: MapVertex { x: 0.0, y: 0.0 },
+        right: MapVertex { x: 64.0, y: 0.0 },
+    };
+    let side = WallSide { faced: true, ..WallSide::default() };
+    let line =
+        WallLine { index: 0, linedef: line, ends, front: side, back: side };
+    let mut mesh = MeshBuffers::default();
+    append_line_walls(&line, &[], &inputs, &mut mesh).unwrap();
+    // The gap above the wall.
+    assert_eq!(mesh.materials, [own[&0].material]);
+    assert_eq!(mesh.vertices.len(), 4);
+    for vertex in &mesh.vertices {
+        assert_eq!(vertex.light.surface, SurfaceKind::Sky);
+        assert_eq!(vertex.uv, [16.0, -8.0]);
+        assert_eq!(vertex.scroll, own[&0].scroll);
+    }
+
+    let (sky, flats) = (inputs.sky.unwrap(), FlatCatalog::default());
+    for kind in [PlaneKind::Floor, PlaneKind::Ceiling] {
+        assert_eq!(
+            plane_surface(sky.flat, kind, Some(sky), sky.own(0), &flats),
+            Ok(Some((own[&0].material, SurfaceKind::Sky)))
+        );
     }
 }

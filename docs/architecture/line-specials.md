@@ -255,6 +255,16 @@ own (`translucent_lines`). They cover 66% of what lies behind them, Boom's defau
 Boom's line may name a table of mixed colors, a lump of 64 KiB, in place of its middle texture. Redlink takes the name
 for no texture, as Boom does, but draws the lines at the same 66%.
 
+## Sky transfer
+
+MBF's lines 271 and 272 give the sectors with their tag the upper texture of their front side as sky, instead of the
+map's; the last such line on the map counts (`sky_transfers`). Line 272 draws the texture mirrored, as Doom draws its
+own skies, and 271 as it is. The side's offsets place the sky, and what scrolls or animates the side's texture moves it.
+A side without an upper texture leaves the map's sky.
+
+[Skies of their own](classic-rendering.md#skies-of-their-own) says how they are drawn. The lines work under Boom rules,
+too: nothing else has their numbers there.
+
 ## Scrolling
 
 A line that scrolls needs no trigger: `SectorMovers` starts its scrollers with the level, as Boom's `P_SpawnScrollers`
@@ -350,8 +360,7 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
   * The [action reference](../linedef-action-reference.md#boom-numbered-linedefs) lists the numbers that run.
     `specials/decode/tests.rs` checks their triggers against Boom's reference; `ceilings.rs` and
     `floors.rs` in `movers/tests/` cover the actions Doom lacks.
-  * The others, and MBF's 271 and 272, translate to `Unknown`. Translating the Ancient Aliens maps found, for example,
-    242, 260, 271 and 272.
+  * 242, deep water, translates to `Unknown`.
 * **Partial**: classic sector light effects (types 1, 2, 3, 4, 8, 12, 13 and 17, and the same effects in Boom
   generalized sector types).
   * Evidence: `crates/engine/src/lights/tests.rs` covers strobe
@@ -367,6 +376,9 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
   * Evidence: `level/translucent_lines/tests.rs` covers the lines; the mesh tests in `redlink-render` cover how they are
     cut and ordered, and its `tests/blending.rs` the colors drawn before walls and sprites, from both sides.
   * Exclusion: tables of mixed colors that a map names.
+* **Implemented**: sky transfer, MBF's 271 and 272.
+  * Evidence: `level/sky_transfer/tests.rs` covers the lines; in `redlink-render`, the mesh tests cover the surfaces and
+    `tests/transferred_sky.rs` the texels drawn with offsets, scrolling and both directions.
 * **Implemented**: scrolling, Doom's 48 and Boom's 85, 214 to 218 and 245 to 255.
   * Evidence: `scroll/tests.rs` covers each kind of surface and series, three rates, and who is carried; the renderer's
     `tests/texture_scroll.rs` covers the texels drawn on walls, hung textures, floors and projected floors.

@@ -20,7 +20,7 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         width: 3,
         height: 4,
         texels: &texels,
-        sky_projection: false,
+        sky_projection: Default::default(),
         cut_out: true,
         opacity: 1.0,
     };
@@ -37,7 +37,7 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         width: 1,
         height: 1,
         texels: &texels,
-        sky_projection: false,
+        sky_projection: Default::default(),
         cut_out: true,
         opacity: 1.0,
     };
@@ -49,7 +49,7 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         width: 1,
         height: 1,
         texels: &texels,
-        sky_projection: false,
+        sky_projection: Default::default(),
         cut_out: true,
         opacity: 1.0,
     };
@@ -71,7 +71,7 @@ fn sky_caps_average_up_to_24_rows_but_never_past_half_the_sky() {
         width: 1,
         height: 60,
         texels: &texels,
-        sky_projection: false,
+        sky_projection: Default::default(),
         cut_out: true,
         opacity: 1.0,
     };
@@ -96,7 +96,7 @@ fn only_cut_out_materials_with_transparent_texels_discard() {
         width: 2,
         height: 1,
         texels: &texels,
-        sky_projection: false,
+        sky_projection: Default::default(),
         cut_out,
         opacity: 1.0,
     };
@@ -125,7 +125,7 @@ fn sky_caps_take_the_palette_index_nearest_their_average() {
         width: 3,
         height: 2,
         texels: &texels,
-        sky_projection: false,
+        sky_projection: Default::default(),
         cut_out: true,
         opacity: 1.0,
     };

@@ -121,9 +121,21 @@ fn changing_planes_merge_only_with_the_same_plane() {
     let mut indices: Vec<u32> = (0..12).collect();
     let mut batches: Vec<_> = (0..4).map(|i| batch(0, i * 3, 3)).collect();
     let mut planes = vec![
-        ScenePlaneBatch { batch: 0, plane: ScenePlane::floor(4) },
-        ScenePlaneBatch { batch: 1, plane: ScenePlane::floor(5) },
-        ScenePlaneBatch { batch: 3, plane: ScenePlane::floor(4) },
+        ScenePlaneBatch {
+            batch: 0,
+            plane: ScenePlane::floor(4),
+            own_sky: None,
+        },
+        ScenePlaneBatch {
+            batch: 1,
+            plane: ScenePlane::floor(5),
+            own_sky: None,
+        },
+        ScenePlaneBatch {
+            batch: 3,
+            plane: ScenePlane::floor(4),
+            own_sky: None,
+        },
     ];
     group_by_material(
         &mut indices,
@@ -137,8 +149,16 @@ fn changing_planes_merge_only_with_the_same_plane() {
     assert_eq!(
         planes,
         [
-            ScenePlaneBatch { batch: 1, plane: ScenePlane::floor(4) },
-            ScenePlaneBatch { batch: 2, plane: ScenePlane::floor(5) }
+            ScenePlaneBatch {
+                batch: 1,
+                plane: ScenePlane::floor(4),
+                own_sky: None
+            },
+            ScenePlaneBatch {
+                batch: 2,
+                plane: ScenePlane::floor(5),
+                own_sky: None
+            }
         ]
     );
 }

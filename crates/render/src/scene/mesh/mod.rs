@@ -23,7 +23,7 @@ use buffers::{MeshBuffers, QUAD_INDICES};
 use faced_sides::faced_sides;
 pub use owner::SurfaceOwner;
 use planes::append_planes;
-use sky::{SKY_FLAT, Sky, sky_group_tops};
+use sky::{OwnSky, SKY_FLAT, Sky, own_skies, sky_group_tops};
 pub use switches::SceneSwitch;
 use switches::isolate_batches;
 use translucent::{SidePiece, blend_order, blended_batches, side_pieces};
@@ -381,12 +381,30 @@ pub enum SceneMaterialKind {
     Flat,
     /// A wall texture rendered with sky projection on a mutable floor.
     Sky,
+    /// The wall texture that some sectors have as sky instead of the map's.
+    TransferredSky {
+        /// Whether it appears mirrored; see [`SkyTransfer::mirrored`].
+        mirrored: bool,
+    },
+}
+
+/// Where the sky of a sector comes from when it is not the map's.
+/// See the [example](MapScene).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SkyTransfer {
+    /// The sidedef whose upper texture is the sky. Its offsets and scrolling
+    /// move the sky.
+    pub sidedef: usize,
+    /// Whether the texture appears mirrored, as the map's sky does.
+    pub mirrored: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct ScenePlaneBatch {
     plane: ScenePlane,
     batch: usize,
+    /// The material of the sky that the plane's sector has of its own.
+    own_sky: Option<usize>,
 }
 
 /// Renderable scene built from a validated map.
@@ -541,10 +559,13 @@ impl MapScene {
         }
         for changing in &self.plane_batches {
             if let Some(material) = out.get_mut(changing.batch)
-                && let Some(replacement) = flat(changing.plane)
-                    .and_then(|name| self.plane_materials.get(&name))
+                && let Some(name) = flat(changing.plane)
+                && let Some(replacement) = changing
+                    .own_sky
+                    .filter(|_| name.as_str() == SKY_FLAT)
+                    .or_else(|| self.plane_materials.get(&name).copied())
             {
-                *material = *replacement;
+                *material = replacement;
             }
         }
         for material in out.iter_mut() {
@@ -632,6 +653,8 @@ pub struct SurfaceTraits {
     pub borrowed_lights: BTreeMap<ScenePlane, usize>,
     /// Lines whose middle texture is translucent, by index.
     pub translucent: BTreeSet<usize>,
+    /// The sectors with a sky of their own.
+    pub skies: BTreeMap<usize, SkyTransfer>,
 }
 
 /// What the walls and planes of a map are built from.
@@ -679,13 +702,18 @@ impl SceneInputs<'_> {
         let entry = self.scroll_entry(ScrollingSurface::Plane(plane));
         TextureScroll { entry, texture_width: FLAT_SIZE }
     }
+
+    /// The sky that `sector` has instead of the map's.
+    fn own_sky(&self, sector: usize) -> Option<&OwnSky> {
+        self.sky?.own(sector)
+    }
 }
 
 /// Builds the textured walls, floors, ceilings and sky of a map.
 ///
 /// `rules` names the textures that animate and the switch pairs, and `traits`
-/// what can move, change and scroll, which planes borrow their light, and which
-/// lines are translucent.
+/// what can move, change and scroll, which planes borrow their light, which
+/// lines are translucent, and which sectors have a sky of their own.
 ///
 /// One-sided lines produce a floor-to-ceiling wall. Two-sided lines produce
 /// lower and upper spans only where adjacent sector heights differ, preserving
@@ -724,8 +752,10 @@ pub fn build_map_scene(
             Some((sector(line.front)?, sector(line.back)?))
         }),
     );
-    let sky = Sky::for_map(map.name(), textures, &sky_tops);
     let scroll_entries = traits.scrolling.iter().copied().zip(0..).collect();
+    let own_skies =
+        own_skies(&traits.skies, &sidedefs, textures, &scroll_entries);
+    let sky = Sky::for_map(map.name(), textures, &sky_tops, &own_skies);
     let inputs = SceneInputs {
         vertices: &vertices,
         sidedefs: &sidedefs,
@@ -917,9 +947,12 @@ fn add_plane_materials(
         ]
     });
     for name in names.flatten() {
-        let Some(material) =
-            planes::changing_plane_material(name, inputs.sky, inputs.flats)
-        else {
+        let Some(material) = planes::changing_plane_material(
+            name,
+            inputs.sky,
+            None,
+            inputs.flats,
+        ) else {
             continue;
         };
         plane_materials

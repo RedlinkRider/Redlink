@@ -5,10 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use redlink_engine::{
     RuntimeLevel, RuntimeSectorId, ScrolledSurface, SectorMovers,
     changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors,
-    scrolling_surfaces, translucent_lines,
+    scrolling_surfaces, sky_transfers, translucent_lines,
 };
 use redlink_render::mesh::{
-    MapScene, PlaneKind, SceneError, ScenePlane, ScrollingSurface,
+    MapScene, PlaneKind, SceneError, ScenePlane, ScrollingSurface, SkyTransfer,
     SurfaceTraits, TextureRules, build_map_scene,
 };
 use redlink_render::{RenderError, SceneAssets, SceneSources};
@@ -69,6 +69,13 @@ fn surface_traits(level: &RuntimeLevel) -> SurfaceTraits {
         scrolling: scrolling.collect(),
         borrowed_lights: borrowed_lights(level),
         translucent: translucent_lines(level),
+        skies: sky_transfers(level)
+            .into_iter()
+            .map(|(sector, sky)| {
+                let redlink_engine::SkyTransfer { sidedef, mirrored } = sky;
+                (sector.index(), SkyTransfer { sidedef, mirrored })
+            })
+            .collect(),
     }
 }
 

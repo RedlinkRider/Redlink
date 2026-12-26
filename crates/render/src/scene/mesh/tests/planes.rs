@@ -20,6 +20,7 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
             kind: SceneMaterialKind::Flat,
         },
         surface: SurfaceKind::Plane,
+        own_sky: None,
         scroll: TextureScroll::default(),
         light_sector: 0,
     };

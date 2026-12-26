@@ -87,7 +87,7 @@ pub use crate::scene::mesh;
 pub use crate::scene::{
     CullingStats, OcclusionSample, SKY_CAP_FADE_ROWS, classic_colormap_row,
     classic_sky_texel, dynamic_sky_offset, sky_cap_weight, sky_texture_row,
-    stretched_sky_fade_rows, stretched_sky_row,
+    stretched_sky_fade_rows, stretched_sky_row, transferred_sky_texel,
 };
 use crate::scene::{
     DepthTarget, GpuCullingPipeline, ScenePipelines, UploadedScene,
@@ -140,7 +140,8 @@ pub use crate::upload::{
     HeightLimit, LIGHT_ROWS, MapGrid, MapLine, MapLineSet, MapView, MaskedEdge,
     PALETTE_SIZE, SceneBatch, SceneCluster, SceneColormap, SceneMaterial,
     SceneUpload, SceneVertex, ScreenFlash, ScreenImage, ScreenShade,
-    ScreenSprite, SurfaceKind, TextureAnchor, WorldSprite, WorldSpriteImage,
+    ScreenSprite, SkyProjection, SurfaceKind, TextureAnchor, WorldSprite,
+    WorldSpriteImage,
 };
 
 /// Physical dimensions of a presentation surface in pixels.
