@@ -25,7 +25,9 @@ emits renderer-neutral sprite batches. The render crate owns CPU scene construct
 implementation. Neither presentation layer owns gameplay policy.
 
 On native desktop startup, the application creates the window and renderer before loading the selected WADs and map on a
-worker thread. While that worker builds the startup scene, the event loop presents a simple animated loading screen,
+worker thread. For startup and new games the event loop waits up to 150 ms for the result before uploading and presenting
+loading artwork. A quick load goes straight to its destination. A positive developer minimum bypasses that wait.
+Longer loads show an animated loading screen,
 also when starting at the title screen, without a map name there. Nothing is presented before the loading screen's
 artwork is composed, so the window never shows an empty frame. The completed scene returns through a winit user event
 and is uploaded on the event-loop thread, which retains ownership of the window and renderer. A new game composes its

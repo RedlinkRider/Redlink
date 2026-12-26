@@ -295,7 +295,7 @@ The implemented WAD loading flow is:
    scene and the level; a later feature that needs original map data keeps it where it needs it.
 
 On native startup, the app creates the window and renderer before starting resource selection and map decoding on a
-worker thread. The event loop presents the loading screen while the worker reports its current stage and eventually
+worker thread. The event loop skips the loading screen for quick loads. The worker reports its current stage and eventually
 hands over `StartupScene`. A new-game load uses the same worker/status path. The experimental browser path has different
 startup timing and is not covered by this native loading-screen guarantee.
 

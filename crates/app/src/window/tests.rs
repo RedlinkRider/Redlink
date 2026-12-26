@@ -327,3 +327,24 @@ fn the_quicksave_keys_work_in_a_level_between_levels_and_at_the_title() {
         }
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn loading_art_waits_for_the_deadline_and_the_worker() {
+    use super::{ControlFlow, Duration, Instant, loading::artwork_wait};
+    let start = Instant::now();
+    let deadline = start + Duration::from_millis(150);
+    for ready in [true, false] {
+        assert_eq!(
+            artwork_wait(start, deadline - Duration::from_millis(1), 0, ready),
+            Some(ControlFlow::WaitUntil(deadline))
+        );
+    }
+    assert_eq!(
+        artwork_wait(start, deadline, 0, false),
+        Some(ControlFlow::Wait)
+    );
+    assert_eq!(artwork_wait(start, deadline, 0, true), None);
+    assert_eq!(artwork_wait(start, start, 2, true), None);
+    assert_eq!(artwork_wait(start, start, 2, false), Some(ControlFlow::Wait));
+}

@@ -89,6 +89,8 @@ struct LoadingText {
 pub(crate) struct LoadingScreen {
     ui: ScreenUi,
     composed: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) pending: Option<LoadingComposition>,
     status: &'static str,
     status_id: Option<ScreenUiId>,
 }
@@ -98,6 +100,8 @@ impl LoadingScreen {
         Self {
             ui: ScreenUi::new(ScreenFont::from_glyphs([])),
             composed: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            pending: None,
             status: "",
             status_id: None,
         }

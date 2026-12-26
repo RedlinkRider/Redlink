@@ -3,7 +3,7 @@
 use redlink_engine::SkillLevel;
 use web_time::Instant;
 #[cfg(not(target_arch = "wasm32"))]
-use winit::event_loop::ActiveEventLoop;
+use winit::event_loop::{ActiveEventLoop, ControlFlow};
 
 use super::{WindowLoop, platform_error};
 use crate::AppError;
@@ -45,6 +45,25 @@ impl WindowLoop {
         )?;
         session.window.request_redraw();
         Ok(())
+    }
+}
+
+/// A short load can switch directly to its destination. A developer
+/// minimum explicitly asks to see the artwork, even on a fast load.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn artwork_wait(
+    start: Instant,
+    now: Instant,
+    minimum_seconds: u16,
+    ready: bool,
+) -> Option<ControlFlow> {
+    let deadline = start + Duration::from_millis(150);
+    if minimum_seconds == 0 && now < deadline {
+        Some(ControlFlow::WaitUntil(deadline))
+    } else if !ready {
+        Some(ControlFlow::Wait)
+    } else {
+        None
     }
 }
 
@@ -95,6 +114,47 @@ impl WindowLoop {
                 platform_error("start the campaign map loader", error)
             })?;
         Ok(())
+    }
+
+    /// Do not upload or present a loading frame while the worker may
+    /// finish quickly. A result event wakes the loop before the deadline
+    /// and drops the pending art with its loading screen.
+    pub(super) fn wait_for_loading_art(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+    ) -> bool {
+        let Some(session) = self.session.as_mut() else { return false };
+        let Some(loading) = session.loading.as_mut() else { return false };
+        if loading.composed() {
+            return false;
+        }
+        let Some(start) = session.loading_started_at else { return false };
+        if let Some(wait) = artwork_wait(
+            start,
+            Instant::now(),
+            self.loading_screen_min_seconds,
+            loading.pending.is_some(),
+        ) {
+            // A completed load held by the developer minimum has its own timer.
+            if self.pending_load_result.is_some() {
+                return false;
+            }
+            event_loop.set_control_flow(wait);
+            return true;
+        }
+        let Some(art) = loading.pending.take() else { return false };
+        if let Err(error) = loading.set_composition(&mut session.renderer, art)
+        {
+            if session.loading_for_new_game {
+                warn!(%error, "could not update the new-game loading screen");
+                session.cancel_new_game_loading();
+            } else {
+                self.error = Some(error);
+                event_loop.exit();
+            }
+            return true;
+        }
+        false
     }
 
     pub(super) fn defer_load_result(

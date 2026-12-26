@@ -248,20 +248,8 @@ impl ApplicationHandler for WindowLoop {
             Ok(StartupMessage::Composition(composition)) => {
                 if let Some(session) = self.session.as_mut()
                     && let Some(loading) = &mut session.loading
-                    && let Err(error) = loading
-                        .set_composition(&mut session.renderer, composition)
                 {
-                    if session.loading_for_new_game {
-                        warn!(%error, "could not update the new-game loading screen");
-                        session.cancel_new_game_loading();
-                        return;
-                    }
-                    self.error = Some(error);
-                    event_loop.exit();
-                    return;
-                }
-                if let Some(session) = self.session.as_ref() {
-                    session.window.request_redraw();
+                    loading.pending = Some(composition);
                 }
             }
             Ok(StartupMessage::Status(status)) => {
@@ -276,20 +264,11 @@ impl ApplicationHandler for WindowLoop {
                 }
             }
             Ok(StartupMessage::Finished(result)) => {
-                match self.defer_load_result(result) {
-                    Ok(()) => return,
-                    Err(result) => {
-                        self.finish_load_result(event_loop, result);
-                        return;
-                    }
+                if let Err(result) = self.defer_load_result(result) {
+                    self.finish_load_result(event_loop, result);
                 }
             }
-            Err(_) => {
-                return;
-            }
-        }
-        if let Some(session) = self.session.as_ref() {
-            session.window.request_redraw();
+            Err(_) => {}
         }
     }
 
@@ -472,6 +451,10 @@ impl ApplicationHandler for WindowLoop {
             session.window.request_redraw();
             let next = (now + Duration::from_millis(33)).min(deadline);
             event_loop.set_control_flow(ControlFlow::WaitUntil(next));
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.wait_for_loading_art(event_loop) {
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -855,8 +838,8 @@ impl WindowSession {
         Ok(())
     }
 
-    /// Shows the loading screen for a new game in `episode` from the next
-    /// frame on, and returns whether its artwork is already composed.
+    /// Prepares a new game in `episode` and returns whether the worker can
+    /// skip sending its own copy of the artwork.
     fn begin_loading(&mut self, episode: Option<u8>) -> Result<bool, AppError> {
         self.carried_did_secret = false;
         self.renderer.capture_wipe_start();
@@ -870,7 +853,14 @@ impl WindowSession {
         let mut loading = LoadingScreen::new();
         // Compose from the mounted resources, so no blank frame shows while
         // the loader mounts them again.
-        let composed = match self.session.new_game_loading_art(episode) {
+        let art = self.session.new_game_loading_art(episode);
+        #[cfg(not(target_arch = "wasm32"))]
+        let composed = {
+            loading.pending = art;
+            loading.pending.is_some()
+        };
+        #[cfg(target_arch = "wasm32")]
+        let composed = match art {
             Some(art) => loading.set_composition(&mut self.renderer, art)?,
             None => false,
         };
