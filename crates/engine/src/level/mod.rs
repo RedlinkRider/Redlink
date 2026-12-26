@@ -29,6 +29,7 @@ pub(crate) use position::{
     PositionBlockReason, approx_distance, box_segment_contact,
     overlapping_solid_thing, sector_position,
 };
+pub(crate) use report::{PULL_POINT, PUSH_POINT};
 #[cfg(test)]
 pub(crate) use runtime::TWO_SIDED;
 pub use runtime::{

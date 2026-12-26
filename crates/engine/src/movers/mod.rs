@@ -28,6 +28,7 @@ use crate::level::{
     RestoreError, RuntimeLevel, RuntimeLine, RuntimeSector, RuntimeSectorId,
 };
 use crate::lights::SectorLights;
+use crate::pushers::Pushers;
 use crate::scroll::{ScrolledSurface, Scrollers};
 use crate::specials::{Activation, ExitKind, KeyLock, LightAction};
 use crate::switches::Switches;
@@ -96,6 +97,7 @@ pub struct SectorMovers {
     elevators: BTreeMap<RuntimeSectorId, elevator::ElevatorMover>,
     lights: SectorLights,
     scrollers: Scrollers,
+    pushers: Pushers,
     switches: Switches,
     /// Not saved: every tic takes it.
     #[serde(skip)]
@@ -113,9 +115,9 @@ pub struct SectorMovers {
 }
 
 impl SectorMovers {
-    /// Starts the level's timed doors, lights and scrollers. Draws random numbers for the
-    /// lights, so start each level's movers only once, after its things are
-    /// placed. Source: `P_SpawnSpecials`. See the [example](Self).
+    /// Starts the level's timed doors, lights, scrollers and pushers. Draws
+    /// random numbers for the lights, so start each level's movers only once,
+    /// after its things are placed. Source: `P_SpawnSpecials`. See the [example](Self).
     #[must_use]
     pub fn new(level: &mut RuntimeLevel, rate: SimulationRate) -> Self {
         Self {
@@ -128,6 +130,7 @@ impl SectorMovers {
             elevators: BTreeMap::new(),
             lights: SectorLights::new(level, rate),
             scrollers: Scrollers::new(level),
+            pushers: Pushers::new(level),
             switches: Switches::default(),
             exit: None,
             refused_lock: None,
@@ -153,7 +156,8 @@ impl SectorMovers {
         for line in self.switches.lines() {
             level.check_line(line)?;
         }
-        self.scrollers.check_restored(level)
+        self.scrollers.check_restored(level)?;
+        self.pushers.check_restored(level)
     }
 
     #[must_use]

@@ -1,4 +1,4 @@
-use super::{RuntimeLevel, WithoutEffect};
+use super::{PULL_POINT, PUSH_POINT, RuntimeLevel, WithoutEffect};
 use crate::{CompatLevel, CompatibilityProfile, GameFamily, MapPoint};
 
 /// A line special no rules define.
@@ -52,4 +52,18 @@ fn the_rules_decide_which_line_specials_are_reported() {
     assert!(doom.unfinished_lines.is_empty());
     assert_eq!(boom.unfinished_lines, [(DEEP_WATER, 1)].into());
     assert!(boom.lines.is_empty());
+}
+
+#[test]
+fn the_points_that_push_and_pull_mark_places_under_boom_rules() {
+    let mut level = level();
+    for point in [PUSH_POINT, PULL_POINT] {
+        level.add_test_thing(MapPoint { x: 0., y: 16. }, 0., point, 0);
+    }
+    assert_eq!(level.without_effect().things.len(), 2);
+    level.set_test_profile(CompatibilityProfile::new(
+        GameFamily::Doom,
+        CompatLevel::Boom,
+    ));
+    assert!(level.without_effect().things.is_empty());
 }

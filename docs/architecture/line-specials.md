@@ -286,6 +286,26 @@ one. This is MBF's form for every profile that has line 223. In Boom, friction w
 Redlink a line runs when the momentum carries the monster over it. A bounce ends the tic's move, where MBF tries the
 rest of a move over 15 units and may bounce again.
 
+## Wind, currents and points
+
+Lines 224 to 226 push the bodies near the sectors with their tag, from the start of the level (`P_SpawnPushers`). Each
+is as strong as its line is long, and works while the sector's type has the pusher bit. `Pushers` in `pushers.rs` adds
+the push to the momentum of the bodies once per tic, after the scrollers and before the planes.
+
+* **Wind** (224) blows in the line's direction, a 128th of its length each tic. It is full in the air and half on the
+  floor.
+* **A current** (225) pushes as hard, on the sector's floor alone.
+* **A point** (226) needs a thing in the sector: 5001 pushes away from itself and 5002 pulls. Of several, the last on
+  the map counts. It reaches twice the length of the line, for bodies that see the thing, and weakens with the square of
+  the distance.
+
+Wind and currents move the player and voodoo dolls, never monsters, as in Boom, MBF and Helion. A point moves
+everything alive that can be shot, as in MBF. In Boom, points move the player alone and weaken evenly with the
+distance. Nothing pushes a body that passes through walls.
+
+**Deviation:** a body exactly on the point stays where it is. The original's angle between two equal points sends it
+due east or west.
+
 ## Compatibility status
 
 The engine tests named below are in `crates/engine/src`. `activation/tests/` has one file each for keys, switches,
@@ -325,6 +345,9 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 * **Implemented**: friction, Boom's 223 with its sector bit, in MBF's form.
   * Evidence: `level/friction/tests.rs` covers the values of a length, footing, the lowest floor and the sector bit;
     the tests of `player`, `actors/momentum`, `actors/chase` and `actors/voodoo` cover how each body moves and bounces.
+* **Implemented**: wind, currents and points, Boom's 224 to 226 with their sector bit, points in MBF's form.
+  * Evidence: `pushers/tests.rs` covers the strength of each, three rates, who is pushed, reach, sight and
+    the sector bit.
 * **Implemented**: classic linedef lighting over player crossing or switch use, as listed above. Engine tests cover the
   brightness settings, slow strobe and sector special clearing, and a light button with no target.
 * **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their specials translate to `Unknown`.
@@ -332,7 +355,6 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 ## Remaining gaps
 
 * The Boom and MBF numbers that translate to `Unknown`.
-* Boom pushers.
 
 ## References and provenance
 

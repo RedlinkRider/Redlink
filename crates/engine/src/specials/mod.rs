@@ -14,9 +14,9 @@ pub use action::{
     CrusherAction, CrusherSound, DoorAction, DoorKind, ElevatorTarget,
     ExitKind, FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
     LiftTarget, LightAction, LightEffect, LineAction, LineActivator,
-    LineSpecial, PlaneDirection, PlatformAction, ScrollAction, ScrollDrive,
-    ScrollEffect, SectorDamage, SectorSpecial, SectorTarget, SpecialChange,
-    StairAction, SuitProtection, SurfaceChange, SurfaceModel, TeleportAction,
-    TimedDoor, Trigger,
+    LineSpecial, PlaneDirection, PlatformAction, PushAction, ScrollAction,
+    ScrollDrive, ScrollEffect, SectorDamage, SectorSpecial, SectorTarget,
+    SpecialChange, StairAction, SuitProtection, SurfaceChange, SurfaceModel,
+    TeleportAction, TimedDoor, Trigger,
 };
 pub use decode::{decode_line_special, decode_sector_special};

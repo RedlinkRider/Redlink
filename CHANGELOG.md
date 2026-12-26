@@ -16,7 +16,7 @@
 - Give `LineAction::Teleport` a `TeleportAction`, and add `UseOutcome::Teleported`.
 - Replace `LineAction::ScrollWall` with `LineAction::Scroll`, a `ScrollAction`, and give `RuntimeLine`
   the texture offsets of its front side.
-- Add `LineAction::Friction`.
+- Add `LineAction::Friction`, and `LineAction::Push` with a `PushAction`.
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
 - Remove `ActionFamily` and `LineAction::Recognized`: every generalized line of Boom has a typed
   action. Replace the variants of `StairAction` with a direction, a step, a speed and two switches.
@@ -62,6 +62,9 @@
 
 - Make floors icy or muddy by Boom's line 223: the player, monsters and everything that slides move
   on them as in MBF, and bounce off walls on ice.
+
+- Push the player by Boom's wind and currents (224 and 225), and everything alive by its points that
+  push or pull (226 with things 5001 and 5002).
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.

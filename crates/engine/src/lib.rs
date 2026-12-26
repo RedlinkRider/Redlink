@@ -61,8 +61,8 @@
 )]
 
 // The simulation's modules use only the ones before them: specials, level,
-// actors, player, lights, switches and scroll, movers, activation, world. See
-// docs/architecture/crates.md.
+// actors, player, lights, switches, scroll and pushers, movers, activation,
+// world. See docs/architecture/crates.md.
 mod activation;
 mod actors;
 mod automap;
@@ -75,6 +75,7 @@ pub(crate) mod level;
 mod lights;
 mod movers;
 mod player;
+mod pushers;
 mod random;
 mod scroll;
 mod specials;
@@ -126,10 +127,11 @@ pub use specials::{
     CrusherAction, CrusherSound, DoorAction, DoorKind, ElevatorTarget,
     ExitKind, FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
     LiftTarget, LightAction, LightEffect, LineAction, LineActivator,
-    LineSpecial, PlaneDirection, PlatformAction, ScrollAction, ScrollDrive,
-    ScrollEffect, SectorDamage, SectorSpecial, SectorTarget, SpecialChange,
-    StairAction, SuitProtection, SurfaceChange, SurfaceModel, TeleportAction,
-    TimedDoor, Trigger, decode_line_special, decode_sector_special,
+    LineSpecial, PlaneDirection, PlatformAction, PushAction, ScrollAction,
+    ScrollDrive, ScrollEffect, SectorDamage, SectorSpecial, SectorTarget,
+    SpecialChange, StairAction, SuitProtection, SurfaceChange, SurfaceModel,
+    TeleportAction, TimedDoor, Trigger, decode_line_special,
+    decode_sector_special,
 };
 pub use things::{
     DoomMonsterDefinition, DoomPickupKind, DoomThingAppearance, DoomThingFrame,

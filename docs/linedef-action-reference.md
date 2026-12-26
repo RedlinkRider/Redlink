@@ -45,7 +45,7 @@ translated values, and gameplay systems consume those values.
 | Boom generalized linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Trigger and decoded door, floor, ceiling, crusher, lift or stair parameters | All run when used, crossed or shot, by players and by the monsters they admit. |
 | Boom numbered linedef specials | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Mostly Doom's actions with another trigger | The numbers [listed below](#boom-numbered-linedefs) run. The others do nothing yet. |
 | Classic Doom sector types | [`doom.rs`](../crates/engine/src/specials/doom.rs) | Light, damage, secret, timed door, or unrecognized marker | Types 1–17 are decoded, with unused values remaining unrecognized. All their effects run. |
-| Boom generalized sector types | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | Light, damage, secrets and friction run. Pushers do not yet have runtime behavior. |
+| Boom generalized sector types | [`boom.rs`](../crates/engine/src/specials/boom.rs) | Decoded light, damage, secret, friction, and pusher flags | All of it runs. |
 
 [`decode.rs`](../crates/engine/src/specials/decode.rs) selects a catalog using map format and compatibility
 profile. The public helpers are `decode_line_special` and
@@ -276,6 +276,18 @@ to 268 and 269.
 Line 223 gives the sectors with its tag a friction by the line's length, from the start of the level: ice above 100 map
 units, mud below, and a normal floor at 100. It works only while the sector's type has the friction bit (256).
 [Friction](architecture/line-specials.md#friction) says how bodies move on both.
+
+### Boom wind, currents and points
+
+These work from the start of the level, in the sectors with the line's tag whose type has the pusher bit (512). The
+longer the line, the harder they push.
+[Wind, currents and points](architecture/line-specials.md#wind-currents-and-points) has the numbers.
+
+| Line | Pushes |
+|---|---|
+| 224 | Wind in the line's direction, half as hard on the floor as in the air |
+| 225 | A current in the line's direction, on the floor alone |
+| 226 | Away from thing 5001 or toward thing 5002 in the sector, less with the distance |
 
 ### Boom scrollers
 

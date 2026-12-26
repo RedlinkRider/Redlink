@@ -614,6 +614,19 @@ pub enum TeleportAction {
     },
 }
 
+/// How a line pushes bodies for as long as the level runs, as hard as it is
+/// long. Source: Boom's `P_SpawnPushers`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PushAction {
+    /// In the line's direction, half as hard on the floor as in the air.
+    Wind,
+    /// In the line's direction, on the floor alone.
+    Current,
+    /// Away from a thing numbered 5001 or toward one numbered 5002, less with
+    /// the distance.
+    Point,
+}
+
 /// What a line scrolls for as long as the level runs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScrollAction {
@@ -706,6 +719,9 @@ pub enum LineAction {
     /// Give the sectors with the line's tag the friction of its length, as
     /// long as their type has Boom's friction bit. Source: `P_SpawnFriction`.
     Friction,
+    /// Push bodies from the start of the level, where the type of the sector
+    /// with the line's tag has Boom's pusher bit.
+    Push(PushAction),
     /// Not defined by the active profile, or not run yet; it has no effect.
     Unknown,
 }
@@ -816,7 +832,7 @@ pub struct SectorSpecial {
     pub timed_door: Option<TimedDoor>,
     /// Whether the friction that lines give the sector works.
     pub friction: bool,
-    /// Boom wind, current and point pushers.
+    /// Whether the wind, currents and points that push bodies work.
     pub pushers: bool,
     /// Whether the active profile defines `raw`. Undefined values have no
     /// effect; classic engines would abort on some of them.

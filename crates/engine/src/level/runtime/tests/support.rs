@@ -211,6 +211,11 @@ impl RuntimeLevel {
         self.map_format = None;
     }
 
+    /// Makes the things' skill flags count, as in a Doom-format map.
+    pub(crate) fn set_test_doom_format(&mut self) {
+        self.map_format = Some(redlink_resources::MapFormat::Doom);
+    }
+
     pub(crate) fn set_test_map30(&mut self) {
         self.map30 = true;
     }

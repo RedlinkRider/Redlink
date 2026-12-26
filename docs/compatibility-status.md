@@ -91,12 +91,14 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
 * exits that work by a shot;
 * walls, floors and ceilings that scroll, and floors that carry what stands on them, at a constant speed or controlled
   by another sector;
+* wind and currents that push the player, and points that push or pull everything alive near them, as in MBF, where
+  Boom's points move the player alone;
 * icy and muddy floors for every body, as in MBF, where Boom's work on players alone;
 * floors and ceilings that stop at each other, and crushing floors that wait at the body they damage;
 * doors that light the sectors their line tags, gradually as in MBF, where Boom switches the light at the end;
 * once-only lines that stay until they start something;
 * the line flag that passes a use on to the lines behind it; and
-* generalized sector types: light, damage, secrets and friction.
+* generalized sector types: light, damage, secrets, friction and pushers.
 
 Every other Boom action does nothing yet. The [working plan](plans/boom-to-id24.md) lists the steps.
 

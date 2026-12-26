@@ -13,6 +13,13 @@ use crate::things::{doom_monster_definition, doom_thing_appearance};
 /// deathmatch starts and teleport destinations.
 const PLACE_MARKERS: &[u16] = &[1, 2, 3, 4, 11, 14];
 
+/// Things that mark the point bodies are pushed away from or pulled to in
+/// Boom. Source: `MT_PUSH` and `MT_PULL`.
+pub(crate) const PUSH_POINT: u16 = 5001;
+pub(crate) const PULL_POINT: u16 = 5002;
+/// The place markers that Boom adds.
+const BOOM_POINTS: &[u16] = &[PUSH_POINT, PULL_POINT];
+
 /// Numbers that have no effect, with how often the map has each.
 #[derive(Debug, Default, PartialEq)]
 struct WithoutEffect {
@@ -87,7 +94,9 @@ impl RuntimeLevel {
         }
         for thing in self.things() {
             let number = thing.type_id;
+            let marks_point = knows_boom && BOOM_POINTS.contains(&number);
             if !PLACE_MARKERS.contains(&number)
+                && !marks_point
                 && doom_thing_appearance(number).is_none()
                 && doom_monster_definition(number).is_none()
             {

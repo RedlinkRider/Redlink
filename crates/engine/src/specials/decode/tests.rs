@@ -348,6 +348,21 @@ fn line_223_sets_friction_under_boom_rules() {
 }
 
 #[test]
+fn lines_224_to_226_push_under_boom_rules() {
+    for (number, action) in [
+        (224, PushAction::Wind),
+        (225, PushAction::Current),
+        (226, PushAction::Point),
+    ] {
+        let push = line(number, CompatLevel::Boom);
+        assert_eq!(push.action, LineAction::Push(action));
+        assert_eq!(push.trigger, None);
+        let doom = line(number, CompatLevel::Doom19);
+        assert_eq!(doom.action, LineAction::Unknown);
+    }
+}
+
+#[test]
 fn boom_sector_bits_add_damage_secret_friction_and_pushers() {
     // Flicker light, 10-point damage, secret.
     let mixed = sector(0x80 | (2 << 5) | 1, CompatLevel::Boom);

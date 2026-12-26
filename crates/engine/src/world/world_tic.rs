@@ -30,8 +30,9 @@ impl SectorMovers {
         self.run_doll_crossings(level, player.as_deref());
         hit_player(level, player.as_deref_mut());
         // Scrollers come before the planes they watch, as the level starts
-        // them before any other mover.
+        // them before any other mover, and the pushers after them.
         self.scroll(level, player.as_deref_mut());
+        self.push_bodies(level, player.as_deref_mut());
         self.move_planes(level, player.as_deref_mut());
         hit_player_through_dolls(level, player.as_deref_mut());
         emit_player_damage_sound(level, player);

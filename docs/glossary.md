@@ -451,6 +451,9 @@ for a classic or community concept.
   a wall, floor or ceiling, or the bodies on a floor. A *displacement*
   scroller moves only while its *control sector* does, and an *accelerative*
   one changes its speed by that. Source: Boom's `T_Scroll` and reference.
+* **Pusher.** What moves the bodies near it for as long as the level runs: *wind*, a
+  *current* on the floor, or a *point* that pushes them away or pulls them near.
+  Source: Boom's `pusher_t`, `T_Pusher`; ZDoom: `DPusher`.
 * **Carry.** What a floor does to the bodies on it when it moves them along
   like a conveyor belt. Source: `sc_carry` in Boom's `T_Scroll`.
 * **Elevator.** A mover that moves a sector's floor and ceiling together, so

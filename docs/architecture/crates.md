@@ -66,7 +66,7 @@ a short, readable snippet. An API that forces a workaround is a defect in the li
 The simulation in `redlink-engine` is a chain of modules. Each may use the ones before it, never the ones after it:
 
 ```text
-specials ─► level ─► actors ─► player ─► lights, switches, scroll ─► movers ─► activation ─► world
+specials ─► level ─► actors ─► player ─► lights, switches, scroll, pushers ─► movers ─► activation ─► world
 ```
 
 | Module | Holds |
@@ -78,6 +78,7 @@ specials ─► level ─► actors ─► player ─► lights, switches, scrol
 | `lights` | Sector light effects. |
 | `switches` | Which switch textures are exchanged, and until when. |
 | `scroll` | Which textures scroll, how far, and which floors carry what stands on them. |
+| `pushers` | Wind, currents, and points that push or pull. |
 | `movers` | Doors, floors, ceilings, lifts and elevators. |
 | `activation` | What using, crossing or shooting a line does, teleports among it. |
 | `world` | A level, its movers and its player together, advanced in tics, and the order of a world tic. |

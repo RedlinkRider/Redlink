@@ -10,9 +10,9 @@ use super::{
     CrusherAction, CrusherSound, DoorAction, DoorKind, ElevatorTarget,
     FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
     LiftTarget, LineAction, LineSpecial, PlaneDirection, PlatformAction,
-    ScrollAction, ScrollDrive, ScrollEffect, SectorDamage, SectorSpecial,
-    SectorTarget, SpecialChange, StairAction, SuitProtection, SurfaceChange,
-    SurfaceModel, TeleportAction, Trigger,
+    PushAction, ScrollAction, ScrollDrive, ScrollEffect, SectorDamage,
+    SectorSpecial, SectorTarget, SpecialChange, StairAction, SuitProtection,
+    SurfaceChange, SurfaceModel, TeleportAction, Trigger,
 };
 use crate::clock::tics;
 use crate::compat::CompatibilityProfile;
@@ -166,9 +166,18 @@ pub(super) fn numbered_line_special(
         220 => (WR, floor_to_next),
         221 => (S1, floor_to_next),
         222 => (SR, floor_to_next),
-        223 => {
-            let action = LineAction::Friction;
-            return Some(LineSpecial { raw, trigger: None, action });
+        223 => return Some(untriggered(raw, LineAction::Friction)),
+        224 => {
+            return Some(untriggered(raw, LineAction::Push(PushAction::Wind)));
+        }
+        225 => {
+            return Some(untriggered(
+                raw,
+                LineAction::Push(PushAction::Current),
+            ));
+        }
+        226 => {
+            return Some(untriggered(raw, LineAction::Push(PushAction::Point)));
         }
         227 => (W1, elevator(ElevatorTarget::NextHigherFloor)),
         228 => (WR, elevator(ElevatorTarget::NextHigherFloor)),
@@ -254,7 +263,12 @@ fn numbered_scroll(raw: i32) -> Option<LineSpecial> {
 }
 
 const fn scroll(raw: i32, action: ScrollAction) -> LineSpecial {
-    LineSpecial { raw, trigger: None, action: LineAction::Scroll(action) }
+    untriggered(raw, LineAction::Scroll(action))
+}
+
+/// A line that works from the start of the level.
+const fn untriggered(raw: i32, action: LineAction) -> LineSpecial {
+    LineSpecial { raw, trigger: None, action }
 }
 
 /// Translates a special already known to be in the generalized range.

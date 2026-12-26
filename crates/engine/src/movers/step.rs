@@ -33,6 +33,15 @@ impl SectorMovers {
         self.scrollers.step(level, player, self.clock.rate());
     }
 
+    /// Pushes what wind, currents and points push.
+    pub(crate) fn push_bodies(
+        &self,
+        level: &mut RuntimeLevel,
+        player: Option<&mut PlayerBody>,
+    ) {
+        self.pushers.step(level, player, self.clock.rate());
+    }
+
     /// Moves every door, ceiling, floor, platform and elevator, and forgets
     /// those that finished.
     pub(crate) fn move_planes(

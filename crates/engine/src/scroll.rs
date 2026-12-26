@@ -333,7 +333,7 @@ fn carry(
 }
 
 /// Whether a floor holds the actor up, unlike a flying or passing one.
-fn stands_by_weight(actor: &RuntimeActor) -> bool {
+pub(crate) fn stands_by_weight(actor: &RuntimeActor) -> bool {
     let flags = actor.flags();
     !flags.no_gravity && !flags.no_clip
 }
