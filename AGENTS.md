@@ -118,7 +118,8 @@ Agents MUST follow the commit-size rules in
       a file's intermediate content when a file belongs to several commits;
       never modify the working tree to do so.
    2. Report the staged LOC per bucket (production, test, documentation)
-      from `git diff --cached --numstat`, and the number of files.
+      and the number of files, from `cargo xtask commit-size` with the
+      planned `--subject`.
    3. Verify the staged snapshot in isolation with
       `cargo xtask check --staged`.
    4. Hand over a commit message with a subject at most 72 characters,

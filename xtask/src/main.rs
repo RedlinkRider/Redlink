@@ -1,8 +1,9 @@
-//! Runs the workspace's checks, compares how two versions play and counts the
-//! workspace's source lines.
+//! Runs the workspace's checks, measures commits, compares how two versions
+//! play and counts the workspace's source lines.
 
 #![forbid(unsafe_code)]
 
+mod commit_size;
 mod compare_play;
 mod docs;
 mod snapshot;
@@ -98,6 +99,9 @@ fn main() -> ExitCode {
         Ok(XtaskCommand::Check(Some(snapshot))) => {
             snapshot::check(&workspace_root, &snapshot)
         }
+        Ok(XtaskCommand::CommitSize(request)) => {
+            commit_size::run(&workspace_root, &request)
+        }
         Ok(XtaskCommand::ComparePlay { base, options }) => {
             compare_play::run(&workspace_root, &base, &options)
         }
@@ -113,6 +117,8 @@ fn main() -> ExitCode {
 enum XtaskCommand {
     /// Check the working tree, or a snapshot instead.
     Check(Option<Snapshot>),
+    /// Measure a commit against the size limits.
+    CommitSize(commit_size::Request),
     /// Compare how the `base` commit and the index play. `options` are the
     /// probe's.
     ComparePlay {
@@ -139,6 +145,11 @@ fn parse_command(
         ["check", "--commit", revision] => Ok(XtaskCommand::Check(Some(
             Snapshot::Revision(revision.to_owned()),
         ))),
+        ["commit-size", ref options @ ..] => {
+            commit_size::Request::parse(options)
+                .map(XtaskCommand::CommitSize)
+                .ok_or_else(|| usage().to_owned())
+        }
         ["compare-play", base, ref options @ ..] if !base.starts_with('-') => {
             Ok(XtaskCommand::ComparePlay {
                 base: base.to_owned(),
@@ -152,6 +163,8 @@ fn parse_command(
 
 const fn usage() -> &'static str {
     "usage: cargo xtask check [--staged | --commit REV] | \
+     cargo xtask commit-size [--staged [--subject TEXT] | --commit REV] \
+     [--reason TEXT] [--mechanical] | \
      cargo xtask compare-play BASE [PROBE OPTIONS] | cargo xtask stats"
 }
 

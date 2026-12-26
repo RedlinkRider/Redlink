@@ -114,7 +114,7 @@ fn count_rust_files(root: &Path) -> Result<LineCounts, String> {
 
 /// Whether a file holds only tests: `tests.rs`, or any file in a `tests`
 /// folder.
-fn is_test_file(path: &Path) -> bool {
+pub(crate) fn is_test_file(path: &Path) -> bool {
     path.file_name().is_some_and(|name| name == "tests.rs")
         || path.components().any(|part| part.as_os_str() == "tests")
 }

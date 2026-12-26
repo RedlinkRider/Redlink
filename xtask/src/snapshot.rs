@@ -111,13 +111,13 @@ pub(crate) fn export(
 }
 
 /// The files and the index Git works on instead of the repository's own.
-struct Copy<'a> {
+pub(crate) struct Copy<'a> {
     index: &'a Path,
     source: &'a Path,
 }
 
 /// Runs Git in `root` and returns what it printed.
-fn git(
+pub(crate) fn git(
     root: &Path,
     copy: Option<Copy<'_>>,
     arguments: &[&str],
@@ -139,4 +139,4 @@ fn git(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

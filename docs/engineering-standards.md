@@ -469,7 +469,7 @@ counted in three buckets:
   `#[cfg(test)]` modules count as production, so new tests SHOULD go in a
   sibling `tests.rs` file or a `tests/` directory.
 * **Test**: files named `tests.rs`, files under a `tests/` directory, and
-  committed test fixtures.
+  committed test fixtures, which go in a `tests/` or `testdata/` directory.
 * **Documentation**: Markdown files.
 
 Lines only moved between files without change still count; record the move as
@@ -501,6 +501,22 @@ a mechanical commit (below).
 * Documentation of a change belongs in the same commit as the change. A
   commit made only of documentation is allowed and is limited only by the
   total.
+
+### Checking the size and subject
+
+```sh
+cargo xtask commit-size --subject "resources/audio: Decode MUS music scores"
+```
+
+It counts what is staged, or with `--commit REV` an existing commit, whose own
+subject it reads. It fails above a limit, and on a subject over 72 characters or
+without a prefix, unless the subject is only a version. From 301 to 800
+production lines it needs `--reason TEXT`. `--mechanical` lifts the size limits.
+Under 20 lines it only reminds you of the explanation the body needs.
+
+It isn't part of `cargo xtask check` and never stops Git. It can't judge whether
+a reason holds, a commit has one concern or is truly mechanical, or a prefix is
+specific enough, and it counts inline `#[cfg(test)]` modules as production.
 
 ### Shape of a commit
 

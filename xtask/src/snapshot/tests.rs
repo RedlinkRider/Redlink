@@ -4,12 +4,12 @@ use std::{env, fs, process};
 use super::{Snapshot, export, git, lock, tree_id};
 
 /// An empty repository in a temporary folder, removed when dropped.
-struct Repository(PathBuf);
+pub(crate) struct Repository(PathBuf);
 
 impl Repository {
     /// None inside a Git hook, whose variables would lead every command here
     /// to the repository being committed to.
-    fn new(name: &str) -> Option<Self> {
+    pub(crate) fn new(name: &str) -> Option<Self> {
         if ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"]
             .iter()
             .any(|variable| env::var_os(variable).is_some())
@@ -23,11 +23,15 @@ impl Repository {
         Some(Self(folder))
     }
 
-    fn write(&self, file: &str, text: &str) {
+    pub(crate) fn folder(&self) -> &Path {
+        &self.0
+    }
+
+    pub(crate) fn write(&self, file: &str, text: &str) {
         fs::write(self.0.join(file), text).unwrap();
     }
 
-    fn stage_all(&self) {
+    pub(crate) fn stage_all(&self) {
         git(&self.0, None, &["add", "--all", "--", "*.txt"]).unwrap();
     }
 

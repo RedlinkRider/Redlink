@@ -6,6 +6,8 @@
 
 - Check with `redlink dev map-geometry --audit` that no floor, ceiling or wall is missing on any map
   of the mounted WADs. It gives the reason for each gap and fails on unexplained ones.
+- Check the size and subject of what is staged, or of an existing commit, with
+  `cargo xtask commit-size`. It fails above the limits, but never stops Git.
 
 ### Fixed bugs
 

@@ -288,11 +288,10 @@ resolve. Remove each item once corrected. See [Keeping documents true](engineeri
 These are follow-up tasks. Current verification, review and commit rules still apply.
 
 - [ ] Define verification tiers by affected subsystem and regression risk in
-  [Verification methodology](verification.md), and evaluate moving recurring
-  probes into `redlink-devtools`. First check that the probes are repeatable.
-- [ ] Automate staging and line counts of the
-  [commit workflow](../AGENTS.md#commits), without disturbing other staged or
-  unstaged work. The owner still reviews each commit.
+  [Verification methodology](verification.md).
+- [ ] Automate the staging step of the [commit workflow](../AGENTS.md#commits),
+  without disturbing other staged or unstaged work. The owner still reviews
+  each commit.
 - [ ] Shorten distant TODO entries to the outcome, prerequisites and a link.
   First move investigations, with their sources and measurements, to records
   linked from the [research index](research.md).
