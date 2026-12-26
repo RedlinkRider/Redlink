@@ -265,10 +265,14 @@ impl ApplicationHandler for WindowLoop {
                 }
             }
             Ok(StartupMessage::Status(status)) => {
-                if let Some(session) = self.session.as_ref() {
-                    session
-                        .window
-                        .set_title(&format!("Redlink — Loading: {status}"));
+                if let Some(session) = self.session.as_mut() {
+                    let redraw = match &mut session.loading {
+                        Some(loading) => loading.set_status(status),
+                        None => session.session.set_map_loading_status(status),
+                    };
+                    if redraw {
+                        session.window.request_redraw();
+                    }
                 }
             }
             Ok(StartupMessage::Finished(result)) => {
@@ -588,7 +592,6 @@ impl WindowSession {
     ) -> Result<Self, AppError> {
         let mut session =
             Self::new(event_loop, None, flags, phases, window_size)?;
-        session.window.set_title("Redlink — Loading");
         session.loading = Some(LoadingScreen::new());
         session.loading_started_at = Some(Instant::now());
         Ok(session)
@@ -874,7 +877,6 @@ impl WindowSession {
         self.loading = Some(loading);
         self.loading_for_new_game = true;
         self.loading_started_at = Some(Instant::now());
-        self.window.set_title("Redlink — Loading");
         self.window.request_redraw();
         Ok(composed)
     }
@@ -885,7 +887,6 @@ impl WindowSession {
         // The old runtime and renderer scene have already been released.
         self.loading_for_new_game = true;
         self.loading_started_at = Some(Instant::now());
-        self.window.set_title("Redlink — Loading");
         self.window.request_redraw();
     }
 
@@ -909,7 +910,6 @@ impl WindowSession {
         self.loading = None;
         self.loading_for_new_game = false;
         self.loading_started_at = None;
-        self.window.set_title("Redlink");
         self.session.clear_map_loading_message();
         if let Err(error) = self.session.restore_screen_art(&mut self.renderer)
         {

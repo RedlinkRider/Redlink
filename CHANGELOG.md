@@ -4,6 +4,8 @@
 
 ### Features
 
+- Native loading screens and map loading messages show the current stage. The window title stays
+  `Redlink`.
 - Check with `redlink dev map-geometry --audit` that no floor, ceiling or wall is missing on any map
   of the mounted WADs. It gives the reason for each gap and fails on unexplained ones.
 - Check the size and subject of what is staged, or of an existing commit, with

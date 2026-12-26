@@ -6,7 +6,7 @@ use tracing::warn;
 use crate::AppError;
 use crate::screen::{ScreenFont, ScreenPicture};
 use crate::ui::{
-    ScreenAnchor, ScreenAnimationPhase, ScreenUi, ScreenUiBuilder,
+    ScreenAnchor, ScreenAnimationPhase, ScreenUi, ScreenUiBuilder, ScreenUiId,
 };
 
 pub(crate) mod doom;
@@ -18,6 +18,7 @@ pub(crate) struct LoadingComposition {
     background: LoadingBackground,
     font: Vec<LoadingGlyph>,
     elements: Vec<LoadingElement>,
+    status_y: Option<f32>,
 }
 
 #[derive(Clone)]
@@ -88,16 +89,33 @@ struct LoadingText {
 pub(crate) struct LoadingScreen {
     ui: ScreenUi,
     composed: bool,
+    status: &'static str,
+    status_id: Option<ScreenUiId>,
 }
 
 impl LoadingScreen {
     pub(crate) fn new() -> Self {
-        Self { ui: ScreenUi::new(ScreenFont::from_glyphs([])), composed: false }
+        Self {
+            ui: ScreenUi::new(ScreenFont::from_glyphs([])),
+            composed: false,
+            status: "",
+            status_id: None,
+        }
     }
 
     /// Whether its artwork is shown; until then there is nothing to present.
     pub(crate) const fn composed(&self) -> bool {
         self.composed
+    }
+
+    /// The worker can report a stage before it sends the artwork.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn set_status(&mut self, status: &'static str) -> bool {
+        if self.status == status {
+            return false;
+        }
+        self.status = status;
+        self.status_id.is_some_and(|id| self.ui.set_text(id, status))
     }
 
     /// Shows `composition`, and returns whether the GPU could hold it.
@@ -181,6 +199,9 @@ impl LoadingScreen {
                 }
             }
         }
+        let status_id = composition.status_y.map(|y| {
+            builder.centered_text(self.status, [viewport_width as f32 * 0.5, y])
+        });
         let ui = builder.build();
         let screen_images: Vec<_> = images
             .iter()
@@ -202,6 +223,7 @@ impl LoadingScreen {
             return Err(error.into());
         }
         self.ui = ui;
+        self.status_id = status_id;
         self.composed = true;
         Ok(true)
     }
@@ -283,6 +305,19 @@ fn tile_background(flat: &LoadingImage, width: u32, height: u32) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::{LoadingImage, tile_background};
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn loading_stages_arrive_before_the_art_and_refresh_only_on_change() {
+        let mut screen = super::LoadingScreen::new();
+        assert!(!screen.set_status("Selecting map"));
+        assert_eq!(screen.status, "Selecting map");
+        screen.status_id =
+            Some(screen.ui.add_centered(screen.status, [160.0, 100.0]));
+        assert!(!screen.set_status("Selecting map"));
+        assert!(screen.set_status("Building map scene"));
+        assert!(!screen.set_status("Building map scene"));
+    }
 
     #[test]
     fn a_tiled_background_starts_its_tiles_at_the_page_corner() {

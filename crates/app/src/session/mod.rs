@@ -96,7 +96,7 @@ pub(super) struct Session {
     menu: Option<MenuController>,
     /// Interface sounds for this frame, such as intermission and menu sounds.
     presentation_sounds: PresentationSounds,
-    loading_message_text: Option<ScreenUiId>,
+    loading_message_text: Option<[ScreenUiId; 2]>,
     messages: GameMessages,
     accessibility: Accessibility,
     /// The developer switches in force.
@@ -294,7 +294,7 @@ impl Session {
     }
 
     pub(super) fn show_map_loading_message(&mut self, map: LumpName) {
-        let Some((text, id)) =
+        let Some((text, [id, stage])) =
             self.screen_text.as_mut().zip(self.loading_message_text)
         else {
             return;
@@ -307,13 +307,27 @@ impl Session {
             format!("Loading {}...", title.as_deref().unwrap_or(map.as_str()));
         text.set_text(id, &message);
         text.set_visible(id, true);
+        text.set_text(stage, "");
+        text.set_visible(stage, true);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn set_map_loading_status(&mut self, status: &str) -> bool {
+        let Some((text, [_, stage])) =
+            self.screen_text.as_mut().zip(self.loading_message_text)
+        else {
+            return false;
+        };
+        text.set_text(stage, status)
     }
 
     pub(super) fn clear_map_loading_message(&mut self) {
-        if let (Some(text), Some(id)) =
+        if let (Some(text), Some(ids)) =
             (&mut self.screen_text, self.loading_message_text)
         {
-            text.set_visible(id, false);
+            for id in ids {
+                text.set_visible(id, false);
+            }
         }
     }
 
@@ -812,8 +826,9 @@ impl Session {
 
     fn append_screen_text(&mut self, [width, height]: [f32; 2]) {
         let Some(text) = &mut self.screen_text else { return };
-        if let Some(id) = self.loading_message_text {
+        if let Some([id, stage]) = self.loading_message_text {
             text.set_position(id, [width * 0.5, height * 0.5]);
+            text.set_position(stage, [width * 0.5, height * 0.5 + 12.0]);
         }
         self.messages.place(text);
         if let Some(id) = self.position_text {

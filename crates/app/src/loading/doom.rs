@@ -15,7 +15,7 @@ use crate::ui::ScreenColumn;
 
 /// The items stack down from here, each a gap apart, and never overlap.
 const TOP: f32 = 12.0;
-const GAP: f32 = 6.0;
+const GAP: f32 = if cfg!(target_arch = "wasm32") { 6.0 } else { 3.0 };
 /// The skulls' distance from the screen's sides.
 const SKULL_INSET: f32 = 4.0;
 const FLYER_INSET: f32 = 32.0;
@@ -139,9 +139,11 @@ impl DoomAssets {
             flyer_frames: find_sprites(resources, art.flyer, palette),
             burst_frames: find_sprites(resources, art.burst, palette),
             art,
-            map_font: map_label.map_or_else(Vec::new, |label| {
-                find_map_glyphs(resources, palette, label)
-            }),
+            map_font: find_map_glyphs(
+                resources,
+                palette,
+                map_label.unwrap_or_default(),
+            ),
         })
     }
 }
@@ -215,7 +217,17 @@ impl DoomLayout {
                 )));
             }
         }
+        // Tall replacement logos can leave room only above the stack.
+        let height = line_height(&assets.map_font);
+        let status_y = if cfg!(target_arch = "wasm32") {
+            None
+        } else {
+            column
+                .place(height)
+                .or_else(|| (height < TOP).then_some((TOP - height) * 0.5))
+        };
         LoadingComposition {
+            status_y,
             palette: assets.palette,
             background: assets.background,
             font: assets.map_font,
@@ -399,8 +411,10 @@ fn find_map_glyphs(
     map_name: &str,
 ) -> Vec<LoadingGlyph> {
     let mut glyphs = Vec::new();
-    for character in
-        map_name.chars().map(|character| character.to_ascii_uppercase())
+    for character in map_name
+        .chars()
+        .map(|character| character.to_ascii_uppercase())
+        .chain(('A'..='Z').filter(|_| !cfg!(target_arch = "wasm32")))
     {
         if glyphs
             .iter()
@@ -554,8 +568,13 @@ mod tests {
                 let composition =
                     DoomLayout::compose(assets(mission, logo, flyer), label);
                 assert_eq!(composition.elements.len(), expected);
-                let items: Vec<_> =
+                let mut items: Vec<_> =
                     composition.elements.iter().map(rectangles).collect();
+                if !cfg!(target_arch = "wasm32") {
+                    let y = composition.status_y.unwrap();
+                    assert!(y >= 0.0);
+                    items.push(vec![[0.0, y, VIEWPORT_WIDTH, y + 8.0]]);
+                }
                 let face_on_logo = logo[1] >= 100;
                 for (index, first) in items.iter().enumerate() {
                     for (other, second) in

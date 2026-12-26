@@ -43,7 +43,6 @@ impl WindowLoop {
             self.flags,
             &mut phases,
         )?;
-        session.window.set_title("Redlink");
         session.window.request_redraw();
         Ok(())
     }
@@ -161,7 +160,6 @@ impl WindowLoop {
             }
         }
         if let Some(session) = self.session.as_ref() {
-            session.window.set_title("Redlink");
             session.window.request_redraw();
         }
     }

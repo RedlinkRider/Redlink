@@ -40,6 +40,11 @@ loading screens, menus, and overlays; the renderer consumes only sprite batches.
 game-specific map or episode titles. The loading screen asks `ResourceStore::map_title` for the text and displays the
 map marker alone when no title resolves.
 
+The native window title stays `Redlink`. The loader reports stages to the event loop, which keeps the latest stage
+until the artwork is ready. A stage change updates a centred text row and requests a redraw without uploading the
+artwork again. When a saved game or a warp shows the loading message over the current view, a second line below it
+shows the stage. An intermission that has no loading message keeps its page unchanged.
+
 Unless the command line names a map or skill, startup loads no map: the worker decodes only the palettes and screen
 pictures, and the session opens at the title screen. It cycles the IWAD profile's title pages for their tics, as
 `D_DoAdvanceDemo` does without its demos, and keeps cycling while the menu is open. Each page is centred and pillarboxed

@@ -361,7 +361,7 @@ impl SessionSetup {
 struct SessionUiSetup {
     screen_text: Option<ScreenUi>,
     menu: Option<MenuController>,
-    loading_message_text: Option<ScreenUiId>,
+    loading_message_text: Option<[ScreenUiId; 2]>,
     message_rows: Vec<ScreenUiId>,
     position_text: Option<ScreenUiId>,
     overlay_text: Option<OverlayText>,
@@ -392,15 +392,18 @@ impl SessionUiSetup {
         menu.set_viewport_width((aspect * 240.0) as f32);
         let mut screen_text = ScreenUi::new(pictures.font());
         let overlay_text = OverlayText::new(&mut screen_text, &pictures.font());
-        let loading_id = screen_text.add_centered("", [0.0, 0.0]);
-        screen_text.set_visible(loading_id, false);
+        let loading_ids = std::array::from_fn(|_| {
+            let id = screen_text.add_centered("", [0.0, 0.0]);
+            screen_text.set_visible(id, false);
+            id
+        });
         let message_rows = GameMessages::add_rows(&mut screen_text);
         let position_id = screen_text.add("", [0.0, 0.0]);
         screen_text.set_visible(position_id, false);
         Ok(Self {
             screen_text: Some(screen_text),
             menu: Some(menu),
-            loading_message_text: Some(loading_id),
+            loading_message_text: Some(loading_ids),
             message_rows,
             position_text: Some(position_id),
             overlay_text: Some(overlay_text),
