@@ -200,7 +200,7 @@ attempt even if no target was available; under Boom only when something started.
 never presses a switch texture.
 
 Monsters trigger the few walk-over actions the original allows them: door 4, lifts 10 and 88, and teleports 39, 97, 125
-and 126. The last two refuse players.
+and 126. The last two refuse players. Boom adds more [teleports](#teleports) for them.
 
 Boom's generalized lines run by the same rule, whichever way they are activated, and say themselves whether monsters may
 activate them. A monster that walks into a generalized push or switch line it may activate uses it. Doors flagged secret
@@ -418,6 +418,17 @@ that cannot fit a player and skips destination things not spawned at the current
 The player telefrags whatever stands at the destination. Monsters teleport through the same lines and through 125 and
 126, but telefrag only on MAP30; elsewhere an occupied destination stops them. Teleport fog appears where the body left
 and 20 units in front of where it arrives. Each fog plays the teleport sound from itself.
+
+[`movers/teleport.rs`](../../crates/engine/src/movers/teleport.rs) teleports the player and
+[`actors/teleport.rs`](../../crates/engine/src/actors/teleport.rs) every other body, by the line's `TeleportAction`.
+Under Boom rules a teleporter can be a switch, 174 or 195: the player uses it, and a monster that walks into it does so
+too unless the line is secret. It presses its switch only when the body arrives.
+
+Boom's silent teleports, 207 to 210 and for monsters alone 268 and 269, leave no fog, sound or pause. The body keeps its
+height above the floor, and its momentum turns with it. As in Boom, it turns by the line's angle less the destination's,
+plus 90 degrees. Walking straight over the line it thus comes out facing as the destination does only when that is
+square to the line; at other angles it turns the opposite way. Helion does the same. Like Boom, a silent teleport does
+not check that the player fits. Source: `EV_SilentTeleport`.
 
 ## Exits
 

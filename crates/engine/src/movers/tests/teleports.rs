@@ -1,3 +1,5 @@
+use redlink_definitions::SoundEffect;
+
 use super::*;
 
 #[test]
@@ -210,4 +212,157 @@ fn teleport_movement_hold_last_exactly_eighteen_tics() {
     }
     body.run_tics(&level, command, 1);
     assert!(body.position().y > destination.y);
+}
+
+/// The corridor with `special` on the west door line, whose tag selects a
+/// destination in room B facing `angle`. The player walks east over the line.
+fn boom_teleporter(
+    special: i32,
+    angle: u16,
+) -> (RuntimeLevel, PlayerBody, SectorMovers) {
+    let mut level = corridor(128., p(-20., 8.), &[]);
+    level.set_test_profile(CompatibilityProfile::new(
+        GameFamily::Doom,
+        CompatLevel::Boom,
+    ));
+    level.set_test_sector_tag(ROOM_B, 5);
+    level.set_test_line_tag(WEST_DOOR_LINE, 5);
+    level.set_test_line_special(WEST_DOOR_LINE, special);
+    level.set_test_line_flags(WEST_DOOR_LINE, 0x0004);
+    level.set_test_switch_texture(WEST_DOOR_LINE);
+    level.set_test_teleport_destination(DESTINATION, angle);
+    let body = PlayerBody::spawn(&level).unwrap();
+    let movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    (level, body, movers)
+}
+
+const DESTINATION: MapPoint = MapPoint { x: 90., y: 0. };
+const OVER_THE_LINE: crate::LineCrossing =
+    crate::LineCrossing { line: WEST_DOOR_LINE, from_front: true };
+
+fn line_special(level: &RuntimeLevel) -> i32 {
+    level.line(WEST_DOOR_LINE).unwrap().special.raw
+}
+
+fn close(actual: f64, expected: f64) -> bool {
+    (actual - expected).abs() < 1e-9
+}
+
+#[test]
+fn a_silent_teleport_keeps_speed_and_height_and_turns_both() {
+    // Boom turns by the line's angle less the destination's plus 90, so
+    // only a destination square to the line is faced on arrival.
+    for (angle, facing) in [(0, 0_f64), (180, -180.), (90, -90.)] {
+        let (mut level, mut body, mut movers) = boom_teleporter(208, angle);
+        level.set_test_planes(ROOM_B, (16., 96.));
+        let forward = PlayerCommand { forward: 1., ..Default::default() };
+        body.run_tics(&level, forward, 4);
+        level.take_sound_events().count();
+        let before = body;
+        assert!(
+            movers
+                .cross_player_line(&mut level, &mut body, OVER_THE_LINE)
+                .is_break()
+        );
+        assert_eq!(body.position(), DESTINATION);
+        assert!(close(body.yaw_radians().to_degrees(), facing), "{angle}");
+        let speed = before.momentum().x;
+        assert!(speed > 0.);
+        let (sin, cos) = facing.to_radians().sin_cos();
+        assert!(close(body.momentum().x, speed * cos), "{angle}");
+        assert!(close(body.momentum().y, speed * sin), "{angle}");
+        assert!(close(body.feet_z(), before.feet_z() + 16.));
+        for alpha in [0., 1.] {
+            let ((position, eye_z, _), (_, eye_before, _)) =
+                (body.view_pose(alpha), before.view_pose(alpha));
+            assert_eq!(position, DESTINATION);
+            assert!(close(eye_z, eye_before + 16.));
+        }
+        assert_eq!(level.actors().count(), 0);
+        assert_eq!(level.take_sound_events().count(), 0);
+        // No pause: the next tic already moves.
+        body.run_tics(&level, forward, 1);
+        assert_ne!(body.position(), DESTINATION);
+    }
+}
+
+#[test]
+fn boom_uses_up_a_walked_teleporter_only_when_it_teleports() {
+    let (mut level, mut body, mut movers) = boom_teleporter(207, 0);
+    let behind = crate::LineCrossing { from_front: false, ..OVER_THE_LINE };
+    let cross = |level: &mut _, body: &mut _, movers: &mut SectorMovers, at| {
+        movers.cross_player_line(level, body, at).is_break()
+    };
+    assert!(!cross(&mut level, &mut body, &mut movers, behind));
+    level.set_test_line_tag(WEST_DOOR_LINE, 6);
+    assert!(!cross(&mut level, &mut body, &mut movers, OVER_THE_LINE));
+    assert_eq!(line_special(&level), 207);
+    level.set_test_line_tag(WEST_DOOR_LINE, 5);
+    assert!(cross(&mut level, &mut body, &mut movers, OVER_THE_LINE));
+    assert_eq!(line_special(&level), 0);
+}
+
+#[test]
+fn a_teleporter_without_a_tag_finds_a_destination_in_an_untagged_sector() {
+    let (mut level, mut body, mut movers) = boom_teleporter(97, 0);
+    level.set_test_line_tag(WEST_DOOR_LINE, 0);
+    level.set_test_teleport_destination(p(-90., 0.), 0);
+    let flow = movers.cross_player_line(&mut level, &mut body, OVER_THE_LINE);
+    assert!(flow.is_break());
+    assert_eq!(body.position(), p(-90., 0.));
+}
+
+#[test]
+fn a_used_teleporter_takes_the_player_and_presses_its_switch() {
+    for (special, remaining, fogs) in
+        [(174, 0, 2), (195, 195, 2), (209, 0, 0), (210, 210, 0)]
+    {
+        let (mut level, mut body, mut movers) = boom_teleporter(special, 0);
+        let outcome = movers.use_line(&mut level, &mut body);
+        assert_eq!(outcome, UseOutcome::Teleported { line: WEST_DOOR_LINE });
+        assert_eq!(body.position(), DESTINATION, "{special}");
+        assert_eq!(line_special(&level), remaining);
+        assert_eq!(level.actors().count(), fogs, "{special}");
+        assert!(
+            level
+                .take_sound_events()
+                .any(|event| event.effect == SoundEffect::Switch)
+        );
+    }
+}
+
+#[test]
+fn a_used_teleporter_without_a_destination_does_nothing() {
+    let (mut level, mut body, mut movers) = boom_teleporter(174, 0);
+    level.set_test_line_tag(WEST_DOOR_LINE, 6);
+    let start = body;
+    let outcome = movers.use_line(&mut level, &mut body);
+    assert_eq!(outcome, UseOutcome::NoEffect { line: WEST_DOOR_LINE });
+    assert_eq!(body, start);
+    assert_eq!(line_special(&level), 174);
+    assert_eq!(level.take_sound_events().count(), 0);
+}
+
+#[test]
+fn a_monster_walking_into_a_switch_teleporter_uses_it() {
+    for (special, secret, teleports) in
+        [(195, 0, true), (210, 0, true), (195, 0x0020, false)]
+    {
+        let (mut level, mut body, mut movers) = boom_teleporter(special, 0);
+        // The doorway shows the player and is too low to pass.
+        level.set_test_planes(DOOR, (0., 40.));
+        level.set_test_line_flags(WEST_DOOR_LINE, 0x0004 | secret);
+        level.set_test_line_flags(EAST_DOOR_LINE, 0x0004);
+        assert!(body.teleport_to(&level, p(120., 0.), 180));
+        let id = level.add_test_monster(p(-64., 0.), 3004);
+        level.set_test_teleport_destination(p(-100., 0.), 0);
+        level.set_test_sector_tag(ROOM_B, 0);
+        level.set_test_sector_tag(ROOM_A, 5);
+        let mut arrived = false;
+        for _ in 0..140 {
+            run_steps(&mut movers, &mut level, Some(&mut body), 1);
+            arrived |= level.actor(id).unwrap().position() == p(-100., 0.);
+        }
+        assert_eq!(arrived, teleports, "{special}");
+    }
 }

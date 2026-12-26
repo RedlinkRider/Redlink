@@ -203,7 +203,7 @@ of the inventory; discrepancies are resolved against the pinned Doom source.
 ## Boom numbered linedefs
 
 These numbers exist under Boom rules and later ones. Boom gave most of Doom's actions the triggers they lacked, so each
-row names Doom's number for the same action. Players alone set them off.
+row names Doom's number for the same action. Players alone set them off, except for the [teleports](#boom-teleports).
 
 | Same action as | `W1` | `WR` | `S1` | `SR` |
 |---|---|---|---|---|
@@ -253,7 +253,22 @@ their switch.
 Two of Doom's own combinations differ here. Special 40 only raises the ceiling, as its floor half never worked. Switches
 166 and 186 lower the floor only when no ceiling could start, although Boom's reference says they do both.
 
-Sources: `P_CrossSpecialLine` in `p_spec.c` and `P_UseSpecialLine` in `p_switch.c` of
+### Boom teleports
+
+Monsters may use these, too. Those for monsters alone refuse players.
+
+| Action | `W1` | `WR` | `S1` | `SR` |
+|---|---|---|---|---|
+| Same action as 39, teleport | | | 174 | 195 |
+| Teleport silently to a destination | 207 | 208 | 209 | 210 |
+| Teleport monsters alone silently to a destination | 268 | 269 | | |
+
+Without a tag, all of them and Doom's own four find the destination in the first untagged sector that holds one.
+Boom refuses that to 268 and 269.
+
+### Sources
+
+`P_CrossSpecialLine` in `p_spec.c` and `P_UseSpecialLine` in `p_switch.c` of
 [PrBoom+](https://github.com/coelckers/prboom-plus), checked against Team TNT's
 [BOOMREF.TXT](https://github.com/fragglet/boomref/blob/trunk/boomref.txt).
 

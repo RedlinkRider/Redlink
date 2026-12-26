@@ -3,10 +3,12 @@
 
 use crate::level::{
     ActorId, MapPoint, PLAYER_RADIUS, RuntimeActor, RuntimeLevel, SightBody,
-    SoundOrigin, line_trace, spawn_angle_degrees,
+    SilentArrival, SoundOrigin, line_trace, query_position,
+    spawn_angle_degrees,
 };
 use crate::specials::{Activation, LineAction, LineActivator, TeleportAction};
 
+use super::whole_degrees;
 use redlink_definitions::actors::ActorClass;
 
 /// How far in front of a teleport destination its fog appears. Source:
@@ -78,6 +80,11 @@ impl RuntimeLevel {
             TeleportAction::Classic => {
                 self.teleport_actor_with_fog(id, line, player)
             }
+            TeleportAction::Silent => {
+                self.silent_arrival(line).is_some_and(|arrival| {
+                    self.teleport_actor_silently(id, arrival, player)
+                })
+            }
         }
     }
 
@@ -119,6 +126,38 @@ impl RuntimeLevel {
             (position, floor),
             f64::from(angle_degrees),
         );
+        true
+    }
+
+    /// Moves the actor to `arrival` with its height above the floor and its
+    /// momentum. Source: Boom's `EV_SilentTeleport`.
+    fn teleport_actor_silently(
+        &mut self,
+        id: ActorId,
+        arrival: SilentArrival,
+        player: Option<SightBody>,
+    ) -> bool {
+        let Some(actor) = self.actor(id).copied() else { return false };
+        let Some(here) = query_position(self, actor.body_at(actor.position()))
+        else {
+            return false;
+        };
+        let feet_z = actor.feet_z - here.geometry.floor_z + arrival.floor_z;
+        if !self.clears_landing(id, arrival.position, player)
+            || !self.set_actor_pose(id, arrival.position, feet_z)
+        {
+            return false;
+        }
+        if let Some(actor) = self.actor_mut(id) {
+            let [x, y, z] = actor.momentum;
+            let [x, y] = arrival.turned([x, y]);
+            actor.momentum = [x, y, z];
+            actor.angle_degrees = whole_degrees(
+                f64::from(actor.angle_degrees)
+                    + arrival.turn_radians.to_degrees(),
+            );
+            actor.previous_pose = (arrival.position, feet_z);
+        }
         true
     }
 

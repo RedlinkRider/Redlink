@@ -7,6 +7,7 @@ mod load;
 mod position;
 mod report;
 mod runtime;
+mod teleport;
 
 pub use actor_trace::{ActorTraceHit, ActorTracePoint, trace_actors};
 pub(crate) use actor_trace::{
@@ -40,3 +41,4 @@ pub(crate) use runtime::{
     DollHit, LineCandidates, MoveDirection, Opening, PlayerHit, SavedLevel,
     StateTic, spawn_angle_degrees,
 };
+pub(crate) use teleport::SilentArrival;

@@ -149,6 +149,17 @@ impl RuntimeLevel {
         }
     }
 
+    /// Sets a test sector's floor and ceiling heights.
+    #[cfg(test)]
+    pub(crate) fn set_test_planes(
+        &mut self,
+        sector: usize,
+        (floor, ceiling): (f64, f64),
+    ) {
+        self.sectors[sector].floor_height = floor;
+        self.sectors[sector].ceiling_height = ceiling;
+    }
+
     /// Sets a test sector's tag.
     #[cfg(test)]
     pub(crate) fn set_test_sector_tag(&mut self, sector: usize, tag: i32) {

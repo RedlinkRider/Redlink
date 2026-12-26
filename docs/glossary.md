@@ -373,6 +373,9 @@ for a classic or community concept.
 * **Teleport destination.** The thing (editor number 14) a teleporter line
   sends actors to, found in a sector carrying the line's tag. Source:
   `MT_TELEPORTMAN`; DECORATE: `TeleportDest`.
+* **Silent teleport.** A Boom teleport without fog, sound or pause, which
+  keeps the height above the floor and turns the momentum with the body.
+  Source: `EV_SilentTeleport`; community: silent teleporter.
 * **Telefrag.** The kill of whatever stands where a body teleports: the
   player always telefrags, monsters only on MAP30. Source: `PIT_StompThing`;
   community: telefrag.

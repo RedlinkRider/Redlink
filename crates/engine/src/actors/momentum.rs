@@ -141,8 +141,7 @@ impl RuntimeLevel {
 
     /// Moves actor `id` by its horizontal momentum in the original's steps.
     /// Returns the floor at the end, or `None` when a step was blocked, which
-    /// stops the actor, when a crossed line ended its move, or when there
-    /// was no move.
+    /// stops the actor, or when there was no move. A teleport ends the move.
     fn step_by_momentum(
         &mut self,
         id: ActorId,
@@ -186,7 +185,9 @@ impl RuntimeLevel {
             };
             self.set_actor_pose(id, destination, feet_z);
             if self.cross_special_lines(id, from, player) {
-                return None;
+                return self
+                    .sector_at(self.actor(id)?.position())
+                    .map(|sector| sector.floor_height);
             }
             floor = Some(floor_z);
         }

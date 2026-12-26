@@ -288,6 +288,12 @@ pub struct RuntimeLine {
 }
 
 impl RuntimeLine {
+    /// The direction from the start to the end point, counter-clockwise from
+    /// east.
+    pub(crate) fn angle_radians(&self) -> f64 {
+        (self.end.y - self.start.y).atan2(self.end.x - self.start.x)
+    }
+
     pub(crate) const fn has_two_sided_flag(&self) -> bool {
         self.flags & TWO_SIDED != 0
     }
@@ -1103,7 +1109,7 @@ impl RuntimeLevel {
     }
 
     /// Sectors with `tag`, those without one too if it is 0. Light actions
-    /// select them so under every profile. Source: Boom's `P_CheckTag`.
+    /// and teleports select them so under every profile. Source: Boom's `P_CheckTag`.
     pub(crate) fn sectors_with_tag(
         &self,
         tag: i32,
@@ -1121,11 +1127,13 @@ impl RuntimeLevel {
         self.profile.has_pass_use_flag() && line.flags & PASS_USE != 0
     }
 
+    /// The first teleport destination, in thing order, of the first sector
+    /// with `tag` that has one. Source: Boom's `P_TeleportDestination`.
     pub(crate) fn teleport_destination(
         &self,
         tag: i32,
     ) -> Option<TeleportDestination> {
-        self.tagged_sectors(tag).find_map(|sector| {
+        self.sectors_with_tag(tag).find_map(|sector| {
             self.teleport_destinations
                 .get(&sector)?
                 .iter()

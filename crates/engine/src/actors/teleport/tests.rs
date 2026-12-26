@@ -1,3 +1,4 @@
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::TWO_SIDED;
 use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::ActorClass;
@@ -129,4 +130,45 @@ fn a_teleporting_monster_leaves_fog_behind_and_20_units_ahead_of_it() {
     assert!(behind.x > 128. && behind.y == 0.);
     assert!((ahead.x - DESTINATION.x).abs() < 1e-9);
     assert!((ahead.y - (DESTINATION.y + 20.)).abs() < 1e-9);
+}
+
+/// [`room`] under Boom rules.
+fn boom_room(special: i32) -> (RuntimeLevel, ActorId) {
+    let (mut level, id) = room(0);
+    level.set_test_profile(CompatibilityProfile::new(
+        GameFamily::Doom,
+        CompatLevel::Boom,
+    ));
+    level.set_test_line_special(TELEPORTER_LINE, special);
+    (level, id)
+}
+
+#[test]
+fn a_silently_teleported_monster_keeps_its_height_and_momentum() {
+    let (mut level, id) = boom_room(269);
+    level.set_actor_pose(id, point(110., 0.), 40.);
+    level.actor_mut(id).unwrap().angle_degrees = 350;
+    slide(&mut level, id, 30.);
+    let actor = level.actor(id).unwrap();
+    assert_eq!(actor.position(), DESTINATION);
+    // The line runs south and the destination faces north, so Boom turns
+    // the body by a quarter to the right.
+    assert_eq!(actor.angle_degrees(), 260);
+    let [x, y, _] = actor.momentum;
+    assert!(x.abs() < 1e-9 && (y + 30.).abs() < 1e-9, "{x} {y}");
+    assert!(actor.feet_z() > 30.);
+    assert_eq!(level.actors().count(), 1);
+    assert_eq!(level.take_sound_events().count(), 0);
+    let line = level.line(TELEPORTER_LINE).unwrap();
+    assert_eq!(line.special.raw, 269);
+}
+
+#[test]
+fn a_blocked_monster_leaves_a_once_only_boom_teleporter_for_later() {
+    let (mut level, id) = boom_room(268);
+    level.add_test_monster(point(-280., 280.), IMP);
+    slide(&mut level, id, 30.);
+    assert_eq!(position(&level, id), point(140., 0.));
+    let line = level.line(TELEPORTER_LINE).unwrap();
+    assert_eq!(line.special.raw, 268);
 }

@@ -174,6 +174,31 @@ fn numbered_boom_specials_have_the_triggers_of_its_reference() {
     }
 }
 
+/// The teleporters in Boom's reference and whom they take.
+#[test]
+fn numbered_boom_teleporters_take_monsters_or_only_monsters() {
+    use Activation::{Switch, Walk};
+    use TeleportAction::{Classic, Silent};
+    for (raw, triggered, players, action) in [
+        (174, (Switch, false), true, Classic),
+        (195, (Switch, true), true, Classic),
+        (207, (Walk, false), true, Silent),
+        (208, (Walk, true), true, Silent),
+        (209, (Switch, false), true, Silent),
+        (210, (Switch, true), true, Silent),
+        (268, (Walk, false), false, Silent),
+        (269, (Walk, true), false, Silent),
+    ] {
+        let special = line(raw, CompatLevel::Boom);
+        assert_eq!(special.action, LineAction::Teleport(action), "{raw}");
+        assert_eq!(trigger(special), triggered, "{raw}");
+        let trigger = special.trigger.unwrap();
+        assert_eq!((trigger.players, trigger.monsters), (players, true));
+        let doom = line(raw, CompatLevel::Doom19);
+        assert_eq!(doom.action, LineAction::Unknown);
+    }
+}
+
 #[test]
 fn numbered_boom_specials_give_dooms_actions_new_triggers() {
     for (raw, classic) in [

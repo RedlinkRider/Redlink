@@ -602,6 +602,10 @@ pub enum TeleportAction {
     /// To a teleport destination in a tagged sector, at rest on its floor,
     /// with fog at both ends. Source: `EV_Teleport`.
     Classic,
+    /// To such a destination without fog, sound or pause, keeping the height
+    /// above the floor and the momentum, which turns with the body. Source:
+    /// Boom's `EV_SilentTeleport`.
+    Silent,
 }
 
 /// The route requested by a classic level exit.

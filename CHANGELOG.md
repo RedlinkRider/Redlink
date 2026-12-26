@@ -38,6 +38,10 @@
 - Run Boom's elevators (227 to 238), which move the floor and ceiling of a sector together,
   and toggle floors between their height and the ceiling at once (211 and 212).
 
+- Run Boom's teleporters that work as switches (174 and 195) and its silent ones (207 to 210, 268
+  and 269), which keep the speed and height of what they carry. Teleporters without a tag find a
+  destination in a sector without one under Boom rules, too.
+
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.
 

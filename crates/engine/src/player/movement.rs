@@ -11,8 +11,8 @@ use super::{
 };
 use crate::actors::CORPSE_SLIDE_SPEED;
 use crate::level::{
-    MapPoint, PLAYER_HEIGHT, PositionCheck, RuntimeLevel, check_position,
-    sector_position,
+    MapPoint, PLAYER_HEIGHT, PositionCheck, RuntimeLevel, SilentArrival,
+    check_position, sector_position,
 };
 use crate::tic_command::{TicCommand, clamp_move};
 
@@ -127,7 +127,7 @@ impl PlayerBody {
     }
 
     /// The horizontal velocity in map units per tic. Source: `momx`, `momy`.
-    pub(super) fn momentum(&self) -> PlayerVector {
+    pub(crate) fn momentum(&self) -> PlayerVector {
         self.velocity.scale(1.0 / TIC_RATE)
     }
 
@@ -310,6 +310,31 @@ impl PlayerBody {
             in_exit_sector: false,
             ..*self
         };
+        true
+    }
+
+    /// Moves the body as a silent teleport does, whether or not it fits: it
+    /// keeps its height above the floor, its view and its speed, turned as
+    /// `arrival` asks. Returns whether it moved. Source: Boom's
+    /// `EV_SilentTeleport`.
+    pub(crate) fn teleport_silently(
+        &mut self,
+        level: &RuntimeLevel,
+        arrival: SilentArrival,
+    ) -> bool {
+        let Some(bounds) = check_position(level, self.position) else {
+            return false;
+        };
+        let [x, y] = arrival.turned([self.velocity.x, self.velocity.y]);
+        let rise = arrival.floor_z - bounds.floor_z;
+        self.velocity = PlayerVector { x, y };
+        self.yaw_radians += arrival.turn_radians;
+        self.position = arrival.position;
+        self.tic_start_position = arrival.position;
+        self.feet_z += rise;
+        self.view_z += rise;
+        self.tic_start_view_z += rise;
+        self.blocked_moves = slide::BlockedMoves::default();
         true
     }
 

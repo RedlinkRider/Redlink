@@ -11,7 +11,7 @@ use super::{
     FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
     LiftTarget, LineAction, LineSpecial, PlaneDirection, PlatformAction,
     SectorDamage, SectorSpecial, SectorTarget, SpecialChange, StairAction,
-    SuitProtection, SurfaceChange, SurfaceModel, Trigger,
+    SuitProtection, SurfaceChange, SurfaceModel, TeleportAction, Trigger,
 };
 use crate::clock::tics;
 use crate::compat::CompatibilityProfile;
@@ -182,10 +182,33 @@ pub(super) fn numbered_line_special(
         257 => (WR, doom(100)),
         258 => (SR, doom(7)),
         259 => (SR, doom(100)),
-        _ => return None,
+        _ => return numbered_teleport(raw),
     };
     let trigger = Some(doom::trigger(class, false));
     Some(LineSpecial { raw, trigger, action })
+}
+
+/// Translates a numbered teleport line that Boom added. Monsters may use
+/// them, or only monsters.
+fn numbered_teleport(raw: i32) -> Option<LineSpecial> {
+    use Class::{S1, SR, W1, WR};
+    use TeleportAction::{Classic, Silent};
+    let (class, players, action) = match raw {
+        174 => (S1, true, Classic),
+        195 => (SR, true, Classic),
+        207 => (W1, true, Silent),
+        208 => (WR, true, Silent),
+        209 => (S1, true, Silent),
+        210 => (SR, true, Silent),
+        268 => (W1, false, Silent),
+        269 => (WR, false, Silent),
+        _ => return None,
+    };
+    Some(LineSpecial {
+        raw,
+        trigger: Some(Trigger { players, ..doom::trigger(class, true) }),
+        action: LineAction::Teleport(action),
+    })
 }
 
 /// Translates a special already known to be in the generalized range.

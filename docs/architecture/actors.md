@@ -218,12 +218,14 @@ also count as used, though they stay shut, so a monster stalls against one inste
 
 Every move an actor makes through `try_move`, walking or sliding on momentum, checks the special lines it crossed, as
 classic `P_TryMove` does. A teleporter line monsters may cross teleports the actor at once when it crossed from the
-front; one-shot lines are used up from either side. The actor lands on the floor at the teleport destination, takes the
-destination's angle and stops. Teleport fog appears at both ends. Unlike the player it does not telefrag: a shootable
-actor or the player overlapping the destination refuses the teleport. On MAP30 it does telefrag, as in the original,
-behind the `monsters_telefrag_on_map30` compatibility flag. Missiles move by their own path and never cross specials.
-The other walk-over specials monsters may trigger, door 4 and lifts 10 and 88, are queued on the level; the sector
-movers run them after the actors step, in the same world tic, through the player's walk-over path.
+front; one-shot lines are used up from either side, but under Boom rules only by a teleport. The actor lands on the
+floor at the teleport destination, takes the destination's angle and stops. Teleport fog appears at both ends. Unlike
+the player it does not telefrag: a shootable actor or the player overlapping the destination refuses the teleport. On
+MAP30 it does telefrag, as in the original, behind the `monsters_telefrag_on_map30` compatibility flag. Boom's silent
+teleports leave no fog and keep the actor's height and momentum; see [Teleports](sector-movers.md#teleports). Missiles
+move by their own path and never cross specials. The other walk-over specials monsters may trigger, door 4 and lifts 10
+and 88, are queued on the level; the sector movers run them after the actors step, in the same world tic, through the
+player's walk-over path.
 
 ## Voodoo dolls
 
