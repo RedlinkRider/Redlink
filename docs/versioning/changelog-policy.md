@@ -54,6 +54,28 @@ normally `Features`, `Fixed bugs`, `Architecture` and `Breaking changes`.
 Another focused category, such as `Known limitations`, is appropriate when it
 materially qualifies the milestone.
 
+## Size limit
+
+This limit is for the intense development before publication. When the project becomes public, the owner decides again
+whether to keep, raise or remove it. Until then it applies.
+
+- A version has at most 600 words, including its summary but not counting headings, `Fixed bugs` and
+  `Breaking changes`.
+- A bullet has at most 40 words, in every category.
+
+`Unreleased` may exceed the version limit between version steps. Prefer extending or merging a related entry to adding
+another. Before the version-step commit, count the words of the draft and trim it to the limit:
+
+```sh
+awk -v v=Unreleased '/^## /{on=($2==v); skip=0; next} /^### /{skip=/Fixed bugs|Breaking changes/; next} on&&!skip{n+=NF} END{print n+0}' CHANGELOG.md
+```
+
+Merge the entries of one area first, then cut detail that the documentation already has. Never drop a bug fix, a
+breaking change or an important limitation to meet the limit. If a version needs more words, say why in the handover;
+the owner decides.
+
+The limits apply to versions after `v0.12.0`. Earlier entries are never shortened to meet them.
+
 ## Older versions
 
 `CHANGELOG.md` keeps `Unreleased` and the two newest minor series, each with its patches. A version step that starts a

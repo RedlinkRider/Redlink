@@ -25,3 +25,5 @@ The owner decides whether and when to publish. The [next-release tasks](../TODO.
 include license notices, owner-written licensing documents and dependency updates.
 Boom, historical demo synchronization and broad PWAD support may remain partial.
 Describe only the verified scope of each when announcing support.
+
+- [ ] Decide whether the [changelog size limit](changelog-policy.md#size-limit) still suits public readers.
