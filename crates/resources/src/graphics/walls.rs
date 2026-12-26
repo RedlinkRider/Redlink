@@ -16,6 +16,11 @@ use super::{
 };
 use crate::{LumpName, Namespace, ResourceError, ResourceId, ResourceStore};
 
+/// Boom's line that makes others translucent.
+const TRANSLUCENT_LINE: i32 = 260;
+/// A palette index for every pair of palette indices.
+const MIXING_TABLE_SIZE: usize = 256 * 256;
+
 /// Mount-aware collection of classic Doom wall textures.
 ///
 /// Later texture definitions replace earlier definitions with the same name.
@@ -327,13 +332,31 @@ impl ResourceStore {
         Ok(())
     }
 
+    /// The names of mixing tables that lines give in place of a middle
+    /// texture. They count as no texture. Source: Boom's line 260 in
+    /// `P_LoadSideDefs2`.
+    fn mixing_tables(&self, map: &crate::DecodedMap) -> HashSet<LumpName> {
+        let middles: Vec<_> = map.sidedefs().map(|side| side.middle).collect();
+        map.linedefs()
+            .filter(|line| line.special == TRANSLUCENT_LINE)
+            .filter_map(|line| *middles.get(line.front?)?)
+            .filter(|&name| {
+                name.as_str() == "TRANMAP"
+                    || self
+                        .find_latest_patch(name)
+                        .and_then(|id| self.bytes(id).ok())
+                        .is_some_and(|bytes| bytes.len() == MIXING_TABLE_SIZE)
+            })
+            .collect()
+    }
+
     /// Finds the patches for this map's texture names without a definition.
     fn direct_patches(
         &self,
         map: &crate::DecodedMap,
         definitions: &mut Definitions,
     ) -> Vec<DirectPatch> {
-        let mut seen = HashSet::new();
+        let mut seen = self.mixing_tables(map);
         map.sidedefs()
             .flat_map(|side| [side.upper, side.lower, side.middle])
             .flatten()

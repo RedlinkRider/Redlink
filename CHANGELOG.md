@@ -168,6 +168,8 @@ add-on WAD automatically. Boom support remains partial.
   E1M2.
 - Load maps that name undefined wall textures, such as `hg.wad` MAP05. Those walls count as having
   no texture, and the log names each one.
+- Load maps whose translucent lines name a table of mixed colors, such as `cchest4.wad` MAP05, MAP11
+  and MAP12. It was taken for a picture.
 - Start maps whose player start is too low or too narrow for the player, such as `hg.wad` MAP06.
   The player can be stuck there, as in the original, until something moves or `IDCLIP` is on.
 

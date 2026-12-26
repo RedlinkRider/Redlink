@@ -252,3 +252,47 @@ fn texture_sequences_follow_definition_order_across_lumps_and_mounts() {
     assert_eq!(catalog.sequence(name("FALL3"), name("FALL1")), None);
     assert_eq!(catalog.sequence(name("FALL1"), name("ABSENT")), None);
 }
+
+/// Whether a line of `special` finds a texture for its middle, `name`, which
+/// is also a lump of `size` bytes.
+fn middle_is_a_texture(special: u16, name: &str, size: usize) -> bool {
+    let linedef: Vec<_> = [0, 1, 0, special, 0, 0, u16::MAX]
+        .into_iter()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let mut sidedef = [0; 30];
+    for texture in [4, 12, 20] {
+        sidedef[texture] = b'-';
+    }
+    sidedef[20..20 + name.len()].copy_from_slice(name.as_bytes());
+    let table = vec![7; size];
+    let bytes = wad(&[
+        ("PLAYPAL", &[9; 768]),
+        (name, &table),
+        ("MAP01", b""),
+        ("THINGS", b""),
+        ("LINEDEFS", &linedef),
+        ("SIDEDEFS", &sidedef),
+        ("VERTEXES", &[0, 0, 0, 0, 64, 0, 0, 0]),
+        ("SEGS", b""),
+        ("SSECTORS", b""),
+        ("NODES", b""),
+        ("SECTORS", &[0; 26]),
+        ("REJECT", b""),
+        ("BLOCKMAP", b""),
+    ]);
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("map.wad", bytes).unwrap();
+    let (_, palette) = store.decode_game_palettes().unwrap();
+    let map = store.load_map(LumpName::parse("MAP01").unwrap(), &palette);
+    map.unwrap().textures.get(LumpName::parse(name).unwrap()).is_some()
+}
+
+#[test]
+fn a_mixing_table_that_line_260_names_is_no_texture() {
+    assert!(!middle_is_a_texture(260, "TRANS18", 65536));
+    assert!(!middle_is_a_texture(260, "TRANMAP", 65536));
+    // Pictures, though broken here, on either line.
+    assert!(middle_is_a_texture(260, "GLASS", 100));
+    assert!(middle_is_a_texture(1, "GLASS", 100));
+}
