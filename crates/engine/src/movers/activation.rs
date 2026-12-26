@@ -17,6 +17,7 @@ use crate::specials::{
     Activation, ActiveDoorUse, DoorAction, ExitKind, KeyLock, LineAction,
     LineActivator, LineSpecial, PlatformAction, SectorTarget, Trigger,
 };
+use crate::switches::emit_switch_sound;
 
 /// Result of one use action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -270,7 +271,7 @@ impl SectorMovers {
 
     /// Uses `line` as `monster`, which walked into it and whom its trigger
     /// allows. `player` is the live player, who can be in a teleport's way.
-    pub(super) fn use_line_by_monster(
+    pub(crate) fn use_line_by_monster(
         &mut self,
         level: &mut RuntimeLevel,
         monster: ActorId,
@@ -463,7 +464,7 @@ impl SectorMovers {
                 UseOutcome::LightActionTriggered { line }
             }
             LineAction::Exit(kind) => {
-                self.exit.get_or_insert(kind);
+                self.request_exit(kind);
                 UseOutcome::ExitRequested { line, kind }
             }
             LineAction::Door(door) => match door.target {
@@ -498,20 +499,6 @@ impl SectorMovers {
                 emit_switch_sound(level, line, SoundEffect::Switch);
             }
         }
-    }
-}
-
-pub(super) fn emit_switch_sound(
-    level: &mut RuntimeLevel,
-    line: usize,
-    effect: SoundEffect,
-) {
-    if let Some(line) = level.line(line) {
-        let point = crate::level::MapPoint {
-            x: line.start.x.midpoint(line.end.x),
-            y: line.start.y.midpoint(line.end.y),
-        };
-        level.emit_world_sound(effect, point);
     }
 }
 

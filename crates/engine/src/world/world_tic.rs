@@ -1,26 +1,17 @@
 //! One world tic: the player, the monsters, then everything that moves.
 
-use redlink_definitions::actors::BossDeathEffect;
-
-use super::door::DoorStatus;
-use super::floor::PlaneStepResult;
-use super::{SectorMovers, plane_heights, stone_move_tic};
-use crate::level::{RuntimeLevel, RuntimeSectorId, SightBody};
-use crate::player::{PlayerBody, WeaponAttack};
-use crate::specials::{ExitKind, FloorAction, FloorTarget, doom};
 use redlink_definitions::{SoundEffect, actors::WeaponType};
+
+use crate::level::{RuntimeLevel, SightBody};
+use crate::movers::SectorMovers;
+use crate::player::{PlayerBody, WeaponAttack};
+use crate::specials::ExitKind;
 
 /// Damage past the player's health that gibs a voodoo doll: the spawn health.
 /// Source: `P_KillMobj`.
 const GIB_OVERKILL: u16 = 100;
 
 impl SectorMovers {
-    /// Advances the clock by `elapsed_seconds` and returns the whole tics now
-    /// due, for a caller that runs them itself.
-    pub(crate) fn due_tics(&mut self, elapsed_seconds: f64) -> u32 {
-        self.clock.advance(elapsed_seconds)
-    }
-
     /// Runs one world tic: the player's weapon and sector, the monsters,
     /// the movers, the lights and the switches.
     pub(crate) fn tic(
@@ -28,8 +19,7 @@ impl SectorMovers {
         level: &mut RuntimeLevel,
         mut player: Option<&mut PlayerBody>,
     ) {
-        self.previous_planes.clear();
-        self.previous_planes.extend(level.sectors().map(plane_heights));
+        self.begin_tic(level);
         if let Some(player) = player.as_deref_mut() {
             self.player_tic(level, player);
         }
@@ -42,15 +32,7 @@ impl SectorMovers {
         self.move_planes(level, player.as_deref_mut());
         hit_player_through_dolls(level, player.as_deref_mut());
         emit_player_damage_sound(level, player);
-        self.lights.step(level, self.clock.rate());
-        self.switches.step(|line| {
-            super::activation::emit_switch_sound(
-                level,
-                line,
-                SoundEffect::Switch,
-            );
-        });
-        self.steps = self.steps.saturating_add(1);
+        self.finish_tic(level);
     }
 
     fn player_tic(
@@ -60,7 +42,7 @@ impl SectorMovers {
     ) {
         player.fade_flashes();
         if player.sector_tic(level) {
-            self.exit.get_or_insert(ExitKind::Normal);
+            self.request_exit(ExitKind::Normal);
         }
         self.fire_weapon(level, player);
         level.set_player_angle_degrees(player.yaw_radians().to_degrees());
@@ -166,84 +148,6 @@ impl SectorMovers {
         for crossing in crossings {
             self.cross_line_by(level, crossing, player);
         }
-    }
-
-    /// Starts what the death of a map's last boss does.
-    pub(super) fn start_boss_death(
-        &mut self,
-        level: &mut RuntimeLevel,
-        effect: BossDeathEffect,
-    ) {
-        match effect {
-            BossDeathEffect::LowerFloorToLowest { tag } => {
-                let action = FloorAction::lower(FloorTarget::LowestFloor);
-                let sectors = level.tagged_sectors(tag.into()).collect();
-                self.start_floors(level, sectors, None, action);
-            }
-            BossDeathEffect::RaiseFloorByLowerTexture { tag } => {
-                let action = FloorAction::raise(FloorTarget::LowerTexture);
-                let sectors = level.tagged_sectors(tag.into()).collect();
-                self.start_floors(level, sectors, None, action);
-            }
-            BossDeathEffect::OpenDoor { tag } => {
-                let action = doom::keen_death_door();
-                self.start_doors_by_tag(level, tag.into(), action);
-            }
-            BossDeathEffect::BlazeOpenDoor { tag } => {
-                let action = doom::boss_death_door();
-                self.start_doors_by_tag(level, tag.into(), action);
-            }
-            BossDeathEffect::ExitLevel => {
-                self.exit.get_or_insert(ExitKind::Normal);
-            }
-        }
-    }
-
-    /// Moves every door, ceiling, floor and platform, and forgets those that
-    /// finished.
-    fn move_planes(
-        &mut self,
-        level: &mut RuntimeLevel,
-        mut player: Option<&mut PlayerBody>,
-    ) {
-        let rate = self.clock.rate();
-        self.doors.retain(|&sector, door| {
-            door.step(level, sector, player.as_deref(), rate)
-                == DoorStatus::Active
-        });
-        self.ceilings.retain(|&sector, mover| {
-            mover.step(level, sector, player.as_deref_mut(), rate)
-        });
-        self.floors.retain(|&sector, mover| {
-            let result = mover.step(level, sector, player.as_deref_mut(), rate);
-            sound_moving_floor(level, sector, result);
-            result != PlaneStepResult::Arrived
-        });
-        self.stair_chains.retain_mut(|chain| {
-            chain.still_builds(|step| self.floors.contains_key(&step))
-        });
-        self.platforms.retain(|&sector, mover| {
-            mover.step(level, sector, player.as_deref_mut(), rate)
-        });
-        self.elevators.retain(|&sector, mover| {
-            let result = mover.step(level, sector, player.as_deref_mut(), rate);
-            sound_moving_floor(level, sector, result);
-            result != PlaneStepResult::Arrived
-        });
-    }
-}
-
-/// Grinds as a floor or elevator moves and clanks as it arrives.
-fn sound_moving_floor(
-    level: &mut RuntimeLevel,
-    sector: RuntimeSectorId,
-    result: PlaneStepResult,
-) {
-    if stone_move_tic(level) {
-        level.emit_sector_sound(sector, SoundEffect::StoneMove);
-    }
-    if result == PlaneStepResult::Arrived {
-        level.emit_sector_sound(sector, SoundEffect::PlatformStop);
     }
 }
 

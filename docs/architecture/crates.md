@@ -77,8 +77,8 @@ specials ─► level ─► actors ─► player ─► lights, switches ─►
 | `player` | The player's body, movement, weapon, inventory and view. |
 | `lights` | Sector light effects. |
 | `switches` | Which switch textures are exchanged, and until when. |
-| `movers` | Doors, floors, ceilings, lifts and elevators, what using or crossing a line does, and the order of a world tic. |
-| `world` | A level, its movers and its player together, advanced in tics. |
+| `movers` | Doors, floors, ceilings, lifts and elevators, and what using or crossing a line does. |
+| `world` | A level, its movers and its player together, advanced in tics, and the order of a world tic. |
 
 When an earlier module has something to tell a later one, it leaves a record that the later one takes. A monster's hit
 on the player and a line it crossed are such [events](../../crates/engine/src/level/runtime/events.rs).
@@ -225,7 +225,7 @@ ID represents.
   the [actor traces](../../crates/engine/src/level/actor_trace.rs) which body a shot or missile meets.
 - The [specials](../../crates/engine/src/specials/mod.rs) say what a line or sector number means, and the
   [movers](../../crates/engine/src/movers/mod.rs) carry it out. [One world
-  tic](../../crates/engine/src/movers/world_tic.rs) lists everything that happens in a tic, in order, and
+  tic](../../crates/engine/src/world/world_tic.rs) lists everything that happens in a tic, in order, and
   [activation](../../crates/engine/src/movers/activation.rs) runs what a line does. The other files are in [Source
   files](sector-movers.md#source-files).
 - The [map exit routes](../../crates/engine/src/level/exit.rs) name the map and finale that follow an exit; the app

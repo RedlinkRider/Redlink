@@ -1,4 +1,4 @@
-//! Pressed state of switch lines.
+//! Pressed state and sound of switch lines.
 //!
 //! A press exchanges the switch texture of a line. A repeatable switch
 //! changes back after one second; a one-shot switch stays as it is. The
@@ -7,9 +7,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use redlink_definitions::SoundEffect;
 use serde::{Deserialize, Serialize};
 
 use crate::clock::SimulationRate;
+use crate::level::{MapPoint, RuntimeLevel};
 
 /// A repeatable switch shows its pressed texture for 35 tics.
 const BUTTON_SECONDS: f64 = 1.0;
@@ -82,6 +84,21 @@ impl Switches {
         } else {
             self.toggled.remove(&line);
         }
+    }
+}
+
+/// Plays `effect` at the middle of `line`.
+pub(crate) fn emit_switch_sound(
+    level: &mut RuntimeLevel,
+    line: usize,
+    effect: SoundEffect,
+) {
+    if let Some(line) = level.line(line) {
+        let point = MapPoint {
+            x: line.start.x.midpoint(line.end.x),
+            y: line.start.y.midpoint(line.end.y),
+        };
+        level.emit_world_sound(effect, point);
     }
 }
 

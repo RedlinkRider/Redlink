@@ -3,6 +3,7 @@
 
 mod saved;
 mod tic;
+mod world_tic;
 
 pub use saved::SavedWorld;
 pub use tic::TicOutcome;

@@ -1,6 +1,5 @@
 //! Sector movers and what starts them: doors, floors, ceilings, platforms and
-//! elevators, the activation of lines, and the world tic that runs everything
-//! in order.
+//! elevators, and the activation of lines.
 //!
 //! Movers and lights advance with the world tic, in fixed steps at a
 //! configurable [`SimulationRate`].
@@ -9,6 +8,7 @@
 //! simulation.
 
 mod activation;
+mod boss_death;
 mod ceiling;
 mod door;
 mod elevator;
@@ -16,10 +16,10 @@ mod floor;
 mod new_surface;
 mod occupants;
 mod platform;
+mod step;
 mod surfaces;
 mod teleport;
 mod use_line;
-mod world_tic;
 
 use std::collections::BTreeMap;
 
@@ -267,6 +267,11 @@ impl SectorMovers {
             || (level.profile().shares_sector_mover_slot()
                 && (self.floors.contains_key(&sector)
                     || self.platforms.contains_key(&sector)))
+    }
+
+    /// Asks for the level to end. The first request of a tic stands.
+    pub(crate) fn request_exit(&mut self, kind: ExitKind) {
+        self.exit.get_or_insert(kind);
     }
 
     /// Consumes the first exit requested since the last call.

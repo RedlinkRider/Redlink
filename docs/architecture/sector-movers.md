@@ -20,7 +20,7 @@ What happens then is in [`crates/engine/src/movers`](../../crates/engine/src/mov
 | File | Holds |
 |---|---|
 | `mod.rs` | `SectorMovers`, its state and questions about it |
-| `world_tic.rs` | One world tic, as a list of named parts in order |
+| `step.rs`, `boss_death.rs` | The movers' part of a world tic; what a map's last boss starts |
 | `use_line.rs`, `activation.rs` | Finding the line a use reaches; use, crossing and shot activation |
 | `door.rs`, `floor.rs`, `ceiling.rs`, `platform.rs`, `elevator.rs` | Starting and stepping each kind of mover |
 | `occupants.rs` | Who stands in a moving sector: crushing, fitting, riding a floor |
@@ -28,6 +28,7 @@ What happens then is in [`crates/engine/src/movers`](../../crates/engine/src/mov
 
 Sector light effects are in [`lights.rs`](../../crates/engine/src/lights.rs) and switch textures in
 [`switches.rs`](../../crates/engine/src/switches.rs). `SectorMovers` keeps the state of both.
+[`world_tic.rs`](../../crates/engine/src/world/world_tic.rs) runs one world tic, as a list of named parts in order.
 
 ## Decisions
 
