@@ -589,8 +589,14 @@ Redlink is (and is strictly expected to be) an independently architected Rust im
 
 * id Software's linuxdoom-1.10 source: read freely for behavior. Its text
   strings MAY be included verbatim in the language data with provenance,
-  as GPL-3 Doom ports do. Its code and tables MUST NOT be copied or
-  mechanically extracted; re-derive constants and author data independently.
+  as GPL-3 Doom ports do. Its tables of states, things, weapons, ammunition,
+  sprites and sounds MAY be included too, from this source or from a project
+  that publishes them under a license compatible with GPL-3.0-only. Record
+  where each table came from, as found, and credit it. This rests on the same
+  reading of the release as "GPL 2 or later" as the [original
+  strings](licensing/original-strings.md), which is to be confirmed before a
+  public release. Its code and other tables, such as the random numbers and
+  angles, MUST NOT be copied or mechanically extracted.
 * room4doom (MIT): the main behavior cross-reference. Ideas MAY be borrowed
   and are credited in the architecture document they shape.
 * NeuroDoom (GPL-2.0-only, incompatible with GPL-3.0-only): ideas only; never

@@ -17,12 +17,12 @@ In Plan 3, most of UMAPINFO can start at any time, while `ID24HACKED` needs Plan
 
 ## Plan 2: patchable actors and DeHackEd
 
-About 12 commits and 3,500 lines. The steps are coarse until the numbering has a source.
+About 12 commits and 3,500 lines. The steps are coarse until the first one is done.
 
 **Today:** actor definitions are static data chosen by a fixed `ActorClass` list. States belong to the class that plays
 them, without numbers. `--deh` is a reserved option.
 
-- [ ] **1. Choose the source of the numbering.** The frame design is decided; see the decisions below.
+- [ ] **1. Decide where the tables live.** The frame design and the source are decided; see below.
 - [ ] **2. Definitions built at load.** Replace the static lookup with a table the level is given. Play must not change;
   compare with the probe. Two or three commits.
 - [ ] **3. Numbered frames.** Saved games keep an actor's state as its class, label and position, which a patched jump
@@ -63,14 +63,17 @@ decides, and that belongs to this plan.
 numbers, and the classes point into it. Two actors sharing a frame then both see a patch to it, as in the original.
 Before the change, record the expected states of such a pair of actors.
 
-**Open decision: where the numbering comes from.** Patches need the original numbers of things, frames, sprites and
-sounds. The [reference source rules](../engineering-standards.md#reference-sources) forbid extracting tables from the
-original, so the owner must approve a source first. Candidates, none of them in use yet:
+**Decided by the owner on 2026-12-26: tables may come from published sources.** The [reference source
+rules](../engineering-standards.md#reference-sources) now allow the original's tables of actor data, with their
+origin recorded. Neither tool below is run, shipped or needed by Redlink:
 
-* [DoomTools](https://github.com/MTrop/DoomTools) (MIT): its DECOHack constants list frames and things by number.
-* [WhackEd4](https://github.com/GitExl/WhackEd4) (BSD-2-Clause): a DeHackEd editor whose tables could confirm the others.
-  Check whether they also give the sprites and sounds.
-* Helion (GPL-3.0): maps the original frame numbers to its own actor definitions.
+* [DoomTools](https://github.com/MTrop/DoomTools) (MIT): its DECOHack patch compiler numbers frames, things, sprites and
+  sounds. The first choice.
+* [WhackEd4](https://github.com/GitExl/WhackEd4) (BSD-2-Clause): a DeHackEd editor with complete tables, to compare the
+  finished table with. Its Doom 1.9 tables hold addresses in the original program, so they look extracted from it.
+
+**Open decision: where the tables live.** Ask the owner before step 2: one data file in `redlink-definitions`
+(recommended), the same file behind an optional feature, or a crate of its own that builds can leave out.
 
 **Test inputs.** A small hand-written patch, DECOHack-generated patches, the `DEHACKED` lumps of `freedoom1.wad`,
 `freedoom2.wad` and `REKKR.wad`, and *Eviternity II* for MBF21.
