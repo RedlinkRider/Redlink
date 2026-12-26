@@ -456,6 +456,9 @@ for a classic or community concept.
   `Transfer_FloorLight`.
 * **Sky transfer.** A line that gives sectors a sky other than the map's. Source:
   MBF's lines 271 and 272; ZDoom: `Static_Init`.
+* **Deep water.** A second floor and ceiling inside a sector, those of its
+  *control sector*. What lies below that floor is under water. Source: Boom's
+  line 242, `heightsec`; ZDoom: `Transfer_Heights`.
 * **Translucent.** Drawn mixed with what lies behind it, unlike a masked texture,
   whose texels either cover it or don't, and unlike *fuzz*. Source: Boom's
   `tranmap`, `MF_TRANSLUCENT`.

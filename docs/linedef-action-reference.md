@@ -296,6 +296,11 @@ front side; see [Sky transfer](architecture/line-specials.md#sky-transfer).
 | 271 | As it is |
 | 272 | Mirrored, as Doom draws its own skies |
 
+### Boom deep water
+
+Line 242 gives the sectors with its tag a second floor and ceiling, those of the sector in front of the line, from the
+start of the level. See [Deep water](architecture/line-specials.md#deep-water).
+
 ### Boom friction
 
 Line 223 gives the sectors with its tag a friction by the line's length, from the start of the level: ice above 100 map

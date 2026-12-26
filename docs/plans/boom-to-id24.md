@@ -55,7 +55,7 @@ Light, translucency and sky:
 
 Deep water, 242:
 
-- [ ] **18. Simulation.** The control sector's effect on sight, carrying, friction and wind.
+- [x] **18. Simulation.** The control sector's effect on sight, carrying, friction and wind.
 - [ ] **19. Drawing.** The riskiest step: one sector shows different planes above, below and inside the water. It must not
   drop geometry. Two commits.
 - [ ] **20. Colormaps.** Named colormaps, and a generated `WATERMAP`.

@@ -296,8 +296,9 @@ fn turned_to_wall([x, y]: [f64; 2], wall: &RuntimeLine) -> [f64; 2] {
     ]
 }
 
-/// Adds `push` to the momentum of every body on the floor of `sector`, even
-/// one that only reaches into it. Source: `sc_carry` in `T_Scroll`.
+/// Adds `push` to the momentum of every body on the floor of `sector` or in
+/// its deep water, even one that only reaches into it. Water carries what
+/// flies, too. Source: `sc_carry` in `T_Scroll`.
 fn carry(
     level: &mut RuntimeLevel,
     player: Option<&mut PlayerBody>,
@@ -308,9 +309,13 @@ fn carry(
     else {
         return;
     };
+    let surface = level.water_control(sector).map(|water| water.floor_height);
+    let in_water = |feet_z| {
+        surface.is_some_and(|surface| surface > floor && feet_z < surface)
+    };
     if let Some(player) = player.filter(|player| {
         !player.inventory().no_clipping()
-            && player.feet_z() <= floor
+            && (player.feet_z() <= floor || in_water(player.feet_z()))
             && level.reaches_into(sector, player_query(player))
     }) {
         player.thrust(push);
@@ -318,8 +323,9 @@ fn carry(
     let carried: Vec<_> = level
         .actors_near_sector(sector)
         .filter(|actor| {
-            actor.feet_z() <= floor
-                && stands_by_weight(actor)
+            let feet_z = actor.feet_z();
+            (feet_z <= floor && stands_by_weight(actor)
+                || in_water(feet_z) && !actor.flags().no_clip)
                 && level.reaches_into(sector, actor.body_at(actor.position()))
         })
         .map(RuntimeActor::id)

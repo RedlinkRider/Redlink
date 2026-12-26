@@ -158,6 +158,11 @@ impl PlayerBody {
         (self.position, self.feet_z + self.view_height)
     }
 
+    /// Height of the eye this tic, with the view's bob. Source: `viewz`.
+    pub(crate) const fn view_z(&self) -> f64 {
+        self.view_z
+    }
+
     /// Position, eye height and yaw to draw between tics: the last tic's
     /// movement and keyboard turn, shown in part as far as `alpha` of the
     /// next tic has elapsed. Mouse turning is already in the yaw, so it is

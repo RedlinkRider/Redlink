@@ -130,14 +130,19 @@ pub(super) fn sector_friction(
 
 impl RuntimeLevel {
     /// The friction of the floors `body` stands on: the lowest, so that mud
-    /// counts before ice. Floors it doesn't touch have no effect.
+    /// counts before ice. Floors it doesn't touch have no effect, except
+    /// under deep water.
     pub(crate) fn friction_under(&self, body: PositionQueryInput) -> Friction {
         if self.sector_friction.is_empty() {
             return Friction::NORMAL;
         }
         let slippery = |id: RuntimeSectorId| {
             let sector = self.sector(id)?;
-            (sector.special.friction && body.feet_z <= sector.floor_height)
+            let touches = body.feet_z <= sector.floor_height
+                || self
+                    .water_control(id)
+                    .is_some_and(|water| body.feet_z <= water.floor_height);
+            (sector.special.friction && touches)
                 .then(|| self.sector_friction.get(&id.index()))?
                 .copied()
         };

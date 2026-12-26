@@ -2,7 +2,6 @@
 
 use std::collections::BTreeMap;
 
-use redlink_definitions::is_boom_line_special;
 use tracing::{Level, debug, enabled, info};
 
 use super::RuntimeLevel;
@@ -23,8 +22,6 @@ const BOOM_POINTS: &[u16] = &[PUSH_POINT, PULL_POINT];
 /// Numbers that have no effect, with how often the map has each.
 #[derive(Debug, Default, PartialEq)]
 struct WithoutEffect {
-    /// Boom's and MBF's line specials that Redlink does not run yet.
-    unfinished_lines: BTreeMap<i32, usize>,
     /// Line specials the rules do not define.
     lines: BTreeMap<i32, usize>,
     sectors: BTreeMap<i32, usize>,
@@ -55,9 +52,6 @@ impl RuntimeLevel {
             "things left out for the skill, multiplayer or the game edition"
         );
         let found = self.without_effect();
-        for (special, lines) in found.unfinished_lines {
-            debug!(special, lines, "line special is not implemented yet");
-        }
         for (special, lines) in found.lines {
             debug!(special, lines, "line special is not defined by the rules");
         }
@@ -76,16 +70,9 @@ impl RuntimeLevel {
         let mut found = WithoutEffect::default();
         let knows_boom = self.profile().has_generalized_specials();
         for line in self.lines() {
-            let special = line.special;
-            if special.action != LineAction::Unknown {
-                continue;
+            if line.special.action == LineAction::Unknown {
+                *found.lines.entry(line.special.raw).or_default() += 1;
             }
-            let numbers = if knows_boom && is_boom_line_special(special.raw) {
-                &mut found.unfinished_lines
-            } else {
-                &mut found.lines
-            };
-            *numbers.entry(special.raw).or_default() += 1;
         }
         for sector in self.sectors() {
             if !sector.special.recognized {

@@ -175,6 +175,7 @@ pub(super) fn numbered_line_special(
             return Some(untriggered(raw, action));
         }
         223 => return Some(untriggered(raw, LineAction::Friction)),
+        242 => return Some(untriggered(raw, LineAction::TransferHeights)),
         260 => return Some(untriggered(raw, LineAction::Translucent)),
         // MBF's, but nothing else has the numbers in Boom.
         271 | 272 => {

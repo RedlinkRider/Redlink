@@ -96,6 +96,8 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
 * skies that some sectors have of their own, by MBF's lines, also with offsets, scrolling and animation;
 * wind and currents that push the player, and points that push or pull everything alive near them, as in MBF, where
   Boom's points move the player alone;
+* deep water in play: it hides what is under it from monsters, carries, slows and pushes bodies up to its surface. It is
+  not drawn yet;
 * icy and muddy floors for every body, as in MBF, where Boom's work on players alone;
 * floors and ceilings that stop at each other, and crushing floors that wait at the body they damage;
 * doors that light the sectors their line tags, gradually as in MBF, where Boom switches the light at the end;
@@ -103,7 +105,7 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
 * the line flag that passes a use on to the lines behind it; and
 * generalized sector types: light, damage, secrets, friction and pushers.
 
-Every other Boom action does nothing yet. The [working plan](plans/boom-to-id24.md) lists the steps.
+Every line number of Boom and MBF has an action. The [working plan](plans/boom-to-id24.md) lists the steps left.
 
 ## Status vocabulary
 

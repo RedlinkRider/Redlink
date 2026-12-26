@@ -27,9 +27,9 @@ const POINT_HEIGHT: f64 = 8.0;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 enum Force {
-    /// Full in the air and half on the floor.
+    /// Full in the air and half on the floor or wading in deep water.
     Wind([f64; 2]),
-    /// On the floor alone.
+    /// On the floor and in deep water alone.
     Current([f64; 2]),
     Point {
         source: MapPoint,
@@ -138,13 +138,15 @@ impl Pusher {
         player: Option<&mut PlayerBody>,
         tics: f64,
     ) {
+        // Voodoo dolls see with the player's eyes.
+        let eye_z = player.as_deref().map(PlayerBody::view_z);
         if let Some(player) =
             player.filter(|player| !player.inventory().no_clipping())
             && let Some([x, y]) = self.push_on_player(level, player)
         {
             player.thrust([x * tics, y * tics]);
         }
-        for (id, [x, y]) in self.pushes_on_actors(level) {
+        for (id, [x, y]) in self.pushes_on_actors(level, eye_z) {
             if let Some(actor) = level.actor_mut(id) {
                 actor.momentum[0] += x * tics;
                 actor.momentum[1] += y * tics;
@@ -164,12 +166,13 @@ impl Pusher {
         }
         let body =
             PositionQueryInput::player(player.position(), player.feet_z());
-        self.steady_push(level, body)
+        self.steady_push(level, body, Some(player.view_z()))
     }
 
     fn pushes_on_actors(
         self,
         level: &RuntimeLevel,
+        eye_z: Option<f64>,
     ) -> Vec<(ActorId, [f64; 2])> {
         if let Force::Point { source, magnitude, .. } = self.force {
             return level
@@ -186,29 +189,41 @@ impl Pusher {
             .filter(|actor| actor.is_voodoo_doll() && stands_by_weight(actor))
             .filter_map(|actor| {
                 let body = actor.body_at(actor.position());
-                Some((actor.id(), self.steady_push(level, body)?))
+                Some((actor.id(), self.steady_push(level, body, eye_z)?))
             })
             .collect()
     }
 
-    /// Wind and currents, if `body` reaches into the sector. Source:
-    /// `T_Pusher`.
+    /// Wind and currents, if `body` reaches into the sector. No wind blows
+    /// on a player whose eye is under water. Source: `T_Pusher`.
     fn steady_push(
         self,
         level: &RuntimeLevel,
         body: PositionQueryInput,
+        eye_z: Option<f64>,
     ) -> Option<[f64; 2]> {
         if !level.reaches_into(self.sector, body) {
             return None;
         }
+        let surface =
+            level.water_control(self.sector).map(|water| water.floor_height);
         match self.force {
             Force::Wind(push) => {
-                let floor = query_position(level, body)?.geometry.floor_z;
+                let floor = match surface {
+                    Some(surface) if eye_z.is_some_and(|eye| eye < surface) => {
+                        return None;
+                    }
+                    Some(surface) => surface,
+                    None => query_position(level, body)?.geometry.floor_z,
+                };
                 let share = if body.feet_z > floor { 1.0 } else { 0.5 };
                 Some(push.map(|axis| axis * share))
             }
             Force::Current(push) => {
-                let floor = level.sector(self.sector)?.floor_height;
+                let floor = match surface {
+                    Some(surface) => surface,
+                    None => level.sector(self.sector)?.floor_height,
+                };
                 (body.feet_z <= floor).then_some(push)
             }
             Force::Point { .. } => None,

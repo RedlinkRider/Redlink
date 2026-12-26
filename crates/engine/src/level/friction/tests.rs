@@ -1,7 +1,7 @@
 use super::*;
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::MapPoint;
-use crate::movers::tests::{DOOR, ROOM_A, corridor, p};
+use crate::movers::tests::{DOOR, ROOM_A, ROOM_B, corridor, p};
 
 /// The sector type that lets friction work.
 const FRICTION_BIT: i32 = 0x100;
@@ -92,6 +92,29 @@ fn friction_works_on_the_floor_of_an_enabled_sector() {
     assert_eq!(under(&off, p(-60., 0.), 0.), Friction::NORMAL);
     let doom = level(CompatLevel::Doom19, [ICE, MUD], FRICTION_BIT);
     assert_eq!(under(&doom, p(-60., 0.), 0.), Friction::NORMAL);
+}
+
+#[test]
+fn a_floor_has_its_friction_all_through_deep_water() {
+    let line =
+        |y, length, front| (p(0., y), p(length, y), Some(front), None, 0);
+    let lines = [line(500., ICE, ROOM_A), line(600., 8., ROOM_B)];
+    let mut map = corridor(128., p(-60., 0.), &lines);
+    map.set_test_profile(CompatibilityProfile::new(
+        GameFamily::Doom,
+        CompatLevel::Boom,
+    ));
+    for (line, special) in [(10, 223), (11, 242)] {
+        map.set_test_line_special(line, special);
+        map.set_test_line_tag(line, 7);
+    }
+    map.set_test_sector_tag(ROOM_A, 7);
+    map.set_test_sector_light(ROOM_A, 255, FRICTION_BIT);
+    map.set_test_start();
+    let water = map.sector_id(ROOM_B).unwrap();
+    map.sector_mut(water).unwrap().floor_height = 40.;
+    assert!(under(&map, p(-60., 0.), 40.).is_ice());
+    assert_eq!(under(&map, p(-60., 0.), 41.), Friction::NORMAL);
 }
 
 #[test]

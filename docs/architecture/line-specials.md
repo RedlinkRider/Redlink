@@ -265,6 +265,25 @@ A side without an upper texture leaves the map's sky.
 [Skies of their own](classic-rendering.md#skies-of-their-own) says how they are drawn. The lines work under Boom rules,
 too: nothing else has their numbers there.
 
+## Deep water
+
+Line 242 gives the sectors with its tag a second floor and ceiling: those of the sector in front of it, their control
+sector, wherever they move (`RuntimeLevel::water_control`). The last such line on the map counts, and tag 0 stands for
+every sector without a tag, as in Boom (`heightsec`). Bodies stand on the sector's own floor and pass through the second
+one, the surface. It changes four things:
+
+* **Sight.** Two bodies don't see each other if the surface, or the second ceiling, lies between them and one of them
+  stands in the sector (`P_CheckSight`). One that reaches through it sees both sides. This holds for monsters and
+  explosions, not for shots.
+* **Carrying.** A floor that carries takes along every body whose feet are below the surface, even one that swims or
+  flies (`T_Scroll`).
+* **Friction.** The floor's friction counts up to the surface, as in MBF (`P_GetFriction`).
+* **Wind and currents.** Wind is full with the feet above the surface, half while wading and none with the eye below. A
+  current pushes everything up to the surface (`T_Pusher`).
+
+**Deviation:** where Boom compares two bodies with the second ceiling, it adds the height of one to the feet of the
+other. Redlink uses each body's own height, as Helion does. Decorations that hang under water stay where they are.
+
 ## Scrolling
 
 A line that scrolls needs no trigger: `SectorMovers` starts its scrollers with the level, as Boom's `P_SpawnScrollers`
@@ -360,7 +379,7 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
   * The [action reference](../linedef-action-reference.md#boom-numbered-linedefs) lists the numbers that run.
     `specials/decode/tests.rs` checks their triggers against Boom's reference; `ceilings.rs` and
     `floors.rs` in `movers/tests/` cover the actions Doom lacks.
-  * 242, deep water, translates to `Unknown`.
+  * Every number has an action (`specials/decode/tests.rs`).
 * **Partial**: classic sector light effects (types 1, 2, 3, 4, 8, 12, 13 and 17, and the same effects in Boom
   generalized sector types).
   * Evidence: `crates/engine/src/lights/tests.rs` covers strobe
@@ -379,6 +398,10 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 * **Implemented**: sky transfer, MBF's 271 and 272.
   * Evidence: `level/sky_transfer/tests.rs` covers the lines; in `redlink-render`, the mesh tests cover the surfaces and
     `tests/transferred_sky.rs` the texels drawn with offsets, scrolling and both directions.
+* **Partial**: deep water, Boom's 242.
+  * Evidence: `level/deep_water/tests.rs` covers the lines and sight; the tests of `scroll`, `level/friction` and
+    `pushers` cover how it moves bodies.
+  * Missing: the renderer does not draw it.
 * **Implemented**: scrolling, Doom's 48 and Boom's 85, 214 to 218 and 245 to 255.
   * Evidence: `scroll/tests.rs` covers each kind of surface and series, three rates, and who is carried; the renderer's
     `tests/texture_scroll.rs` covers the texels drawn on walls, hung textures, floors and projected floors.
@@ -394,7 +417,7 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 
 ## Remaining gaps
 
-* The Boom and MBF numbers that translate to `Unknown`.
+* Drawing deep water.
 
 ## References and provenance
 

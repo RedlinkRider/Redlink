@@ -237,6 +237,25 @@ fn a_floor_carries_the_player_unless_clipping_is_off() {
 }
 
 #[test]
+fn deep_water_carries_what_swims_or_flies_below_its_surface() {
+    const SURFACE: f64 = 40.;
+    let mut level = level(252);
+    // The second line gives room B the planes of room A.
+    level.set_test_line_special(LINE + 1, 242);
+    level.set_test_line_tag(LINE + 1, TAG);
+    level.set_test_start();
+    move_control(&mut level, SURFACE, 0.);
+    for (feet_z, carried) in [(SURFACE - 1., true), (SURFACE, false)] {
+        for kind in [ZOMBIEMAN, CACODEMON] {
+            let id = level.add_test_monster(p(100., 0.), kind);
+            level.actor_mut(id).unwrap().feet_z = feet_z;
+            run(&mut Scrollers::new(&level), &mut level, 1);
+            assert_eq!(momentum(&level, id) != [0.; 2], carried, "{kind}");
+        }
+    }
+}
+
+#[test]
 fn only_doom_s_own_line_scrolls_under_its_rules() {
     for (special, scrolling) in [(48, 1), (85, 0), (253, 0), (255, 0)] {
         let mut level = level(special);

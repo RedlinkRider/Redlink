@@ -17,7 +17,8 @@
 - Replace `LineAction::ScrollWall` with `LineAction::Scroll`, a `ScrollAction`, and give `RuntimeLine`
   the texture offsets of its front side.
 - Add `LineAction::Friction`, `LineAction::Push` with a `PushAction`, `LineAction::TransferLight` with
-  a `LitPlane`, `LineAction::Translucent` and `LineAction::TransferSky`.
+  a `LitPlane`, `LineAction::Translucent`, `LineAction::TransferSky` and
+  `LineAction::TransferHeights`.
 - Raise the format of saved games to 2: Redlink refuses quicksaves made with v0.11.0.
 - Remove `ActionFamily` and `LineAction::Recognized`: every generalized line of Boom has a typed
   action. Replace the variants of `StairAction` with a direction, a step, a speed and two switches.
@@ -81,6 +82,9 @@
 
 - Draw the skies that MBF's lines 271 and 272 give single sectors, with their offsets, scrolling and
   animation, in every sky mode.
+
+- Let the deep water of Boom's line 242 hide what is under it from monsters, and carry, slow and
+  push bodies up to its surface. It is not drawn yet.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.

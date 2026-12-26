@@ -1,6 +1,7 @@
 //! Runtime interpretation of decoded map geometry.
 
 mod actor_trace;
+mod deep_water;
 mod exit;
 mod friction;
 mod light_transfer;

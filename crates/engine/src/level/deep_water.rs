@@ -1,0 +1,71 @@
+//! Sectors with a second floor and ceiling inside them.
+//!
+//! Boom's line 242 gives the sectors with its tag those of the sector in front
+//! of it, its control sector. A lake uses the floor as its surface, so what
+//! lies below is under water. Source: `heightsec`, set in `P_SpawnSpecials`;
+//! only the facts are used.
+
+use std::collections::BTreeMap;
+
+use super::{
+    RuntimeLevel, RuntimeLine, RuntimeSector, RuntimeSectorId, SightBody,
+};
+use crate::specials::LineAction;
+
+/// The control sector of every sector with deep water, the last line's if
+/// several give it one.
+pub(super) fn water_controls(
+    lines: &[RuntimeLine],
+    sectors: &[RuntimeSector],
+) -> BTreeMap<usize, RuntimeSectorId> {
+    let mut controls = BTreeMap::new();
+    for line in lines {
+        if line.special.action == LineAction::TransferHeights
+            && let Some(control) = line.front
+        {
+            let tagged = sectors
+                .iter()
+                .enumerate()
+                .filter(|(_, sector)| sector.tag == line.tag);
+            controls.extend(tagged.map(|(index, _)| (index, control)));
+        }
+    }
+    controls
+}
+
+impl RuntimeLevel {
+    /// The control sector of `sector`, if it has deep water. Its planes show
+    /// where the water is now.
+    pub(crate) fn water_control(
+        &self,
+        sector: RuntimeSectorId,
+    ) -> Option<&RuntimeSector> {
+        self.sector(*self.water_controls.get(&sector.index())?)
+    }
+
+    /// Whether the planes of the water in `sector` lie between two bodies, of
+    /// which one stands there. Source: `P_CheckSight`.
+    ///
+    /// Boom takes the height of the wrong body where it compares with the
+    /// ceiling. Each body has its own here, as in Helion.
+    pub(super) fn water_parts(
+        &self,
+        sector: RuntimeSectorId,
+        a: SightBody,
+        b: SightBody,
+    ) -> bool {
+        let Some(water) = self.water_control(sector) else {
+            return false;
+        };
+        let (floor, ceiling) = (water.floor_height, water.ceiling_height);
+        let parted = |low: SightBody, high: SightBody| {
+            let top = low.feet_z + low.height;
+            (top <= floor && high.feet_z >= floor)
+                || (top <= ceiling && high.feet_z >= ceiling)
+        };
+        parted(a, b) || parted(b, a)
+    }
+}
+
+#[cfg(test)]
+mod tests;

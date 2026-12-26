@@ -1,6 +1,6 @@
 //! Classic line of sight between actors and players.
 
-use super::{MapPoint, Opening, RuntimeLevel};
+use super::{MapPoint, Opening, RuntimeLevel, RuntimeSectorId};
 use crate::level::line_trace;
 
 /// A body that looks or is looked at: feet position and height.
@@ -16,8 +16,8 @@ pub struct SightBody {
 
 impl RuntimeLevel {
     /// Whether `looker` can see any part of `target`, as classic Doom's
-    /// `P_CheckSight` decides: the map's REJECT table first, then a trace
-    /// from the looker's eye, three quarters up its height, that every
+    /// `P_CheckSight` decides: the map's REJECT table first, then the surface
+    /// of Boom's deep water between them, then a trace from the looker's eye, three quarters up its height, that every
     /// crossed line's opening narrows.
     ///
     /// ```
@@ -33,7 +33,13 @@ impl RuntimeLevel {
     /// ```
     #[must_use]
     pub fn check_sight(&self, looker: SightBody, target: SightBody) -> bool {
-        if self.rejected(looker.position, target.position) {
+        if let (Ok(from), Ok(to)) = (
+            self.point_sector(looker.position),
+            self.point_sector(target.position),
+        ) && (self.rejected(from, to)
+            || self.water_parts(from, looker, target)
+            || self.water_parts(to, looker, target))
+        {
             return false;
         }
         let eye = looker.feet_z + looker.height * 0.75;
@@ -91,14 +97,9 @@ impl RuntimeLevel {
         Some((bottom_slope, top_slope))
     }
 
-    /// Whether the REJECT table marks the two points' sectors as never
-    /// seeing each other. A missing or short table rejects nothing.
-    fn rejected(&self, from: MapPoint, to: MapPoint) -> bool {
-        let (Ok(from), Ok(to)) =
-            (self.point_sector(from), self.point_sector(to))
-        else {
-            return false;
-        };
+    /// Whether the REJECT table marks the two sectors as never seeing each
+    /// other. A missing or short table rejects nothing.
+    fn rejected(&self, from: RuntimeSectorId, to: RuntimeSectorId) -> bool {
         let Some(pair) = from
             .index()
             .checked_mul(self.sectors.len())

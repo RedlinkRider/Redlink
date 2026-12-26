@@ -1,6 +1,7 @@
 use super::*;
 use crate::compat::CompatLevel;
 use crate::specials::*;
+use redlink_definitions::is_boom_line_special;
 
 fn line(raw: i32, level: CompatLevel) -> LineSpecial {
     decode_line_special(
@@ -356,6 +357,23 @@ fn lines_213_and_261_transfer_light_under_boom_rules() {
         let doom = line(number, CompatLevel::Doom19);
         assert_eq!(doom.action, LineAction::Unknown);
     }
+}
+
+#[test]
+fn every_line_special_of_boom_has_an_action() {
+    for number in (0..0x8000).filter(|&raw| is_boom_line_special(raw)) {
+        let boom = line(number, CompatLevel::Boom);
+        assert_ne!(boom.action, LineAction::Unknown, "{number}");
+        let doom = line(number, CompatLevel::Doom19);
+        assert_eq!(doom.action, LineAction::Unknown, "{number}");
+    }
+}
+
+#[test]
+fn line_242_transfers_heights_from_the_start() {
+    let boom = line(242, CompatLevel::Boom);
+    assert_eq!(boom.action, LineAction::TransferHeights);
+    assert_eq!(boom.trigger, None);
 }
 
 #[test]

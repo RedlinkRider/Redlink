@@ -96,6 +96,44 @@ fn a_current_pushes_on_the_floor_alone() {
     assert_near(pushed(&mut level, 8.), [0.; 2]);
 }
 
+/// The momentum the player gets in one tic, on a floor `depth` under water.
+fn pushed_in_water(special: i32, depth: f64) -> [f64; 2] {
+    let lines = [
+        (p(-320., 0.), p(-256., 128.), Some(ROOM_A), None, 0),
+        (p(-320., 0.), p(-256., 0.), Some(ROOM_B), None, 0),
+    ];
+    let mut level = corridor(128., START, &lines);
+    level.set_test_profile(CompatibilityProfile::new(
+        GameFamily::Doom,
+        CompatLevel::Boom,
+    ));
+    for (line, special) in [(LINE, special), (LINE + 1, 242)] {
+        level.set_test_line_special(line, special);
+        level.set_test_line_tag(line, TAG);
+    }
+    level.set_test_sector_tag(ROOM_A, TAG);
+    level.set_test_sector_light(ROOM_A, 255, PUSHER_BIT);
+    level.set_test_start();
+    let water = level.sector_id(ROOM_B).unwrap();
+    level.sector_mut(water).unwrap().floor_height = depth;
+    let mut body = player(&level);
+    step(&mut level, Some(&mut body));
+    momentum(&body)
+}
+
+/// The eye is 41 units above the feet.
+#[test]
+fn deep_water_stops_wind_at_the_eye_and_lets_currents_work_at_any_height() {
+    let half = PUSH.map(|axis| axis / 2.);
+    assert_near(pushed_in_water(WIND, -1.), PUSH);
+    assert_near(pushed_in_water(WIND, 0.), half);
+    assert_near(pushed_in_water(WIND, 41.), half);
+    assert_near(pushed_in_water(WIND, 42.), [0.; 2]);
+    assert_near(pushed_in_water(CURRENT, -1.), [0.; 2]);
+    assert_near(pushed_in_water(CURRENT, 0.), PUSH);
+    assert_near(pushed_in_water(CURRENT, 42.), PUSH);
+}
+
 #[test]
 fn a_tic_pushes_as_hard_at_every_rate() {
     for steps_per_tic in [1, 2, 4] {

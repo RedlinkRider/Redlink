@@ -5,6 +5,7 @@ use std::ops::Range;
 
 use redlink_definitions::GameMission;
 
+use super::super::deep_water::water_controls;
 use super::super::friction::sector_friction;
 use super::super::light_transfer::borrowed_lights;
 use super::grid::{build_line_grid, build_thing_grid};
@@ -60,9 +61,11 @@ impl RuntimeLevel {
         let sector_boxes = sector_boxes(&lines, sectors.len());
         let sector_friction = sector_friction(&lines, &sectors);
         let borrowed_lights = borrowed_lights(&lines, &sectors);
+        let water_controls = water_controls(&lines, &sectors);
         Self {
             sector_friction,
             borrowed_lights,
+            water_controls,
             initial_lines: lines.clone(),
             lines,
             switch_lines: BTreeSet::new(),

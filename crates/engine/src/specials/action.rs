@@ -742,10 +742,14 @@ pub enum LineAction {
         /// Whether columns count counterclockwise, as in Doom's own sky.
         mirrored: bool,
     },
+    /// Give the sectors with the line's tag deep water: a second floor and
+    /// ceiling, those of the sector in front of the line. Source: Boom's
+    /// `heightsec`.
+    TransferHeights,
     /// Push bodies from the start of the level, where the type of the sector
     /// with the line's tag has Boom's pusher bit.
     Push(PushAction),
-    /// Not defined by the active profile, or not run yet; it has no effect.
+    /// Not defined by the active profile; it has no effect.
     Unknown,
 }
 

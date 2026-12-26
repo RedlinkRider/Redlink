@@ -488,6 +488,8 @@ pub struct RuntimeLevel {
     pub(super) sector_friction: BTreeMap<usize, Friction>,
     /// The light of planes lit by another sector.
     pub(super) borrowed_lights: BTreeMap<usize, BorrowedLight>,
+    /// The control sector of every sector with deep water.
+    pub(super) water_controls: BTreeMap<usize, RuntimeSectorId>,
     subsector_sectors: Vec<RuntimeSectorId>,
     /// Linedef of every seg in seg order; `None` for a seg without one.
     seg_lines: Vec<Option<usize>>,
