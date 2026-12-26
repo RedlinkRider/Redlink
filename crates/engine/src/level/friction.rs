@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use super::{
     PositionQueryInput, RuntimeLevel, RuntimeLine, RuntimeSector,
-    RuntimeSectorId,
+    RuntimeSectorId, approx_distance,
 };
 use crate::specials::LineAction;
 
@@ -79,7 +79,7 @@ impl Friction {
     }
 
     fn thrust_at(self, momentum: [f64; 2]) -> i32 {
-        let speed = approx_distance(momentum);
+        let speed = approx_distance(momentum[0], momentum[1]);
         let footing = if !self.is_mud() || speed <= FOOTING_SPEED {
             1
         } else if speed <= 2.0 * FOOTING_SPEED {
@@ -117,7 +117,8 @@ pub(super) fn sector_friction(
             continue;
         }
         let along = [line.end.x - line.start.x, line.end.y - line.start.y];
-        let set = Friction::of_length(approx_distance(along) as i32);
+        let set =
+            Friction::of_length(approx_distance(along[0], along[1]) as i32);
         let tagged = sectors
             .iter()
             .enumerate()
@@ -157,7 +158,7 @@ pub(crate) fn player_bounce(
 ) -> Option<[f64; 2]> {
     let ([kept_x, kept_y], [into_x, into_y]) = split_at_wall(momentum, along);
     let head_on = into_x.hypot(into_y) > kept_x.hypot(kept_y);
-    (head_on && approx_distance(momentum) > BOUNCE_SPEED)
+    (head_on && approx_distance(momentum[0], momentum[1]) > BOUNCE_SPEED)
         .then_some([(kept_x - into_x) / 2.0, (kept_y - into_y) / 2.0])
 }
 
@@ -182,13 +183,6 @@ fn split_at_wall(
     };
     let kept = [share * along_x, share * along_y];
     (kept, [x - kept[0], y - kept[1]])
-}
-
-/// The original's cheap distance: the sum of the axes less half the smaller.
-/// Source: `P_AproxDistance`.
-fn approx_distance([x, y]: [f64; 2]) -> f64 {
-    let (x, y) = (x.abs(), y.abs());
-    x + y - x.min(y) / 2.0
 }
 
 #[cfg(test)]

@@ -1,9 +1,10 @@
 //! The revenant's homing missile.
 
-use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::whole_degrees;
-use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody};
+use crate::level::{
+    ActorId, MapPoint, RuntimeLevel, SightBody, approx_distance,
+};
 use redlink_definitions::actors::ActorClass;
 
 /// Extra height the revenant fires its missile from. Source: `16*FRACUNIT`

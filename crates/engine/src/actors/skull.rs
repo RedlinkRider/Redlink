@@ -1,9 +1,8 @@
 //! The lost soul's charge.
 
-use super::actions::approx_distance;
 use super::momentum::next_move_step;
 use crate::level::{
-    ActorId, MapPoint, RuntimeLevel, SightBody, query_position,
+    ActorId, MapPoint, RuntimeLevel, SightBody, approx_distance, query_position,
 };
 use redlink_definitions::actors::StateLabel;
 

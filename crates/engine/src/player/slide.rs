@@ -12,7 +12,7 @@ use super::{PlayerBody, PlayerVector, TIC_RATE, add_point, offset_between};
 use crate::level::line_trace::point_on_front_side;
 use crate::level::{
     MAX_STEP_HEIGHT, MapPoint, Opening, PLAYER_HEIGHT, PLAYER_RADIUS,
-    RuntimeLevel, RuntimeLine, check_position,
+    RuntimeLevel, RuntimeLine, approx_distance, check_position,
 };
 
 /// A move longer than this along either axis is tried in halves; in the
@@ -175,9 +175,8 @@ impl PlayerBody {
             let rest = momentum.scale(rest);
             let along = offset_between(line.start, line.end);
             let slide = match self.bounce_on_ice(map, rest, along) {
-                Some(bounce) if along.x != 0.0 && along.y != 0.0 => {
-                    bounce.scale(approximate_distance(rest) / rest.length())
-                }
+                Some(bounce) if along.x != 0.0 && along.y != 0.0 => bounce
+                    .scale(approx_distance(rest.x, rest.y) / rest.length()),
                 Some(bounce) => bounce,
                 None => hit_slide_line(line, self.position, rest),
             };
@@ -354,13 +353,6 @@ fn hit_slide_line(
     if delta > PI {
         delta += PI;
     }
-    let length = approximate_distance(momentum) * delta.cos();
+    let length = approx_distance(momentum.x, momentum.y) * delta.cos();
     PlayerVector { x: length * line_angle.cos(), y: length * line_angle.sin() }
-}
-
-/// The original's cheap distance: the sum of the axes less half the
-/// smaller. Source: `P_AproxDistance`.
-fn approximate_distance(vector: PlayerVector) -> f64 {
-    let (x, y) = (vector.x.abs(), vector.y.abs());
-    x + y - x.min(y) / 2.0
 }

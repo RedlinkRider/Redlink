@@ -26,8 +26,8 @@ pub use position::{
     PositionQueryInput, PositionQueryResult, check_position, query_position,
 };
 pub(crate) use position::{
-    PositionBlockReason, box_segment_contact, overlapping_solid_thing,
-    sector_position,
+    PositionBlockReason, approx_distance, box_segment_contact,
+    overlapping_solid_thing, sector_position,
 };
 #[cfg(test)]
 pub(crate) use runtime::TWO_SIDED;

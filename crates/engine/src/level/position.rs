@@ -345,6 +345,13 @@ fn check_lines(
     Some(result)
 }
 
+/// The original's cheap distance: the sum of the axes less half the smaller.
+/// Source: `P_AproxDistance`.
+pub(crate) fn approx_distance(dx: f64, dy: f64) -> f64 {
+    let (dx, dy) = (dx.abs(), dy.abs());
+    dx + dy - dx.min(dy) / 2.0
+}
+
 /// Vertical opening `(floor, ceiling)` through a line, or why none exists.
 fn line_opening(
     level: &RuntimeLevel,

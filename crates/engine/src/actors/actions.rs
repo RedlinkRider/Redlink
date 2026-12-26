@@ -3,7 +3,7 @@
 use super::fatso::FatVolley;
 use crate::level::{
     ActorId, ActorState, ActorTarget, MapPoint, RuntimeLevel, SightBody,
-    SoundEvent, SoundOrigin,
+    SoundEvent, SoundOrigin, approx_distance,
 };
 use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
 
@@ -301,12 +301,6 @@ fn notices(actor: MapPoint, angle_degrees: u16, target: MapPoint) -> bool {
     relative <= 90.0
         || relative >= 270.0
         || approx_distance(dx, dy) <= MELEE_RANGE
-}
-
-/// Classic `P_AproxDistance`: the octagonal distance estimate monsters use.
-pub(super) fn approx_distance(dx: f64, dy: f64) -> f64 {
-    let (dx, dy) = (dx.abs(), dy.abs());
-    dx + dy - dx.min(dy) / 2.0
 }
 
 #[cfg(test)]

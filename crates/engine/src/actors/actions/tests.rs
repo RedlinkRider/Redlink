@@ -1,4 +1,4 @@
-use super::approx_distance;
+use crate::level::approx_distance;
 use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::StateLabel;

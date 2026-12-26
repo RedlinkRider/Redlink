@@ -1,13 +1,12 @@
 //! Classic momentum of actors that are not missiles: thrust from damage,
 //! sliding with friction, and gravity.
 
-use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::chase::FLOAT_SPEED;
 use crate::level::{
     ActorId, Friction, MAX_STEP_HEIGHT, MapPoint, PlayerHit,
     PositionBlockReason, RuntimeActor, RuntimeLevel, SightBody, SoundOrigin,
-    body_bounce, player_bounce, query_position,
+    approx_distance, body_bounce, player_bounce, query_position,
 };
 use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::ActorFlags;

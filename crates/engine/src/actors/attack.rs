@@ -1,12 +1,12 @@
 //! Classic monster attack decisions and hitscan attacks.
 
-use super::actions::{MELEE_RANGE, approx_distance};
+use super::actions::MELEE_RANGE;
 use super::damage::DamageSource;
 use super::whole_degrees;
 use crate::level::{
     ActorId, ActorTarget, ActorTraceHit, ActorTracePoint, MapPoint,
     PLAYER_RADIUS, RuntimeActor, RuntimeLevel, RuntimeSectorId, SightBody,
-    hitscan_actors, hitscan_thing_fraction, line_trace,
+    approx_distance, hitscan_actors, hitscan_thing_fraction, line_trace,
 };
 use redlink_definitions::actors::{ActorClass, ActorDefinition, StateLabel};
 

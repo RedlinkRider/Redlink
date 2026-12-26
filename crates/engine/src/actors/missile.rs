@@ -1,6 +1,5 @@
 //! Missiles: spawning, flight and explosion.
 
-use super::actions::approx_distance;
 use super::attack::angle_between;
 use super::damage::DamageSource;
 use super::momentum::next_move_step;
@@ -9,7 +8,7 @@ use super::whole_degrees;
 use crate::level::{
     ActorId, ActorState, ActorTarget, MapPoint, PositionQueryInput,
     RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeSectorId, SightBody,
-    SoundOrigin, overlapping_solid_thing, query_position,
+    SoundOrigin, approx_distance, overlapping_solid_thing, query_position,
 };
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
