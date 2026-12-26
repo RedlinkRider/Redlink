@@ -66,7 +66,7 @@ impl RuntimeLevel {
             if actor.momentum != [0.0; 3] && !self.fly_missile(id, player) {
                 return false;
             }
-        } else if actor.state.is_some() {
+        } else {
             if actor.momentum[0] != 0.0 || actor.momentum[1] != 0.0 {
                 self.move_horizontally(id, player);
             }

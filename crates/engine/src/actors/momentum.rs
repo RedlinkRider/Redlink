@@ -104,12 +104,12 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let Some(actor) = self.actor_mut(id) else { return };
-        let Some(state) = actor.state else { return };
         let [x, y, _] = &mut actor.momentum;
         *x = x.clamp(-MAX_MOVE, MAX_MOVE);
         *y = y.clamp(-MAX_MOVE, MAX_MOVE);
-        let corpse = actor.health == 0;
-        let mut flags = state.definition().flags;
+        // An item has no health either, but no states.
+        let corpse = actor.health == 0 && actor.state.is_some();
+        let mut flags = actor.flags();
         flags.dropoff |= corpse || self.profile().momentum_crosses_ledges();
         let Some(floor) = self.step_by_momentum(id, flags, player) else {
             return;
@@ -234,10 +234,7 @@ impl RuntimeLevel {
         else {
             return;
         };
-        let Some(flags) = actor.state.map(|state| state.definition().flags)
-        else {
-            return;
-        };
+        let flags = actor.flags();
         let (floor, ceiling) = self
             .vertical_bounds(actor, flags)
             .unwrap_or((query.geometry.floor_z, query.geometry.ceiling_z));

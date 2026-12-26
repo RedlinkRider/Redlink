@@ -332,10 +332,8 @@ fn carry(
 
 /// Whether a floor holds the actor up, unlike a flying or passing one.
 fn stands_by_weight(actor: &RuntimeActor) -> bool {
-    actor.state().is_some_and(|state| {
-        let flags = state.definition().flags;
-        !flags.no_gravity && !flags.no_clip
-    })
+    let flags = actor.flags();
+    !flags.no_gravity && !flags.no_clip
 }
 
 fn player_query(player: &PlayerBody) -> PositionQueryInput {

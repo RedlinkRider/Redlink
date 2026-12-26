@@ -202,6 +202,24 @@ fn a_floor_carries_bodies_that_reach_into_it_but_none_above_it() {
 }
 
 #[test]
+fn a_floor_carries_corpses_and_what_they_dropped() {
+    // One unit per tic, straight east along room B.
+    let mut level = level_with(252, p(-60., 0.), p(-288., 0.));
+    let id = level.add_test_monster(p(40., 0.), ZOMBIEMAN);
+    level.damage_actor(id, 20, None);
+    let mut scrollers = Scrollers::new(&level);
+    for _ in 0..30 {
+        level.step_actors(None);
+        run(&mut scrollers, &mut level, 1);
+    }
+    assert_eq!(level.actors().count(), 2);
+    assert_eq!(level.actors().filter(|actor| actor.is_dropped()).count(), 1);
+    for actor in level.actors() {
+        assert!(actor.position().x > 55.0, "{:?}", actor.type_id());
+    }
+}
+
+#[test]
 fn a_floor_carries_the_player_unless_clipping_is_off() {
     let mut level = level_with(252, p(80., 0.), p(-288., 64.));
     let mut player = PlayerBody::spawn(&level).unwrap();

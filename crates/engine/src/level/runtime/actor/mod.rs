@@ -7,7 +7,9 @@ use super::{
     SightBody, SkillLevel,
 };
 use crate::level::PositionQueryInput;
-use redlink_definitions::actors::{ActorDefinition, StateLabel, doom_actor};
+use redlink_definitions::actors::{
+    ActorDefinition, ActorFlags, StateLabel, doom_actor,
+};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -295,6 +297,12 @@ impl RuntimeActor {
     pub fn is_shootable(&self) -> bool {
         self.health > 0
             && self.state.is_none_or(|state| state.definition().flags.shootable)
+    }
+
+    /// The flags of the actor's class; none for an item, which has
+    /// no states.
+    pub(crate) fn flags(&self) -> ActorFlags {
+        self.state.map(|state| state.definition().flags).unwrap_or_default()
     }
 
     /// Whether hits draw blood from this actor. Source: `MF_NOBLOOD`.
