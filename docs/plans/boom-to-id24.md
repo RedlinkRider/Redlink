@@ -37,7 +37,7 @@ Movers:
 - [x] **8. Numbered versions of classic actions.** 78, 142 to 206, 219 to 222, 239 to 241 and 256 to 259, mostly a table
   over actions that exist by then.
 - [x] **9. Elevators and instant toggles.** 227 to 238, 211 and 212.
-- [ ] **10. Teleports and exits.** 174, 195, 207 to 210, 243, 244 and 262 to 269, and the shot exits 197 and 198.
+- [x] **10. Teleports and exits.** 174, 195, 207 to 210, 243, 244 and 262 to 269, and the shot exits 197 and 198.
 
 Things that keep moving:
 

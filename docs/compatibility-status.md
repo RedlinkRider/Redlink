@@ -88,6 +88,7 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
   change a floor's flat and sector type;
 * elevators, which move a floor and ceiling together, and instant floor toggles;
 * teleporters used as switches, and silent teleports to a destination or to another line;
+* exits that work by a shot;
 * floors and ceilings that stop at each other, and crushing floors that wait at the body they damage;
 * doors that light the sectors their line tags, gradually as in MBF, where Boom switches the light at the end;
 * once-only lines that stay until they start something;

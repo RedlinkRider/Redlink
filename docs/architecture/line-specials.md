@@ -153,10 +153,10 @@ same message as using it.
 
 ## Shot activation
 
-Classic shot activations 24, 46, and 47 run when a hitscan attack reaches their line: one it stops at, or an open one it
-passes through. The player's guns, fist and chainsaw trigger all three; monsters' bullets trigger only 46. The switch
-texture changes even when no mover can start; under Boom only when something started, except that Boom always presses
-46, which Redlink does not. Missiles and splash damage do not activate lines.
+Classic shot activations 24, 46, and 47, and Boom's exits 197 and 198, run when a hitscan attack reaches their line: one
+it stops at, or an open one it passes through. The player's guns, fist and chainsaw trigger all of them; monsters'
+bullets trigger only 46. The switch texture changes even when no mover can start; under Boom only when something
+started, except that Boom always presses 46, which Redlink does not. Missiles and splash damage do not activate lines.
 
 ## Keys
 
@@ -199,7 +199,8 @@ same. A player without room there, a monster and a voodoo doll arrive on the lin
 ## Exits
 
 Classic exits 11 and 51 request the normal and secret routes on switch use and consume the switch. Walk exits 52 and 124
-request those routes without clearing the line. The engine retains the first request until the host consumes it. The app
+request those routes without clearing the line. Boom's 197 and 198 request them when the player shoots the line, and
+are consumed. The engine retains the first request until the host consumes it. The app
 freezes simulation and releases the active map scene as soon as it accepts a campaign exit, then advances the profile's
 intermission and mounted-resource map transition. It keeps the final intermission page visible while the next map loads.
 

@@ -45,6 +45,8 @@
 - Run Boom's line-to-line teleports (243, 244 and 262 to 267), which lead from one line to another
   without a visible break.
 
+- Run Boom's exits that work by a shot (197 and 198).
+
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.
 

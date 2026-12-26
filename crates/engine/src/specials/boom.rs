@@ -68,13 +68,13 @@ fn door_target(trigger: Trigger) -> SectorTarget {
 /// leaves the number to Doom's catalog.
 ///
 /// Most give one of Doom's actions a trigger it lacked. Sources:
-/// `P_CrossSpecialLine` and `P_UseSpecialLine` past Doom's own cases, and
-/// Boom's reference (`BOOMREF.TXT`).
+/// `P_CrossSpecialLine`, `P_UseSpecialLine` and `P_ShootSpecialLine` past
+/// Doom's own cases, and Boom's reference (`BOOMREF.TXT`).
 pub(super) fn numbered_line_special(
     raw: i32,
     profile: CompatibilityProfile,
 ) -> Option<LineSpecial> {
-    use Class::{S1, SR, W1, WR};
+    use Class::{G1, S1, SR, W1, WR};
     let doom = |number| doom::line_special(number, profile).action;
     let raise_to_highest = LineAction::Ceiling(CeilingAction::Move(
         CeilingMove::raise(CeilingTarget::HighestCeiling),
@@ -149,6 +149,8 @@ pub(super) fn numbered_line_special(
         193 => (SR, doom(17)),
         194 => (SR, doom(104)),
         196 => (SR, doom(16)),
+        197 => (G1, doom(11)),
+        198 => (G1, doom(51)),
         199 => (W1, lower_to_ceiling),
         200 => (W1, lower_to_floor),
         201 => (WR, lower_to_ceiling),

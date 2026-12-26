@@ -271,9 +271,18 @@ The lines that teleport to a line pair with the first other two-sided line that 
 tag, the others and Doom's own four find the destination in the first untagged sector that holds one. Boom refuses that
 to 268 and 269.
 
+### Boom exits
+
+| Action | `G1` |
+|---|---|
+| Same action as 11, finish the level | 197 |
+| Same action as 51, take the secret exit | 198 |
+
+Only the player's shots trigger them. They click as any switch does, and only with a switch texture.
+
 ### Sources
 
-`P_CrossSpecialLine` in `p_spec.c` and `P_UseSpecialLine` in `p_switch.c` of
+`P_CrossSpecialLine` and `P_ShootSpecialLine` in `p_spec.c` and `P_UseSpecialLine` in `p_switch.c` of
 [PrBoom+](https://github.com/coelckers/prboom-plus), checked against Team TNT's
 [BOOMREF.TXT](https://github.com/fragglet/boomref/blob/trunk/boomref.txt).
 

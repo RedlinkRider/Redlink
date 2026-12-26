@@ -325,3 +325,24 @@ fn an_exit_without_a_switch_texture_still_sounds() {
     assert!(!movers.switch_toggled(WEST_WALL));
     assert_eq!(sounds(&mut level), [SoundEffect::ExitSwitch]);
 }
+
+#[test]
+fn booms_shot_exits_end_the_level_for_the_player_alone() {
+    let profile =
+        CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Boom);
+    for (number, kind) in [(197, ExitKind::Normal), (198, ExitKind::Secret)] {
+        let mut level = corridor(0., p(-40., 0.), &[]);
+        level.set_test_profile(profile);
+        level.set_test_line_special(WEST_WALL, number);
+        level.set_test_switch_texture(WEST_WALL);
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        assert!(!movers.shoot_line(&mut level, WEST_WALL, None));
+        assert_eq!(movers.take_exit_request(), None);
+        let player = PlayerBody::spawn(&level).unwrap();
+        assert!(movers.shoot_line(&mut level, WEST_WALL, Some(&player)));
+        assert_eq!(movers.take_exit_request(), Some(kind));
+        assert!(movers.switch_toggled(WEST_WALL));
+        assert_eq!(sounds(&mut level), [SoundEffect::Switch]);
+        assert!(!level.line(WEST_WALL).unwrap().special.is_special());
+    }
+}
