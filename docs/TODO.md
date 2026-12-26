@@ -308,6 +308,11 @@ concrete need and its prerequisites justify design work.
 - [ ] Add Woof as technical reference.
 - [ ] Decide whether a saved game keeps the compatibility flags and ghost monsters it was played with. A game would go on
   under its own rules, but loading would override the player's choice. It needs a new save format number.
+- [ ] Fix the simulation at the classic 35 tics a second and drop `SimulationRate`: play only ever uses
+  `SimulationRate::DEFAULT`. Movers would count in tics, as the original does, which demo playback needs. Tests that
+  run lights, pushers and movers at other rates would go.
+- [ ] Narrow the public API of `World`: the app's cheats and the developer tools still reach in through `level_mut()`
+  and `body_mut()`. Give each caller an operation of its own, following the Rust library API guidelines.
 - [ ] PK3 and directory resources.
 - [ ] Build nodes at load time for maps that lack them, such as
   planisf2.wad, whose map has only its five data lumps. crustywad's
