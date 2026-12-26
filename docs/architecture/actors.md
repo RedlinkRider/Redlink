@@ -70,9 +70,9 @@ DeHackEd, DECORATE and ZScript are all part of the
 [long-term target](../compatibility-status.md#long-term-target). Keep whatever they can change, such as properties,
 flags, states and action arguments, in definitions rather than in engine code that checks for a particular class.
 
-* **DeHackEd:** classic patches address frames by number. Establish how a numbered frame maps to
-  the current class-owned states. A patch that redirects two actors to one frame and changes its
-  duration should affect both. Use that case to decide whether translation at load time suffices.
+* **DeHackEd:** classic patches address frames by number. States will move from the classes into one
+  numbered table that the classes point into. A patch that redirects two actors to one frame and
+  changes its duration then affects both.
 * **DECORATE:** resolve class names, inheritance, state labels and action names as definitions load.
   Exercise inheritance with a derived actor that overrides a property and redirects a state.
   Report an unresolved label with its source location. Execute resolved actions through the same

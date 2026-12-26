@@ -112,7 +112,8 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
 
 Every line number of Boom's [mapping reference](https://github.com/fragglet/boomref/blob/trunk/boomref.txt) and MBF's
 two sky lines have an action, which a test checks. A scan of 665 maps in add-on WADs on 2026-12-26 found no other line
-numbers but 282 in one WAD and 65535 in another, which Boom and MBF ignore, too.
+numbers but two, which Boom and MBF ignore, too: 282 in `hg.wad`, Doom Legacy's colored sector light, and 65535 in
+`NeoDoom.wad`, on lines without a tag.
 
 **Known differences:**
 

@@ -389,6 +389,7 @@ concrete need and its prerequisites justify design work.
   wasm32-unknown-unknown` fails in `web/mod.rs` (`window` is unresolved) and in
   `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
   later; the workspace check builds only native targets, so it passes.
+- [ ] Should I support other source port features? hg.wad employs Doom Legacy effects.
 
 ## Unhinged ideas for the very far future
 
