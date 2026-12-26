@@ -296,6 +296,41 @@ fn a_body_sliding_over_an_exit_starts_the_next_level_fresh() {
     assert_eq!(next.inventory(), fresh);
 }
 
+/// Source: `G_Ticker` handles `ga_completed` before another tic runs.
+#[test]
+fn a_frame_of_several_tics_stops_at_the_exit_tic() {
+    const WALK_OVER_EXIT: i32 = 52;
+    let exit_hall = || {
+        let lines = [(point(0., 512.), point(0., -512.), Some(0), Some(1), 0)];
+        let mut level = RuntimeLevel::test_level(
+            &[(0., 128.), (0., 128.)],
+            &lines,
+            point(-10., 0.),
+        );
+        level.set_test_line_special(0, WALK_OVER_EXIT);
+        let body = PlayerBody::spawn(&level).unwrap();
+        World::new(level, body)
+    };
+    let command = PlayerCommand {
+        input: TicInput { forward: true, run: true, ..TicInput::default() },
+        ..Default::default()
+    };
+    let step = SimulationRate::DEFAULT.step_seconds();
+
+    let mut by_tic = exit_hall();
+    let exit =
+        (0..35).find_map(|_| by_tic.advance(command, false, step).exit_request);
+    let mut by_frame = exit_hall();
+    let frame_exit = by_frame.advance(command, false, 0.25).exit_request;
+
+    assert_eq!(exit, Some(ExitKind::Normal));
+    assert_eq!(frame_exit, exit);
+    let tics = by_tic.movers().level_tics();
+    assert!(tics < 8, "the exit came only after {tics} tics");
+    assert_eq!(by_frame.movers().level_tics(), tics);
+    assert_eq!(by_frame.body().position(), by_tic.body().position());
+}
+
 #[test]
 fn a_paused_world_stands_still() {
     let step = SimulationRate::DEFAULT.step_seconds();

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed bugs
+
+- Nothing plays on after a level exit when one frame covers several tics: the
+  frame ends with the tic that asked for the exit, as in the original.
+
 ## v0.12.0
 
 Released on 2026-12-26.

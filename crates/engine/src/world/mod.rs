@@ -88,7 +88,8 @@ impl World {
     /// at once; each tic then moves the player with `command` and runs the
     /// world tic. A use waits for the next tic and restarts the level for a
     /// dead player. A double click of a mouse button in `command` is a use
-    /// too. A paused world does nothing.
+    /// too. A tic that restarts the level or asks to exit ends the frame. A
+    /// paused world does nothing.
     ///
     /// The clock accepts at most 0.25 seconds per call. Nonpositive or
     /// non-finite times add no tics. Finite times still apply frame input,
@@ -117,7 +118,9 @@ impl World {
             outcome.use_outcome = outcome.use_outcome.or(tic.use_outcome);
             outcome.exit_request = outcome.exit_request.or(tic.exit_request);
             outcome.messages.extend(tic.messages);
-            if outcome.restart == Some(Ok(())) {
+            // As `G_Ticker`, which handles the exit before another tic.
+            if outcome.restart == Some(Ok(())) || outcome.exit_request.is_some()
+            {
                 break;
             }
         }
