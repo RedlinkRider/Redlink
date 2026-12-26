@@ -95,6 +95,10 @@
   limit of lost souls but none through walls, no monsters stuck in door tracks, no walls that
   swallow shots below a sky, and a god mode without limits.
 
+- Move floors, ceilings and lights by the rules that Boom changed on Boom maps: a sector is no
+  neighbor of itself, each gets the brightest light around it, fast stairs crush, and blazing doors
+  shut without a second sound.
+
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.
 

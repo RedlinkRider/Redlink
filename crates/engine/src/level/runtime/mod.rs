@@ -1255,9 +1255,13 @@ impl RuntimeLevel {
         &self,
         sector: RuntimeSectorId,
     ) -> impl Iterator<Item = &RuntimeSector> + '_ {
+        // QUIRK: a line with `sector` on both sides makes it its own neighbor,
+        // as in `getNextSector`. Not in Boom.
+        let itself = self.profile.sectors_neighbor_themselves();
         self.lines
             .iter()
             .filter_map(move |line| line.other_side(sector))
+            .filter(move |&neighbour| itself || neighbour != sector)
             .filter_map(|neighbour| self.sector(neighbour))
     }
 

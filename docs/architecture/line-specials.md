@@ -228,7 +228,8 @@ random table, so the sequence differs from the original while the distribution o
 ## Linedef lighting
 
 Classic specials 12 and 80 set tagged sectors to the brightest adjacent light. In sector order, the first positive
-result also supplies the remaining targets, as in the released source. Special 104 dims targets to the lower of their
+result also supplies the remaining targets, as in the released source. Under Boom rules each gets its own
+(`first_brightest_light_goes_to_all`). Special 104 dims targets to the lower of their
 current light and their neighbours' light, reading each target's neighbours when it runs. The remaining light settings
 are 255 (13, 81, 138) and 35 (35, 79, 139). The switch variants 138 and 139 press their button even if no sector matches
 the tag. Special 17 starts a slow strobe in each target without an active mover and clears that sector's special.

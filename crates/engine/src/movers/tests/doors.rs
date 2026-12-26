@@ -315,18 +315,25 @@ fn open_stay_doors_remain_open_and_consume_their_special() {
 }
 
 #[test]
-fn a_blazing_door_sounds_as_it_opens_starts_closing_and_shuts() {
-    let mut level = corridor(0., p(-40., 0.), &[]);
-    level.set_test_line_special(WEST_DOOR_LINE, 117);
-    let mut body = PlayerBody::spawn(&level).unwrap();
-    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-    movers.use_line(&mut level, &mut body);
-    run_seconds(&mut movers, &mut level, None, 10.0);
-    let effects: Vec<_> =
-        level.take_sound_events().map(|sound| sound.effect).collect();
+fn a_blazing_door_sounds_as_it_opens_and_closes_and_in_doom_as_it_shuts() {
     use redlink_definitions::SoundEffect::{BlazingDoorClose, BlazingDoorOpen};
-    assert_eq!(effects, [BlazingDoorOpen, BlazingDoorClose, BlazingDoorClose]);
-    assert_eq!(door_ceiling(&level), 0.0);
+    let sounds = [BlazingDoorOpen, BlazingDoorClose, BlazingDoorClose];
+    for (compat, count) in [(CompatLevel::Doom19, 3), (CompatLevel::Boom, 2)] {
+        let mut level = corridor(0., p(-40., 0.), &[]);
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            compat,
+        ));
+        level.set_test_line_special(WEST_DOOR_LINE, 117);
+        let mut body = PlayerBody::spawn(&level).unwrap();
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        movers.use_line(&mut level, &mut body);
+        run_seconds(&mut movers, &mut level, None, 10.0);
+        let effects: Vec<_> =
+            level.take_sound_events().map(|sound| sound.effect).collect();
+        assert_eq!(effects, sounds[..count]);
+        assert_eq!(door_ceiling(&level), 0.0);
+    }
 }
 
 #[test]

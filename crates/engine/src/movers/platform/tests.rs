@@ -444,3 +444,28 @@ fn a_toggle_switch_is_pressed_even_without_a_sector() {
     let outcome = movers.use_line_from_front(&mut level, 0, &mut body);
     assert_eq!(outcome, UseOutcome::PlatformsStarted { line: 0, count: 0 });
 }
+
+#[test]
+fn a_changing_platform_that_a_body_sends_down_tries_again_in_doom_alone() {
+    for (compat, active) in [(CompatLevel::Doom19, 1), (CompatLevel::Boom, 0)] {
+        let mut level = fixture();
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            compat,
+        ));
+        level.set_test_line_special(0, 22);
+        let sector = level.sector_id(0).unwrap();
+        // Two units more than the player needs.
+        level.sector_mut(sector).unwrap().ceiling_height = 64. + 58.;
+        let mut player = PlayerBody::spawn(&level).unwrap();
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        cross(&mut movers, &mut level, 0);
+        let mut highest = 0_f64;
+        for _ in 0..200 {
+            movers.tic(&mut level, Some(&mut player));
+            highest = highest.max(floor(&level));
+        }
+        assert_eq!(highest, 66.);
+        assert_eq!(movers.active_count(), active);
+    }
+}

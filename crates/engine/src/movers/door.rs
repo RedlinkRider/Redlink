@@ -276,9 +276,9 @@ impl Door {
         if !reached {
             return DoorStatus::Active;
         }
-        if blazing {
-            // A blazing door sounds again as it shuts. Source:
-            // `T_VerticalDoor`.
+        if blazing && level.profile().blazing_doors_sound_twice() {
+            // QUIRK: a blazing door sounds again as it shuts, as in
+            // `T_VerticalDoor`. Not in Boom.
             emit_door_sound(level, sector, SoundEffect::BlazingDoorClose);
         }
         self.arrive(DoorKind::CloseWaitOpen, rate)

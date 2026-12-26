@@ -263,3 +263,30 @@ fn a_light_line_without_a_tag_lights_the_sectors_without_one() {
         assert_eq!(lights, [255, 96], "{rules:?}");
     }
 }
+
+#[test]
+fn each_sector_gets_the_brightest_light_around_itself_in_boom_alone() {
+    let line = |x, back| (p(x, -32.), p(x, 32.), Some(0), Some(back), 0);
+    let lines = [line(0., 2), (p(9., 0.), p(9., 9.), Some(1), Some(3), 0)];
+    for (compat, second) in [(CompatLevel::Doom19, 96), (CompatLevel::Boom, 64)]
+    {
+        let mut level =
+            RuntimeLevel::test_level(&[(0., 128.); 4], &lines, p(-16., 0.));
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            compat,
+        ));
+        for (sector, light) in [(0, 0), (1, 0), (2, 96), (3, 64)] {
+            level.set_test_sector_light(sector, light, 0);
+        }
+        level.set_test_sector_tag(0, 5);
+        level.set_test_sector_tag(1, 5);
+        level.set_test_line_tag(0, 5);
+        level.set_test_line_special(0, 80);
+        SectorMovers::new(&mut level, SimulationRate::DEFAULT)
+            .cross_line(&mut level, LineCrossing { line: 0, from_front: true });
+        let lights: Vec<_> =
+            level.sectors().map(|sector| sector.light_level).collect();
+        assert_eq!(lights, [96, second, 96, 64]);
+    }
+}

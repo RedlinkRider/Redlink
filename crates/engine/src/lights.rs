@@ -286,6 +286,7 @@ impl SectorLights {
             return;
         };
         let targets: Vec<_> = level.sectors_with_tag(tag).collect();
+        let shared = level.profile().first_brightest_light_goes_to_all();
         let mut brightest = 0;
         for id in targets {
             let Some(sector) = level.sector(id) else { continue };
@@ -294,8 +295,9 @@ impl SectorLights {
                 LightAction::Set(value) => i32::from(value),
                 LightAction::BrightestNeighbour => {
                     // QUIRK: the first positive result is reused for the
-                    // remaining tagged sectors, as in `EV_LightTurnOn`.
-                    if brightest == 0 {
+                    // remaining tagged sectors, as in `EV_LightTurnOn`. Not in
+                    // Boom.
+                    if brightest == 0 || !shared {
                         brightest =
                             neighbour_lights(level, id).fold(0, i32::max);
                     }

@@ -772,3 +772,37 @@ fn a_crushing_boom_floor_holds_at_the_body_it_damages() {
     assert!(!level.actor(id).unwrap().is_alive());
     assert_eq!(floor(&level), 128.);
 }
+
+#[test]
+fn a_line_with_the_sector_on_both_sides_makes_it_a_neighbor_in_doom_alone() {
+    let boundaries = [
+        (p(64., -64.), p(64., 64.), Some(0), Some(0), 4),
+        (p(96., -64.), p(96., 64.), Some(0), Some(1), 4),
+    ];
+    for (compat, count) in [(CompatLevel::Doom19, 2), (CompatLevel::Boom, 1)] {
+        let level = stairs_under(compat, &boundaries);
+        let sector = level.sector_id(0).unwrap();
+        assert_eq!(level.neighbours(sector).count(), count);
+    }
+}
+
+#[test]
+fn fast_stairs_crush_in_boom_alone() {
+    let boundaries = [(p(64., -64.), p(64., 64.), Some(0), Some(1), 4)];
+    for (compat, special, hurts) in [
+        (CompatLevel::Doom19, 100, false),
+        (CompatLevel::Boom, 100, true),
+        (CompatLevel::Boom, 8, false),
+    ] {
+        let mut level = stairs_under(compat, &boundaries);
+        level.set_test_line_special(0, special);
+        level.set_test_sector_tag(0, 5);
+        let sector = level.sector_id(0).unwrap();
+        level.sector_mut(sector).unwrap().ceiling_height = 60.;
+        let mut body = PlayerBody::spawn(&level).unwrap();
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        walk_first_line(&mut level, &mut movers);
+        run_steps(&mut movers, &mut level, Some(&mut body), 100);
+        assert_eq!(body.inventory().health() < 100, hurts, "{special}");
+    }
+}

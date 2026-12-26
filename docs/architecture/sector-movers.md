@@ -96,7 +96,8 @@ s. Boom generalized doors decode their own speed (2, 4, 8 or 16 units per tic) a
 doors rise to the lowest ceiling among sectors sharing a two-sided line with them, less 4 units. Reaching past the
 target snaps to it, including when the target is below the current ceiling. A snap downwards that would leave an
 occupant less than its height of room is undone, and the door carries on as if it had arrived, as the classic mover
-does. Close-wait-open doors return to their starting ceiling.
+does. Close-wait-open doors return to their starting ceiling. A blazing door sounds again as it shuts, but not under
+Boom rules (`blazing_doors_sound_twice`).
 
 A closing door that would leave a body less than its height of room restores its previous height. Close-only doors then
 hold; every other kind reopens. Doors never crush. Using an active manual door does what its source rules say: classic
@@ -224,14 +225,15 @@ perpetual lift. A body in the way keeps the floor down, but the toggle counts as
 Raise-and-copy platforms 14, 15, 20, 22, 66–68 and 95 copy the front flat when they start. The next-higher-floor
 variants also clear the target sector special. These platforms rise at 17.5 units per second and finish on arrival. If
 blocked, they can descend to their starting floor and retry after one simulation step. The original source leaves the
-lower bound unset for these variants. Special 47 starts one when a shot hits its line.
+lower bound unset for these variants. Under Boom rules they stay down after a body sent them back
+(`changing_platforms_retry`). Special 47 starts one when a shot hits its line.
 
 Classic stairs start at tagged sectors and follow front-to-back, two-sided links in map line order while the floor flat
-matches the seed sector's flat. Specials 7 and 8 build 8-unit steps at 8.75 units per second. Specials 100 and 127 build
-16-unit steps at 140 units per second. Under Doom's rules a busy matching neighbour still adds one step to the height,
-and tagged sectors before the last step built start no stairs of their own. Boom has neither defect
-(`counts_busy_stairs`, Boom's `comp_stairs`). The renderer prepares the reachable stair chain, including different
-branches that can become reachable after a floor transfer.
+matches the seed sector's flat. Specials 7 and 8 build 8-unit steps at 8.75 units per second. Specials 100 and 127
+build 16-unit steps at 140 units per second. Under Doom's rules a busy matching neighbour still adds one step to the
+height, and tagged sectors before the last step built start no stairs of their own. Boom has neither defect
+(`counts_busy_stairs`, Boom's `comp_stairs`), and its stairs of 16 units crush (`fast_stairs_crush`). The renderer
+prepares the reachable stair chain, including different branches that can become reachable after a floor transfer.
 
 Boom's generalized stairs (0x3000 to 0x33FF, `EV_DoGenStairs`) build steps of 4, 8, 16 or 24 units up or down, at 8.75,
 17.5, 70 or 140 units per second. They may go on into floors with another flat, and need no two-sided flag between

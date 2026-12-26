@@ -61,7 +61,7 @@ Deep water, 242:
 
 Closing:
 
-- [ ] **21. Rules Boom changed for all play.** The "Fewer Bugs" list of
+- [x] **21. Rules Boom changed for all play.** The "Fewer Bugs" list of
   [boom.txt](https://github.com/coelckers/prboom-plus/blob/master/prboom2/doc/boom.txt).
 - [ ] **22. Audit.** Decode every special in the test maps, and complete the compatibility status.
 

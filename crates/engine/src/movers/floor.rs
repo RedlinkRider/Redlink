@@ -232,6 +232,8 @@ impl SectorMovers {
         let special = line.special;
         let seeds = target_sectors(level, line);
         let counts_busy = level.profile().counts_busy_stairs();
+        let crushing =
+            action.crushes_in_boom && level.profile().fast_stairs_crush();
         let rising = action.direction == PlaneDirection::Up;
         let step = if rising { action.step } else { -action.step };
         let mut last = None;
@@ -250,7 +252,7 @@ impl SectorMovers {
             let mut current = seed;
             loop {
                 let mover = FloorMover::plane(height, action.speed, rising);
-                self.floors.insert(current, mover);
+                self.floors.insert(current, FloorMover { crushing, ..mover });
                 // QUIRK: the search for more stairs goes on from the last step
                 // built, as in EV_BuildStairs, and passes over tagged sectors
                 // before it.

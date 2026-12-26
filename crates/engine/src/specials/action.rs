@@ -423,6 +423,8 @@ pub struct StairAction {
     /// Whether the line builds the other way the next time, for which the
     /// whole chain must be done. Source: Boom's `EV_DoGenStairs`.
     pub alternates: bool,
+    /// Whether the steps crush under Boom's rules. Source: `turbo16`.
+    pub crushes_in_boom: bool,
 }
 
 impl StairAction {
@@ -433,11 +435,13 @@ impl StairAction {
         speed: FloorAction::CLASSIC_SPEED / 4.0,
         any_flat: false,
         alternates: false,
+        crushes_in_boom: false,
     };
     /// Source: `turbo16`.
     pub(crate) const TURBO: Self = Self {
         step: 16.0,
         speed: FloorAction::CLASSIC_SPEED * 4.0,
+        crushes_in_boom: true,
         ..Self::SLOW
     };
 }

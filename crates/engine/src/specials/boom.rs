@@ -411,6 +411,7 @@ fn stairs(raw: i32) -> LineSpecial {
             speed,
             any_flat: raw & 0x200 != 0,
             alternates: true,
+            crushes_in_boom: false,
         }),
     }
 }

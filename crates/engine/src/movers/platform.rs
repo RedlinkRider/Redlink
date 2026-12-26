@@ -331,7 +331,8 @@ impl PlatformMover {
                     PlaneStepResult::Arrived => {
                         self.wait(PlatformPhase::Up);
                         level.emit_sector_sound(id, SoundEffect::PlatformStop);
-                        true
+                        self.cycle != Cycle::RaiseAndChange
+                            || level.profile().changing_platforms_retry()
                     }
                 }
             }

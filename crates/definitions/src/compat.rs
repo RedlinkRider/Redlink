@@ -238,6 +238,14 @@ impl Default for CompatibilityFlags {
 /// assert!(!boom.walls_below_sky_swallow_shots());
 /// assert!(!boom.god_mode_has_limits());
 ///
+/// // Boom's sectors look only at others, for heights and for light.
+/// assert!(!boom.sectors_neighbor_themselves());
+/// assert!(!boom.first_brightest_light_goes_to_all());
+///
+/// // Its doors, platforms and stairs differ in small ways, too.
+/// assert!(!boom.blazing_doors_sound_twice() && !boom.changing_platforms_retry());
+/// assert!(boom.fast_stairs_crush() && !classic.fast_stairs_crush());
+///
 /// // Boom's pass-through flag lets one use work several lines.
 /// assert!(boom.has_pass_use_flag());
 /// ```
@@ -431,6 +439,45 @@ impl CompatibilityProfile {
     #[must_use]
     pub fn god_mode_has_limits(self) -> bool {
         matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether a sector counts as its own neighbor across a line that has it on
+    /// both sides, as when a floor looks for the lowest one around. Source:
+    /// `getNextSector`, with Boom's `comp_model`. See the [example](Self).
+    #[must_use]
+    pub fn sectors_neighbor_themselves(self) -> bool {
+        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether the brightest light around the first sector of a tag goes to
+    /// all of them. In Boom each gets the brightest around itself. Source:
+    /// `EV_LightTurnOn`, with Boom's `comp_model`. See the [example](Self).
+    #[must_use]
+    pub fn first_brightest_light_goes_to_all(self) -> bool {
+        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether a blazing door sounds again when it has shut. Source:
+    /// `comp_blazing`. See the [example](Self).
+    #[must_use]
+    pub fn blazing_doors_sound_twice(self) -> bool {
+        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether a rising floor that takes on another flat tries again after a
+    /// body sent it back down. In Boom it stays down. Source: `T_PlatRaise`,
+    /// with Boom's `comp_floors`. See the [example](Self).
+    #[must_use]
+    pub fn changing_platforms_retry(self) -> bool {
+        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+    }
+
+    /// Whether fast stairs of 16 units a step crush what they lift against the
+    /// ceiling. Source: `turbo16` in Boom's `EV_BuildStairs`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn fast_stairs_crush(self) -> bool {
+        self.level.standard() != CompatibilityStandard::Vanilla
     }
 
     /// Whether a line flag passes the player's use on to the lines behind it.
