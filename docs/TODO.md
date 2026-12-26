@@ -33,6 +33,7 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] Handle Lost Soul bouncing off from floor
 - [ ] Semi-epileptic sector lighting blinking when moving in freeflight.
 - [ ] Gravity often applied on "flying" corpses when the player touches them.
+  Cause: dying never clears the actor's no-gravity flag. The original's `P_KillMobj` clears it for all but lost souls.
 - [ ] It is possible to get stuck into walls on sharp edges when running.
 - [ ] After obtaining the chainsaw, it's impossible to switch back to hand.
 - [ ] Gravity is applied on explosion effects coming from the IoS.
@@ -48,6 +49,14 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] The "Entering" page puts the next level's name at row 34. The original (`WI_drawEL`) puts it at 2 plus 5/4 of the
   name's height, 17 in Doom. Both pages should also drop the fraction, as its integer division does.
 - [ ] Input is not frozen on pressing Y on exit so players can go back when program exit was already queued.
+- [ ] Some textures show as magenta checkers, such as `BROWNGR2`, `BIGDOOR8` and `ALLBLACK` in cchest4.wad. `crustywad`
+  0.9.6 refuses pictures whose columns share data ("cumulative post data exceeded"); the original has no such limit.
+  Can be fixed without changing `crustywad`: decode pictures from the raw lump in `redlink-resources`.
+- [ ] Boom: line 260 draws every translucent line at 66%. Mixing tables a map brings (`TRANMAP` or a named lump) are not
+  used. Another todo: use them?
+- [ ] Sometimes I still suspect missing puff effects. Example: shooting outside the window in Doom2 MAP01. Is it maybe expected there?
+- [ ] Why autosave calls the save file "right now"?
+- [ ] Boom: Running on moving floors doesn't work; moving speed locked.
 
 ## Dev features
 
@@ -71,6 +80,7 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] Fine tune debug menu for multiple resolutions.
 - [ ] UI builder documentation for Redlink-specific menus.
 - [ ] Display NOCLIP under FPS and rename it from NOCLIP, but we may display NOCLIP when IDCLIP?
+  - [ ] Also in that manu, hide the Doomguy face to indicate it's not playing mode.
 
 ## Later: classic Doom completeness
 
@@ -196,6 +206,7 @@ them here.
 - [ ] Setting: should we preserve IDDT across maps? Setting for it?
 - [ ] Setting: display active cheats? is it important?
 - [ ] Holding down arrow buttons should progress scale values.
+- [ ] Maybe message grouping is a setting too?
 
 ## Later: Redlink features
 
