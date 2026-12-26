@@ -50,16 +50,6 @@ impl Outline {
         twice / 2.0
     }
 
-    /// Width of a long strip with this area and circumference.
-    pub(super) fn strip_width(&self) -> f64 {
-        let circumference: f64 = self
-            .0
-            .iter()
-            .map(|[start, end]| (end.x - start.x).hypot(end.y - start.y))
-            .sum();
-        2.0 * self.area() / circumference
-    }
-
     /// Greatest distance between two corners.
     pub(super) fn diameter(&self) -> f64 {
         let corners = || self.0.iter().map(|[start, _]| start);

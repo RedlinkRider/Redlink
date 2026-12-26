@@ -226,10 +226,8 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMA
 ## Later: dangling fixes
 
 - [ ] Node handling overall seems to be buggy, regressions included.
-- [ ] Fill steps without a texture on barriers wider than `WIDEST_BARRIER`
-  (128) with the plane behind them, as the original does per view. Today
-  such a gap shows the hall of mirrors
-  (`render/src/scene/mesh/planes/open_steps.rs`).
+- [ ] Where different flats meet an untextured barrier, show the one
+  behind it from the current view. Both directions can show the same flat.
 - [ ] Find why culling clusters on the GPU takes longer than on the CPU, most
   clearly on the Intel GPU (see
   [Measurements](architecture/visibility.md#measurements)), and close the gap.

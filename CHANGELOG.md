@@ -11,6 +11,8 @@
 
 ### Fixed bugs
 
+- Wide barriers with missing step textures no longer leave a hall of mirrors under the floor
+  or above the ceiling.
 - Maps with zero-length BSP partitions now load, including REKKR E1M5, E3M5 and E3M6.
 - A room beyond a zero-length partition no longer draws a second copy of a neighbouring room's
   floor and ceiling when its own walls already bound them.

@@ -260,10 +260,10 @@ step with a sky ceiling: in Eternal Doom MAP12 the ceiling of a room at 192 woul
 sky is at 160. In Eternal Doom MAP31 this closes the hole under the force field of linedefs 2019 and 2021, whose hidden
 step stands at 127 over a floor at 0.
 
-Only barriers count: level areas (`mesh/planes/level_areas.rs`) bounded from outside by the open step and at most
-`WIDEST_BARRIER` wide, taken as twice the area over the circumference. Without that, a pit with untextured walls spread
-its floor under the whole room around it, as under the courtyard of Eternal Doom MAP12 (sectors 657 and 658) and in
-MAP31 (sector 777). Views from inside such a pit show nothing past its walls, as in the original.
+Only the outer border of a level area (`mesh/planes/level_areas.rs`) counts. Its winding distinguishes it from a hole
+such as a pit in the middle of a room. Width does not decide whether a plane shows. A test barrier 512 units across
+left 22,080 pixels uncovered at 320×240 and 66,560 at 640×360 before the width check was removed, and none after.
+Sampling 64 views each of Eternal Doom MAP12 and MAP31 gave the same coverage as before the change.
 
 Hanging the projected flat down from the step's far edge also fills the hole, but shows as a slab in the air from
 outside the map. Standing in a pit whose own walls have no texture still shows nothing past them, as in the original.

@@ -4,8 +4,8 @@
 //! ceiling, the plane of the sector behind shows up to the step's foot.
 //! Nothing shows above a sky.
 //!
-//! Only a barrier narrow enough to see past counts. The floor of a pit does not
-//! go on under the room around it.
+//! Only the outside border of a level area counts. A hole in the area
+//! must not spread a pit floor under the surrounding room.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -15,9 +15,6 @@ use super::ceiling_openings::CeilingOpenings;
 use super::free_standing::ShownPlanes;
 use super::level_areas::{Outline, borders};
 use super::{PlaneKind, SKY_FLAT};
-
-/// Widest barrier the planes around it go on past, in map units.
-const WIDEST_BARRIER: f64 = 128.0;
 
 pub(super) struct OpenSteps {
     barriers: Vec<Outline>,
@@ -61,10 +58,7 @@ impl OpenSteps {
         for kind in [PlaneKind::Floor, PlaneKind::Ceiling] {
             for border in borders(lines, sides, sectors, vertices, moving, kind)
             {
-                let Some(outline) = border
-                    .outline()
-                    .filter(|outline| outline.strip_width() <= WIDEST_BARRIER)
-                else {
+                let Some(outline) = border.outline() else {
                     continue;
                 };
                 for edge in &border.0 {
@@ -186,6 +180,17 @@ mod tests {
         let room = sector(0, 192, "CEILING");
 
         assert_eq!(shown(64.0, sector(-128, 192, "CEILING"), room), [0, 0]);
-        assert_eq!(shown(1024.0, sector(128, 192, "CEILING"), room), [0, 0]);
+        assert_eq!(shown(1024.0, sector(-128, 192, "CEILING"), room), [0, 0]);
+        assert_eq!(shown(1024.0, sector(0, 320, "CEILING"), room), [0, 0]);
+    }
+
+    #[test]
+    fn wide_barriers_show_the_planes_beyond_the_open_steps() {
+        let room = sector(0, 192, "CEILING");
+        for size in [255.0, 256.0, 257.0, 1024.0] {
+            assert_eq!(shown(size, sector(128, 192, "CEILING"), room), [1, 0]);
+            assert_eq!(shown(size, sector(0, 160, "CEILING"), room), [1, 0]);
+            assert_eq!(shown(size, sector(0, 160, SKY_FLAT), room), [0, 0]);
+        }
     }
 }
