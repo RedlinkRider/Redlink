@@ -170,6 +170,22 @@ pub enum RenderError {
         /// Entries supplied by the caller.
         actual: usize,
     },
+    /// A vertex references an entry the texture-scroll table does not have.
+    #[error("scene vertex references texture scroll {entry} of {entries}")]
+    InvalidScrollReference {
+        /// Invalid entry.
+        entry: u32,
+        /// Entries of this scene.
+        entries: usize,
+    },
+    /// A texture-scroll table has the wrong length.
+    #[error("texture-scroll table has {actual} entries; {expected} required")]
+    TextureScrollCount {
+        /// Entries required by this scene.
+        expected: usize,
+        /// Entries supplied by the caller.
+        actual: usize,
+    },
     /// A per-batch material table does not match the uploaded batches.
     #[error("batch-material table has {actual} entries; {expected} required")]
     BatchMaterialCount {

@@ -271,6 +271,7 @@ fn webgl2_scene_shader_uses_uniform_tables() {
     let shader = webgl2::scene_shader();
     assert!(shader.contains("var<uniform> plane_height_table"));
     assert!(shader.contains("var<uniform> sector_light_table"));
+    assert!(shader.contains("var<uniform> texture_scroll_table"));
     assert!(!shader.contains("var<storage, read>"));
     let module = wgsl::parse_str(&shader).unwrap();
     valid::Validator::new(

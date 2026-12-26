@@ -21,6 +21,10 @@
   action. Replace the variants of `StairAction` with a direction, a step, a speed and two switches.
 - Pass `build_map_scene` the changing planes, and `MapScene::batch_materials` a flat for each plane,
   rather than for each floor: ceilings may change their flat, too.
+- Replace `scrolling_sides` with `scrolling_surfaces`, which lists floors and ceilings, too, and
+  pass `build_map_scene` those surfaces instead of rates. `WallScroll` is now `TextureScroll`, an
+  entry of the table that `Renderer::set_texture_scrolls` updates, and `SceneUpload` has its length.
+  `SceneVertex::resolve` takes how far the texture has scrolled up.
 
 ### Features
 
@@ -51,6 +55,9 @@
 
 - Let Boom's conveyors (214 to 218 and 245 to 254) carry the player, voodoo dolls, monsters,
   corpses, items and decorations, at a constant speed or controlled by the moves of another sector.
+
+- Draw everything Boom's lines scroll (85, 214 to 218, 245 to 251 and 253 to 255): walls in any
+  direction, floors and ceilings, smoothly between tics.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.

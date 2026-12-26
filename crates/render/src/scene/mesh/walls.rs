@@ -31,8 +31,8 @@ pub(super) struct WallLine {
 /// How one side of a linedef is drawn, beyond its sidedef.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct WallSide {
-    /// Texels its texture scrolls every tic.
-    pub(super) scroll_rate: u32,
+    /// Where to find how far its textures have scrolled.
+    pub(super) scroll_entry: Option<u32>,
     /// Overlapping middles in the plane of this side's masked middle that
     /// the original draws before it.
     pub(super) masked_steps: u32,
@@ -340,7 +340,8 @@ impl WallBuilder<'_> {
         };
         let vertex = |[x, z]: [f32; 2], y, height| SceneVertex {
             position: Vec3::new(x, y, z),
-            uv: [x / 64.0, z / 64.0],
+            // The shader projects the flat, and adds its scrolling here.
+            uv: [0.0; 2],
             height,
             texture_anchor: Some(TextureAnchor {
                 plane: source,
@@ -353,7 +354,7 @@ impl WallBuilder<'_> {
                 surface: SurfaceKind::Plane,
             },
             owner: SurfaceOwner::Line(self.line),
-            scroll: TextureScroll::default(),
+            scroll: self.inputs.plane_scroll(source),
         };
         let first_index = self.mesh.push_quad([
             vertex(left, bottom as f32, span.bottom),
@@ -585,7 +586,7 @@ impl WallBuilder<'_> {
     }
 
     const fn scroll(&self, texture_width: u16) -> TextureScroll {
-        TextureScroll { texels_per_tic: self.side.scroll_rate, texture_width }
+        TextureScroll { entry: self.side.scroll_entry, texture_width }
     }
 
     /// Appends a quad given as bottom-left, bottom-right, top-right and

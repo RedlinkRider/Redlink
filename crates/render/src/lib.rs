@@ -598,6 +598,24 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
+    /// Replaces how far the active scene's textures have scrolled, in texels
+    /// across and up, from [`mesh::MapScene::texture_scrolls`]. Without a
+    /// scene this does nothing. See the [example](Self::upload_map_scene).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::TextureScrollCount`] for a table without exactly
+    /// the scene's entries.
+    pub fn set_texture_scrolls(
+        &mut self,
+        scrolls: &[[f64; 2]],
+    ) -> Result<(), RenderError> {
+        if let Some(scene) = &mut self.scene {
+            scene.update_texture_scrolls(&self.queue, scrolls)?;
+        }
+        Ok(())
+    }
+
     /// Updates the active scene from a [`CameraPose`] and elapsed level tics.
     /// See the [headless example](crate).
     ///
@@ -613,7 +631,7 @@ impl<'window> Renderer<'window> {
         self.set_camera(pose.position, pose.forward, level_tics)
     }
 
-    /// Updates the active scene's camera and wall scroll clock. Both vectors
+    /// Updates the active scene's camera and the clock of the fuzz. Both vectors
     /// use renderer coordinates. For map coordinates, convert with
     /// [`CameraPose::from_map`] and use [`Self::set_camera_pose`].
     /// See the [example](Self::set_screen_blocks).
@@ -640,7 +658,6 @@ impl<'window> Renderer<'window> {
                 &self.queue,
                 position,
                 forward,
-                level_tics,
                 self.light,
                 tangents,
             )?;

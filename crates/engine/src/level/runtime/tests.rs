@@ -681,15 +681,6 @@ fn only_a_switch_texture_on_the_front_side_marks_a_line() {
 }
 
 #[test]
-fn a_scrolling_wall_reports_its_front_side_and_rate() {
-    let mut level = one_sector_level(&ONE_SECTOR_THINGS);
-    assert!(crate::scrolling_sides(&level).is_empty());
-
-    level.set_test_line_special(0, 48);
-    assert_eq!(crate::scrolling_sides(&level), [(0, 1)].into());
-}
-
-#[test]
 fn trace_candidates_hold_every_crossed_line_and_skip_distant_cells() {
     use crate::level::line_trace::{point_on_front_side, trace_fraction};
     let mut lines = Vec::new();

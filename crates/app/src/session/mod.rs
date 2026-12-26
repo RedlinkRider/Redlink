@@ -78,6 +78,7 @@ pub(super) struct Session {
     pub(super) automap: Option<AutomapController>,
     plane_heights: FrameValue<f32>,
     sector_lights: FrameValue<i32>,
+    texture_scrolls: FrameValue<[f64; 2]>,
     batch_materials: FrameValue<usize>,
     /// Virtual-screen pictures placed this frame.
     screen_sprites: FrameValue<ScreenSprite>,
@@ -657,6 +658,7 @@ impl Session {
         self.automap = None;
         self.plane_heights.clear();
         self.sector_lights.clear();
+        self.texture_scrolls.clear();
         self.batch_materials.clear();
         self.screen_sprites.clear();
         self.screen_text = None;
@@ -920,6 +922,9 @@ impl Session {
         let Some(runtime) = &self.runtime else { return Ok(()) };
         runtime.plane_heights(self.plane_heights.next());
         runtime.sector_lights(self.sector_lights.next());
+        if let Some(scene) = &self.scene {
+            runtime.texture_scrolls(scene, self.texture_scrolls.next());
+        }
         self.sync_things(camera, renderer)?;
         if let Some(heights) = self.plane_heights.changed_nonempty() {
             renderer.set_plane_heights(heights)?;
@@ -931,6 +936,9 @@ impl Session {
         self.sync_materials(renderer)?;
         if let Some(lights) = self.sector_lights.changed_nonempty() {
             renderer.set_sector_lights(lights)?;
+        }
+        if let Some(scrolls) = self.texture_scrolls.changed_nonempty() {
+            renderer.set_texture_scrolls(scrolls)?;
         }
         Ok(())
     }

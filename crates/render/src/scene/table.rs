@@ -14,6 +14,20 @@ pub(super) struct SceneTable<T> {
     packed: Option<Vec<[T; 4]>>,
 }
 
+/// Units of a texel in the texture-scroll table; must match `scene.wgsl`.
+const SCROLL_UNITS: f64 = 256.0;
+/// The most texels that table can hold before it wraps.
+pub(super) const MAX_SCROLL: f32 = (1_u32 << 23) as f32;
+
+/// The texture-scroll table: two values for textures that stand still, then
+/// two for each of `scrolls`. Whole units keep a scroll exact however long a
+/// level runs.
+pub(super) fn scroll_values(scrolls: &[[f64; 2]]) -> Vec<i32> {
+    let units = |texels: f64| (texels * SCROLL_UNITS).round() as i64 as i32;
+    let scrolled = scrolls.iter().flat_map(|scroll| scroll.map(units));
+    [0, 0].into_iter().chain(scrolled).collect()
+}
+
 impl<T: Pod> SceneTable<T> {
     pub(super) fn new(
         device: &wgpu::Device,

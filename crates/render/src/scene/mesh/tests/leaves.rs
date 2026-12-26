@@ -105,7 +105,7 @@ impl MapFixture {
             &flat_catalog(&["ROOMFLAT"]),
             &BTreeSet::new(),
             &TextureRules::classic(),
-            &BTreeMap::new(),
+            &BTreeSet::new(),
             &BTreeSet::new(),
         )
         .unwrap()

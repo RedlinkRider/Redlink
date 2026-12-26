@@ -27,6 +27,9 @@ pub use switches::SceneSwitch;
 use switches::isolate_batches;
 use walls::{PendingSwitch, WallEnds, WallLine, WallSide, append_line_walls};
 
+/// Texels along each side of a flat. Must match `scene.wgsl`.
+const FLAT_SIZE: u16 = 64;
+
 pub use crate::upload::{SceneBatch, SceneCluster, SurfaceKind};
 
 /// Which textures animate and which are switches in a scene.
@@ -271,12 +274,22 @@ impl MaskedEdge {
     }
 }
 
-/// Horizontal texture motion of a wall. A zero rate leaves the UV static.
+/// Something whose texture can scroll.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum ScrollingSurface {
+    /// The walls of a sidedef, by its index in the map.
+    Side(usize),
+    /// A floor or ceiling.
+    Plane(ScenePlane),
+}
+
+/// Where a vertex finds how far its texture has scrolled.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TextureScroll {
-    /// Horizontal texture movement in texels per world tic.
-    pub texels_per_tic: u32,
-    /// Texture width in texels, used to wrap the scroll.
+    /// Entry of the table [`MapScene::texture_scrolls`] writes; `None` for a
+    /// texture that never scrolls.
+    pub entry: Option<u32>,
+    /// Texture width in texels.
     pub texture_width: u16,
 }
 
@@ -288,7 +301,7 @@ pub struct SceneVertex {
     pub position: Vec3,
     /// Repeating normalized texture coordinates at the initial heights.
     pub uv: [f32; 2],
-    /// Horizontal wall texture motion for this vertex.
+    /// How the texture scrolls.
     pub scroll: TextureScroll,
     /// Sector planes the live vertex height follows.
     pub height: VertexHeight,
@@ -307,11 +320,19 @@ pub struct SceneVertex {
 
 impl SceneVertex {
     /// Resolves the live height and vertical texture coordinate from a
-    /// plane-height table and the eye height. This is the reference for the
-    /// renderer's shader. See the [example](MapScene).
+    /// plane-height table, the eye height and the texels the texture has
+    /// scrolled up. This is the reference for the renderer's shader. See the
+    /// [example](MapScene).
     #[must_use]
-    pub fn resolve(&self, heights: &[f32], eye: f32) -> Option<(f32, f32)> {
-        if let Some(edge) = self.masked {
+    pub fn resolve(
+        &self,
+        heights: &[f32],
+        eye: f32,
+        scrolled: f32,
+    ) -> Option<(f32, f32)> {
+        if let Some(mut edge) = self.masked {
+            // Hung only once, the texture itself moves.
+            edge.top_offset += scrolled;
             let (y, top) = edge.resolve(heights, eye)?;
             return Some((y, (top - y) / edge.texture_height));
         }
@@ -323,9 +344,9 @@ impl SceneVertex {
             HeightLimit::AtLeast(plane) => y = y.max(*height(plane)?),
         }
         let v = match self.texture_anchor {
-            None => self.uv[1],
+            None => self.uv[1] + scrolled / f32::from(FLAT_SIZE),
             Some(anchor) => {
-                (height(anchor.plane)? + anchor.offset - y)
+                (height(anchor.plane)? + anchor.offset + scrolled - y)
                     / anchor.texture_height
             }
         };
@@ -366,9 +387,11 @@ struct ScenePlaneBatch {
 /// Renderable scene built from a validated map.
 ///
 /// ```no_run
-/// use std::collections::{BTreeMap, BTreeSet};
+/// use std::collections::BTreeSet;
 ///
-/// use redlink_render::mesh::{PlaneKind, ScenePlane, TextureRules, build_map_scene};
+/// use redlink_render::mesh::{
+///     PlaneKind, ScenePlane, ScrollingSurface, TextureRules, build_map_scene,
+/// };
 /// use redlink_render::{SceneAssets, SceneSources};
 /// use redlink_resources::{LumpName, ResourceStore};
 ///
@@ -382,8 +405,10 @@ struct ScenePlaneBatch {
 /// // A map that only stands there: `redlink-engine` lists what moves,
 /// // scrolls and changes in one that is played.
 /// let mut rules = TextureRules::classic();
+/// let first_floor = ScrollingSurface::Plane(ScenePlane { sector: 0, kind: PlaneKind::Floor });
+/// let scrolling = BTreeSet::from([first_floor]);
 /// let scene = build_map_scene(
-///     map, textures, &flats, &BTreeSet::new(), &rules, &BTreeMap::new(), &BTreeSet::new(),
+///     map, textures, &flats, &BTreeSet::new(), &rules, &scrolling, &BTreeSet::new(),
 /// )?;
 /// let sources = SceneSources {
 ///     textures, flats: &flats, palette: &palette, palettes: &palettes, colormaps: &colormaps,
@@ -403,6 +428,12 @@ struct ScenePlaneBatch {
 /// scene.batch_materials(10.0, |_line| false, flat, &mut materials);
 /// assert_eq!(materials.len(), scene.batches.len());
 ///
+/// // Two things scroll the floor.
+/// let mut scrolls = Vec::new();
+/// scene.texture_scrolls([(first_floor, [1.0, 0.0]), (first_floor, [0.5, 2.0])], &mut scrolls);
+/// assert_eq!(scene.scroll_count(), 1);
+/// assert_eq!(scrolls, [[1.5, 2.0]]);
+///
 /// // Where a vertex is, from the floor and ceiling height of each sector.
 /// let heights: Vec<f32> = map
 ///     .sectors()
@@ -410,7 +441,7 @@ struct ScenePlaneBatch {
 ///     .collect();
 /// let vertex = scene.vertices.first().ok_or("empty scene")?;
 /// println!("follows height {}", vertex.height.plane.height_index());
-/// println!("height and texture row {:?}", vertex.resolve(&heights, 41.0));
+/// println!("height and texture row {:?}", vertex.resolve(&heights, 41.0, 0.0));
 ///
 /// // An add-on WAD's `ANIMATED` list replaces the classic one.
 /// let animated = [redlink_resources::AnimatedDefinition {
@@ -441,11 +472,43 @@ pub struct MapScene {
     pub switches: Vec<SceneSwitch>,
     plane_batches: Vec<ScenePlaneBatch>,
     plane_materials: HashMap<LumpName, usize>,
+    scroll_entries: BTreeMap<ScrollingSurface, u32>,
     /// Geometry-conversion counts useful for validating map coverage.
     pub diagnostics: SceneDiagnostics,
 }
 
 impl MapScene {
+    /// Number of entries [`Self::texture_scrolls`] writes: one for each surface
+    /// whose texture can scroll. See the [example](Self).
+    #[must_use]
+    pub fn scroll_count(&self) -> usize {
+        self.scroll_entries.len()
+    }
+
+    /// Writes the table [`Renderer::set_texture_scrolls`] takes, from the
+    /// texels to add to the horizontal and vertical texture coordinates of
+    /// `surfaces`. A surface that comes several times gets the sum, one that
+    /// is missing stands still, and one the scene doesn't know is ignored.
+    /// See the [example](Self).
+    ///
+    /// [`Renderer::set_texture_scrolls`]: crate::Renderer::set_texture_scrolls
+    pub fn texture_scrolls(
+        &self,
+        surfaces: impl IntoIterator<Item = (ScrollingSurface, [f64; 2])>,
+        out: &mut Vec<[f64; 2]>,
+    ) {
+        out.clear();
+        out.resize(self.scroll_entries.len(), [0.0; 2]);
+        for (surface, [across, up]) in surfaces {
+            if let Some(&entry) = self.scroll_entries.get(&surface)
+                && let Some(sum) = out.get_mut(entry as usize)
+            {
+                sum[0] += across;
+                sum[1] += up;
+            }
+        }
+    }
+
     /// Writes the material each batch shows `level_seconds` into the level, by
     /// batch index. Animated textures and flats advance, a switch surface whose
     /// line `switch_toggled` reports shows its other texture, a plane that can
@@ -557,6 +620,19 @@ struct SceneInputs<'a> {
     moving: &'a BTreeSet<usize>,
     /// Planes whose flat can change.
     changing_planes: &'a BTreeSet<ScenePlane>,
+    /// Table entry of each surface whose texture can scroll.
+    scroll_entries: &'a BTreeMap<ScrollingSurface, u32>,
+}
+
+impl SceneInputs<'_> {
+    fn scroll_entry(&self, surface: ScrollingSurface) -> Option<u32> {
+        self.scroll_entries.get(&surface).copied()
+    }
+
+    fn plane_scroll(&self, plane: ScenePlane) -> TextureScroll {
+        let entry = self.scroll_entry(ScrollingSurface::Plane(plane));
+        TextureScroll { entry, texture_width: FLAT_SIZE }
+    }
 }
 
 /// Builds the textured walls, floors, ceilings and sky of a map.
@@ -564,8 +640,10 @@ struct SceneInputs<'a> {
 /// `moving` lists sectors whose planes can move (see
 /// `redlink_engine::movable_sectors`); spans bounded by them are kept even when
 /// they have no height at load time. `changing_planes` lists the planes whose
-/// flat can change; only those follow [`MapScene::batch_materials`]. `rules` names the textures that
-/// animate and the switch pairs.
+/// flat can change; only those follow [`MapScene::batch_materials`].
+/// `scrolling` lists the surfaces whose texture can scroll; only those follow
+/// [`MapScene::texture_scrolls`]. `rules` names the textures that animate and
+/// the switch pairs.
 ///
 /// One-sided lines produce a floor-to-ceiling wall. Two-sided lines produce
 /// lower and upper spans only where adjacent sector heights differ, preserving
@@ -586,7 +664,7 @@ pub fn build_map_scene(
     flats: &FlatCatalog,
     moving: &BTreeSet<usize>,
     rules: &TextureRules,
-    scrolling_sides: &BTreeMap<usize, u32>,
+    scrolling: &BTreeSet<ScrollingSurface>,
     changing_planes: &BTreeSet<ScenePlane>,
 ) -> Result<MapScene, SceneError> {
     if map.format() != MapFormat::Doom {
@@ -607,6 +685,7 @@ pub fn build_map_scene(
         }),
     );
     let sky = Sky::for_map(map.name(), textures, &sky_tops);
+    let scroll_entries = scrolling.iter().copied().zip(0..).collect();
     let inputs = SceneInputs {
         vertices: &vertices,
         sidedefs: &sidedefs,
@@ -616,15 +695,10 @@ pub fn build_map_scene(
         sky,
         moving,
         changing_planes,
+        scroll_entries: &scroll_entries,
     };
     let mut mesh = MeshBuffers::default();
-    let pending = append_walls(
-        map,
-        &inputs,
-        &rules.switches,
-        scrolling_sides,
-        &mut mesh,
-    )?;
+    let pending = append_walls(map, &inputs, &rules.switches, &mut mesh)?;
     let mut switches = isolate_switches(&pending, &mut mesh);
     let diagnostics = append_planes(map, &inputs, &mut mesh)?;
     // Before the animations, which add frames only of materials in use.
@@ -662,6 +736,7 @@ pub fn build_map_scene(
         switches,
         plane_batches: mesh.plane_batches,
         plane_materials,
+        scroll_entries,
         diagnostics,
     })
 }
@@ -688,7 +763,6 @@ fn append_walls(
     map: &DecodedMap,
     inputs: &SceneInputs<'_>,
     switches: &[[LumpName; 2]],
-    scrolling_sides: &BTreeMap<usize, u32>,
     mesh: &mut MeshBuffers,
 ) -> Result<Vec<(usize, PendingSwitch)>, SceneError> {
     let mut pending = Vec::new();
@@ -705,9 +779,9 @@ fn append_walls(
             continue;
         };
         let side = |sidedef: Option<usize>, side, faced| WallSide {
-            scroll_rate: sidedef
-                .and_then(|sidedef| scrolling_sides.get(&sidedef).copied())
-                .unwrap_or(0),
+            scroll_entry: sidedef.and_then(|sidedef| {
+                inputs.scroll_entry(ScrollingSurface::Side(sidedef))
+            }),
             masked_steps: masked_steps
                 .get(&(index, side))
                 .copied()

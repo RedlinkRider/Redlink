@@ -11,8 +11,9 @@ use redlink_render::{
     SurfaceSize,
 };
 use redlink_resources::{LumpName, ResourceStore};
-use redlink_scene::decode_level_assets;
-use redlink_scene::{ThingFrame, WorldThingSprites};
+use redlink_scene::{
+    ThingFrame, WorldThingSprites, decode_level_assets, texture_scrolls,
+};
 
 use crate::DevToolError;
 use crate::SnapshotStep;
@@ -43,15 +44,19 @@ pub fn render_snapshot(
     view: &SnapshotView,
 ) -> Result<Screenshot, DevToolError> {
     let mut level = load_level_scene(resources, map, options)?;
+    let mut scrolls = Vec::new();
     let level_tics = if view.steps.is_empty() {
-        SectorMovers::new(&mut level.loaded.level, SimulationRate::DEFAULT)
-            .level_tics()
+        let movers =
+            SectorMovers::new(&mut level.loaded.level, SimulationRate::DEFAULT);
+        texture_scrolls(&level.scene, &movers, &mut scrolls);
+        movers.level_tics()
     } else {
         let player = PlayerBody::spawn(&level.loaded.level)
             .map_err(DevToolError::PlayerSpawn)?;
         let mut world = World::new(level.loaded.level, player);
         run_steps(&mut world, &view.steps);
         let tics = world.movers().level_tics();
+        texture_scrolls(&level.scene, world.movers(), &mut scrolls);
         level.loaded.level = world.into_level();
         tics
     };
@@ -80,6 +85,7 @@ pub fn render_snapshot(
     renderer.set_field_of_view_degrees(view.field_of_view_degrees);
     let SceneFrame { assets, plane_heights, sector_lights } =
         upload_scene(&mut renderer, resources, &level, None)?;
+    renderer.set_texture_scrolls(&scrolls)?;
     renderer.set_camera_pose(camera, level_tics)?;
     let mut things =
         WorldThingSprites::decode(resources, runtime, &level.palette);

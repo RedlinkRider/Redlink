@@ -287,8 +287,6 @@ ceiling does, and an accelerative one gains speed from it.
 | Front wall of this line, one texel to the right | 85 | | |
 | Front wall of this line, by its texture offsets | 255 | | |
 
-The renderer does not draw them scrolling yet; what stands on the floors is carried.
-
 ### Boom exits
 
 | Action | `G1` |

@@ -6,7 +6,7 @@ struct Camera {
     // Unit view direction projected on the ground in x and z; y is the slope of
     // the view's pitch.
     forward: vec3<f32>,
-    level_tics: u32,
+    unused: u32,
     // x: light steps added to every sector light (`extralight`); y: the
     // fixed colormap row, or -1; z: whether the sky takes it too;
     // w: the sky mode, one of the SKY_ codes.
@@ -79,9 +79,23 @@ struct SurfaceOutput {
     @location(1) surface_id: u32,
 };
 
+// Units of a texel in the texture-scroll table. Must match `SCROLL_UNITS` in
+// table.rs.
+const SCROLL_UNITS: i32 = 256;
+// Texels along each side of a flat.
+const FLAT_SIZE: i32 = 64;
+
+// How far `moved` units shift a repeating texture `size` texels long, as a
+// fraction of it.
+fn repeated_scroll(moved: i32, size: i32) -> f32 {
+    let whole = max(size, 1) * SCROLL_UNITS;
+    return f32(moved % whole) / f32(whole);
+}
+
 // planes: height plane, limit plane, limit mode, texture anchor plane.
 // anchor: anchor offset in map units, reciprocal texture height.
 // shade: light sector, surface code.
+// scroll: texture-scroll entry, texture width.
 @vertex
 fn vertex_main(
     @location(0) position: vec3<f32>,
@@ -92,6 +106,7 @@ fn vertex_main(
     @location(5) surface_id: u32,
     @location(6) scroll: vec2<u32>,
 ) -> VertexOutput {
+    let moved = texture_scroll(scroll.x);
     var y = plane_height(planes.x);
     var v = uv.y;
     var hidden = false;
@@ -127,6 +142,8 @@ fn vertex_main(
         if (code & 1u) != 0u {
             top = low + anchor.x;
         }
+        // Hung only once, the texture itself moves.
+        top += f32(moved.y) / f32(SCROLL_UNITS);
         y = top;
         if (code & 2u) != 0u {
             y = top - 1.0 / anchor.y;
@@ -143,7 +160,9 @@ fn vertex_main(
             hidden = select(y >= limit, y <= limit, (planes.x & 1u) != 0u);
         }
         if planes.w != NO_PLANE {
-            v = (plane_height(planes.w) + anchor.x - y) * anchor.y;
+            let texture_height = i32(round(1.0 / anchor.y));
+            v = (plane_height(planes.w) + anchor.x - y) * anchor.y
+                + repeated_scroll(moved.y, texture_height);
         }
     }
     var output: VertexOutput;
@@ -166,13 +185,10 @@ fn vertex_main(
         output.clip_position = camera.view_projection * vec4(world, 1.0);
     }
     output.view_offset = world - camera.position.xyz;
-    var u = uv.x;
-    if scroll.x != 0u && scroll.y != 0u {
-        // Reduce both factors before multiplying. WAD texture widths fit
-        // in u16, so the product of the residues fits in u32.
-        let width = scroll.y;
-        let phase = ((camera.level_tics % width) * (scroll.x % width)) % width;
-        u += f32(phase) / f32(width);
+    let u = uv.x + repeated_scroll(moved.x, i32(scroll.y));
+    if i32(shade.y) == SURFACE_PLANE {
+        // `shade` adds the texel a projected flat shows.
+        v = uv.y + repeated_scroll(moved.y, FLAT_SIZE);
     }
     output.uv = vec2(u, v);
     output.depth = output.clip_position.w;
@@ -277,7 +293,7 @@ fn shade(input: VertexOutput) -> Shaded {
         }
         let t = clamp(input.projection_height / safe_ray_y, 0.0, 1.0);
         let projected = camera.position.xyz + input.view_offset * t;
-        uv = projected.xz / 64.0;
+        uv += projected.xz / f32(FLAT_SIZE);
         depth = max(input.depth * t, 1.0);
     }
     var cap_weight = 0.0;

@@ -29,7 +29,7 @@ pub struct SceneVertex {
     /// Opaque ID reported by visible-surface sampling. The renderer does not
     /// interpret it; `u32::MAX` is reserved.
     pub surface_id: Option<u32>,
-    /// Horizontal wall texture rate and its width in texels.
+    /// How the texture scrolls, by an entry of the texture-scroll table.
     pub scroll: crate::mesh::TextureScroll,
 }
 
@@ -163,6 +163,9 @@ pub struct SceneUpload<'a> {
     pub plane_heights: &'a [f32],
     /// Light level of every sector, in sector order.
     pub sector_lights: &'a [i32],
+    /// Entries of the texture-scroll table the vertices refer to. All of them
+    /// start at zero.
+    pub scroll_count: usize,
     /// Light rows shared by the scene materials.
     pub colormap: SceneColormap<'a>,
 }

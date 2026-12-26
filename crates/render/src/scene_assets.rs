@@ -202,7 +202,7 @@ impl SceneAssets {
 
 impl Renderer<'_> {
     /// Uploads `scene` and its assets with the current plane heights and
-    /// sector lights.
+    /// sector lights. No texture has scrolled yet.
     ///
     /// Later frames send only what changed, with tables of the same lengths:
     /// See the [example](crate).
@@ -214,6 +214,7 @@ impl Renderer<'_> {
     /// struct Moment<'a> {
     ///     heights: &'a [f32],
     ///     lights: &'a [i32],
+    ///     scrolls: &'a [[f64; 2]],
     ///     materials: &'a [usize],
     ///     camera: CameraPose,
     ///     level_tics: u32,
@@ -222,6 +223,7 @@ impl Renderer<'_> {
     /// fn next_frame(renderer: &mut Renderer<'_>, now: &Moment<'_>) -> Result<(), RenderError> {
     ///     renderer.set_plane_heights(now.heights)?;
     ///     renderer.set_sector_lights(now.lights)?;
+    ///     renderer.set_texture_scrolls(now.scrolls)?;
     ///     renderer.set_batch_materials(now.materials)?;
     ///     renderer.set_camera_pose(now.camera, now.level_tics)?;
     ///     renderer.draw(|| {})?;
@@ -268,6 +270,7 @@ impl Renderer<'_> {
             clusters: &scene.clusters,
             plane_heights,
             sector_lights,
+            scroll_count: scene.scroll_count(),
             colormap: SceneColormap {
                 rows: assets.colormap_rows,
                 pixels: &assets.colormap,

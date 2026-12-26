@@ -1,0 +1,212 @@
+//! The texel each kind of surface shows after its texture has scrolled.
+
+use crate::mesh::TextureScroll;
+use crate::{
+    HeightLimit, MaskedEdge, RendererSelection, SceneBatch, SceneColormap,
+    SceneMaterial, SceneUpload, SceneVertex, SurfaceKind, SurfaceSize,
+    TextureAnchor,
+};
+
+type Renderer = crate::Renderer<'static>;
+
+/// Floor, ceiling and a height far below the floor.
+const HEIGHTS: [f32; 4] = [0.0, 128.0, -64.0, -64.0];
+const TEXTURE_SIZE: u16 = 64;
+/// How many texels the texture takes to repeat its colours, each way.
+const PATTERN: i32 = 16;
+/// Distance between the surfaces, a whole number of textures.
+const SPACING: f32 = 1024.0;
+
+#[derive(Clone, Copy, Debug)]
+enum Shape {
+    Wall,
+    /// A wall whose texture hangs once, from height 96 to 32.
+    HungWall,
+    Floor,
+    /// The floor, shown by a surface far below it.
+    ProjectedFloor,
+}
+
+/// Each surface with its entry in the table and the texel in the middle of
+/// its view while nothing has scrolled.
+const SURFACES: [(Shape, Option<u32>, [i32; 2]); 5] = [
+    (Shape::Wall, Some(0), [0, 63]),
+    (Shape::HungWall, Some(1), [0, 31]),
+    (Shape::Floor, Some(2), [0, 0]),
+    (Shape::ProjectedFloor, Some(3), [0, 0]),
+    (Shape::Wall, None, [0, 63]),
+];
+
+fn quad(index: usize, shape: Shape, entry: Option<u32>) -> [SceneVertex; 4] {
+    let middle = index as f32 * SPACING;
+    let size = f32::from(TEXTURE_SIZE);
+    [[-1.0, 0.0], [1.0, 0.0], [1.0, 1.0], [-1.0, 1.0]].map(|[x, along]| {
+        let vertex = SceneVertex {
+            position: [middle + 256.0 * x, 0.0, -size],
+            uv: [256.0 * x / size, 0.0],
+            height_plane: along as u32,
+            height_limit: HeightLimit::None,
+            texture_anchor: None,
+            masked: None,
+            light_sector: 0,
+            surface: SurfaceKind::Wall,
+            surface_id: None,
+            scroll: TextureScroll { entry, texture_width: TEXTURE_SIZE },
+        };
+        let z = 256.0 * (2.0 * along - 1.0);
+        let level = SceneVertex {
+            position: [middle + 256.0 * x, 0.0, z],
+            surface: SurfaceKind::Plane,
+            ..vertex
+        };
+        match shape {
+            Shape::Wall => SceneVertex {
+                texture_anchor: Some(TextureAnchor {
+                    plane: 1,
+                    offset: 0.0,
+                    texture_height: size,
+                }),
+                ..vertex
+            },
+            Shape::HungWall => SceneVertex {
+                masked: Some(MaskedEdge {
+                    floors: [0, 0],
+                    on_floor: false,
+                    top_offset: -32.0,
+                    texture_height: size,
+                    bottom: along == 0.0,
+                    same_floor: true,
+                    same_ceiling: true,
+                    lower_texture: false,
+                    upper_texture: false,
+                    sky_ceiling: false,
+                }),
+                ..vertex
+            },
+            Shape::Floor => SceneVertex {
+                height_plane: 0,
+                uv: [256.0 * x / size, z / size],
+                ..level
+            },
+            Shape::ProjectedFloor => SceneVertex {
+                height_plane: 2,
+                uv: [0.0; 2],
+                texture_anchor: Some(TextureAnchor {
+                    plane: 0,
+                    offset: 0.0,
+                    texture_height: size,
+                }),
+                ..level
+            },
+        }
+    })
+}
+
+/// Uploads [`SURFACES`]. Palette index `i` shows as `[i, 255 - i, 128]`.
+fn upload(renderer: &mut Renderer) {
+    let vertices: Vec<_> = (0..)
+        .zip(SURFACES)
+        .flat_map(|(index, (shape, entry, _))| quad(index, shape, entry))
+        .collect();
+    let indices: Vec<_> = (0..SURFACES.len() as u32)
+        .flat_map(|index| {
+            [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]
+                .map(|corner| 4 * index + corner)
+        })
+        .collect();
+    let size = i32::from(TEXTURE_SIZE);
+    let texels: Vec<_> = (0..size * size)
+        .flat_map(|texel| [color([texel % size, texel / size]), 255])
+        .collect();
+    let row = (0..=u8::MAX).flat_map(|index| [index, !index, 128, 255]);
+    let colormap = row.collect::<Vec<_>>().repeat(32);
+    renderer
+        .set_scene(SceneUpload {
+            vertices: &vertices,
+            indices: &indices,
+            materials: &[SceneMaterial {
+                width: TEXTURE_SIZE.into(),
+                height: TEXTURE_SIZE.into(),
+                texels: &texels,
+                sky_projection: false,
+                cut_out: true,
+            }],
+            batches: &[SceneBatch {
+                material: 0,
+                first_index: 0,
+                index_count: indices.len() as u32,
+            }],
+            clusters: &[],
+            plane_heights: &HEIGHTS,
+            sector_lights: &[255],
+            scroll_count: 4,
+            colormap: SceneColormap { rows: 32, pixels: &colormap },
+        })
+        .unwrap();
+}
+
+fn color([column, row]: [i32; 2]) -> u8 {
+    let [column, row] = [column, row].map(|texel| texel.rem_euclid(PATTERN));
+    (row * PATTERN + column) as u8
+}
+
+/// The palette index in the middle of the view of a surface.
+fn seen(renderer: &mut Renderer, index: usize, shape: Shape) -> Option<u8> {
+    let forward = match shape {
+        Shape::Wall | Shape::HungWall => [0.0, 0.0, -1.0],
+        Shape::Floor | Shape::ProjectedFloor => [0.001, -1.0, 0.0],
+    };
+    // Looks at the middle of a texel.
+    let eye = [index as f32 * SPACING + 0.5, 64.5, 0.5];
+    renderer.set_camera(eye, forward, 0).unwrap();
+    let shot = renderer.screenshot().unwrap();
+    let (pixels, _) = shot.rgba.as_chunks::<4>();
+    let middle = (shot.height / 2 * shot.width + shot.width / 2) as usize;
+    let [red, green, blue, _] = pixels[middle];
+    (green == !red && blue == 128).then_some(red)
+}
+
+#[test]
+fn textures_scroll_by_their_entry_of_the_table() {
+    let size = SurfaceSize::new(320, 200);
+    let mut renderer =
+        match Renderer::new_headless(size, RendererSelection::Auto) {
+            Ok(renderer) => renderer,
+            Err(error) => {
+                eprintln!("SKIPPED: no headless renderer: {error}");
+                return;
+            }
+        };
+    eprintln!("drawn by {}", renderer.adapter());
+    renderer.set_screen_blocks(12);
+    upload(&mut renderer);
+
+    let far = 3_000_000.0;
+    for scrolls in [
+        [[0.0, 0.0]; 4],
+        [[3.0, 5.0], [4.0, 6.0], [5.0, 7.0], [6.0, 8.0]],
+        [[-3.0, -5.0], [-4.0, -6.0], [-5.0, -7.0], [-6.0, -8.0]],
+        [[far + 1.0, -far], [-far, 9.0], [far, far + 2.0], [-far, far]],
+    ] {
+        renderer.set_texture_scrolls(&scrolls).unwrap();
+        for (index, (shape, entry, [column, row])) in
+            SURFACES.into_iter().enumerate()
+        {
+            let [across, up] =
+                entry.map_or([0.0; 2], |entry| scrolls[entry as usize]);
+            let expected = color([column + across as i32, row + up as i32]);
+            assert_eq!(
+                seen(&mut renderer, index, shape),
+                Some(expected),
+                "{shape:?} scrolled by {:?}",
+                [across, up]
+            );
+        }
+    }
+
+    // Hung only once, it leaves instead of coming round again.
+    renderer.set_texture_scrolls(&[[0.0, 40.0]; 4]).unwrap();
+    assert_eq!(seen(&mut renderer, 1, Shape::HungWall), None);
+
+    assert!(renderer.set_texture_scrolls(&[[0.0; 2]; 3]).is_err());
+}

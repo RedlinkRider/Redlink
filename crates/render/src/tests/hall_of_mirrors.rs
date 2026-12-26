@@ -44,6 +44,7 @@ fn upload_floor(renderer: &mut Renderer) {
             clusters: &[],
             plane_heights: &[0.0, 128.0],
             sector_lights: &[255],
+            scroll_count: 0,
             colormap: SceneColormap { rows: 32, pixels: &colormap },
         })
         .unwrap();

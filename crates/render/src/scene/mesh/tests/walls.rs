@@ -368,7 +368,7 @@ fn spans_beside_moving_sectors_exist_while_empty_and_follow_live_planes() {
     // Live table: room floor, room ceiling, door floor, door ceiling.
     let opened = [0.0, 128.0, 0.0, 72.0];
     let resolved =
-        |vertex: &SceneVertex| vertex.resolve(&opened, 41.0).unwrap();
+        |vertex: &SceneVertex| vertex.resolve(&opened, 41.0, 0.0).unwrap();
     // The upper wall's bottom edge rides on the door ceiling, and its
     // pegged texture moves with it rather than sliding over the wall.
     assert_eq!(resolved(&upper[0]), (72.0, 1.0));
@@ -383,7 +383,7 @@ fn spans_beside_moving_sectors_exist_while_empty_and_follow_live_planes() {
     // A door ceiling above the room ceiling collapses the upper wall
     // instead of inverting it.
     let overshoot = [0.0, 128.0, 0.0, 200.0];
-    assert_eq!(upper[0].resolve(&overshoot, 41.0).unwrap().0, 128.0);
+    assert_eq!(upper[0].resolve(&overshoot, 41.0, 0.0).unwrap().0, 128.0);
 }
 
 #[test]
@@ -399,7 +399,7 @@ fn resolving_initial_heights_reproduces_initial_vertices() {
         &FlatCatalog::default(),
         &BTreeSet::new(),
         &TextureRules::classic(),
-        &std::collections::BTreeMap::new(),
+        &BTreeSet::new(),
         &BTreeSet::new(),
     )
     .unwrap();
@@ -411,11 +411,11 @@ fn resolving_initial_heights_reproduces_initial_vertices() {
         .collect();
     for vertex in &scene.vertices {
         assert_eq!(
-            vertex.resolve(&heights, 41.0),
+            vertex.resolve(&heights, 41.0, 0.0),
             Some((vertex.position.y, vertex.uv[1]))
         );
     }
-    assert_eq!(scene.vertices[0].resolve(&[], 41.0), None);
+    assert_eq!(scene.vertices[0].resolve(&[], 41.0, 0.0), None);
 }
 
 #[test]
@@ -431,7 +431,7 @@ fn walls_with_undefined_textures_are_built_without_one() {
         &FlatCatalog::default(),
         &BTreeSet::new(),
         &TextureRules::classic(),
-        &std::collections::BTreeMap::new(),
+        &BTreeSet::new(),
         &BTreeSet::new(),
     )
     .unwrap();
@@ -506,7 +506,7 @@ fn masked_extent_seen_from(
     let masked: Vec<_> =
         vertices.iter().filter(|vertex| vertex.masked.is_some()).collect();
     [0, 2]
-        .map(|corner| masked[corner].resolve(heights.as_flattened(), eye))
+        .map(|corner| masked[corner].resolve(heights.as_flattened(), eye, 0.0))
         .map(Option::unwrap)
 }
 
@@ -572,14 +572,15 @@ fn masked_middle_texture_follows_live_planes_and_collapses_when_closed() {
         .collect();
     assert_eq!(masked_extent(&vertices), [(0.0, 0.0), (0.0, 0.0)]);
     let resolve = |heights: &[f32; 4]| {
-        [0, 2].map(|corner| vertices[corner].resolve(heights, 41.0).unwrap())
+        [0, 2]
+            .map(|corner| vertices[corner].resolve(heights, 41.0, 0.0).unwrap())
     };
     // [floor, ceiling] of both sectors: the door sector opens to 100.
     assert_eq!(resolve(&[0.0, 128.0, 0.0, 100.0]), [(36.0, 1.0), (100.0, 0.0)]);
     assert_eq!(resolve(&[0.0, 128.0, 0.0, 40.0]), [(0.0, 0.625), (40.0, 0.0)]);
     // Planes that passed each other collapse the texture.
     assert_eq!(resolve(&[0.0, 128.0, 0.0, -8.0]), [(0.0, 0.0), (0.0, 0.0)]);
-    assert!(vertices[0].resolve(&[0.0, 128.0], 41.0).is_none());
+    assert!(vertices[0].resolve(&[0.0, 128.0], 41.0, 0.0).is_none());
 }
 
 #[test]

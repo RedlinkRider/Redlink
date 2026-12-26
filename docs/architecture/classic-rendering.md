@@ -554,13 +554,24 @@ that carries both looks of one pair on different parts.
     * Exclusions: Most of those surfaces belong to Boom specials that do not run, so pressing
     them changes nothing yet.
 
-## Horizontal wall scrolling
+## Scrolling textures
 
-Classic linedef special 48 advances its first sidedef by one texel per classic tic. Startup counts the contributions by
-sidedef so every wall using a shared side receives the same rate. The render mesh carries the rate and texture width for
-each wall span, including masked middle textures. The existing camera uniform carries the completed classic tic count,
-and the vertex shader wraps the resulting offset to the texture width before adding it to U. The same geometry serves
-normal and visibility passes. Scrolling uses level time, like animated textures.
+Walls, floors and ceilings scroll by a table of offsets, beside the tables of plane heights and sector lights. Startup
+asks the engine which surfaces can scroll (`scrolling_surfaces`) and gives each one an entry, which its vertices refer
+to together with the texture's width; everything else refers to an entry that stays zero. Each frame,
+`redlink_scene::texture_scrolls` adds up the offsets of the scrollers of each surface, interpolated between steps, and
+`Renderer::set_texture_scrolls` uploads them if they changed. The table holds whole 256ths of a texel, so a texture
+scrolls as smoothly after hours as at the start.
+
+The vertex shader wraps an offset to the size of the texture before adding it to the texture coordinates. Two surfaces
+need more:
+
+* A masked middle texture hangs only once, so scrolling up or down moves the texture itself, out of its opening in the
+  end, as changing the row offset does in `R_RenderMaskedSegRange`. Its batches are not culled by height.
+* A flat projected onto a wall takes the offsets of the plane it shows.
+
+Doom's line 48 uses the same table. On WebGL2, which has no storage buffers in the vertex stage, a uniform buffer holds
+the table, with room for 2,047 scrolling surfaces.
 
 ## Floor flat transfers
 

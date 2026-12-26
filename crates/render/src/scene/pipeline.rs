@@ -27,6 +27,11 @@ pub(crate) fn create_camera_layout(
                 scene_table_binding(backend),
             ),
             gpu::filterable_texture_entry(3),
+            gpu::buffer_entry(
+                4,
+                wgpu::ShaderStages::VERTEX,
+                scene_table_binding(backend),
+            ),
         ],
     })
 }

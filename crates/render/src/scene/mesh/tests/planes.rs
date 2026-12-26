@@ -20,6 +20,7 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
             kind: SceneMaterialKind::Flat,
         },
         surface: SurfaceKind::Plane,
+        scroll: TextureScroll::default(),
     };
     let mut mesh = MeshBuffers::default();
     append_plane(&polygon, &drawn(0, ScenePlane::floor(0)), &mut mesh).unwrap();
@@ -178,7 +179,7 @@ fn self_referencing_leaf_draws_the_rooms_floor_and_ceiling() {
         &flat_catalog(&["ROOMFLAT", "TRIMFLAT"]),
         &BTreeSet::new(),
         &TextureRules::classic(),
-        &BTreeMap::new(),
+        &BTreeSet::new(),
         &BTreeSet::from([ScenePlane::floor(0), ScenePlane::ceiling(0)]),
     )
     .unwrap();

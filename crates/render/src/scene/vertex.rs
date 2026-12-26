@@ -2,11 +2,13 @@
 
 use bytemuck::{Pod, Zeroable};
 
+use super::table::MAX_SCROLL;
 use super::{
     HeightLimit, MaskedEdge, NO_SURFACE, RenderError, SceneBatch, SceneCluster,
     SceneUpload, SceneVertex,
 };
 use crate::SurfaceKind;
+use crate::mesh::TextureScroll;
 
 /// Marks a vertex without a texture anchor; must match `scene.wgsl`.
 pub(super) const NO_PLANE: u32 = u32::MAX;
@@ -37,7 +39,8 @@ pub(super) struct GpuVertex {
     pub(super) shade: [u32; 2],
     /// Opaque surface ID, or `NO_SURFACE`.
     pub(super) surface_id: u32,
-    /// Texels per classic tic and texture width (zero disables scrolling).
+    /// Texture-scroll entry, 0 for a texture that stands still, and texture
+    /// width.
     pub(super) scroll: [u32; 2],
 }
 
@@ -135,7 +138,10 @@ pub(super) fn cluster_height_reach(
                 .fold([0.0_f32, 0.0], |[below, above], vertex| {
                     let [top, reciprocal_height] = vertex.anchor;
                     let bottom = top - reciprocal_height.recip();
-                    [below.min(bottom), above.max(top)]
+                    // One that scrolls may be anywhere.
+                    let moved =
+                        if vertex.scroll[0] == 0 { 0.0 } else { MAX_SCROLL };
+                    [below.min(bottom - moved), above.max(top + moved)]
                 })
         })
         .collect()
@@ -159,6 +165,7 @@ pub(super) fn gpu_vertex(
     vertex: &SceneVertex,
     planes: usize,
     sectors: usize,
+    scrolls: usize,
 ) -> Result<GpuVertex, RenderError> {
     let light_sector = vertex.light_sector;
     if usize::try_from(light_sector).map_or(true, |sector| sector >= sectors) {
@@ -167,6 +174,7 @@ pub(super) fn gpu_vertex(
             sectors,
         });
     }
+    let scroll = scroll_reference(vertex.scroll, scrolls)?;
     let surface = match vertex.surface {
         SurfaceKind::Wall => SURFACE_WALL,
         SurfaceKind::DarkWall => SURFACE_DARK_WALL,
@@ -182,7 +190,13 @@ pub(super) fn gpu_vertex(
         }
     };
     if let Some(edge) = vertex.masked {
-        return masked_vertex(vertex, edge, planes, [light_sector, surface]);
+        return masked_vertex(
+            vertex,
+            edge,
+            planes,
+            [light_sector, surface],
+            scroll,
+        );
     }
     let height_plane = check(vertex.height_plane)?;
     let (limit_plane, limit_mode) = match vertex.height_limit {
@@ -210,11 +224,27 @@ pub(super) fn gpu_vertex(
         anchor,
         shade: [light_sector, surface],
         surface_id: vertex.surface_id.unwrap_or(NO_SURFACE),
-        scroll: [
-            vertex.scroll.texels_per_tic,
-            u32::from(vertex.scroll.texture_width),
-        ],
+        scroll,
     })
+}
+
+/// The packed table entry and texture width of `scroll`, after checking the
+/// entry. The table starts with one for textures that stand still.
+fn scroll_reference(
+    scroll: TextureScroll,
+    scrolls: usize,
+) -> Result<[u32; 2], RenderError> {
+    let entry = match scroll.entry {
+        None => 0,
+        Some(entry) if (entry as usize) < scrolls => entry.saturating_add(1),
+        Some(entry) => {
+            return Err(RenderError::InvalidScrollReference {
+                entry,
+                entries: scrolls,
+            });
+        }
+    };
+    Ok([entry, u32::from(scroll.texture_width)])
 }
 
 /// Packs an edge of a masked middle texture. Its plane slots hold the two
@@ -224,6 +254,7 @@ fn masked_vertex(
     edge: MaskedEdge,
     planes: usize,
     shade: [u32; 2],
+    scroll: [u32; 2],
 ) -> Result<GpuVertex, RenderError> {
     for floor in edge.floors {
         // The ceiling entry follows the floor entry.
@@ -259,10 +290,7 @@ fn masked_vertex(
         anchor: [edge.top_offset, 1.0 / edge.texture_height],
         shade,
         surface_id: vertex.surface_id.unwrap_or(NO_SURFACE),
-        scroll: [
-            vertex.scroll.texels_per_tic,
-            u32::from(vertex.scroll.texture_width),
-        ],
+        scroll,
     })
 }
 

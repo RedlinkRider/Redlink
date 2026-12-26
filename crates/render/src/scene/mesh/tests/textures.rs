@@ -41,6 +41,7 @@ fn scene_with(
         switches: Vec::new(),
         plane_batches: Vec::new(),
         plane_materials: Default::default(),
+        scroll_entries: Default::default(),
         diagnostics: SceneDiagnostics::default(),
     }
 }

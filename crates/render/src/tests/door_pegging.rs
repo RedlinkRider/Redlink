@@ -4,7 +4,7 @@
 //! in `R_StoreWallRange`. They never use `SceneVertex::resolve`, the CPU
 //! twin of the vertex shader this test checks.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use redlink_resources::{FlatCatalog, LumpName, ResourceStore};
 
@@ -196,7 +196,7 @@ fn door_scene() -> (MapScene, SceneAssets) {
         &FlatCatalog::default(),
         &doors,
         &TextureRules::classic(),
-        &BTreeMap::new(),
+        &BTreeSet::new(),
         &BTreeSet::new(),
     )
     .unwrap();

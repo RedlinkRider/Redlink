@@ -126,6 +126,7 @@ fn gamma_brightens_colours_but_not_alpha_and_off_changes_nothing() {
 mod door_pegging;
 mod gpu;
 mod hall_of_mirrors;
+mod texture_scroll;
 
 #[test]
 fn only_immediate_or_mailbox_presentation_is_unpaced() {

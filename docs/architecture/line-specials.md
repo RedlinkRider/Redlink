@@ -248,7 +248,8 @@ direction, by a 32nd of its length:
 
 Each scroller keeps the offset it has reached, apart from the map's own offsets, and `SectorMovers::scroll_offsets`
 gives them all, interpolated like plane heights. A line that scrolls other walls turns its direction to each of them:
-what runs along the wall moves the texture sideways, and what runs into it moves it up or down.
+what runs along the wall moves the texture sideways, and what runs into it moves it up or down. The renderer
+[draws them](classic-rendering.md#scrolling-textures) from a table.
 
 A floor that carries adds 3/32 of its speed each tic to the momentum of every body that stands on it, even one that
 only reaches into its sector. Against the friction of a floor that settles at the speed of the floor. It carries the
@@ -293,8 +294,9 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
     durations, fire-flicker values and interval, and frame-partition
     independence.
   * Exclusion: the original's exact random sequence.
-* **Partial**: scrolling, Doom's 48 and Boom's 85, 214 to 218 and 245 to 255.
-  * Evidence: `scroll/tests.rs` covers each kind of surface and series, three rates, and who is carried.
+* **Implemented**: scrolling, Doom's 48 and Boom's 85, 214 to 218 and 245 to 255.
+  * Evidence: `scroll/tests.rs` covers each kind of surface and series, three rates, and who is carried; the renderer's
+    `tests/texture_scroll.rs` covers the texels drawn on walls, hung textures, floors and projected floors.
 * **Implemented**: classic linedef lighting over player crossing or switch use, as listed above. Engine tests cover the
   brightness settings, slow strobe and sector special clearing, and a light button with no target.
 * **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their specials translate to `Unknown`.
@@ -302,7 +304,6 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 ## Remaining gaps
 
 * The Boom and MBF numbers that translate to `Unknown`.
-* The renderer draws only line 48 scrolling, not yet the offsets of Boom's scrollers.
 * Boom friction and pushers.
 
 ## References and provenance

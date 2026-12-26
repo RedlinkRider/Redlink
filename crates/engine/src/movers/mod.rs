@@ -40,7 +40,7 @@ pub use outcome::UseOutcome;
 pub use platform::PlatformPhase;
 pub use surfaces::{
     changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors,
-    scrolling_sides, scrolling_surfaces,
+    scrolling_surfaces,
 };
 
 /// Active sector movers for one level.

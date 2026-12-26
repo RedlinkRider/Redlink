@@ -7,7 +7,9 @@ use redlink_engine::{
     UseOutcome, World,
 };
 use redlink_input::{CameraInput, HeldMovement, InputState};
+use redlink_render::mesh::MapScene;
 use redlink_render::{CameraPose, RenderError};
+use redlink_scene::texture_scrolls;
 use tracing::warn;
 
 /// View pose sent to the renderer.
@@ -407,6 +409,15 @@ impl RuntimeController {
     pub(super) fn plane_heights(&self, out: &mut Vec<f32>) {
         let world = &self.player.world;
         world.movers().interpolated_plane_heights(world.level(), out);
+    }
+
+    /// Writes how far each texture of `scene` has scrolled.
+    pub(super) fn texture_scrolls(
+        &self,
+        scene: &MapScene,
+        out: &mut Vec<[f64; 2]>,
+    ) {
+        texture_scrolls(scene, self.player.world.movers(), out);
     }
 
     /// Fraction of the next world tic elapsed, for drawing moving actors.

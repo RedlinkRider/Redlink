@@ -297,6 +297,7 @@ impl SessionSetup {
         let mut session = Session {
             plane_heights: FrameValue::new(plane_heights),
             sector_lights: FrameValue::new(sector_lights),
+            texture_scrolls: FrameValue::new(Vec::new()),
             batch_materials: FrameValue::new(batch_materials),
             screen_sprites: FrameValue::new(Vec::<ScreenSprite>::new()),
             screen_text,

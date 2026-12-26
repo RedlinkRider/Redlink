@@ -34,6 +34,27 @@
 //! }
 //! ```
 //!
+//! ## Scroll textures
+//!
+//! Once per frame, send how far the walls, floors and ceilings have scrolled.
+//!
+//! ```
+//! use redlink_engine::SectorMovers;
+//! use redlink_render::mesh::MapScene;
+//! use redlink_render::{RenderError, Renderer};
+//! use redlink_scene::texture_scrolls;
+//!
+//! fn scroll(
+//!     scene: &MapScene,
+//!     movers: &SectorMovers,
+//!     scrolls: &mut Vec<[f64; 2]>,
+//!     renderer: &mut Renderer<'_>,
+//! ) -> Result<(), RenderError> {
+//!     texture_scrolls(scene, movers, scrolls);
+//!     renderer.set_texture_scrolls(scrolls)
+//! }
+//! ```
+//!
 //! ## Upload and synchronize world sprites
 //!
 //! Decode sprite placements once when loading a level, upload their indexed
@@ -82,5 +103,6 @@ mod sprites;
 
 pub use prepare::{
     ScenePreparationError, build_level_mesh, decode_level_assets,
+    texture_scrolls,
 };
 pub use sprites::{ThingFrame, WorldThingSprites};

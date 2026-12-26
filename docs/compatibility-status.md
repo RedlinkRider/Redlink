@@ -89,8 +89,8 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
 * elevators, which move a floor and ceiling together, and instant floor toggles;
 * teleporters used as switches, and silent teleports to a destination or to another line;
 * exits that work by a shot;
-* floors that carry what stands on them, at a constant speed or controlled by another sector (their textures do not
-  scroll on screen yet);
+* walls, floors and ceilings that scroll, and floors that carry what stands on them, at a constant speed or controlled
+  by another sector;
 * floors and ceilings that stop at each other, and crushing floors that wait at the body they damage;
 * doors that light the sectors their line tags, gradually as in MBF, where Boom switches the light at the end;
 * once-only lines that stay until they start something;

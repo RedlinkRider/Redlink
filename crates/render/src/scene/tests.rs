@@ -4,6 +4,7 @@ use super::vertex::{
     SURFACE_BRIGHT_WALL, height_planes,
 };
 use super::*;
+use crate::mesh::TextureScroll;
 use crate::{MaskedEdge, SurfaceKind, TextureAnchor};
 
 #[test]
@@ -76,7 +77,7 @@ fn vertex() -> SceneVertex {
 
 #[test]
 fn vertices_pack_plane_references_and_anchor() {
-    let packed = gpu_vertex(&vertex(), 4, 2).unwrap();
+    let packed = gpu_vertex(&vertex(), 4, 2, 3).unwrap();
     assert_eq!(packed.planes, [1, 3, LIMIT_AT_MOST, 2]);
     assert_eq!(packed.anchor, [8.0, 1.0 / 64.0]);
     assert_eq!(packed.shade, [1, SURFACE_BRIGHT_WALL]);
@@ -87,15 +88,14 @@ fn vertices_pack_plane_references_and_anchor() {
         surface_id: None,
         ..vertex()
     };
-    let packed = gpu_vertex(&flat, 4, 2).unwrap();
+    let packed = gpu_vertex(&flat, 4, 2, 3).unwrap();
     assert_eq!(packed.planes, [1, 1, LIMIT_NONE, NO_PLANE]);
     assert_eq!(packed.surface_id, NO_SURFACE);
 }
 
 #[test]
-fn wall_scroll_reaches_opaque_and_masked_vertices() {
-    let scroll =
-        crate::mesh::TextureScroll { texels_per_tic: 2, texture_width: 64 };
+fn scroll_reaches_opaque_and_masked_vertices() {
+    let scroll = TextureScroll { entry: Some(1), texture_width: 64 };
     let walls = [
         SceneVertex { scroll, ..vertex() },
         SceneVertex {
@@ -115,7 +115,7 @@ fn wall_scroll_reaches_opaque_and_masked_vertices() {
         },
     ];
     for wall in walls {
-        assert_eq!(gpu_vertex(&wall, 4, 2).unwrap().scroll, [2, 64]);
+        assert_eq!(gpu_vertex(&wall, 4, 2, 3).unwrap().scroll, [2, 64]);
     }
     assert_eq!(std::mem::size_of::<CameraUniform>(), 112);
 }
@@ -135,7 +135,7 @@ fn vertices_must_reference_existing_planes() {
         },
     ] {
         assert!(matches!(
-            gpu_vertex(&broken, 4, 2),
+            gpu_vertex(&broken, 4, 2, 3),
             Err(RenderError::InvalidPlaneReference { planes: 4, .. })
         ));
     }
@@ -148,7 +148,7 @@ fn vertices_must_reference_existing_planes() {
         ..vertex()
     };
     assert!(matches!(
-        gpu_vertex(&zero_height, 4, 2),
+        gpu_vertex(&zero_height, 4, 2, 3),
         Err(RenderError::InvalidPlaneHeight)
     ));
 }
@@ -171,8 +171,18 @@ fn plane_height_updates_must_match_the_uploaded_table() {
 fn vertices_must_reference_an_existing_light_sector() {
     let stray = SceneVertex { light_sector: 2, ..vertex() };
     assert!(matches!(
-        gpu_vertex(&stray, 4, 2),
+        gpu_vertex(&stray, 4, 2, 3),
         Err(RenderError::InvalidLightReference { sector: 2, sectors: 2 })
+    ));
+}
+
+#[test]
+fn vertices_must_reference_an_existing_texture_scroll() {
+    let scroll = TextureScroll { entry: Some(3), texture_width: 64 };
+    let stray = SceneVertex { scroll, ..vertex() };
+    assert!(matches!(
+        gpu_vertex(&stray, 4, 2, 3),
+        Err(RenderError::InvalidScrollReference { entry: 3, entries: 3 })
     ));
 }
 
@@ -392,26 +402,26 @@ fn masked_edges_pack_floor_indices_mode_and_texture_placement() {
         upper_texture: true,
         sky_ceiling: false,
     };
-    let packed = gpu_vertex(&masked(edge), 4, 2).unwrap();
+    let packed = gpu_vertex(&masked(edge), 4, 2, 3).unwrap();
     assert_eq!(packed.planes, [0, 2, MODE_MASKED, NO_PLANE]);
     assert_eq!(packed.anchor, [-8.0, 1.0 / 128.0]);
     assert_eq!(packed.shade, [1, SURFACE_BRIGHT_WALL]);
     let mode = |on_floor, bottom| {
         let edge = MaskedEdge { on_floor, bottom, ..edge };
-        gpu_vertex(&masked(edge), 4, 2).unwrap().planes[2]
+        gpu_vertex(&masked(edge), 4, 2, 3).unwrap().planes[2]
     };
     assert_eq!(mode(true, false), MODE_MASKED + 1);
     assert_eq!(mode(false, true), MODE_MASKED + 2);
     assert_eq!(mode(true, true), MODE_MASKED + 3);
     let same = MaskedEdge { same_floor: true, same_ceiling: true, ..edge };
     assert_eq!(
-        gpu_vertex(&masked(same), 4, 2).unwrap().planes[2],
+        gpu_vertex(&masked(same), 4, 2, 3).unwrap().planes[2],
         MODE_MASKED + 12
     );
     let bare =
         MaskedEdge { lower_texture: false, upper_texture: false, ..edge };
     assert_eq!(
-        gpu_vertex(&masked(bare), 4, 2).unwrap().planes[2],
+        gpu_vertex(&masked(bare), 4, 2, 3).unwrap().planes[2],
         MODE_MASKED + 48
     );
 }
@@ -432,7 +442,7 @@ fn masked_edges_need_both_sectors_planes_and_a_positive_height() {
     };
     // The second sector's ceiling would be entry 3 of a 3-entry table.
     assert!(matches!(
-        gpu_vertex(&masked(edge), 3, 2),
+        gpu_vertex(&masked(edge), 3, 2, 3),
         Err(RenderError::InvalidPlaneReference { plane: 2, planes: 3 })
     ));
     for broken in [
@@ -440,7 +450,7 @@ fn masked_edges_need_both_sectors_planes_and_a_positive_height() {
         MaskedEdge { top_offset: f32::NAN, ..edge },
     ] {
         assert!(matches!(
-            gpu_vertex(&masked(broken), 4, 2),
+            gpu_vertex(&masked(broken), 4, 2, 3),
             Err(RenderError::InvalidPlaneHeight)
         ));
     }
@@ -524,4 +534,10 @@ fn a_masked_edge_reaches_as_far_as_its_texture_hangs() {
         ),
         [[0.0, 0.0], [-127.0, 24.0]]
     );
+
+    // A texture that scrolls may hang anywhere.
+    let scrolled =
+        vertices.map(|vertex| GpuVertex { scroll: [1, 64], ..vertex });
+    let reach = cluster_height_reach(&[cluster(0)], &[1, 2, 2], &scrolled);
+    assert!(reach[0][0] < -1e6 && reach[0][1] > 1e6);
 }

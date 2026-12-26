@@ -26,8 +26,8 @@ use super::sector_lines::SectorLines;
 use super::{
     HeightLimit, PlaneKind, SKY_FLAT, SceneDiagnostics, SceneError,
     SceneInputs, SceneMaterial, SceneMaterialKind, ScenePlane, ScenePlaneBatch,
-    SceneVertex, Sky, SurfaceKind, SurfaceOwner, VertexHeight, VertexLight,
-    finite_f32,
+    SceneVertex, Sky, SurfaceKind, SurfaceOwner, TextureScroll, VertexHeight,
+    VertexLight, finite_f32,
 };
 
 /// Appends the floor and ceiling of every BSP leaf.
@@ -288,6 +288,7 @@ impl<'a> PlaneBuilder<'a> {
             height: VertexHeight { plane, limit },
             material,
             surface,
+            scroll: self.inputs.plane_scroll(plane),
         };
         for piece in &part.pieces {
             if changing {
@@ -344,6 +345,7 @@ pub(super) struct DrawnPlane {
     pub(super) height: VertexHeight,
     pub(super) material: SceneMaterial,
     pub(super) surface: SurfaceKind,
+    pub(super) scroll: TextureScroll,
 }
 
 /// Appends one convex polygon of a plane.
@@ -353,6 +355,7 @@ pub(super) fn append_plane(
     mesh: &mut MeshBuffers,
 ) -> Result<(), SceneError> {
     let plane = drawn.height.plane;
+    let scroll = drawn.scroll;
     let base = to_index(mesh.vertices.len())?;
     for point in polygon {
         let x = finite_f32("subsector X", point.x)?;
@@ -365,7 +368,7 @@ pub(super) fn append_plane(
             masked: None,
             light: VertexLight { sector: plane.sector, surface: drawn.surface },
             owner: SurfaceOwner::Subsector(drawn.subsector),
-            scroll: super::TextureScroll::default(),
+            scroll,
         });
     }
     let first_index = to_index(mesh.indices.len())?;

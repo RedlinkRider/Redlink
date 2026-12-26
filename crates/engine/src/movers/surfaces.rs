@@ -1,13 +1,13 @@
 //! What actions can move, change or scroll on a map, for the renderer.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use super::{floor, target_sectors};
 use crate::level::{RuntimeLevel, RuntimeLine, RuntimeSectorId};
 use crate::scroll::{ScrolledSurface, Scrollers};
 use crate::specials::{
     Activation, CeilingAction, CeilingMove, FloorAction, LineAction,
-    PlatformAction, ScrollAction, SectorTarget,
+    PlatformAction, SectorTarget,
 };
 
 /// Sectors an implemented action can move, by sector index.
@@ -19,16 +19,14 @@ use crate::specials::{
 /// ```
 /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
 /// use redlink_engine::{
-///     changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors, scrolling_sides,
-///     scrolling_surfaces,
+///     changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors, scrolling_surfaces,
 /// };
 ///
 /// let level = room::level()?;
-/// // Only the door moves; no flat changes and no wall scrolls.
+/// // Only the door moves; no flat changes and nothing scrolls.
 /// assert!(movable_sectors(&level).into_iter().eq([1]));
 /// assert!(changing_floor_surfaces(&level).is_empty());
 /// assert!(changing_ceiling_surfaces(&level).is_empty());
-/// assert!(scrolling_sides(&level).is_empty());
 /// assert!(scrolling_surfaces(&level).is_empty());
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
@@ -95,27 +93,6 @@ fn target_indices(
     line: &RuntimeLine,
 ) -> impl Iterator<Item = usize> {
     target_sectors(level, line).into_iter().map(RuntimeSectorId::index)
-}
-
-/// Texels per tic each front sidedef scrolls to the left, by decoded sidedef
-/// index, for Doom's scrolling lines. See the [example](movable_sectors).
-#[must_use]
-pub fn scrolling_sides(level: &RuntimeLevel) -> BTreeMap<usize, u32> {
-    let mut sides = BTreeMap::<usize, u32>::new();
-    for line in level.lines() {
-        let LineAction::Scroll(ScrollAction::Wall { texels_per_tic }) =
-            line.special.action
-        else {
-            continue;
-        };
-        if let (Some(side), Ok(texels)) =
-            (line.front_sidedef, u32::try_from(texels_per_tic))
-        {
-            let rate = sides.entry(side).or_default();
-            *rate = rate.saturating_add(texels);
-        }
-    }
-    sides
 }
 
 /// Everything whose texture scrolls during play. The

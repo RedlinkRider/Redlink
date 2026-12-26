@@ -154,6 +154,7 @@ struct WallFixture {
     sky_tops: Option<Vec<Option<usize>>>,
     moving: BTreeSet<usize>,
     changing_planes: BTreeSet<ScenePlane>,
+    scroll_entries: BTreeMap<ScrollingSurface, u32>,
 }
 
 impl WallFixture {
@@ -166,6 +167,7 @@ impl WallFixture {
             sky_tops: None,
             moving: BTreeSet::new(),
             changing_planes: BTreeSet::new(),
+            scroll_entries: BTreeMap::new(),
         }
     }
 
@@ -179,6 +181,7 @@ impl WallFixture {
             sky: self.sky_tops.as_deref().map(sky::fixture_sky),
             moving: &self.moving,
             changing_planes: &self.changing_planes,
+            scroll_entries: &self.scroll_entries,
         }
     }
 
@@ -195,7 +198,8 @@ impl WallFixture {
         end: (f64, f64),
         mesh: &mut MeshBuffers,
     ) -> Option<PendingSwitch> {
-        let side = WallSide { scroll_rate: 0, masked_steps: 0, faced: true };
+        let side =
+            WallSide { scroll_entry: None, masked_steps: 0, faced: true };
         let line = WallLine {
             index,
             linedef,
@@ -212,7 +216,7 @@ impl WallFixture {
 }
 
 #[test]
-fn builds_one_sided_wall_with_its_sidedef_scroll_rate() {
+fn builds_one_sided_wall_with_its_scroll_entry() {
     let mut resources = ResourceStore::new();
     resources.mount_wad_bytes("scene.wad", simple_map()).unwrap();
     let id = resources.find_map(LumpName::parse("E1M1").unwrap()).unwrap();
@@ -225,13 +229,13 @@ fn builds_one_sided_wall_with_its_sidedef_scroll_rate() {
         &FlatCatalog::default(),
         &BTreeSet::new(),
         &TextureRules::classic(),
-        &BTreeMap::from([(0, 2)]),
+        &BTreeSet::from([ScrollingSurface::Side(0)]),
         &BTreeSet::new(),
     )
     .unwrap();
     assert_eq!(scene.vertices.len(), 4);
     assert!(scene.vertices.iter().all(|vertex| {
-        vertex.scroll == TextureScroll { texels_per_tic: 2, texture_width: 64 }
+        vertex.scroll == TextureScroll { entry: Some(0), texture_width: 64 }
     }));
     assert_eq!(scene.indices, [0, 1, 2, 0, 2, 3]);
     assert_eq!(
@@ -266,7 +270,7 @@ fn builds_scene_without_a_player_start() {
         &FlatCatalog::default(),
         &BTreeSet::new(),
         &TextureRules::classic(),
-        &std::collections::BTreeMap::new(),
+        &BTreeSet::new(),
         &BTreeSet::new(),
     )
     .unwrap();

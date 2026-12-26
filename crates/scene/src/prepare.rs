@@ -3,11 +3,13 @@
 use std::collections::BTreeSet;
 
 use redlink_engine::{
-    RuntimeLevel, changing_ceiling_surfaces, changing_floor_surfaces,
-    movable_sectors, scrolling_sides,
+    RuntimeLevel, RuntimeSectorId, ScrolledSurface, SectorMovers,
+    changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors,
+    scrolling_surfaces,
 };
 use redlink_render::mesh::{
-    MapScene, PlaneKind, SceneError, ScenePlane, TextureRules, build_map_scene,
+    MapScene, PlaneKind, SceneError, ScenePlane, ScrollingSurface,
+    TextureRules, build_map_scene,
 };
 use redlink_render::{RenderError, SceneAssets, SceneSources};
 use redlink_resources::{
@@ -55,9 +57,36 @@ pub fn build_level_mesh(
         flats,
         &movable_sectors(level),
         &TextureRules::with_definitions(animated.as_deref(), switches),
-        &scrolling_sides(level),
+        &scrolling_surfaces(level).into_iter().map(drawn_surface).collect(),
         &changing_planes(level),
     )?)
+}
+
+/// Writes how far each texture of `scene` has scrolled, for
+/// [`Renderer::set_texture_scrolls`]. `scene` must be the mesh of the level
+/// these movers belong to. See the [crate example](crate).
+///
+/// [`Renderer::set_texture_scrolls`]: redlink_render::Renderer::set_texture_scrolls
+pub fn texture_scrolls(
+    scene: &MapScene,
+    movers: &SectorMovers,
+    out: &mut Vec<[f64; 2]>,
+) {
+    let offsets = movers
+        .scroll_offsets()
+        .map(|(surface, offset)| (drawn_surface(surface), offset));
+    scene.texture_scrolls(offsets, out);
+}
+
+fn drawn_surface(surface: ScrolledSurface) -> ScrollingSurface {
+    let plane = |sector: RuntimeSectorId, kind| {
+        ScrollingSurface::Plane(ScenePlane { sector: sector.index(), kind })
+    };
+    match surface {
+        ScrolledSurface::Side(side) => ScrollingSurface::Side(side),
+        ScrolledSurface::Floor(sector) => plane(sector, PlaneKind::Floor),
+        ScrolledSurface::Ceiling(sector) => plane(sector, PlaneKind::Ceiling),
+    }
 }
 
 /// The planes of a level whose flat can change during play.

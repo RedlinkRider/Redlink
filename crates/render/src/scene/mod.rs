@@ -30,7 +30,7 @@ pub use shading::{
     dynamic_sky_offset, sky_cap_weight, sky_texture_row,
     stretched_sky_fade_rows, stretched_sky_row,
 };
-use table::SceneTable;
+use table::{SceneTable, scroll_values};
 use web_time::Instant;
 
 use crate::gpu;
@@ -56,8 +56,8 @@ struct CameraUniform {
     /// Unit view direction projected on the ground, in X and Z, with the
     /// slope of the view's pitch in Y.
     forward: [f32; 3],
-    /// In the final word of the existing 16-byte aligned camera slot.
-    level_tics: u32,
+    /// Fills the 16-byte slot.
+    unused: u32,
     /// Light steps added to every sector light, the fixed colormap row or
     /// -1, whether the sky takes it too, and the [`SkyMode`].
     lighting: [i32; 4],
@@ -69,7 +69,7 @@ impl CameraUniform {
         view_projection: Mat4::IDENTITY.to_cols_array_2d(),
         position: [0.0; 4],
         forward: [1.0, 0.0, 0.0],
-        level_tics: 0,
+        unused: 0,
         lighting: [0; 4],
     };
 }
@@ -105,6 +105,7 @@ pub(super) struct UploadedScene {
     camera_buffer: wgpu::Buffer,
     plane_heights: SceneTable<f32>,
     sector_lights: SceneTable<i32>,
+    texture_scrolls: SceneTable<i32>,
     colormap: wgpu::Texture,
     pub(super) camera_bind_group: wgpu::BindGroup,
     /// Bitset words covering the largest surface ID; zero without IDs.
@@ -268,11 +269,13 @@ impl UploadedScene {
             clusters,
             plane_heights,
             sector_lights,
+            scroll_count,
             colormap,
         } = data;
         let surface_words = checked_surface_words(device, backend, vertices)?;
+        let scrolls = scroll_values(&vec![[0.0; 2]; scroll_count]);
         if backend.uses_uniform_scene_tables()
-            && plane_heights.len().max(sector_lights.len())
+            && plane_heights.len().max(sector_lights.len()).max(scrolls.len())
                 > webgl2::MAX_TABLE_VALUES
         {
             return Err(RenderError::WebGl2SceneTooLarge);
@@ -280,7 +283,12 @@ impl UploadedScene {
         let vertices = vertices
             .iter()
             .map(|vertex| {
-                gpu_vertex(vertex, plane_heights.len(), sector_lights.len())
+                gpu_vertex(
+                    vertex,
+                    plane_heights.len(),
+                    sector_lights.len(),
+                    scroll_count,
+                )
             })
             .collect::<Result<Vec<_>, _>>()?;
         // Validated by the colormap upload to hold at least one full row.
@@ -319,12 +327,19 @@ impl UploadedScene {
             "Redlink scene sector lights",
             sector_lights,
         );
+        let scroll_table = SceneTable::new(
+            device,
+            backend,
+            "Redlink scene texture scrolls",
+            &scrolls,
+        );
         let camera_bind_group = create_camera_bind_group(
             device,
             camera_layout,
             camera_buffer.as_entire_binding(),
             plane_table.binding(),
             light_table.binding(),
+            scroll_table.binding(),
             &colormap,
         );
         let materials = materials
@@ -364,6 +379,7 @@ impl UploadedScene {
             camera_buffer,
             plane_heights: plane_table,
             sector_lights: light_table,
+            texture_scrolls: scroll_table,
             colormap,
             camera_bind_group,
             surface_words,
@@ -414,6 +430,22 @@ impl UploadedScene {
         Ok(())
     }
 
+    pub(super) fn update_texture_scrolls(
+        &mut self,
+        queue: &wgpu::Queue,
+        scrolls: &[[f64; 2]],
+    ) -> Result<(), RenderError> {
+        let values = scroll_values(scrolls);
+        if values.len() != self.texture_scrolls.len() {
+            return Err(RenderError::TextureScrollCount {
+                expected: (self.texture_scrolls.len() / 2).saturating_sub(1),
+                actual: scrolls.len(),
+            });
+        }
+        self.texture_scrolls.write(queue, &values);
+        Ok(())
+    }
+
     /// Rewrites the colormap with another PLAYPAL palette's lit rows.
     pub(super) fn set_palette(
         &self,
@@ -428,7 +460,6 @@ impl UploadedScene {
         queue: &wgpu::Queue,
         position: [f32; 3],
         forward: [f32; 3],
-        level_tics: u32,
         light: ViewLight,
         tangents: [f32; 2],
     ) -> Result<(), RenderError> {
@@ -458,7 +489,7 @@ impl UploadedScene {
                 .unwrap_or(Vec3::X)
                 .with_y(pitch)
                 .to_array(),
-            level_tics,
+            unused: 0,
             lighting: [
                 light.extra_light,
                 light
@@ -499,6 +530,7 @@ fn create_camera_bind_group(
     camera: wgpu::BindingResource<'_>,
     plane_heights: wgpu::BindingResource<'_>,
     sector_lights: wgpu::BindingResource<'_>,
+    texture_scrolls: wgpu::BindingResource<'_>,
     colormap: &wgpu::Texture,
 ) -> wgpu::BindGroup {
     let colormap =
@@ -514,6 +546,7 @@ fn create_camera_bind_group(
                 binding: 3,
                 resource: wgpu::BindingResource::TextureView(&colormap),
             },
+            wgpu::BindGroupEntry { binding: 4, resource: texture_scrolls },
         ],
     })
 }
