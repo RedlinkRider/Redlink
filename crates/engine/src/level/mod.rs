@@ -9,6 +9,7 @@ mod load;
 mod position;
 mod report;
 mod runtime;
+mod sky_transfer;
 mod teleport;
 mod translucent_lines;
 
@@ -46,5 +47,6 @@ pub(crate) use runtime::{
     DollHit, LineCandidates, MoveDirection, Opening, PlayerHit, SavedLevel,
     StateTic, spawn_angle_degrees,
 };
+pub use sky_transfer::{SkyTransfer, sky_transfers};
 pub(crate) use teleport::SilentArrival;
 pub use translucent_lines::translucent_lines;

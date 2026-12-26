@@ -176,6 +176,11 @@ pub(super) fn numbered_line_special(
         }
         223 => return Some(untriggered(raw, LineAction::Friction)),
         260 => return Some(untriggered(raw, LineAction::Translucent)),
+        // MBF's, but nothing else has the numbers in Boom.
+        271 | 272 => {
+            let action = LineAction::TransferSky { mirrored: raw == 272 };
+            return Some(untriggered(raw, action));
+        }
         224 => {
             return Some(untriggered(raw, LineAction::Push(PushAction::Wind)));
         }

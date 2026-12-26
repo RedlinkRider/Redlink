@@ -109,8 +109,9 @@ pub use level::{
     PositionQueryResult, RestoreError, RuntimeActor, RuntimeActorSpawn,
     RuntimeLevel, RuntimeLine, RuntimeLookupError, RuntimeMapError,
     RuntimeSector, RuntimeSectorId, RuntimeThing, RuntimeThingId, SightBody,
-    SkillLevel, SoundEvent, SoundOrigin, check_position, line_crossings,
-    query_position, trace_actors, translucent_lines,
+    SkillLevel, SkyTransfer, SoundEvent, SoundOrigin, check_position,
+    line_crossings, query_position, sky_transfers, trace_actors,
+    translucent_lines,
 };
 pub use movers::{
     DoorPhase, PlatformPhase, SectorMovers, UseOutcome,

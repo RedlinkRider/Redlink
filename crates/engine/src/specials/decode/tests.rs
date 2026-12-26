@@ -367,6 +367,17 @@ fn line_260_is_translucent_under_boom_rules() {
 }
 
 #[test]
+fn lines_271_and_272_transfer_the_sky_under_boom_rules() {
+    for (number, mirrored) in [(271, false), (272, true)] {
+        let boom = line(number, CompatLevel::Boom);
+        assert_eq!(boom.action, LineAction::TransferSky { mirrored });
+        assert_eq!(boom.trigger, None);
+        let doom = line(number, CompatLevel::Doom19);
+        assert_eq!(doom.action, LineAction::Unknown);
+    }
+}
+
+#[test]
 fn lines_224_to_226_push_under_boom_rules() {
     for (number, action) in [
         (224, PushAction::Wind),

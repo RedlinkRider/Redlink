@@ -735,6 +735,13 @@ pub enum LineAction {
     /// Draw the middle texture of the lines with the line's tag, or without a
     /// tag its own, translucent. Source: Boom's `tranlump`.
     Translucent,
+    /// Give the sectors with the line's tag the upper texture of its front
+    /// side as sky, `mirrored` as Doom's own sky or not. Source: MBF's
+    /// `sector_t::sky`.
+    TransferSky {
+        /// Whether columns count counterclockwise, as in Doom's own sky.
+        mirrored: bool,
+    },
     /// Push bodies from the start of the level, where the type of the sector
     /// with the line's tag has Boom's pusher bit.
     Push(PushAction),
