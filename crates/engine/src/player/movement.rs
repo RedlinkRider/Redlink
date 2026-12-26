@@ -96,7 +96,7 @@ impl PlayerBody {
             self.death_think();
             TicCommand::default()
         };
-        self.update_bob();
+        self.update_bob((*level).borrow().profile());
         self.limit_momentum();
         let flow = if self.inventory.no_clipping {
             self.move_without_clipping((*level).borrow());
@@ -149,11 +149,13 @@ impl PlayerBody {
         let stop = STOP_SPEED * TIC_RATE;
         let idle = tic.forward_move == 0 && tic.side_move == 0;
         let slow = self.velocity.x.abs() < stop && self.velocity.y.abs() < stop;
-        self.velocity = if idle && slow {
-            PlayerVector::ZERO
+        if idle && slow {
+            self.velocity = PlayerVector::ZERO;
+            self.own_velocity = PlayerVector::ZERO;
         } else {
-            self.velocity.scale(FRICTION)
-        };
+            self.velocity = self.velocity.scale(FRICTION);
+            self.own_velocity = self.own_velocity.scale(FRICTION);
+        }
     }
 
     /// Whether the dead body moves fast enough, half off a step, to slide
@@ -248,6 +250,19 @@ impl PlayerBody {
         tic
     }
 
+    /// Takes the velocity a wall leaves the body. The player's own part of it
+    /// is no faster along either axis. Source: MBF's `P_SlideMove`.
+    pub(super) fn slide_at(&mut self, velocity: PlayerVector) {
+        let limit = |own: f64, left: f64| {
+            if own.abs() > left.abs() { left } else { own }
+        };
+        self.velocity = velocity;
+        self.own_velocity = PlayerVector {
+            x: limit(self.own_velocity.x, velocity.x),
+            y: limit(self.own_velocity.y, velocity.y),
+        };
+    }
+
     fn thrust_by_command(&mut self, tic: TicCommand) {
         let forward = PlayerVector {
             x: self.yaw_radians.cos(),
@@ -261,6 +276,7 @@ impl PlayerBody {
             .add(right.scale(f64::from(tic.side_move)))
             .scale(THRUST_PER_MOVE * TIC_RATE);
         self.velocity = self.velocity.add(push);
+        self.own_velocity = self.own_velocity.add(push);
     }
 
     /// Moves the body to `position`, as a teleporter does, when it fits there.
@@ -297,6 +313,7 @@ impl PlayerBody {
             position,
             feet_z: bounds.floor_z,
             velocity: PlayerVector::ZERO,
+            own_velocity: PlayerVector::ZERO,
             vertical_momentum: 0.0,
             view_z: bounds.floor_z + self.view_height,
             view_bob: 0.0,
@@ -330,6 +347,8 @@ impl PlayerBody {
         let [x, y] = arrival.turned([self.velocity.x, self.velocity.y]);
         let rise = arrival.floor_z - bounds.floor_z;
         self.velocity = PlayerVector { x, y };
+        let [x, y] = arrival.turned([self.own_velocity.x, self.own_velocity.y]);
+        self.own_velocity = PlayerVector { x, y };
         self.yaw_radians += arrival.turn_radians;
         self.tic_start_position =
             arrival.drawn_start(self.position, self.tic_start_position);

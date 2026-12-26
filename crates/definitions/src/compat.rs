@@ -221,6 +221,9 @@ impl Default for CompatibilityFlags {
 /// // A push may carry a monster over a ledge it would not walk off.
 /// assert!(boom.momentum_crosses_ledges());
 ///
+/// // The view bobs as the player walks, not as a conveyor carries them.
+/// assert!(boom.view_bobs_by_own_thrust());
+///
 /// // Boom's pass-through flag lets one use work several lines.
 /// assert!(boom.has_pass_use_flag());
 /// ```
@@ -346,6 +349,15 @@ impl CompatibilityProfile {
     /// `dropoff` of `P_TryMove`. See the [example](Self).
     #[must_use]
     pub fn momentum_crosses_ledges(self) -> bool {
+        self.level.standard() != CompatibilityStandard::Vanilla
+    }
+
+    /// Whether only the player's own moves bob the view and the weapon, not
+    /// what pushes or carries the player. Boom itself still bobs by the whole
+    /// momentum; this is MBF's correction. Source: MBF's `P_Bob`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn view_bobs_by_own_thrust(self) -> bool {
         self.level.standard() != CompatibilityStandard::Vanilla
     }
 

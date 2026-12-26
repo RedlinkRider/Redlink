@@ -3,7 +3,8 @@
 
 use std::f64::consts::TAU;
 
-use super::{PLAYER_EYE_HEIGHT, PlayerBody};
+use super::{PLAYER_EYE_HEIGHT, PlayerBody, TIC_RATE};
+use crate::compat::CompatibilityProfile;
 use crate::level::{MapPoint, PositionCheck};
 
 /// Lowest the view height recovers from, half the standing height.
@@ -117,9 +118,14 @@ impl PlayerBody {
         }
     }
 
-    /// Sets the view's bob from the momentum. Source: `P_CalcHeight`.
-    pub(super) fn update_bob(&mut self) {
-        let momentum = self.momentum();
+    /// Sets the view's bob from the momentum, under Boom rules only from the
+    /// part the player's own moves gave it. Source: `P_CalcHeight`.
+    pub(super) fn update_bob(&mut self, profile: CompatibilityProfile) {
+        let momentum = if profile.view_bobs_by_own_thrust() {
+            self.own_velocity.scale(1.0 / TIC_RATE)
+        } else {
+            self.momentum()
+        };
         self.bob = (momentum.dot(momentum) / 4.0).min(MAX_BOB);
     }
 

@@ -1,6 +1,8 @@
 //! The eye, palette and colormap.
 
+use super::super::movement::FRICTION;
 use super::*;
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::SkillLevel;
 use crate::things::DoomPickupKind;
 
@@ -30,6 +32,43 @@ fn the_view_pose_lies_between_the_last_two_tics_and_leaves_the_mouse_alone() {
     let yaw = b.view_pose(0.5).2;
     b.run_tics(&map, mouse, 0);
     assert!((b.view_pose(0.5).2 - yaw - 0.25).abs() < 1e-9);
+}
+
+#[test]
+fn only_the_players_own_moves_bob_the_view_under_boom_rules() {
+    let bob = |rules: CompatLevel, command: PlayerCommand| {
+        let mut map = level(&[wall(300.)]);
+        map.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
+        let mut b = PlayerBody::spawn(&map).unwrap();
+        for _ in 0..10 {
+            b.thrust([1.0, 0.0]);
+            b.run_tics(&map, command, 1);
+        }
+        b.bob
+    };
+    let still = PlayerCommand::default();
+    let walking = PlayerCommand { forward: 0.5, ..still };
+    assert!(bob(CompatLevel::Doom19, still) > 5.0);
+    assert_eq!(bob(CompatLevel::Boom, still), 0.0);
+    // Ten moves of 25, as if nothing pushed.
+    let walked = bob(CompatLevel::Boom, walking);
+    let kept = (1.0 - FRICTION.powi(10)) / (1.0 - FRICTION);
+    assert!((walked - (kept * 25.0 / 32.0).powi(2) / 4.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_wall_stops_the_bob_of_a_player_walking_into_it() {
+    for classic in [false, true] {
+        let mut map = level(&[wall(40.)]);
+        map.set_classic_wall_sliding(classic);
+        let mut b = PlayerBody::spawn(&map).unwrap();
+        let forward = PlayerCommand { forward: 1., ..Default::default() };
+        b.run_tics(&map, forward, 35);
+        assert!(b.own_velocity.x.abs() <= b.velocity.x.abs() + 1e-9);
+    }
 }
 
 #[test]

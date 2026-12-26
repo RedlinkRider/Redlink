@@ -172,7 +172,7 @@ impl PlayerBody {
             let Some(line) = (*level).borrow().line(line) else { break };
             let slide =
                 hit_slide_line(line, self.position, momentum.scale(rest));
-            self.velocity = slide.scale(TIC_RATE);
+            self.slide_at(slide.scale(TIC_RATE));
             let target = add_point(self.position, slide);
             if self.try_move(level, target, after_step)? {
                 return ControlFlow::Continue(());

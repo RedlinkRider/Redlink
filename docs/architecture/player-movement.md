@@ -224,7 +224,9 @@ each tic and the change grows by a quarter unit, so the view rises back to 41 un
 (`P_CalcHeight`). The grounded state is derived from the resolved position after every move and after the vertical move.
 
 View bob follows `P_CalcHeight`. Each tic the bob is a quarter of the squared momentum per tic, at most 16, and a
-grounded view rises and falls by half of it on a sine of 20 level tics. The drawn eye stays 4 units below the ceiling. A
+grounded view rises and falls by half of it on a sine of 20 level tics. Under Boom rules only the part of the momentum
+that came from the player's own moves counts, as in MBF, so nothing that carries or pushes the player bobs the view.
+Boom itself bobs by the whole momentum. The drawn eye stays 4 units below the ceiling. A
 ready weapon sways by the full bob on a 64-tic cycle, sideways on a cosine and down on the sine's magnitude, as
 `A_WeaponReady` does; it keeps its offset while it fires. The app draws the weapon between world tics. A chainsaw hit
 makes the next tic's command a straight lunge forward of move 100, beyond the usual limit of 50, as `MF_JUSTATTACKED`

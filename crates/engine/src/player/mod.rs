@@ -135,13 +135,16 @@ pub struct PlayerBody {
     position: MapPoint,
     feet_z: f64,
     velocity: PlayerVector,
+    /// The part of `velocity` from the player's own moves, which alone bobs
+    /// the view under Boom rules. Source: MBF's `momx`, `momy` of `player_t`.
+    own_velocity: PlayerVector,
     /// Upward momentum in map units per tic.
     vertical_momentum: f64,
     /// Eye height above the feet, lowered by landing and stepping up.
     /// Source: `viewheight`, `deltaviewheight`.
     view_height: f64,
     view_height_change: f64,
-    /// Bob from the momentum, in squared map units per tic. Source: `bob`.
+    /// Bob from the player's motion, in squared map units per tic. Source: `bob`.
     bob: f64,
     /// Height of the drawn eye: feet, view height and bob, below the
     /// ceiling. Source: `viewz`.
@@ -277,6 +280,7 @@ impl PlayerBody {
             position: start.position,
             feet_z,
             velocity: PlayerVector::ZERO,
+            own_velocity: PlayerVector::ZERO,
             vertical_momentum: 0.0,
             view_height: PLAYER_EYE_HEIGHT,
             view_height_change: 0.0,

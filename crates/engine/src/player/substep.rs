@@ -120,10 +120,10 @@ impl PlayerBody {
             }
             let velocity_into = self.velocity.dot(normal);
             if velocity_into < 0.0 {
-                self.velocity = self.velocity.add(normal.scale(-velocity_into));
+                self.slide_at(self.velocity.add(normal.scale(-velocity_into)));
             }
         }
-        self.velocity = PlayerVector::ZERO;
+        self.slide_at(PlayerVector::ZERO);
     }
 
     /// What keeps the body, moving by `delta`, out of `attempted`: a line
