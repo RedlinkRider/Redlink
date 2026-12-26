@@ -56,7 +56,6 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
   used. Another todo: use them?
 - [ ] Sometimes I still suspect missing puff effects. Example: shooting outside the window in Doom2 MAP01. Is it maybe expected there?
 - [ ] Why autosave calls the save file "right now"?
-- [ ] Boom: Running on moving floors doesn't work; moving speed locked.
 
 ## Dev features
 
