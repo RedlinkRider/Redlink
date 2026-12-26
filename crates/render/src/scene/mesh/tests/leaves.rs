@@ -339,10 +339,8 @@ const CUT_SHORT: MapFixture = MapFixture {
     sectors: &[[0, 128], [24, 96]],
 };
 
-#[test]
-fn a_part_a_seg_cuts_off_its_leaf_takes_the_sector_around_it() {
-    let scene = CUT_SHORT.scene();
-
+/// Floor area that one leaf draws at each height.
+fn floor_areas(scene: &MapScene, subsector: usize) -> Vec<(i32, f32)> {
     let mut areas = std::collections::BTreeMap::<i32, f32>::new();
     for batch in &scene.batches {
         let range = batch.first_index as usize
@@ -351,7 +349,7 @@ fn a_part_a_seg_cuts_off_its_leaf_takes_the_sector_around_it() {
             let corners =
                 [0, 1, 2].map(|at| scene.vertices[corners[at] as usize]);
             let height = corners[0].height;
-            if corners[0].owner == SurfaceOwner::Subsector(0)
+            if corners[0].owner == SurfaceOwner::Subsector(subsector)
                 && height.plane.kind == PlaneKind::Floor
                 && height.limit == HeightLimit::None
             {
@@ -361,9 +359,61 @@ fn a_part_a_seg_cuts_off_its_leaf_takes_the_sector_around_it() {
             }
         }
     }
+    areas.into_iter().collect()
+}
+
+#[test]
+fn a_part_a_seg_cuts_off_its_leaf_takes_the_sector_around_it() {
     assert_eq!(
-        areas.into_iter().collect::<Vec<_>>(),
-        [(0, 16.0 * 64.0), (24, 48.0 * 64.0),]
+        floor_areas(&CUT_SHORT.scene(), 0),
+        [(0, 16.0 * 64.0), (24, 48.0 * 64.0)]
+    );
+}
+
+/// Two 64 by 64 rooms with 32 units of rock between them. The partition runs
+/// 4 units inside the western room and leaves a strip of it to the other leaf.
+const STRIP_PAST_ROCK: MapFixture = MapFixture {
+    vertices: &[
+        [0, 0],
+        [0, 64],
+        [64, 64],
+        [64, 0],
+        [96, 0],
+        [96, 64],
+        [160, 64],
+        [160, 0],
+    ],
+    lines: &[
+        (0, 1, 0, None),
+        (1, 2, 0, None),
+        (2, 3, 0, None),
+        (3, 0, 0, None),
+        (4, 5, 1, None),
+        (5, 6, 1, None),
+        (6, 7, 1, None),
+        (7, 4, 1, None),
+    ],
+    sides: &[0, 1],
+    segs: &[
+        [0, 1, 0, 0],
+        [1, 2, 1, 0],
+        [2, 3, 2, 0],
+        [3, 0, 3, 0],
+        [4, 5, 4, 0],
+        [5, 6, 5, 0],
+        [6, 7, 6, 0],
+        [7, 4, 7, 0],
+    ],
+    subsectors: &[[4, 0], [4, 4]],
+    nodes: &[([60, 0, 0, 64], 1, 0)],
+    sectors: &[[0, 128], [24, 96]],
+};
+
+#[test]
+fn a_strip_of_the_next_room_is_drawn_past_the_rock_beside_it() {
+    assert_eq!(
+        floor_areas(&STRIP_PAST_ROCK.scene(), 1),
+        [(0, 4.0 * 64.0), (24, 64.0 * 64.0)]
     );
 }
 

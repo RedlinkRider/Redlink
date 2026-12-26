@@ -226,11 +226,11 @@ impl LeafBuilder<'_> {
         planes.handed.extend(
             cut_away
                 .into_iter()
-                .filter(|part| {
+                .flat_map(|part| self.split_by_sector(part))
+                .filter(|(_, part)| {
                     polygon_is_strictly_convex(part)
                         && !self.seed.edge_touches(part)
-                })
-                .filter_map(|part| Some((self.surrounding(&part)?, part))),
+                }),
         );
         let strips: Vec<_> =
             boundaries.iter().zip(&ends).filter_map(facing_strip).collect();
@@ -274,6 +274,26 @@ impl LeafBuilder<'_> {
     /// The sector around a part that isn't drawn with its leaf's own.
     fn surrounding(&self, part: &[MapVertex]) -> Option<usize> {
         self.sector_lines.surrounding(centroid(part))
+    }
+
+    /// Splits a part that isn't drawn with its leaf's own sector into pieces
+    /// with the sector around each, without those in the void. A partition a
+    /// node builder rounded can leave a strip of the next room behind a wall.
+    fn split_by_sector(
+        &self,
+        part: Vec<MapVertex>,
+    ) -> Vec<(usize, Vec<MapVertex>)> {
+        let mut pieces = vec![part.clone()];
+        for line in self.sector_lines.in_box_around(&part) {
+            pieces = pieces
+                .iter()
+                .flat_map(|piece| split_by_line(piece, line.start, line.end))
+                .collect();
+        }
+        pieces
+            .into_iter()
+            .filter_map(|piece| Some((self.surrounding(&piece)?, piece)))
+            .collect()
     }
 
     /// Cuts the cell along the leaf's SEGs: the parts in front of them, and
