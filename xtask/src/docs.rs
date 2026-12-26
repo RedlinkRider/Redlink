@@ -13,7 +13,8 @@ const NAMED_FILES: &[&str] =
     &["example", "md", "rs", "sh", "toml", "wgsl", "yml"];
 
 /// Documents whose file names are those of the time they describe.
-const HISTORY: &[&str] = &["CHANGELOG.md"];
+const HISTORY: &[&str] =
+    &["CHANGELOG.md", "docs/versioning/changelog-history.md"];
 
 /// File names that documents give on purpose although no such file exists.
 const NAMES_ELSEWHERE: &[(&str, &[&str])] = &[

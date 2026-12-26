@@ -54,6 +54,15 @@ normally `Features`, `Fixed bugs`, `Architecture` and `Breaking changes`.
 Another focused category, such as `Known limitations`, is appropriate when it
 materially qualifies the milestone.
 
+## Older versions
+
+`CHANGELOG.md` keeps `Unreleased` and the two newest minor series, each with its patches. A version step that starts a
+new minor series moves the oldest one to the top of the [changelog history](changelog-history.md) and updates the
+version named under `Older versions`: `v0.13.0` moves `v0.11.0`, for example. Moved entries change only where a link
+needs a new target, or to correct a factual error.
+
+Old history never goes at the repository root.
+
 ## Diff scope
 
 Summaries describe code changes since the previous version boundary of the same

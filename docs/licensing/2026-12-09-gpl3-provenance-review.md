@@ -100,7 +100,7 @@ affected work under GPL-3.0-only.
 
 ## Sources
 
-- Redlink's [v0.2.0 changelog entry](../../CHANGELOG.md) records the relicensing and its dependency-license rationale.
+- Redlink's [v0.2.0 changelog entry](../versioning/changelog-history.md#v020) records the relicensing and its dependency-license rationale.
 - Redlink's [source and asset provenance policy](../engineering-standards.md#source-and-asset-provenance) requires
   compatible licenses and prohibits copying or translating code from incompatible sources.
 - GNU Project, [A Quick Guide to GPLv3: Clarifying License

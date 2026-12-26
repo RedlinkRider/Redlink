@@ -7,6 +7,7 @@ This directory holds Redlink's release history and version-step records.
   and LOC changes.
 * The root [changelog](../../CHANGELOG.md) summarizes meaningful user-facing
   changes by milestone and keeps the current `Unreleased` draft.
+* [Changelog history](changelog-history.md) holds the entries of older versions.
 * [Changelog policy](changelog-policy.md) describes how to maintain the
   changelog and complete a version step.
 

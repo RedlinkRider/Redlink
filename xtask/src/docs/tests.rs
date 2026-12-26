@@ -106,4 +106,8 @@ fn a_named_file_may_be_the_end_of_a_path() {
     assert!(check("docs/TODO.md", "p_spec.rs").is_some());
     assert_eq!(check("docs/linedef-action-reference.md", "p_spec.rs"), None);
     assert_eq!(check("CHANGELOG.md", "removed.rs"), None);
+    assert_eq!(
+        check("docs/versioning/changelog-history.md", "removed.rs"),
+        None
+    );
 }
