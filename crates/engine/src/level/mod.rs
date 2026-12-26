@@ -19,6 +19,7 @@ pub(crate) use actor_trace::{
     hitscan_actors, hitscan_thing_fraction, segment_box_fractions,
     segment_diagonal_fraction,
 };
+pub use deep_water::colormap_sidedefs;
 pub use exit::MapExitRoute;
 pub(crate) use friction::{Friction, body_bounce, player_bounce};
 pub use light_transfer::BorrowedLight;

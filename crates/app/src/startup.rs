@@ -10,7 +10,9 @@ use redlink_render::mesh::MapScene;
 use std::sync::Arc;
 
 use redlink_render::{SceneAssets, ViewPalette, lit_palette};
-use redlink_scene::{WorldThingSprites, build_level_mesh, decode_level_assets};
+use redlink_scene::{
+    WaterColormaps, WorldThingSprites, build_level_mesh, decode_level_assets,
+};
 use web_time::Instant;
 
 use redlink_resources::{
@@ -341,10 +343,13 @@ fn load_mounted_startup_scene(
     report_scene(&scene);
     on_status("Preparing game assets");
     let episodes = available_episodes(resources);
-    let SceneInputs { palette, palettes, textures, flats, level, .. } = inputs;
+    let SceneInputs { palette, palettes, textures, flats, level, map, .. } =
+        inputs;
     let assets = decode_level_assets(
         resources, &scene, &textures, &flats, &palette, &palettes,
     )?;
+    let water_colormaps =
+        WaterColormaps::decode(resources, &map, &level, &palette, &palettes)?;
     let mut picture_names = screen_picture_names(resources, iwad_profile)?;
     picture_names.extend(crate::map_progression::picture_names(
         resources,
@@ -368,6 +373,7 @@ fn load_mounted_startup_scene(
     Ok(Some(StartupScene {
         scene,
         assets,
+        water_colormaps,
         world,
         saved,
         episodes,
@@ -497,6 +503,7 @@ fn report_scene(scene: &MapScene) {
 pub(super) struct StartupScene {
     pub(super) scene: MapScene,
     pub(super) assets: SceneAssets,
+    pub(super) water_colormaps: WaterColormaps,
     pub(super) world: Box<World>,
     /// What the session goes on from; a new level starts with the default.
     pub(super) saved: SavedSession,

@@ -331,11 +331,25 @@ rows.
 then draws no floor. Below the surface seen from a dry sector, the original already takes the control sector's light;
 Redlink does so only in the views above, as Helion does.
 
+### Decision: a colormap of the water is another set of palettes
+
+The control line may name colormaps in place of its upper, middle and lower textures: for a view from above, inside and
+below the water. The one for the sector and place of the eye then stands in for `COLORMAP` in the whole view, with its
+sprites, its sky and the player's weapon (`R_SetupFrame`). `WaterColormaps` lights every `PLAYPAL` palette with each
+named colormap when the level loads, and the session sends the lit rows with the palette, as it does for a damage
+flash. So the shaders don't know of it, and the light rows, powers and flashes keep working.
+
+Named colormaps are the lumps between `C_START` and `C_END`. Boom brings one more, `WATERMAP`. Redlink makes its own
+from `COLORMAP`, with a green tint (`ResourceStore::named_colormap`), unless a WAD has one.
+
+**Deviation:** the tint of `WATERMAP` is Redlink's choice, so it differs from Boom's.
+
 ### Compatibility status
 
-* **Implemented**, without the [colormaps](../plans/boom-to-id24.md) that the control line may name.
+* **Implemented**.
   * Evidence: `tests/deep_water.rs` of the mesh covers the planes, flats, light and scrolling of each view, and where
-    the eye is. Pictures of 27 places in nine add-on WADs were compared by eye with the version before.
+    the eye is; `water_colormaps/tests.rs` of `redlink-scene` covers the colormaps. Pictures of 27 places in nine
+    add-on WADs were compared by eye with the version before.
 
 ## Plane sectors behind self-referencing linedefs
 

@@ -59,7 +59,7 @@ use crate::ui::{ScreenUi, ScreenUiId};
 use crate::weapon_sprite::WeaponLight;
 use redlink_render::ViewPalette;
 use redlink_scene::{
-    ThingFrame, WorldThingSprites, lighting_sector, water_view,
+    ThingFrame, WaterColormaps, WorldThingSprites, lighting_sector, water_view,
 };
 use redlink_ui::{HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP, StatusFace};
 
@@ -69,8 +69,9 @@ pub(super) struct Session {
     world_things: Option<WorldThingSprites>,
     /// Every PLAYPAL palette, plain and lit.
     view_palettes: Vec<ViewPalette>,
-    /// The PLAYPAL palette the renderer draws with; `None` sends it again.
-    applied_palette: Option<u8>,
+    /// The PLAYPAL palette the renderer draws with, and the colormap of deep
+    /// water; `None` sends it again.
+    applied_palette: Option<(u8, Option<usize>)>,
     /// Direction the world was last drawn facing, for frame statistics.
     #[cfg(feature = "devtools")]
     view_forward: Option<Vec3>,
@@ -82,6 +83,9 @@ pub(super) struct Session {
     sector_lights: FrameValue<i32>,
     /// Where the camera is in deep water.
     water_view: WaterView,
+    water_colormaps: WaterColormaps,
+    /// The one of `water_colormaps` that the camera sees through, if any.
+    water_colormap: Option<usize>,
     texture_scrolls: FrameValue<[f64; 2]>,
     batch_materials: FrameValue<usize>,
     /// Virtual-screen pictures placed this frame.
@@ -932,6 +936,8 @@ impl Session {
             let heights = self.plane_heights.next();
             let pose = camera_pose(camera);
             self.water_view = water_view(scene, level, &pose, heights);
+            self.water_colormap =
+                self.water_colormaps.at(level, &pose, self.water_view);
             scene.add_deep_water(
                 self.water_view,
                 heights,
@@ -1080,22 +1086,23 @@ impl Session {
     }
 
     /// Draws with the player's PLAYPAL palette, the plain one during the
-    /// intermission. The renderer's palettes are rewritten only on a change.
+    /// intermission, and through the colormap of deep water. The renderer's
+    /// palettes are rewritten only on a change.
     fn apply_view_palette(
         &mut self,
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
-        let palette = if self.intermission_active() {
-            0
-        } else {
-            self.runtime.as_ref().and_then(|runtime| runtime.player()).map_or(
-                0,
-                |(_, body)| {
-                    body.view_palette_with(self.accessibility.tint_strength())
-                },
-            )
-        };
-        self.apply_palette(palette, renderer)
+        if self.intermission_active() {
+            return self.reset_view_palette(renderer);
+        }
+        let palette = self
+            .runtime
+            .as_ref()
+            .and_then(|runtime| runtime.player())
+            .map_or(0, |(_, body)| {
+                body.view_palette_with(self.accessibility.tint_strength())
+            });
+        self.apply_palette((palette, self.water_colormap), renderer)
     }
 
     /// Shows the next screen with the plain palette, as every screen switch
@@ -1104,21 +1111,23 @@ impl Session {
         &mut self,
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
-        self.apply_palette(0, renderer)
+        self.apply_palette((0, None), renderer)
     }
 
     fn apply_palette(
         &mut self,
-        palette: u8,
+        palette: (u8, Option<usize>),
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
         if self.applied_palette == Some(palette) {
             return Ok(());
         }
-        let Some(colours) = self
-            .view_palettes
-            .get(usize::from(palette))
-            .or_else(|| self.view_palettes.first())
+        let (index, colormap) = palette;
+        let palettes = colormap
+            .and_then(|colormap| self.water_colormaps.palettes(colormap))
+            .unwrap_or(&self.view_palettes);
+        let Some(colours) =
+            palettes.get(usize::from(index)).or_else(|| palettes.first())
         else {
             return Ok(());
         };

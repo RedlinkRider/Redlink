@@ -88,7 +88,8 @@
 
 - Draw the deep water of Boom's line 242 from above and below its surface, and other illusions made
   with it, such as platforms that seem to float. It hides what is under it from monsters, and
-  carries, slows and pushes bodies up to its surface.
+  carries, slows and pushes bodies up to its surface. The view takes the colormaps that the line
+  names, such as red under lava, or a green `WATERMAP` of Redlink's own.
 
 - Let light switches with tag 0 change every sector without a tag under Boom rules, too, as Boom
   does.

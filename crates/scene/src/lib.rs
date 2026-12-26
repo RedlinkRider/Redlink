@@ -69,6 +69,47 @@
 //! }
 //! ```
 //!
+//! The water may also color the whole view, as red for lava. Decode its
+//! colormaps with the level, and choose the palette for the camera.
+//!
+//! ```
+//! use redlink_engine::RuntimeLevel;
+//! use redlink_render::mesh::WaterView;
+//! use redlink_render::{CameraPose, RenderError, Renderer, ViewPalette};
+//! use redlink_resources::{
+//!     DecodedMap, Palette, PaletteSet, ResourceError, ResourceStore,
+//! };
+//! use redlink_scene::WaterColormaps;
+//!
+//! fn decode(
+//!     resources: &ResourceStore,
+//!     map: &DecodedMap,
+//!     level: &RuntimeLevel,
+//!     palette: &Palette,
+//!     palettes: &PaletteSet,
+//! ) -> Result<WaterColormaps, ResourceError> {
+//!     WaterColormaps::decode(resources, map, level, palette, palettes)
+//! }
+//!
+//! /// `normal` are the palettes of the scene's assets, `flash` the index of one.
+//! fn color_view(
+//!     colormaps: &WaterColormaps,
+//!     normal: &[ViewPalette],
+//!     flash: usize,
+//!     level: &RuntimeLevel,
+//!     camera: &CameraPose,
+//!     view: WaterView,
+//!     renderer: &mut Renderer<'_>,
+//! ) -> Result<(), RenderError> {
+//!     let colormap = colormaps.at(level, camera, view);
+//!     let palettes = colormap.and_then(|colormap| colormaps.palettes(colormap));
+//!     match palettes.unwrap_or(normal).get(flash) {
+//!         Some(palette) => renderer.set_palette(&palette.plain, &palette.lit),
+//!         None => Ok(()),
+//!     }
+//! }
+//! ```
+//!
 //! ## Scroll textures
 //!
 //! Once per frame, send how far the walls, floors and ceilings have scrolled.
@@ -137,6 +178,7 @@
 mod deep_water;
 mod prepare;
 mod sprites;
+mod water_colormaps;
 
 pub use deep_water::{lighting_sector, water_view};
 pub use prepare::{
@@ -144,3 +186,4 @@ pub use prepare::{
     texture_scrolls,
 };
 pub use sprites::{ThingFrame, WorldThingSprites};
+pub use water_colormaps::WaterColormaps;

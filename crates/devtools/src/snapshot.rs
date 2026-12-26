@@ -13,8 +13,8 @@ use redlink_render::{
 };
 use redlink_resources::{LumpName, ResourceStore};
 use redlink_scene::{
-    ThingFrame, WorldThingSprites, decode_level_assets, texture_scrolls,
-    water_view,
+    ThingFrame, WaterColormaps, WorldThingSprites, decode_level_assets,
+    texture_scrolls, water_view,
 };
 
 use crate::DevToolError;
@@ -103,6 +103,19 @@ pub fn render_snapshot(
     let mut things =
         WorldThingSprites::decode(resources, runtime, &level.palette);
     things.upload(&mut renderer, &assets)?;
+    let colormaps = WaterColormaps::decode(
+        resources,
+        &level.loaded.map,
+        runtime,
+        &level.palette,
+        &level.palettes,
+    )?;
+    if let Some(palette) = colormaps
+        .at(runtime, &camera, water_view)
+        .and_then(|colormap| colormaps.palettes(colormap)?.first())
+    {
+        renderer.set_palette(&palette.plain, &palette.lit)?;
+    }
     things.sync(
         runtime,
         level_tics,

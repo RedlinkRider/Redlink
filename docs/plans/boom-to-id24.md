@@ -57,7 +57,7 @@ Deep water, 242:
 
 - [x] **18. Simulation.** The control sector's effect on sight, carrying, friction and wind.
 - [x] **19. Drawing.** One sector shows different planes above, below and inside the water.
-- [ ] **20. Colormaps.** Named colormaps, and a generated `WATERMAP`.
+- [x] **20. Colormaps.** Named colormaps, and a generated `WATERMAP`.
 
 Closing:
 

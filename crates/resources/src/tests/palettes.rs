@@ -118,3 +118,43 @@ fn the_game_palettes_and_colormaps_are_found_by_name() {
         Err(ResourceError::UnsupportedIwad(source)) if source == "base.wad"
     ));
 }
+
+/// A palette index drawn by table 0, 32 and 33 of the colormap `name`, among
+/// 34 of the game. Index 1 is red, 2 dark green, 3 a gray, and 4 bright green.
+fn named(name: &str, lumps: &[(&str, &[u8])]) -> Option<[u8; 3]> {
+    let mut colors = [0; 768];
+    colors[3..15]
+        .copy_from_slice(&[255, 0, 0, 40, 90, 40, 128, 128, 128, 0, 255, 0]);
+    let mut game: Vec<_> = (0..34).flat_map(|_| 0..=u8::MAX).collect();
+    game[32 * 256 + 1] = 3;
+    let mut all = vec![("PLAYPAL", &colors[..]), ("COLORMAP", &game[..])];
+    all.extend(lumps);
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("maps.wad", wad(&all)).unwrap();
+    let (_, palette) = store.decode_game_palettes().unwrap();
+    let game = store.decode_game_colormaps().unwrap();
+    let name = LumpName::parse(name).unwrap();
+    let named = store.named_colormap(name, &palette, &game)?;
+    assert_eq!(named.maps().len(), 34);
+    Some([0, 32, 33].map(|table| named.maps()[table][1]))
+}
+
+#[test]
+fn a_map_finds_colormaps_by_their_names() {
+    let lump = [7; 33 * 256 + 5];
+    let marked: [(&str, &[u8]); 3] =
+        [("C_START", b""), ("REDMAP", &lump), ("C_END", b"")];
+    // The last table is missing, so it is the game's.
+    assert_eq!(named("REDMAP", &marked), Some([7, 7, 1]));
+    assert_eq!(named("REDMAP", &[("REDMAP", &lump)]), None);
+    assert_eq!(named("COLORMAP", &marked), None);
+}
+
+#[test]
+fn watermap_is_a_green_tint_unless_a_wad_brings_one() {
+    // Red turns to the dull green, except in the tables that are no light.
+    assert_eq!(named("WATERMAP", &[]), Some([2, 3, 1]));
+    let own: [(&str, &[u8]); 3] =
+        [("C_START", b""), ("WATERMAP", &[4; 34 * 256]), ("C_END", b"")];
+    assert_eq!(named("WATERMAP", &own), Some([4, 4, 4]));
+}

@@ -86,7 +86,7 @@ impl PaletteSet {
 /// Palette-index remapping tables decoded from a Doom `COLORMAP` lump.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ColormapSet {
-    maps: Vec<[u8; 256]>,
+    pub(super) maps: Vec<[u8; 256]>,
 }
 
 impl ColormapSet {

@@ -492,7 +492,8 @@ for a classic or community concept.
   `I_SetPalette`.
 * **Colormap.** The `COLORMAP` lump's tables of palette indices, 32 for light
   from bright to dark, one for invulnerability and one unused. Source:
-  `colormaps`.
+  `colormaps`. Under Boom rules a WAD may bring more between `C_START` and
+  `C_END`, which deep water names; Boom's own is `WATERMAP`.
 * **PNAMES.** The lump that lists the patches wall textures are made of. Source:
   `R_InitTextures`.
 

@@ -256,6 +256,12 @@ fn texture_sequences_follow_definition_order_across_lumps_and_mounts() {
 /// Whether a line of `special` finds a texture for its middle, `name`, which
 /// is also a lump of `size` bytes.
 fn middle_is_a_texture(special: u16, name: &str, size: usize) -> bool {
+    middle_is_found(special, name, &[(name, &vec![7; size])])
+}
+
+/// Whether a line of `special` finds a texture for its middle, `name`, in a
+/// WAD that starts with `lumps`.
+fn middle_is_found(special: u16, name: &str, lumps: &[(&str, &[u8])]) -> bool {
     let linedef: Vec<_> = [0, 1, 0, special, 0, 0, u16::MAX]
         .into_iter()
         .flat_map(u16::to_le_bytes)
@@ -265,10 +271,8 @@ fn middle_is_a_texture(special: u16, name: &str, size: usize) -> bool {
         sidedef[texture] = b'-';
     }
     sidedef[20..20 + name.len()].copy_from_slice(name.as_bytes());
-    let table = vec![7; size];
-    let bytes = wad(&[
+    let map: [(&str, &[u8]); 12] = [
         ("PLAYPAL", &[9; 768]),
-        (name, &table),
         ("MAP01", b""),
         ("THINGS", b""),
         ("LINEDEFS", &linedef),
@@ -280,7 +284,8 @@ fn middle_is_a_texture(special: u16, name: &str, size: usize) -> bool {
         ("SECTORS", &[0; 26]),
         ("REJECT", b""),
         ("BLOCKMAP", b""),
-    ]);
+    ];
+    let bytes = wad(&[lumps, &map].concat());
     let mut store = ResourceStore::new();
     store.mount_wad_bytes("map.wad", bytes).unwrap();
     let (_, palette) = store.decode_game_palettes().unwrap();
@@ -295,4 +300,27 @@ fn a_mixing_table_that_line_260_names_is_no_texture() {
     // Pictures, though broken here, on either line.
     assert!(middle_is_a_texture(260, "GLASS", 100));
     assert!(middle_is_a_texture(1, "GLASS", 100));
+}
+
+#[test]
+fn a_colormap_that_line_242_names_is_no_texture() {
+    let picture = [7; 100];
+    // The same name outside the markers is a picture, though broken here.
+    let named = |special, marked| {
+        let lumps: &[(&str, &[u8])] = if marked {
+            &[
+                ("REDMAP", &picture),
+                ("C_START", b""),
+                ("REDMAP", &[0; 8704]),
+                ("C_END", b""),
+            ]
+        } else {
+            &[("REDMAP", &picture)]
+        };
+        middle_is_found(special, "REDMAP", lumps)
+    };
+    assert!(!named(242, true));
+    assert!(named(242, false));
+    assert!(named(1, true));
+    assert!(!middle_is_a_texture(242, "WATERMAP", 100));
 }

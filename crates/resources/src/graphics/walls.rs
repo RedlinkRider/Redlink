@@ -18,6 +18,8 @@ use crate::{LumpName, Namespace, ResourceError, ResourceId, ResourceStore};
 
 /// Boom's line that makes others translucent.
 const TRANSLUCENT_LINE: i32 = 260;
+/// Boom's line that gives sectors deep water.
+const DEEP_WATER_LINE: i32 = 242;
 /// A palette index for every pair of palette indices.
 const MIXING_TABLE_SIZE: usize = 256 * 256;
 
@@ -332,22 +334,33 @@ impl ResourceStore {
         Ok(())
     }
 
-    /// The names of mixing tables that lines give in place of a middle
-    /// texture. They count as no texture. Source: Boom's line 260 in
-    /// `P_LoadSideDefs2`.
-    fn mixing_tables(&self, map: &crate::DecodedMap) -> HashSet<LumpName> {
-        let middles: Vec<_> = map.sidedefs().map(|side| side.middle).collect();
+    /// The names of mixing tables and colormaps that lines give in place of
+    /// textures. They count as no texture. Source: Boom's lines 260 and 242
+    /// in `P_LoadSideDefs2`.
+    fn table_names(&self, map: &crate::DecodedMap) -> HashSet<LumpName> {
+        let sidedefs: Vec<_> = map.sidedefs().collect();
         map.linedefs()
-            .filter(|line| line.special == TRANSLUCENT_LINE)
-            .filter_map(|line| *middles.get(line.front?)?)
-            .filter(|&name| {
-                name.as_str() == "TRANMAP"
-                    || self
-                        .find_latest_patch(name)
-                        .and_then(|id| self.bytes(id).ok())
-                        .is_some_and(|bytes| bytes.len() == MIXING_TABLE_SIZE)
+            .filter_map(|line| Some((line.special, sidedefs.get(line.front?)?)))
+            .flat_map(|(special, side)| match special {
+                TRANSLUCENT_LINE => {
+                    let table =
+                        side.middle.filter(|&name| self.is_mixing_table(name));
+                    [table, None, None]
+                }
+                DEEP_WATER_LINE => [side.upper, side.middle, side.lower]
+                    .map(|name| name.filter(|&name| self.names_colormap(name))),
+                _ => [None; 3],
             })
+            .flatten()
             .collect()
+    }
+
+    fn is_mixing_table(&self, name: LumpName) -> bool {
+        name.as_str() == "TRANMAP"
+            || self
+                .find_latest_patch(name)
+                .and_then(|id| self.bytes(id).ok())
+                .is_some_and(|bytes| bytes.len() == MIXING_TABLE_SIZE)
     }
 
     /// Finds the patches for this map's texture names without a definition.
@@ -356,7 +369,7 @@ impl ResourceStore {
         map: &crate::DecodedMap,
         definitions: &mut Definitions,
     ) -> Vec<DirectPatch> {
-        let mut seen = self.mixing_tables(map);
+        let mut seen = self.table_names(map);
         map.sidedefs()
             .flat_map(|side| [side.upper, side.lower, side.middle])
             .flatten()

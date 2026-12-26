@@ -97,7 +97,8 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
 * wind and currents that push the player, and points that push or pull everything alive near them, as in MBF, where
   Boom's points move the player alone;
 * deep water, drawn from above, inside and below: it hides what is under it from monsters, and carries, slows and pushes
-  bodies up to its surface. The colormaps its line may name are not used yet;
+  bodies up to its surface. The colormaps its line names color the view. Redlink's `WATERMAP` is its own, so its green
+  differs from Boom's;
 * icy and muddy floors for every body, as in MBF, where Boom's work on players alone;
 * floors and ceilings that stop at each other, and crushing floors that wait at the body they damage;
 * doors that light the sectors their line tags, gradually as in MBF, where Boom switches the light at the end;

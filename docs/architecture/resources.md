@@ -135,7 +135,8 @@ wall material present and avoids holes in the rendered map. A texture's pixels a
 requested and then cached, because a map uses only some of the textures its WADs define. For the selected map, a
 referenced wall name without a `TEXTUREx` definition may resolve directly to a same-named patch picture; normal texture
 definitions retain precedence. A lump of 64 KiB that Boom's line 260 names there, or `TRANMAP`, is a table of mixed
-colors and counts as no texture. The catalog returns Redlink-owned indexed images rather than parser or GPU objects.
+colors and counts as no texture. So does a colormap that line 242 names. The catalog returns Redlink-owned indexed
+images rather than parser or GPU objects.
 
 Picture decoding preserves the classic absolute post offsets for images up to 255 rows high. Taller pictures resolve a
 post's top delta relative to the previous resolved post when the raw delta is at or below it; empty posts still advance

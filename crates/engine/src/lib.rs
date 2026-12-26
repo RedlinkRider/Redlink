@@ -110,8 +110,8 @@ pub use level::{
     RuntimeLevel, RuntimeLine, RuntimeLookupError, RuntimeMapError,
     RuntimeSector, RuntimeSectorId, RuntimeThing, RuntimeThingId, SightBody,
     SkillLevel, SkyTransfer, SoundEvent, SoundOrigin, check_position,
-    line_crossings, query_position, sky_transfers, trace_actors,
-    translucent_lines,
+    colormap_sidedefs, line_crossings, query_position, sky_transfers,
+    trace_actors, translucent_lines,
 };
 pub use movers::{
     DoorPhase, PlatformPhase, SectorMovers, UseOutcome,

@@ -33,6 +33,35 @@ pub(super) fn water_controls(
     controls
 }
 
+/// The sidedef whose textures name the colormaps of each control sector, for
+/// a view from its deep water: above, inside and below it by the upper, middle
+/// and lower one. Of several, the map's last sidedef counts. Source:
+/// `P_LoadSideDefs2`.
+///
+/// ```
+/// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_engine::colormap_sidedefs;
+///
+/// assert!(colormap_sidedefs(&room::level()?).is_empty());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[must_use]
+pub fn colormap_sidedefs(
+    level: &RuntimeLevel,
+) -> BTreeMap<RuntimeSectorId, usize> {
+    let mut sidedefs = BTreeMap::new();
+    for line in level.lines() {
+        if line.special.action == LineAction::TransferHeights
+            && let (Some(control), Some(sidedef)) =
+                (line.front, line.front_sidedef)
+        {
+            let last = sidedefs.entry(control).or_insert(sidedef);
+            *last = sidedef.max(*last);
+        }
+    }
+    sidedefs
+}
+
 impl RuntimeLevel {
     /// Every sector with deep water, and its control sector.
     /// See the [example](Self).

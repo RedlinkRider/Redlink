@@ -401,7 +401,6 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 * **Implemented**: deep water, Boom's 242.
   * Evidence: `level/deep_water/tests.rs` covers the lines and sight; the tests of `scroll`, `level/friction` and
     `pushers` cover how it moves bodies.
-  * Exclusion: the colormaps its line may name.
 * **Implemented**: scrolling, Doom's 48 and Boom's 85, 214 to 218 and 245 to 255.
   * Evidence: `scroll/tests.rs` covers each kind of surface and series, three rates, and who is carried; the renderer's
     `tests/texture_scroll.rs` covers the texels drawn on walls, hung textures, floors and projected floors.
@@ -414,10 +413,6 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 * **Implemented**: classic linedef lighting over player crossing or switch use, as listed above. Engine tests cover the
   brightness settings, slow strobe and sector special clearing, and a light button with no target.
 * **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their specials translate to `Unknown`.
-
-## Remaining gaps
-
-* The colormaps of deep water.
 
 ## References and provenance
 

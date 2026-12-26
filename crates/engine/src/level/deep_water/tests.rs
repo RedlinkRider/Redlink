@@ -37,6 +37,17 @@ fn line_242_gives_the_tagged_sectors_the_planes_of_its_front() {
 }
 
 #[test]
+fn the_last_sidedef_names_the_colormaps_of_a_control_sector() {
+    let mut level = level(CompatLevel::Boom, &[DOOR, ROOM_B, DOOR]);
+    for (line, sidedef) in [(10, 25), (11, 21), (12, 24)] {
+        level.set_test_line_sidedef(line, sidedef, [0; 2]);
+    }
+    let expected = [(DOOR, 25), (ROOM_B, 21)]
+        .map(|(sector, side)| (level.sector_id(sector).unwrap(), side));
+    assert_eq!(colormap_sidedefs(&level), expected.into());
+}
+
+#[test]
 fn the_planes_of_deep_water_part_those_on_both_sides() {
     let mut level = level(CompatLevel::Boom, &[ROOM_B]);
     level.set_test_line_flags(WEST_DOOR_LINE, TWO_SIDED);
