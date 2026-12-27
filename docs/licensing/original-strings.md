@@ -23,4 +23,6 @@ numbered tables of states and things have [a record of their own](original-table
 - **Files:** `common.txt` holds what every game shares. `doom.txt`, `doom2.txt`, `tnt.txt` and `plutonia.txt` hold each
   game's own strings. An IWAD profile names its game mission, which looks up its own files, then the common one; TNT
   and Plutonia also read `doom2.txt` for the quit messages and cast names. No game finds another game's strings.
+  `boom.txt` holds messages that Boom added for every game, which have [another
+  source](../third-party-notices.md#room4doom-gameplay-message-text).
 - **Overrides:** a mounted `LANGUAGE` or DEHACKED lump will replace strings by name; IWAD text is never bundled.

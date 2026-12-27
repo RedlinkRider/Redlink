@@ -2,7 +2,7 @@
 
 ## room4doom gameplay message text
 
-The Boom key-lock messages in `crates/definitions/src/game_messages.rs`
+The Boom key-lock messages in `crates/definitions/language/boom.txt`
 (`PD_BLUEC` and its colour and skull variants, `PD_ANY`, `PD_ALL3` and
 `PD_ALL6`) are reproduced from Luke Jones's `room4doom` reference
 implementation, `gameplay/src/lang/english.rs`

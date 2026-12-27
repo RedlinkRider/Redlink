@@ -3,8 +3,8 @@ use redlink_definitions::actors::{
 };
 use redlink_definitions::{
     ActorDefinition, ActorSounds, Cheat, FirstStates, GameDefinitions,
-    GameMission, MiscDefinition, SoundEffect, SoundId, SpriteId, StateId,
-    WeaponDefinition, WeaponFirstStates,
+    GameMessage, GameMission, MiscDefinition, SoundEffect, SoundId, SpriteId,
+    StateId, WeaponDefinition, WeaponFirstStates,
 };
 
 use super::{BlockKind, Patch, Property};
@@ -483,6 +483,7 @@ fn strings_change_by_name_and_may_take_several_lines() {
           # and away\n\
           GOTPIZZA = Pizza\n\
           GOTARMOR = A coat.\n\
+          PD_BLUEC = No card.\n\
           OB_IMP = burnt\n\
           Thing 12\n\
           Hit points = 5\n",
@@ -493,6 +494,7 @@ fn strings_change_by_name_and_may_take_several_lines() {
     let text = string(GameMission::Doom, "E1TEXT");
     assert_eq!(text, Some("Up\nand down# and away"));
     assert_eq!(game.common_string("GOTARMOR"), Some("A coat."));
+    assert_eq!(GameMessage::NeedBlueCard.text(&game), "No card.");
     assert_eq!(game.map_thing(3001).unwrap().health, 5);
 }
 

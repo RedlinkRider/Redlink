@@ -294,21 +294,10 @@ impl GameMessage {
         game.common_string(name).unwrap_or(name)
     }
 
-    /// The Boom key-lock text, from room4doom (see
-    /// `docs/third-party-notices.md`), or else the original's source name.
+    /// The text of a message only Redlink has, or else the source name of the
+    /// original's or Boom's.
     const fn redlink_text(self) -> Result<&'static str, &'static str> {
         Ok(match self {
-            Self::NeedBlueCard => "You need a blue card to open this door",
-            Self::NeedRedCard => "You need a red card to open this door",
-            Self::NeedYellowCard => "You need a yellow card to open this door",
-            Self::NeedBlueSkull => "You need a blue skull to open this door",
-            Self::NeedRedSkull => "You need a red skull to open this door",
-            Self::NeedYellowSkull => {
-                "You need a yellow skull to open this door"
-            }
-            Self::NeedAnyKey => "You need a key to open this door",
-            Self::NeedThreeKeys => "You need all three keys to open this door",
-            Self::NeedSixKeys => "You need all six keys to open this door",
             Self::SavedWithOtherWads => "This game was saved with other WADs",
             Self::Position { .. } => "",
             other => return Err(other.source_name()),
@@ -357,6 +346,15 @@ impl GameMessage {
             Self::NeedBlueKey => "PD_BLUEK",
             Self::NeedRedKey => "PD_REDK",
             Self::NeedYellowKey => "PD_YELLOWK",
+            Self::NeedBlueCard => "PD_BLUEC",
+            Self::NeedRedCard => "PD_REDC",
+            Self::NeedYellowCard => "PD_YELLOWC",
+            Self::NeedBlueSkull => "PD_BLUES",
+            Self::NeedRedSkull => "PD_REDS",
+            Self::NeedYellowSkull => "PD_YELLOWS",
+            Self::NeedAnyKey => "PD_ANY",
+            Self::NeedThreeKeys => "PD_ALL3",
+            Self::NeedSixKeys => "PD_ALL6",
             Self::NeedBlueKeyForObject => "PD_BLUEO",
             Self::NeedRedKeyForObject => "PD_REDO",
             Self::NeedYellowKeyForObject => "PD_YELLOWO",

@@ -1,0 +1,15 @@
+// The messages of Boom's locked doors, which every game shares, under the
+// names Boom gave them.
+// Source: room4doom, gameplay/src/lang/english.rs, released under the MIT
+// License; see docs/third-party-notices.md.
+// Format: as in common.txt.
+
+PD_BLUEC = "You need a blue card to open this door";
+PD_REDC = "You need a red card to open this door";
+PD_YELLOWC = "You need a yellow card to open this door";
+PD_BLUES = "You need a blue skull to open this door";
+PD_REDS = "You need a red skull to open this door";
+PD_YELLOWS = "You need a yellow skull to open this door";
+PD_ANY = "You need a key to open this door";
+PD_ALL3 = "You need all three keys to open this door";
+PD_ALL6 = "You need all six keys to open this door";
