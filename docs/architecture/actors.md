@@ -42,7 +42,15 @@ Action functions are the original ones, named as DEHACKED/BEX codepointers (`Loo
 …). The engine implements them on shared routines (bullet attack, melee strike, missile launch), so their classic damage
 and behavior stay exact. Parameterized MBF21 action functions can later be added on the same routines.
 
-States belong to the actor class that plays them; there is no global numbered state table.
+### Numbered tables
+
+[`GameDefinitions`](../../crates/definitions/src/game_definitions/mod.rs) holds the original's numbered states and
+sprite names, and the first state of each thing a class or a weapon can do. It is read from the files in
+[`crates/definitions/data/`](../../crates/definitions/data/states.txt), whose origin has [a record of its
+own](../licensing/original-tables.md). DeHackEd patches use the same numbers.
+
+Play still runs on the sequences written per class, which a test compares with the numbered states one by one. The
+tables replace them step by step; see [the plan](../plans/boom-to-id24.md#part-a-numbered-tables-with-play-unchanged).
 
 ## Actor identity and removal
 
@@ -103,8 +111,9 @@ When scripting or a patch first needs it, give each actor its own flags:
 
 ## Provenance
 
-The values are compatibility facts about classic Doom, written in Redlink's own definitions and cross-checked against id
-Software's released source (linuxdoom-1.10, GPL-2.0) as a behavior reference. No code or tables were copied; see [Source
+The numbered tables come from id Software's released source and PrBoom+; see [their
+record](../licensing/original-tables.md). The definitions written per class are facts about classic Doom, checked against
+those tables. No code was copied; see [Source
 and asset provenance](../engineering-standards.md#source-and-asset-provenance).
 
 ## Coverage

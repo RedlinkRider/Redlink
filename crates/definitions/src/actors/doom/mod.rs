@@ -1,9 +1,8 @@
 //! Doom (1993) monsters, their missiles and the player's weapons.
 //!
 //! Properties and state timings are compatibility facts about classic Doom,
-//! written in Redlink's own definitions. They were cross-checked against id
-//! Software's released source (linuxdoom-1.10, GPL-2.0) used as a behavior
-//! reference; no code or tables were copied.
+//! written in Redlink's own definitions. A test compares them with the
+//! original's numbered states.
 
 use super::ActionFunction::{
     self, BossDeath, BrainExplode, Chase, Explode, FaceTarget, Fall, Hoof,
@@ -805,7 +804,7 @@ const DOOM_PLAYER: ActorDefinition = ActorDefinition {
         see: Some(seq(&[s("PLAY", "ABCD", 4, None)], LOOP)),
         melee: None,
         missile: Some(seq(
-            &[s("PLAY", "E", 12, None), lit("PLAY", "F", 6, None)],
+            &[s("PLAY", "E", 12, None)],
             goto(StateLabel::Spawn, 0),
         )),
         pain: Some(seq(

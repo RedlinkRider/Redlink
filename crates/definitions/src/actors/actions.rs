@@ -1,5 +1,9 @@
 //! Action functions and what each brings into play.
 
+use serde::Deserialize;
+use serde::de::IntoDeserializer;
+use serde::de::value::{Error, StringDeserializer};
+
 use super::ActorClass;
 
 /// Classic action functions, named as in DEHACKED/BEX codepointers, without
@@ -17,7 +21,8 @@ use super::ActorClass;
 /// assert!(pistol.is_hitscan());
 /// assert!(pistol.spawned_classes().any(|it| it == ActorClass::Blood));
 /// ```
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
 pub enum ActionFunction {
     /// Search for a player and wake the actor when one is found.
     Look,
@@ -161,6 +166,8 @@ pub enum ActionFunction {
     BfgSpray,
     /// Set the weapon muzzle-flash state.
     GunFlash,
+    /// Turn the weapon light off.
+    Light0,
     /// Set the first weapon light level.
     Light1,
     /// Set the second weapon light level.
@@ -184,6 +191,23 @@ pub const SPAWN_FLY_MONSTERS: [ActorClass; 11] = [
 ];
 
 impl ActionFunction {
+    /// The action function of this name, in upper or lower case, as in BEX's
+    /// `[CODEPTR]` blocks. `None` for one Redlink does not have.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::ActionFunction;
+    ///
+    /// let spray = ActionFunction::from_name("BFGSpray");
+    /// assert_eq!(spray, Some(ActionFunction::BfgSpray));
+    /// assert_eq!(ActionFunction::from_name("NoSuchName"), None);
+    /// ```
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        let name: StringDeserializer<Error> =
+            name.to_ascii_lowercase().into_deserializer();
+        Self::deserialize(name).ok()
+    }
+
     /// The missile class this action function fires, if any.
     /// See the [example](Self).
     #[must_use]

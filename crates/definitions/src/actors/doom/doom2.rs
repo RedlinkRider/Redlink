@@ -584,7 +584,7 @@ pub(super) const BOSS_TARGET: ActorDefinition = ActorDefinition {
     flags: ActorFlags { no_blockmap: true, no_sector: true, ..NO_FLAGS },
     drop_item: None,
     states: ActorStates {
-        spawn: seq(&[s("SSWV", "A", -1, None)], STOP),
+        spawn: seq(&[s("TROO", "A", -1, None)], STOP),
         see: None,
         melee: None,
         missile: None,
@@ -633,7 +633,7 @@ pub(super) const SPAWN_FIRE: ActorDefinition = ActorDefinition {
     class: ActorClass::SpawnFire,
     editor_number: None,
     states: ActorStates {
-        spawn: seq(&[lit("FIRE", "ABCDEFGH", 4, None)], STOP),
+        spawn: seq(&[lit("FIRE", "ABCDEFGH", 4, a(Fire))], STOP),
         ..BULLET_PUFF.states
     },
     ..BULLET_PUFF

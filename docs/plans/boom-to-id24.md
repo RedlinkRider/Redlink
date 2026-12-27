@@ -30,7 +30,7 @@ them, without numbers. `--deh` is a reserved option.
 - [x] **1. The probe compares what states show and do**, not where the definitions keep them. Its commit is the base for
   comparing the rest of this part.
 - [x] **2. Import the tables** of states, things, sprites and sounds into `redlink-definitions`, with their origin.
-- [ ] **3. Read them** into one set of definitions, and check today's definitions against them state by state.
+- [x] **3. Read them** into one set of definitions, and check today's definitions against them state by state.
 - [ ] **4. Run actors and weapons by state number.** Saved games keep the class and the number, in a new format.
 - [ ] **5. Properties and sounds** from the table, in the ranges patches need.
 - [ ] **6. Decorations and pickups** from the table.

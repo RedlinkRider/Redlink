@@ -30,6 +30,7 @@ pub mod actors;
 mod cast_call;
 mod compat;
 mod finales;
+mod game_definitions;
 mod game_messages;
 mod intermission_maps;
 mod language;
@@ -51,6 +52,9 @@ pub use compat::{
     is_boom_line_special, is_boom_sector_special,
 };
 pub use finales::{FinaleText, finale_text};
+pub use game_definitions::{
+    FirstStates, GameDefinitions, SpriteId, State, StateId, WeaponFirstStates,
+};
 pub use game_messages::GameMessage;
 pub use intermission_maps::{
     EpisodeMap, IntermissionAnimation, IntermissionAnimationKind,

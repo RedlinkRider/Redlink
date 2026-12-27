@@ -20,7 +20,7 @@ const MISSILES: [ActorClass; 9] = [
     ActorClass::RevenantTracer,
 ];
 
-fn labeled(class: ActorClass) -> Vec<(StateLabel, StateSequence)> {
+pub(crate) fn labeled(class: ActorClass) -> Vec<(StateLabel, StateSequence)> {
     let s = class.definition().states;
     [
         (StateLabel::Spawn, Some(s.spawn)),
