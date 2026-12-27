@@ -85,6 +85,17 @@ pub enum BlockKind {
     /// The par times of maps: Boom's `[PARS]`. Their properties are called
     /// `par` and have two or three numbers.
     ParTimes,
+    /// Another patch that applies here: Boom's `INCLUDE`.
+    /// [`ResourceStore::mount_patch_path`] reads it; [`Patch::apply`] only
+    /// reports it.
+    ///
+    /// [`ResourceStore::mount_patch_path`]: crate::ResourceStore::mount_patch_path
+    Include {
+        /// The file name as the patch has it.
+        file: String,
+        /// Whether to leave out its `Text` blocks, by the word `NOTEXT`.
+        without_texts: bool,
+    },
     /// A text of the original, and what replaces it.
     Text {
         /// The original's text.
@@ -173,6 +184,17 @@ pub enum ProblemKind {
     /// The property needs a number.
     #[error("`{0}` is not a number")]
     NotANumber(String),
+    /// A patch includes another, but is in a WAD or not from a file.
+    #[error("`{0}` is left out, as only patch files can include others")]
+    IncludeOutsideFile(String),
+    /// A file that a patch includes cannot be read.
+    #[error("cannot include `{file}`: {reason}")]
+    Include {
+        /// The file name as the patch has it.
+        file: String,
+        /// What is wrong with it.
+        reason: String,
+    },
     /// Strings that the original lacks and Redlink does not show.
     #[error("there are no strings {}", .0.join(", "))]
     UnknownStrings(Vec<String>),

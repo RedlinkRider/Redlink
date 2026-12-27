@@ -129,17 +129,13 @@ fn damaged_lines_are_reported_with_their_number() {
 #[test]
 fn unknown_sections_are_left_out_as_a_whole() {
     let patch = Patch::read(
-        b"INCLUDE other.deh\n\
+        b"\n\
           [HELPER]\n\
           type = 5\n\
           Frame 6 (Look)\n\
           Duration = 3\n",
     );
-    let expected = [
-        "line 1: `INCLUDE other.deh` is not supported yet",
-        "line 2: `[HELPER]` is not supported yet",
-    ];
-    assert_eq!(problems(&patch), expected);
+    assert_eq!(problems(&patch), ["line 2: `[HELPER]` is not supported yet"]);
     assert_eq!(kinds(&patch), [(4, BlockKind::Frame(6))]);
 }
 

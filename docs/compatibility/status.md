@@ -120,9 +120,10 @@ numbers but two, which Boom and MBF ignore, too: 282 in `hg.wad`, Doom Legacy's 
 `Sprite`, which holds a place in the original's program file and which Boom ignores too.
 
 Of Boom's extension, `[CODEPTR]`, `[STRINGS]`, `[PARS]` and the names of flags apply. Strings
-that other ports added, such as obituaries, are left out and listed in the log.
+that other ports added, such as obituaries, are left out and listed in the log. A patch file may include others; a patch
+in a WAD may not, as in Boom.
 
-**Missing:** The rest of Boom's extension (`INCLUDE`, `[SPRITES]`, `[SOUNDS]` and `[MUSIC]`), and MBF's actors, friendly
+**Missing:** The rest of Boom's extension (`[SPRITES]`, `[SOUNDS]` and `[MUSIC]`), and MBF's actors, friendly
 monsters, monster behavior and `OPTIONS`. The [working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary

@@ -73,13 +73,32 @@ impl Reader<'_> {
         if line.is_empty() || line.starts_with('#') {
             return;
         }
-        if let Some(section) = section(line) {
+        if let Some(file) = included(line) {
+            self.read_include(file);
+        } else if let Some(section) = section(line) {
             self.start_section(section);
         } else if let Some(heading) = Heading::read(line) {
             self.start_block(&heading);
         } else if self.place != Place::LeftOut {
             self.read_property(line);
         }
+    }
+
+    /// `INCLUDE NOTEXT other.deh`, whose second word may be missing.
+    fn read_include(&mut self, rest: &str) {
+        let mut file = rest;
+        let first = rest.split_once(|it: char| it.is_ascii_whitespace());
+        let without_texts = match first {
+            Some((word, name)) if word.eq_ignore_ascii_case("NOTEXT") => {
+                file = name.trim_start();
+                true
+            }
+            _ => false,
+        };
+        let kind = BlockKind::Include { file: file.to_owned(), without_texts };
+        self.place = Place::Outside;
+        let line = self.line;
+        self.patch.blocks.push(Block { line, kind, properties: Vec::new() });
     }
 
     fn start_section(&mut self, section: &str) {
@@ -251,14 +270,16 @@ impl<'a> Heading<'a> {
     }
 }
 
-/// The heading of a section Boom added, or its directive to include a file.
+/// What follows Boom's `INCLUDE` on its line.
+fn included(line: &str) -> Option<&str> {
+    let (word, rest) = line.split_once(|it: char| it.is_ascii_whitespace())?;
+    word.eq_ignore_ascii_case("INCLUDE").then(|| rest.trim_start())
+}
+
+/// The heading of a section Boom added.
 fn section(line: &str) -> Option<&str> {
     let first = line.split_ascii_whitespace().next()?;
-    let is_section = first.starts_with('[') && first.ends_with(']');
-    if is_section {
-        return Some(first);
-    }
-    first.eq_ignore_ascii_case("INCLUDE").then_some(line)
+    (first.starts_with('[') && first.ends_with(']')).then_some(first)
 }
 
 /// The number in `(Frame 2)`.

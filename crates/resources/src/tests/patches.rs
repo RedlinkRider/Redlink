@@ -1,6 +1,7 @@
-use redlink_definitions::StateId;
+use redlink_definitions::{GameDefinitions, SpriteId, StateId};
 
 use super::*;
+use crate::dehacked::Patch;
 
 fn health(store: &ResourceStore, editor_number: u16) -> Option<i32> {
     let thing = store.game_definitions().map_thing(editor_number)?;
@@ -48,4 +49,61 @@ fn a_patch_file_that_cannot_be_read_is_an_error() {
     let error = ResourceStore::new().mount_patch_path("/no/such.deh");
     let text = error.unwrap_err().to_string();
     assert!(text.starts_with("could not read `/no/such.deh`"), "{text}");
+}
+
+#[test]
+fn patch_files_include_others_where_they_say_so() {
+    let folder = std::env::temp_dir()
+        .join(format!("redlink-include-test-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let write = |name: &str, text: &str| {
+        std::fs::write(folder.join(name), text).unwrap();
+    };
+    write(
+        "outer.deh",
+        "Thing 2\nHit points = 1\nThing 3\nHit points = 1\n\
+         INCLUDE NOTEXT inner.deh\n\
+         include missing.deh\n\
+         Thing 3\nHit points = 3\n",
+    );
+    write(
+        "inner.deh",
+        "Thing 2\nHit points = 2\nThing 3\nHit points = 2\n\
+         Text 4 4\nTROOFROG\n\
+         [STRINGS]\nGOTARMOR = A coat.\n\
+         INCLUDE outer.deh\n",
+    );
+    let mounted = || {
+        let mut store = ResourceStore::new();
+        store.mount_patch_path(folder.join("outer.deh")).unwrap();
+        store
+    };
+    let store = mounted();
+    let checksum = |store: &ResourceStore| {
+        store.mounted_patches().next().unwrap().md5.to_owned()
+    };
+    let game = store.game_definitions();
+    let (zombie, sergeant) = (health(&store, 3004), health(&store, 9));
+    let first = checksum(&store);
+    write("inner.deh", "Thing 2\nHit points = 5\n");
+    let second = checksum(&mounted());
+    std::fs::remove_dir_all(&folder).unwrap();
+
+    assert_eq!((zombie, sergeant), (Some(2), Some(3)));
+    assert_eq!(game.sprite(SpriteId(0)), Some("TROO"));
+    assert_eq!(game.common_string("GOTARMOR"), Some("A coat."));
+    // Saved games notice when an included file is another one.
+    assert_ne!(first, second);
+}
+
+#[test]
+fn a_patch_in_a_wad_cannot_include_files() {
+    let mut game = GameDefinitions::builtin().clone();
+    let patch = Patch::read(b"INCLUDE other.deh\nThing 2\nHit points = 3\n");
+    let problems = patch.apply(&mut game);
+    let problems: Vec<_> = problems.iter().map(ToString::to_string).collect();
+    let expected = "line 1: `other.deh` is left out, as only patch files can \
+                    include others";
+    assert_eq!(problems, [expected]);
+    assert_eq!(game.map_thing(3004).unwrap().health, 3);
 }

@@ -1,21 +1,24 @@
 //! The DeHackEd patches a game launches with, and its definitions with them.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use redlink_definitions::GameDefinitions;
 use tracing::{info, warn};
 
 use crate::checksum::{WadIdentity, checksum};
-use crate::dehacked::{Patch, Problem, ProblemKind};
+use crate::dehacked::{BlockKind, Patch, Problem, ProblemKind};
 use crate::store::file_name;
 use crate::{ResourceError, ResourceStore};
 
 /// A patch from a file of its own, not from a WAD.
 pub(crate) struct PatchFile {
     source_label: String,
-    bytes: Vec<u8>,
+    /// Of the file and those it includes.
     md5: String,
+    /// The patch, cut where it includes others, and those in between; each
+    /// with its file.
+    parts: Vec<(String, Patch)>,
 }
 
 impl ResourceStore {
@@ -23,37 +26,53 @@ impl ResourceStore {
     /// applies after the `DEHACKED` lumps of the WADs and after the files
     /// before it. See the [example](Self::game_definitions).
     ///
+    /// Files that the patch includes are read too, first from its own folder,
+    /// then from the current one.
+    ///
     /// # Errors
     ///
     /// Reports a file that cannot be read with its path. Mistakes in the
-    /// patch are no error: [`Self::game_definitions`] logs them.
+    /// patch, such as an included file that is missing, are no error:
+    /// [`Self::game_definitions`] logs them.
     pub fn mount_patch_path(
         &mut self,
         path: impl AsRef<Path>,
     ) -> Result<(), ResourceError> {
         let path = path.as_ref();
         let source_label = path.display().to_string();
-        match std::fs::read(path) {
-            Ok(bytes) => self.mount_patch_bytes(source_label, bytes),
+        let bytes = match std::fs::read(path) {
+            Ok(bytes) => bytes,
             Err(error) => {
                 return Err(ResourceError::Read { source_label, error });
             }
-        }
+        };
+        let mut reader = IncludeReader::default();
+        reader.read(path, bytes);
+        self.mount_patch(PatchFile {
+            source_label,
+            md5: checksum(&reader.bytes),
+            parts: reader.parts,
+        });
         Ok(())
     }
 
-    /// As [`Self::mount_patch_path`], for a patch that is already read.
+    /// As [`Self::mount_patch_path`], for a patch that is already read. It
+    /// cannot include files.
     pub fn mount_patch_bytes(
         &mut self,
         source_label: impl Into<String>,
         bytes: impl Into<Vec<u8>>,
     ) {
-        let bytes = bytes.into();
-        self.patches.push(PatchFile {
-            source_label: source_label.into(),
+        let (source_label, bytes) = (source_label.into(), bytes.into());
+        self.mount_patch(PatchFile {
             md5: checksum(&bytes),
-            bytes,
+            parts: vec![(source_label.clone(), Patch::read(&bytes))],
+            source_label,
         });
+    }
+
+    fn mount_patch(&mut self, patch: PatchFile) {
+        self.patches.push(patch);
         self.game_definitions = OnceLock::new();
     }
 
@@ -93,21 +112,19 @@ impl ResourceStore {
     #[must_use]
     pub fn game_definitions(&self) -> &'static GameDefinitions {
         self.game_definitions.get_or_init(|| {
-            let mut patched = None;
             let lumps = self.patch_lumps();
-            let files = self
-                .patches
-                .iter()
-                .map(|patch| (patch.source_label.as_str(), &*patch.bytes));
-            for (source, bytes) in lumps.into_iter().chain(files) {
-                let game = patched
-                    .get_or_insert_with(|| GameDefinitions::builtin().clone());
-                apply(source, bytes, game);
+            if lumps.is_empty() && self.patches.is_empty() {
+                return GameDefinitions::builtin();
             }
-            match patched {
-                Some(game) => Box::leak(Box::new(game)),
-                None => GameDefinitions::builtin(),
+            let mut game = GameDefinitions::builtin().clone();
+            for (source, bytes) in lumps {
+                apply(source, &Patch::read(bytes), &mut game);
             }
+            for (source, patch) in self.patches.iter().flat_map(|it| &it.parts)
+            {
+                apply(source, patch, &mut game);
+            }
+            Box::leak(Box::new(game))
         })
     }
 
@@ -128,9 +145,65 @@ impl ResourceStore {
     }
 }
 
+/// Reads a patch file and those it includes, in the order they apply.
+#[derive(Default)]
+struct IncludeReader {
+    /// The files being read: the first includes the second, and so on.
+    open: Vec<PathBuf>,
+    /// Everything that was read.
+    bytes: Vec<u8>,
+    parts: Vec<(String, Patch)>,
+}
+
+impl IncludeReader {
+    fn read(&mut self, path: &Path, bytes: Vec<u8>) {
+        let source = path.display().to_string();
+        let mut patch = Patch::read(&bytes);
+        self.bytes.extend(bytes);
+        self.open.push(path.to_owned());
+        for block in std::mem::take(&mut patch.blocks) {
+            let BlockKind::Include { file, without_texts } = &block.kind else {
+                patch.blocks.push(block);
+                continue;
+            };
+            let before = std::mem::take(&mut patch);
+            self.parts.push((source.clone(), before));
+            let included = self.parts.len();
+            if let Err(reason) = self.include(path, file) {
+                let kind = ProblemKind::Include { file: file.clone(), reason };
+                patch.problems.push(Problem { line: block.line, kind });
+            }
+            if *without_texts {
+                for (_, patch) in self.parts.iter_mut().skip(included) {
+                    let is_text =
+                        |kind: &_| matches!(kind, BlockKind::Text { .. });
+                    patch.blocks.retain(|block| !is_text(&block.kind));
+                }
+            }
+        }
+        self.parts.push((source, patch));
+        self.open.pop();
+    }
+
+    fn include(&mut self, from: &Path, file: &str) -> Result<(), String> {
+        let beside = from.with_file_name(file);
+        let path = if beside.exists() { beside } else { file.into() };
+        // The original of this, Boom, would read such a file for ever.
+        let same = |open: &PathBuf| {
+            open == &path
+                || open.canonicalize().ok() == path.canonicalize().ok()
+        };
+        if self.open.iter().any(same) {
+            return Err("it includes itself".to_owned());
+        }
+        let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
+        self.read(&path, bytes);
+        Ok(())
+    }
+}
+
 /// Applies one patch and logs each kind of problem once.
-fn apply(source: &str, bytes: &[u8], game: &mut GameDefinitions) {
-    let patch = Patch::read(bytes);
+fn apply(source: &str, patch: &Patch, game: &mut GameDefinitions) {
     let not_applied = patch.apply(game);
     info!(source, blocks = patch.blocks.len(), "applied a DeHackEd patch");
     let mut kinds: Vec<(&Problem, usize)> = Vec::new();

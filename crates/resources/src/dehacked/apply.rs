@@ -122,6 +122,9 @@ impl Block {
             BlockKind::ParTimes => {
                 each(&mut |property| change_par_time(game, property));
             }
+            BlockKind::Include { file, .. } => {
+                return Err(ProblemKind::IncludeOutsideFile(file.clone()));
+            }
             BlockKind::Text { old, new } => {
                 if !game.replace_text(old, new) {
                     let old = old.escape_default();
