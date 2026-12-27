@@ -30,6 +30,9 @@
 
 ### Fixed bugs
 
+- Voodoo dolls glide on over a floor at -32768 and keep pushing against an object until it is gone,
+  as in the original. KDiKDiZD's hidden machinery stopped without this, such as its first door.
+
 - Items and decorations with a picture for each side, as KDiKDiZD has, are drawn and turn as the
   player walks around them. They were missing.
 

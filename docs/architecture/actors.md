@@ -254,6 +254,9 @@ any other actor and drawn with the player's sprites. They act for the player:
 * against a wall they slide along one axis, as the last resort of classic `P_SlideMove`; its traces along slanted walls
   are left out.
 
+Only a wall takes a doll's momentum, as in `P_HitSlideLine`. Against a body the doll goes on pushing, and moves on once
+the body is gone.
+
 A hit on a doll thrusts the doll, and the player takes its damage at the end of the same tic, through armor and god mode
 as any other. The doll then shows pain, or dies with the player. It has no health of its own: in the original a doll
 counts its own down as well, and a player whose health a doll had used up could stand on at 0%.
@@ -263,7 +266,10 @@ body. Two cases differ. The original also hands over what a refused move touched
 And the original asks whether the doll is alive, not the player, so a live doll could still collect for a dead player;
 here a dead player gets nothing.
 
-A doll comes to rest by friction alone. The original also ties that to the player's movement keys, which later ports
+A doll comes to rest by friction alone, and only on a floor it has landed on. The original's heights end at -32768, so
+no actor lands on a floor there and none slows down; Redlink keeps this for every actor. Some maps, such as
+*KDiKDiZD*'s, time events with dolls that glide at a constant speed over such floors and wait behind an object that a
+crusher or an explosion removes. The original also ties that to the player's movement keys, which later ports
 dropped.
 
 ## Attacking

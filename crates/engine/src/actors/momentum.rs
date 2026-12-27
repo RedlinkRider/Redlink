@@ -28,6 +28,9 @@ pub(super) const PLAYER_MASS: i32 = 100;
 /// Height above the inflictor from which a killing hit may throw the
 /// target toward it.
 const FALL_FORWARD_HEIGHT: f64 = 64.0;
+/// How many heights the original can tell apart, in map units. Source:
+/// `fixed_t`, which counts from -32768 up to 32768.
+const HEIGHT_RANGE: f64 = 65536.0;
 
 impl RuntimeLevel {
     /// The thrust of classic `P_DamageMobj` on an actor, away from
@@ -114,8 +117,9 @@ impl RuntimeLevel {
         let Some(floor) = self.step_by_momentum(id, flags, player) else {
             return;
         };
-        let Some(actor) = self.actor(id).filter(|actor| actor.feet_z <= floor)
-        else {
+        let landed =
+            |actor: &&RuntimeActor| wrapped_height(actor.feet_z) <= floor;
+        let Some(actor) = self.actor(id).filter(landed) else {
             return;
         };
         let [x, y, _] = actor.momentum;
@@ -194,12 +198,18 @@ impl RuntimeLevel {
             }
             if accepted.is_none() && doll {
                 accepted = self.doll_slide(actor, destination, flags, player);
-                if let Some((reached, _)) = accepted
-                    && let Some(doll) = self.actor_mut(id)
-                {
-                    if reached.x == from.x {
+                let reached = accepted.map(|(reached, _)| reached);
+                let [stops_x, stops_y] =
+                    self.wall_stops_doll(actor, destination, reached);
+                if accepted.is_none() && !(stops_x && stops_y) {
+                    accepted = query_position(self, actor.body_at(from))
+                        .map(|here| (from, here.geometry.floor_z));
+                }
+                if let Some(doll) = self.actor_mut(id) {
+                    if stops_x {
                         (dx, doll.momentum[0]) = (0.0, 0.0);
-                    } else {
+                    }
+                    if stops_y {
                         (dy, doll.momentum[1]) = (0.0, 0.0);
                     }
                 }
@@ -290,6 +300,31 @@ impl RuntimeLevel {
         })
     }
 
+    /// Along which axes, x and y, a wall takes the momentum of a voodoo doll
+    /// whose move to `destination` was blocked and which slid to `reached`,
+    /// if anywhere. A body in the way takes none: the doll goes on pushing.
+    /// Source: `P_SlideMove`, where only `P_HitSlideLine` changes momentum.
+    fn wall_stops_doll(
+        &self,
+        doll: &RuntimeActor,
+        destination: MapPoint,
+        reached: Option<MapPoint>,
+    ) -> [bool; 2] {
+        let from = doll.position();
+        let struck = |to| self.wall_struck(doll, to).is_some();
+        if !struck(destination) {
+            return [false, false];
+        }
+        if let Some(reached) = reached {
+            let along_y = reached.x == from.x;
+            return [along_y, !along_y];
+        }
+        let stops_x = struck(MapPoint { x: destination.x, y: from.y });
+        let stops_y = struck(MapPoint { x: from.x, y: destination.y });
+        // A corner stops both, though neither axis alone meets it.
+        if stops_x || stops_y { [stops_x, stops_y] } else { [true, true] }
+    }
+
     /// Classic `P_ZMovement` for an actor that is not a missile: it moves by
     /// its vertical momentum and stops at the highest floor and the lowest
     /// ceiling its radius reaches. Above that floor, gravity pulls it down
@@ -314,13 +349,16 @@ impl RuntimeLevel {
         if flags.float && !actor.skull_fly && !actor.in_float {
             feet_z += self.float_toward_target(actor, feet_z, player);
         }
-        if feet_z <= floor {
+        // QUIRK: under a floor at -32768 there is no lower height, so a body
+        // that falls to it never lands and slides without friction, as in
+        // `P_ZMovement`. Voodoo dolls work as timers there.
+        if wrapped_height(feet_z) <= floor {
             feet_z = floor;
             rise = rise.max(0.0);
         } else if !flags.no_gravity {
             rise = if rise == 0.0 { -2.0 * GRAVITY } else { rise - GRAVITY };
         }
-        if feet_z + actor.height > ceiling {
+        if wrapped_height(feet_z + actor.height) > ceiling {
             rise = rise.min(0.0);
             feet_z = (ceiling - actor.height).max(floor);
         }
@@ -375,6 +413,17 @@ impl RuntimeLevel {
         } else {
             0.0
         }
+    }
+}
+
+/// `height` as the original's `fixed_t` holds it, which goes on at the other
+/// end of its range past either end.
+fn wrapped_height(height: f64) -> f64 {
+    let half = HEIGHT_RANGE / 2.0;
+    if (-half..half).contains(&height) {
+        height
+    } else {
+        (height + half).rem_euclid(HEIGHT_RANGE) - half
     }
 }
 

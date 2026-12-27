@@ -128,6 +128,34 @@ fn a_blocked_doll_slides_along_the_wall() {
 }
 
 #[test]
+fn a_doll_goes_on_pushing_against_a_body_until_it_is_gone() {
+    let (mut level, id, mut movers, mut body) = game();
+    let monster = level.add_test_monster(point(140., 0.), ZOMBIEMAN);
+    level.set_actor_pose(id, DOLL_START, 8.0);
+    push(&mut level, &mut movers, &mut body, id, (5., 0.));
+    assert_eq!(position(&level, id), DOLL_START);
+    assert_eq!(level.actor(id).unwrap().momentum[0], 5.0);
+    level.remove_actor(monster);
+    movers.tic(&mut level, Some(&mut body));
+    assert_eq!(position(&level, id), point(105., 0.));
+}
+
+#[test]
+fn a_doll_never_lands_on_the_lowest_floor_there_is() {
+    for (floor, glides) in [(-32768.0, true), (-32000.0, false)] {
+        let (mut level, id, mut movers, mut body) = game();
+        level.set_test_planes(0, (floor, floor + 57.0));
+        level.set_actor_pose(id, DOLL_START, floor + 1.0);
+        push(&mut level, &mut movers, &mut body, id, (1., 0.));
+        for _ in 0..99 {
+            movers.tic(&mut level, Some(&mut body));
+        }
+        let push = level.actor(id).unwrap().momentum[0];
+        assert_eq!(push, if glides { 1.0 } else { 0.0 }, "{floor}");
+    }
+}
+
+#[test]
 fn a_teleported_doll_kills_what_stands_in_its_way() {
     let (mut level, id, mut movers, mut body) = game();
     level.set_test_line_special(LINE, 39);
