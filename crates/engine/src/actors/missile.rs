@@ -11,6 +11,7 @@ use crate::level::{
     RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeSectorId, SightBody,
     SoundOrigin, approx_distance, overlapping_solid_thing, query_position,
 };
+use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// Height above the shooter's feet that missiles start at.
@@ -102,11 +103,9 @@ impl RuntimeLevel {
 
     /// Classic missile speed, faster for some with fast monsters.
     fn missile_speed(&self, class: ActorClass) -> f64 {
-        let definition = class.definition();
-        f64::from(match definition.fast_speed {
-            Some(fast) if self.fast_monsters() => fast,
-            _ => definition.speed,
-        })
+        GameDefinitions::builtin()
+            .actor(class)
+            .missile_speed(self.fast_monsters())
     }
 
     /// Spawns a missile 32 units above `launch.feet_z`, half a move ahead,
@@ -117,7 +116,7 @@ impl RuntimeLevel {
         launch: MissileLaunch,
         player: Option<SightBody>,
     ) -> Option<ActorId> {
-        let definition = class.definition();
+        let definition = GameDefinitions::builtin().actor(class);
         let mut state = ActorState::enter(class, StateLabel::Spawn)?;
         let momentum = launch.momentum;
         // The half move is taken whether or not it fits, so a missile

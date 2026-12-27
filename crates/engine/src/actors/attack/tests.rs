@@ -1,5 +1,6 @@
 use super::hold_fire_chance;
 use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
+use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const ZOMBIEMAN: u16 = 3004;
@@ -225,7 +226,7 @@ fn an_arachnotron_fires_plasma_bursts_for_5_to_40_damage() {
 #[test]
 fn far_targets_lower_missile_chances_up_to_each_class_cap() {
     let chance = |class: ActorClass, distance| {
-        hold_fire_chance(distance, class.definition())
+        hold_fire_chance(distance, GameDefinitions::builtin().actor(class))
     };
     assert_eq!(chance(ActorClass::ZombieMan, 300.), Some(108.));
     assert_eq!(chance(ActorClass::ZombieMan, 1000.), Some(200.));
@@ -238,7 +239,10 @@ fn far_targets_lower_missile_chances_up_to_each_class_cap() {
 #[test]
 fn revenants_hold_their_missile_within_196_units_past_melee_range() {
     let chance = |distance| {
-        hold_fire_chance(distance, ActorClass::Revenant.definition())
+        hold_fire_chance(
+            distance,
+            GameDefinitions::builtin().actor(ActorClass::Revenant),
+        )
     };
     assert_eq!(chance(259.), None);
     assert_eq!(chance(260.), Some(98.));
@@ -248,7 +252,10 @@ fn revenants_hold_their_missile_within_196_units_past_melee_range() {
 #[test]
 fn archviles_hold_their_missile_beyond_896_units_past_their_bias() {
     let chance = |distance| {
-        hold_fire_chance(distance, ActorClass::Archvile.definition())
+        hold_fire_chance(
+            distance,
+            GameDefinitions::builtin().actor(ActorClass::Archvile),
+        )
     };
     assert_eq!(chance(1088.), Some(200.));
     assert_eq!(chance(1089.), None);

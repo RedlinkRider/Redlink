@@ -62,7 +62,7 @@ impl RuntimeLevel {
         let [dx, dy, dz] = tracer.momentum;
         let speed = tracer
             .state
-            .map_or(0.0, |state| f64::from(state.definition().speed));
+            .map_or(0.0, |state| state.definition().missile_speed(false));
         self.spawn_tracer_trail(position, feet_z, [dx, dy]);
         let Some(target) = self.target_body(id, player) else { return };
         let heading = dy.atan2(dx).to_degrees();

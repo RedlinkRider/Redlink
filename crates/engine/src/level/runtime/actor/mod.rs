@@ -8,8 +8,9 @@ use super::{
 };
 use crate::level::PositionQueryInput;
 use crate::things::{DoomPickupKind, DoomThingAppearance, doom_pickup_kind};
+use redlink_definitions::ActorDefinition;
 use redlink_definitions::actors::{
-    ActorDefinition, ActorFlags, StateLabel, doom_actor,
+    ActorClass, ActorFlags, StateLabel, doom_actor,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -104,9 +105,9 @@ impl RuntimeActorSpawn {
         Self {
             position,
             feet_z,
-            radius: f64::from(definition.radius),
-            height: f64::from(definition.height),
-            health: i32::from(definition.health),
+            radius: definition.radius,
+            height: definition.height,
+            health: definition.health,
             solid,
         }
     }
@@ -516,10 +517,10 @@ impl RuntimeLevel {
             Some(definition.type_id),
             spawn_angle_degrees(thing.angle_degrees),
         )?;
-        let state = actor.and_then(|actor| self.map_monster_state(actor));
+        let state = actor.and_then(|actor| self.map_monster_state(actor.class));
         let reaction_time = match (self.skill, state) {
             (SkillLevel::Nightmare, _) | (_, None) => 0,
-            (_, Some(state)) => i32::from(state.definition().reaction_time),
+            (_, Some(state)) => state.definition().reaction_time,
         };
         if let Some(actor) = self.actors.get_mut(id) {
             actor.state = state;
@@ -531,11 +532,8 @@ impl RuntimeLevel {
 
     /// The spawn state a map monster starts in, a random part of the way
     /// through. Source: `P_SpawnMobj`.
-    fn map_monster_state(
-        &mut self,
-        definition: &'static ActorDefinition,
-    ) -> Option<ActorState> {
-        let mut state = ActorState::enter(definition.class, StateLabel::Spawn)?
+    fn map_monster_state(&mut self, class: ActorClass) -> Option<ActorState> {
+        let mut state = ActorState::enter(class, StateLabel::Spawn)?
             .with_fast_monsters(self.fast_monsters());
         state.randomize_tics(self.random.byte());
         Some(state)

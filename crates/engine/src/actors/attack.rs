@@ -8,8 +8,8 @@ use crate::level::{
     PLAYER_RADIUS, RuntimeActor, RuntimeLevel, RuntimeSectorId, SightBody,
     approx_distance, hitscan_actors, hitscan_thing_fraction, line_trace,
 };
-use redlink_definitions::GameDefinitions;
-use redlink_definitions::actors::{ActorClass, ActorDefinition, StateLabel};
+use redlink_definitions::actors::{ActorClass, StateLabel};
+use redlink_definitions::{ActorDefinition, GameDefinitions};
 
 /// Reach of hitscan attacks. Source: `MISSILERANGE`.
 pub(super) const MISSILE_RANGE: f64 = 2048.0;

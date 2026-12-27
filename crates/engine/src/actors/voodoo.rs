@@ -7,6 +7,7 @@ use crate::level::{
     RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeThing,
     RuntimeThingId, SightBody, spawn_angle_degrees,
 };
+use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 impl RuntimeActor {
@@ -44,15 +45,14 @@ impl RuntimeLevel {
             .sector(thing.sector)
             .ok_or(ActorSpawnError::OutsideLevel)?
             .floor_height;
-        let definition = ActorClass::DoomPlayer.definition();
-        let id = self.spawn_actor(RuntimeActorSpawn {
-            position: thing.position,
-            feet_z: floor + thing.height,
-            radius: f64::from(definition.radius),
-            height: f64::from(definition.height),
-            health: i32::from(definition.health),
-            solid: true,
-        })?;
+        let definition =
+            GameDefinitions::builtin().actor(ActorClass::DoomPlayer);
+        let id = self.spawn_actor(RuntimeActorSpawn::of(
+            definition,
+            thing.position,
+            floor + thing.height,
+            true,
+        ))?;
         if let Some(doll) = self.actor_mut(id) {
             doll.map_thing = Some(thing.id);
             doll.type_id = Some(thing.type_id);

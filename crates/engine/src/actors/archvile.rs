@@ -5,6 +5,7 @@ use crate::level::{
     ActorId, ActorState, ActorTarget, MapPoint, RuntimeActor,
     RuntimeActorSpawn, RuntimeLevel, SightBody,
 };
+use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// How far in front of its victim the fire burns.
@@ -43,7 +44,7 @@ impl RuntimeLevel {
         let vile = self.actor(id)?;
         let (step_x, step_y) = vile.move_direction?.step();
         let stride =
-            vile.state.map_or(0.0, |state| f64::from(state.definition().speed));
+            vile.state.map_or(0.0, |state| state.definition().walking_speed());
         let front = MapPoint {
             x: vile.position().x + step_x * stride,
             y: vile.position().y + step_y * stride,
@@ -68,7 +69,7 @@ impl RuntimeLevel {
     ) -> bool {
         let Some(state) = corpse.state else { return false };
         let definition = state.definition();
-        let reach = f64::from(definition.radius) + vile_radius;
+        let reach = definition.radius + vile_radius;
         state.has(StateLabel::Raise)
             && !corpse.is_alive()
             && state.tics() == -1
@@ -101,7 +102,7 @@ impl RuntimeLevel {
         Some(if ghosts {
             (corpse.radius(), corpse.height * 4.0)
         } else {
-            (f64::from(definition.radius), f64::from(definition.height))
+            (definition.radius, definition.height)
         })
     }
 
@@ -115,7 +116,7 @@ impl RuntimeLevel {
             return;
         };
         let Some(actor) = self.actor_mut(corpse) else { return };
-        actor.health = i32::from(state.definition().health);
+        actor.health = state.definition().health;
         actor.solid = true;
         actor.target = None;
         self.resize_actor(corpse, radius, height);
@@ -132,7 +133,8 @@ impl RuntimeLevel {
     ) {
         let Some((target, _)) = self.face_target(id, player) else { return };
         let victim = self.actor(id).and_then(|vile| vile.target);
-        let definition = ActorClass::ArchvileFire.definition();
+        let definition =
+            GameDefinitions::builtin().actor(ActorClass::ArchvileFire);
         let Some(state) =
             ActorState::enter(definition.class, StateLabel::Spawn)
         else {

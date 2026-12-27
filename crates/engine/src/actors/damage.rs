@@ -114,8 +114,7 @@ impl RuntimeLevel {
         actor.health -= i32::from(lost);
         if actor.health == 0 {
             let overkill = actor.state.is_some_and(|state| {
-                i32::from(amount) - previous
-                    > i32::from(state.definition().health)
+                i32::from(amount) - previous > state.definition().health
             });
             self.kill_actor(id, overkill, player);
             return Some(lost);
@@ -123,7 +122,7 @@ impl RuntimeLevel {
         let pain_chance =
             actor.state.map_or(0, |state| state.definition().pain_chance);
         let charging = actor.skull_fly;
-        if u16::from(self.random_mut().byte()) < pain_chance && !charging {
+        if i32::from(self.random_mut().byte()) < pain_chance && !charging {
             if let Some(actor) = self.actor_mut(id) {
                 actor.just_hit = true;
             }
@@ -156,7 +155,7 @@ impl RuntimeLevel {
         let multiplier = self
             .actor(id)
             .and_then(|actor| actor.state)
-            .map_or(0, |state| i32::from(state.definition().damage));
+            .map_or(0, |state| state.definition().damage);
         let damage = i32::from(self.random_mut().one_to_eight())
             .saturating_mul(multiplier);
         u16::try_from(damage.max(0)).unwrap_or(u16::MAX)

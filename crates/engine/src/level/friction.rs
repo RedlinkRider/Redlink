@@ -94,13 +94,13 @@ impl Friction {
 
     /// The step of a monster that walks `speed` units a step elsewhere:
     /// shorter in mud, but at least one unit. Source: `P_Move`.
-    pub(crate) fn walking_step(self, speed: u8, momentum: [f64; 2]) -> f64 {
+    pub(crate) fn walking_step(self, speed: i32, momentum: [f64; 2]) -> f64 {
         if !self.is_mud() {
             return f64::from(speed);
         }
         let share =
             NORMAL_THRUST - (NORMAL_THRUST - self.thrust_at(momentum)) / 2;
-        let step = share * i32::from(speed) / NORMAL_THRUST;
+        let step = share.saturating_mul(speed) / NORMAL_THRUST;
         f64::from(step.max(1))
     }
 }

@@ -1,9 +1,7 @@
 //! The numbered state an actor is in, advanced once per tic.
 
-use redlink_definitions::actors::{
-    ActionFunction, ActorClass, ActorDefinition, StateLabel,
-};
-use redlink_definitions::{GameDefinitions, State, StateId};
+use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
+use redlink_definitions::{ActorDefinition, GameDefinitions, State, StateId};
 use serde::{Deserialize, Serialize};
 
 /// The state an actor is in and the tics left in it.
@@ -121,8 +119,8 @@ impl ActorState {
     #[must_use]
     /// Definition of the class of the actor in this state.
     /// See the [example](Self).
-    pub const fn definition(&self) -> &'static ActorDefinition {
-        self.class.definition()
+    pub fn definition(&self) -> &'static ActorDefinition {
+        GameDefinitions::builtin().actor(self.class)
     }
 
     /// The number of this state. See the [example](Self).
