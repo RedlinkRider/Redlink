@@ -79,6 +79,21 @@ pub fn common_string(name: &str) -> Option<&'static str> {
     COMMON.get(name).map(String::as_str)
 }
 
+/// Whether any game of the original has a string with this source name.
+///
+/// ```
+/// use redlink_definitions::is_string_name;
+///
+/// assert!(is_string_name("GOTARMOR") && is_string_name("HUSTR_1"));
+/// assert!(!is_string_name("GOTPIZZA"));
+/// ```
+#[must_use]
+pub fn is_string_name(name: &str) -> bool {
+    [&COMMON, &DOOM, &DOOM_II, &TNT, &PLUTONIA]
+        .iter()
+        .any(|file| file.contains_key(name))
+}
+
 /// The source names of every string of the original that reads `text`, in any
 /// game. The case of letters does not matter.
 pub(crate) fn names_of(text: &str) -> impl Iterator<Item = &'static str> {

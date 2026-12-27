@@ -49,8 +49,8 @@ things, states and pointers in them.
 - [x] **4. Weapons, ammunition and `Misc`**, with the places frames give weapons.
 - [x] **5. Texts from a value that patches can change**, with play unchanged.
 - [x] **6. `Text`, `Sound`, `Sprite` and `Cheat`**, including Freedoom's own strings.
-- [ ] **7. BEX:** named action functions, strings, par times and includes. Flag names are done: Ancient Aliens names
-  those of its monsters, which nothing could hit without them.
+- [ ] **7. BEX:** included files, and Boom's own messages for its locked doors (`PD_BLUEC` and the like). Named flags,
+  action functions, strings and par times are done.
 - [ ] **8. BEX names** of sprites, sounds and music.
 
 ### Part C: MBF, MBF21 and more slots

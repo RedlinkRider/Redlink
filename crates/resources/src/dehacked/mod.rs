@@ -78,6 +78,13 @@ pub enum BlockKind {
     Sprite(u32),
     /// The letters of the cheats.
     Cheat,
+    /// Action functions by name, for states by number: Boom's `[CODEPTR]`.
+    ActionFunctions,
+    /// Strings by their source names: Boom's `[STRINGS]`.
+    Strings,
+    /// The par times of maps: Boom's `[PARS]`. Their properties are called
+    /// `par` and have two or three numbers.
+    ParTimes,
     /// A text of the original, and what replaces it.
     Text {
         /// The original's text.
@@ -166,6 +173,12 @@ pub enum ProblemKind {
     /// The property needs a number.
     #[error("`{0}` is not a number")]
     NotANumber(String),
+    /// Strings that the original lacks and Redlink does not show.
+    #[error("there are no strings {}", .0.join(", "))]
+    UnknownStrings(Vec<String>),
+    /// The property needs an episode, a map and seconds, or the last two.
+    #[error("`{0}` is no par time, as in `par 1 30` or `par 1 1 30`")]
+    NotAParTime(String),
     /// The game's tables have nothing with this number.
     #[error("there is no {0}")]
     Missing(String),

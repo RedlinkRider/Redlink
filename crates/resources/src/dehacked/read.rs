@@ -74,13 +74,28 @@ impl Reader<'_> {
             return;
         }
         if let Some(section) = section(line) {
-            self.problem(ProblemKind::Unsupported(section.to_owned()));
-            self.place = Place::LeftOut;
+            self.start_section(section);
         } else if let Some(heading) = Heading::read(line) {
             self.start_block(&heading);
         } else if self.place != Place::LeftOut {
             self.read_property(line);
         }
+    }
+
+    fn start_section(&mut self, section: &str) {
+        let kind = match section.to_ascii_uppercase().as_str() {
+            "[CODEPTR]" => BlockKind::ActionFunctions,
+            "[STRINGS]" => BlockKind::Strings,
+            "[PARS]" => BlockKind::ParTimes,
+            _ => {
+                self.problem(ProblemKind::Unsupported(section.to_owned()));
+                self.place = Place::LeftOut;
+                return;
+            }
+        };
+        self.place = Place::Block;
+        let line = self.line;
+        self.patch.blocks.push(Block { line, kind, properties: Vec::new() });
     }
 
     fn start_block(&mut self, heading: &Heading<'_>) {
@@ -143,21 +158,52 @@ impl Reader<'_> {
         Some(kind)
     }
 
+    /// The kind of the block that the current line is in.
+    fn block_kind(&self) -> Option<&BlockKind> {
+        let block = self.patch.blocks.last();
+        block.filter(|_| self.place == Place::Block).map(|block| &block.kind)
+    }
+
+    /// The whole string that starts with `value`. A backslash at the end of
+    /// a line continues it on the next, without the spaces that start it.
+    fn read_string(&mut self, value: &str) -> String {
+        let mut text = value.to_owned();
+        while text.ends_with('\\') {
+            text.pop();
+            let Some(next) = self.next_line() else { break };
+            text.push_str(next.trim());
+        }
+        text.replace("\\n", "\n")
+    }
+
     fn read_property(&mut self, line: &str) {
-        let Some((name, value)) = line.split_once('=') else {
+        let first_line = self.line;
+        let pair = match self.block_kind() {
+            // `par 1 30`: the only property without `=`.
+            Some(BlockKind::ParTimes) => {
+                line.split_once(|it: char| it.is_ascii_whitespace())
+            }
+            _ => line.split_once('='),
+        };
+        let Some((name, value)) = pair else {
             if !is_preamble(line) {
                 self.problem(ProblemKind::UnknownText(line.to_owned()));
             }
             return;
         };
-        let (name, value) = (name.trim(), value.trim());
+        let (name, mut value) = (name.trim(), value.trim());
+        let string;
+        if self.block_kind() == Some(&BlockKind::Strings) {
+            string = self.read_string(value);
+            value = &string;
+        }
         let block = match self.place {
             Place::Block => self.patch.blocks.last_mut(),
             Place::Outside | Place::LeftOut => None,
         };
         if let Some(block) = block {
             block.properties.push(Property {
-                line: self.line,
+                line: first_line,
                 name: name.to_owned(),
                 value: value.to_owned(),
             });

@@ -127,23 +127,20 @@ fn damaged_lines_are_reported_with_their_number() {
 }
 
 #[test]
-fn boom_sections_are_left_out_as_a_whole() {
+fn unknown_sections_are_left_out_as_a_whole() {
     let patch = Patch::read(
         b"INCLUDE other.deh\n\
-          [CODEPTR]\n\
-          Frame 5 = Look\n\
-          [STRINGS]\n\
-          HUSTR_1 = One\n\
+          [HELPER]\n\
+          type = 5\n\
           Frame 6 (Look)\n\
           Duration = 3\n",
     );
     let expected = [
         "line 1: `INCLUDE other.deh` is not supported yet",
-        "line 2: `[CODEPTR]` is not supported yet",
-        "line 4: `[STRINGS]` is not supported yet",
+        "line 2: `[HELPER]` is not supported yet",
     ];
     assert_eq!(problems(&patch), expected);
-    assert_eq!(kinds(&patch), [(6, BlockKind::Frame(6))]);
+    assert_eq!(kinds(&patch), [(4, BlockKind::Frame(6))]);
 }
 
 #[test]
@@ -447,6 +444,77 @@ fn cheat_blocks_change_the_codes() {
     assert_eq!(game.cheat_code(Cheat::GodMode), "mighty");
     assert_eq!(game.cheat_code(Cheat::NoClipping), "ghost");
     assert_eq!(game.cheat_code(Cheat::NoClippingDoomII), "idclip");
+}
+
+#[test]
+fn states_take_action_functions_by_name() {
+    let (game, problems) = applied(
+        b"[CODEPTR]\n\
+          Frame 1 = FirePistol with a remark\n\
+          # A comment\n\
+          \n\
+          FRAME 2 = look\n\
+          Frame 10 = NULL\n\
+          Frame 3 = Detonate\n\
+          Frame 99999 = Look\n\
+          Thing = Look\n",
+    );
+    let expected = [
+        "line 7: `Detonate` is not supported yet",
+        "line 8: there is no frame 99999",
+        "line 9: unknown text `Thing`",
+    ];
+    assert_eq!(problems, expected);
+    let action = |id| game.state(StateId(id)).unwrap().action;
+    assert_eq!(action(1), Some(ActionFunction::FirePistol));
+    assert_eq!(action(2), Some(ActionFunction::Look));
+    assert_eq!(action(10), None);
+    let original = GameDefinitions::builtin().state(StateId(3)).unwrap();
+    assert_eq!(action(3), original.action);
+}
+
+#[test]
+fn strings_change_by_name_and_may_take_several_lines() {
+    let (game, problems) = applied(
+        b"[STRINGS]\n\
+          hustr_1 = One = first\n\
+          E1TEXT = Up\\nand \\\n\
+          \x20   down\\\n\
+          # and away\n\
+          GOTPIZZA = Pizza\n\
+          GOTARMOR = A coat.\n\
+          OB_IMP = burnt\n\
+          Thing 12\n\
+          Hit points = 5\n",
+    );
+    assert_eq!(problems, ["line 1: there are no strings GOTPIZZA, OB_IMP"]);
+    let string = |mission: GameMission, name| game.string(mission, name);
+    assert_eq!(string(GameMission::DoomII, "HUSTR_1"), Some("One = first"));
+    let text = string(GameMission::Doom, "E1TEXT");
+    assert_eq!(text, Some("Up\nand down# and away"));
+    assert_eq!(game.common_string("GOTARMOR"), Some("A coat."));
+    assert_eq!(game.map_thing(3001).unwrap().health, 5);
+}
+
+#[test]
+fn par_times_are_for_maps_of_episodes_or_without() {
+    let (game, problems) = applied(
+        b"[PARS]\n\
+          par 1 2 10\n\
+          par 4 1 20 # four\n\
+          PAR  7\t30\n\
+          par 8\n\
+          pare 1 2 3\n",
+    );
+    let expected = [
+        "line 5: `par 8` is no par time, as in `par 1 30` or `par 1 1 30`",
+        "line 6: `pare 1 2 3` is no par time, as in `par 1 30` or \
+         `par 1 1 30`",
+    ];
+    assert_eq!(problems, expected);
+    let pars = ["E1M2", "E4M1", "MAP07", "MAP08"];
+    let pars = pars.map(|map| game.par_seconds(map));
+    assert_eq!(pars, [Some(10), Some(20), Some(30), Some(120)]);
 }
 
 #[test]

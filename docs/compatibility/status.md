@@ -119,8 +119,11 @@ numbers but two, which Boom and MBF ignore, too: 282 in `hg.wad`, Doom Legacy's 
 `Sound`, because Redlink decides with [its own groups](../../crates/definitions/src/sound.rs) which sound gives way, and
 `Sprite`, which holds a place in the original's program file and which Boom ignores too.
 
-**Missing:** Boom's extension of DeHackEd, and MBF's actors, friendly monsters, monster behavior and
-`OPTIONS`. The [working plan](../plans/boom-to-id24.md) has the steps.
+Of Boom's extension, `[CODEPTR]`, `[STRINGS]`, `[PARS]` and the names of flags apply. Strings
+that other ports added, such as obituaries, are left out and listed in the log.
+
+**Missing:** The rest of Boom's extension (`INCLUDE`, `[SPRITES]`, `[SOUNDS]` and `[MUSIC]`), and MBF's actors, friendly
+monsters, monster behavior and `OPTIONS`. The [working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary
 

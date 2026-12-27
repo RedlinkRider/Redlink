@@ -17,7 +17,7 @@ use crate::actors::{
     ActionFunction, ActorClass, AmmoType, StateLabel, WeaponType,
 };
 use crate::language::{GameMission, names_of};
-use crate::{LumpName, SoundEffect, common_string};
+use crate::{LumpName, SoundEffect, common_string, par_seconds};
 
 mod actor;
 mod cheat;
@@ -191,6 +191,8 @@ pub struct GameDefinitions {
     misc: MiscDefinition,
     /// The strings that differ from the original's, by source name.
     strings: HashMap<String, String>,
+    /// The par times that differ from the original's, by map name.
+    par_seconds: HashMap<String, u16>,
     /// The codes of [`Cheat::ALL`].
     cheats: Vec<String>,
 }
@@ -605,6 +607,28 @@ impl GameDefinitions {
             found = true;
         }
         found
+    }
+
+    /// The par time of a map in seconds, if it has one.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// assert_eq!(game.par_seconds("MAP01"), Some(30));
+    /// game.replace_par_seconds("MAP01", 70);
+    /// assert_eq!(game.par_seconds("map01"), Some(70));
+    /// ```
+    #[must_use]
+    pub fn par_seconds(&self, map: &str) -> Option<u16> {
+        let replaced = self.par_seconds.get(&map.to_ascii_uppercase());
+        replaced.copied().or_else(|| par_seconds(map))
+    }
+
+    /// Changes the par time of a map. See the
+    /// [example](Self::par_seconds).
+    pub fn replace_par_seconds(&mut self, map: &str, seconds: u16) {
+        self.par_seconds.insert(map.to_ascii_uppercase(), seconds);
     }
 
     /// How much there is of a kind of ammunition. See the

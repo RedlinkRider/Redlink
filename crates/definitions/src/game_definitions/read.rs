@@ -45,6 +45,7 @@ pub(super) fn builtin() -> GameDefinitions {
         sprites,
         misc: MiscDefinition::default(),
         strings: HashMap::new(),
+        par_seconds: HashMap::new(),
         cheats: codes_and_names().map(|(code, _)| code.to_owned()).collect(),
     }
 }

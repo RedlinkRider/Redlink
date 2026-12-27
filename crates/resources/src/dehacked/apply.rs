@@ -1,9 +1,11 @@
 //! What the blocks of a patch change in the game's definitions.
 
-use redlink_definitions::actors::{ActorFlags, AmmoType, WeaponType};
+use redlink_definitions::actors::{
+    ActionFunction, ActorFlags, AmmoType, WeaponType,
+};
 use redlink_definitions::{
     ActorDefinition, AmmoDefinition, GameDefinitions, SoundId, SpriteId, State,
-    StateId, WeaponDefinition,
+    StateId, WeaponDefinition, is_string_name,
 };
 
 use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property};
@@ -107,6 +109,18 @@ impl Block {
             BlockKind::Sprite(_) => return Err(unsupported("Sprite")),
             BlockKind::Cheat => {
                 each(&mut |property| change_cheat(game, property));
+            }
+            BlockKind::ActionFunctions => {
+                each(&mut |property| name_action(game, property));
+            }
+            BlockKind::Strings => {
+                let unknown = change_strings(game, &self.properties);
+                if !unknown.is_empty() {
+                    return Err(ProblemKind::UnknownStrings(unknown));
+                }
+            }
+            BlockKind::ParTimes => {
+                each(&mut |property| change_par_time(game, property));
             }
             BlockKind::Text { old, new } => {
                 if !game.replace_text(old, new) {
@@ -314,6 +328,72 @@ fn change_cheat(game: &mut GameDefinitions, property: &Property) -> Change {
     } else {
         Err(unsupported(&property.name))
     }
+}
+
+/// Gives a state the action function with a name, as in `Frame 5 = Look`.
+/// Source: `deh_procPointer` of Boom.
+fn name_action(game: &mut GameDefinitions, property: &Property) -> Change {
+    let unknown = || ProblemKind::UnknownText(property.name.clone());
+    let frame = property
+        .name
+        .split_once(|it: char| it.is_ascii_whitespace())
+        .filter(|(word, _)| word.eq_ignore_ascii_case("frame"))
+        .and_then(|(_, frame)| frame.trim().parse().ok());
+    let id = StateId(frame.ok_or_else(unknown)?);
+    let mut state = *existing_state(game, id)?;
+    // Some patches add a remark after the name.
+    let name = property.value.split_whitespace().next().unwrap_or_default();
+    state.action = if name.eq_ignore_ascii_case("NULL") {
+        None
+    } else {
+        let action = ActionFunction::from_name(name);
+        Some(action.ok_or_else(|| unsupported(name))?)
+    };
+    game.replace_state(id, state);
+    Ok(())
+}
+
+/// Returns the names of the strings that Redlink does not show. Other ports
+/// have many more than the original, so a patch may well have dozens.
+/// Source: `deh_procStrings` of Boom.
+fn change_strings(
+    game: &mut GameDefinitions,
+    strings: &[Property],
+) -> Vec<String> {
+    let mut unknown = Vec::new();
+    for Property { name, value, .. } in strings {
+        let name = name.to_ascii_uppercase();
+        if is_string_name(&name) {
+            game.replace_string(&name, value);
+        } else {
+            unknown.push(name);
+        }
+    }
+    unknown
+}
+
+/// Reads `par 1 1 30` for a map of an episode and `par 1 30` for others.
+/// Source: `deh_procPars` of Boom.
+fn change_par_time(game: &mut GameDefinitions, property: &Property) -> Change {
+    let wrong = || {
+        let Property { name, value, .. } = property;
+        ProblemKind::NotAParTime(format!("{name} {value}"))
+    };
+    if !property.name.eq_ignore_ascii_case("par") {
+        return Err(wrong());
+    }
+    let numbers: Vec<u16> = property
+        .value
+        .split_whitespace()
+        .map_while(|number| number.parse().ok())
+        .collect();
+    let (map, seconds) = match *numbers {
+        [episode, map, seconds, ..] => (format!("E{episode}M{map}"), seconds),
+        [map, seconds] => (format!("MAP{map:02}"), seconds),
+        _ => return Err(wrong()),
+    };
+    game.replace_par_seconds(&map, seconds);
+    Ok(())
 }
 
 /// The one of `all` with this number, which the message calls `what`.

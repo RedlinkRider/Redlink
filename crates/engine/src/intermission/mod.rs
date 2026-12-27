@@ -177,7 +177,7 @@ impl Intermission {
                     percent(input.level.secret_totals()),
                 ],
                 input.level_tics / 35,
-                redlink_definitions::par_seconds(map).map(u32::from),
+                input.level.definitions().par_seconds(map).map(u32::from),
             ),
             episode_map: IntermissionMap::new(
                 map,

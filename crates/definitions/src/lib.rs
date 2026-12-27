@@ -62,7 +62,7 @@ pub use intermission_maps::{
     EpisodeMap, IntermissionAnimation, IntermissionAnimationKind,
     episode_animation_lump, episode_map,
 };
-pub use language::{GameMission, common_string};
+pub use language::{GameMission, common_string, is_string_name};
 pub use lump_name::{LumpName, LumpNameError};
 pub use map::{
     MapData, MapFormat, MapLinedef, MapNode, MapNodeChild, MapSector, MapSeg,
