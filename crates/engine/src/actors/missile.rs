@@ -1,5 +1,6 @@
 //! Missiles: spawning, flight and explosion.
 
+use super::actions::class_sound;
 use super::attack::angle_between;
 use super::damage::DamageSource;
 use super::momentum::next_move_step;
@@ -149,7 +150,7 @@ impl RuntimeLevel {
                 return None;
             }
         }
-        if let Some(effect) = class.sight_sound()
+        if let Some(effect) = class_sound(|sounds| sounds.see)(class)
             && let Some(position) = self.actor(id).map(|actor| actor.position())
         {
             self.emit_positioned_sound(
@@ -360,7 +361,7 @@ impl RuntimeLevel {
     fn explode_missile(&mut self, id: ActorId, player: Option<SightBody>) {
         let sound = self.actor(id).and_then(|missile| {
             Some((
-                missile.state?.definition().class.death_sound()?,
+                class_sound(|sounds| sounds.death)(missile.state?.class())?,
                 missile.position(),
             ))
         });

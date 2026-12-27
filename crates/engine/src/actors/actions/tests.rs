@@ -1,8 +1,8 @@
 use crate::level::approx_distance;
 use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::SoundEffect;
+use redlink_definitions::actors::ActionFunction;
 use redlink_definitions::actors::StateLabel;
-use redlink_definitions::actors::{ActionFunction, ActorClass};
 
 const ZOMBIEMAN: u16 = 3004;
 const IMP: u16 = 3001;
@@ -226,8 +226,8 @@ fn a_gunner_wakes_with_one_of_its_three_sight_sounds_drawn_from_the_rng() {
     for _ in 0..30 {
         level.effect_sound(
             id,
-            ActorClass::sight_variants,
-            ActorClass::sight_sound,
+            |sounds| sounds.see,
+            redlink_definitions::SoundId::sight_variants,
         );
         lumps.extend(monster_sounds(&mut level));
     }
@@ -241,7 +241,11 @@ fn a_gunner_wakes_with_one_of_its_three_sight_sounds_drawn_from_the_rng() {
 fn a_gunner_draws_one_random_number_for_its_sight_sound() {
     let (mut level, id) = monster_room(ZOMBIEMAN, None);
     let draws = level.random_draws();
-    level.effect_sound(id, ActorClass::sight_variants, ActorClass::sight_sound);
+    level.effect_sound(
+        id,
+        |sounds| sounds.see,
+        redlink_definitions::SoundId::sight_variants,
+    );
     assert_eq!(level.random_draws(), draws + 1);
 }
 
@@ -265,8 +269,8 @@ fn a_demon_wakes_with_its_fixed_sight_sound_and_draws_no_random_number() {
     let draws = level.random_draws();
     level.effect_sound(
         demon,
-        ActorClass::sight_variants,
-        ActorClass::sight_sound,
+        |sounds| sounds.see,
+        redlink_definitions::SoundId::sight_variants,
     );
     assert_eq!(level.random_draws(), draws);
     assert_eq!(monster_sounds(&mut level), ["DSSGTSIT"]);

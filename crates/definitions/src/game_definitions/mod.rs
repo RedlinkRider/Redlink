@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 pub use actor::{ActorDefinition, ActorSounds, SoundId, WeaponDefinition};
 
-use crate::LumpName;
 use crate::actors::{ActionFunction, ActorClass, StateLabel, WeaponType};
+use crate::{LumpName, SoundEffect};
 
 mod actor;
 mod read;
@@ -197,6 +197,21 @@ impl GameDefinitions {
     pub fn sound_lump(&self, id: SoundId) -> Option<&str> {
         let index = usize::try_from(id.0).ok().filter(|&index| index > 0)?;
         self.sounds.get(index).map(LumpName::as_str)
+    }
+
+    /// The effect that plays a sound; `None` for no sound.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::ActorClass;
+    /// use redlink_definitions::{GameDefinitions, SoundEffect};
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// let see = game.actor(ActorClass::Demon).sounds.see;
+    /// assert_eq!(game.sound(see), Some(SoundEffect::Monster("DSSGTSIT")));
+    /// ```
+    #[must_use]
+    pub fn sound(&'static self, id: SoundId) -> Option<SoundEffect> {
+        self.sound_lump(id).map(SoundEffect::Monster)
     }
 
     /// The properties of a class. See the [example](ActorDefinition).

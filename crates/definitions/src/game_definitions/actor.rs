@@ -8,6 +8,47 @@ use crate::actors::{ActorClass, ActorFlags, AmmoType};
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct SoundId(pub u32);
 
+impl SoundId {
+    const SIGHT_VARIANTS: [&'static [Self]; 2] =
+        [&[Self(36), Self(37), Self(38)], &[Self(39), Self(40)]];
+    const DEATH_VARIANTS: [&'static [Self]; 2] =
+        [&[Self(59), Self(60), Self(61)], &[Self(62), Self(63)]];
+
+    /// The sounds one of which is picked at random when a monster with this
+    /// sight sound notices the player; empty when it always plays its own.
+    /// Source: `A_Look`.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    /// use redlink_definitions::actors::ActorClass;
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// let imp = game.actor(ActorClass::DoomImp).sounds;
+    /// assert_eq!(imp.see.sight_variants().len(), 2);
+    /// assert_eq!(imp.death.death_variants().len(), 2);
+    /// let demon = game.actor(ActorClass::Demon).sounds;
+    /// assert!(demon.see.sight_variants().is_empty());
+    /// ```
+    #[must_use]
+    pub fn sight_variants(self) -> &'static [Self] {
+        Self::group_of(self, Self::SIGHT_VARIANTS)
+    }
+
+    /// As [`Self::sight_variants`], for the sound of dying. Source:
+    /// `A_Scream`.
+    #[must_use]
+    pub fn death_variants(self) -> &'static [Self] {
+        Self::group_of(self, Self::DEATH_VARIANTS)
+    }
+
+    fn group_of(self, groups: [&'static [Self]; 2]) -> &'static [Self] {
+        groups
+            .into_iter()
+            .find(|group| group.contains(&self))
+            .unwrap_or_default()
+    }
+}
+
 /// The sounds of an actor. Source: the sounds of `mobjinfo_t`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ActorSounds {

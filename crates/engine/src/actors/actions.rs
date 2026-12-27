@@ -2,10 +2,11 @@
 
 use super::fatso::FatVolley;
 use crate::level::{
-    ActorId, ActorState, ActorTarget, MapPoint, RuntimeLevel, SightBody,
-    SoundEvent, SoundOrigin, approx_distance,
+    ActorId, ActorState, ActorTarget, MapPoint, RuntimeActor, RuntimeLevel,
+    SightBody, SoundEvent, SoundOrigin, approx_distance,
 };
 use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
+use redlink_definitions::{ActorSounds, GameDefinitions, SoundEffect, SoundId};
 
 /// Distance within which a monster notices a player behind it, in map units.
 pub(super) const MELEE_RANGE: f64 = 64.0;
@@ -19,12 +20,15 @@ impl RuntimeLevel {
     ) {
         match action {
             ActionFunction::Pain => {
-                self.actor_sound(id, ActorClass::pain_sound)
+                // A hit on a voodoo doll already sounds at the player.
+                if !self.actor(id).is_some_and(RuntimeActor::is_voodoo_doll) {
+                    self.actor_sound(id, class_sound(|sounds| sounds.pain));
+                }
             }
             ActionFunction::Scream => self.effect_sound(
                 id,
-                ActorClass::death_variants,
-                ActorClass::death_sound,
+                |sounds| sounds.death,
+                SoundId::death_variants,
             ),
             ActionFunction::XScream => self.monster_sound(id, "DSSLOP"),
             ActionFunction::Look => self.look(id, player),
@@ -68,9 +72,7 @@ impl RuntimeLevel {
             ActionFunction::SkelWhoosh => {
                 if self.face_target(id, player).is_some() {
                     self.actor_sound(id, |_| {
-                        Some(redlink_definitions::SoundEffect::Monster(
-                            "DSSKESWG",
-                        ))
+                        Some(SoundEffect::Monster("DSSKESWG"))
                     });
                 }
             }
@@ -79,51 +81,45 @@ impl RuntimeLevel {
             ActionFunction::Tracer => self.tracer(id, player),
             ActionFunction::KeenDie => self.keen_die(id),
             ActionFunction::BrainScream => self.brain_scream(id),
-            ActionFunction::BrainPain => self.emit_centered_sound(
-                redlink_definitions::SoundEffect::Monster("DSBOSPN"),
-            ),
+            ActionFunction::BrainPain => {
+                self.emit_centered_sound(SoundEffect::Monster("DSBOSPN"))
+            }
             ActionFunction::BrainExplode => self.brain_explode(id),
             ActionFunction::BrainDie => self.brain_die(),
             ActionFunction::BrainAwake => self.brain_awake(),
             ActionFunction::BrainSpit => self.brain_spit(id, player),
             ActionFunction::Hoof => {
-                self.actor_sound(id, |_| {
-                    Some(redlink_definitions::SoundEffect::Monster("DSHOOF"))
-                });
+                self.actor_sound(id, |_| Some(SoundEffect::Monster("DSHOOF")));
                 self.chase(id, player);
             }
             ActionFunction::Metal => {
-                self.actor_sound(id, |_| {
-                    Some(redlink_definitions::SoundEffect::Monster("DSMETAL"))
-                });
+                self.actor_sound(id, |_| Some(SoundEffect::Monster("DSMETAL")));
                 self.chase(id, player);
             }
             ActionFunction::BabyMetal => {
                 self.actor_sound(id, |_| {
-                    Some(redlink_definitions::SoundEffect::Monster("DSBSPWLK"))
+                    Some(SoundEffect::Monster("DSBSPWLK"))
                 });
                 self.chase(id, player);
             }
             ActionFunction::SpawnSound => {
                 self.actor_sound(id, |_| {
-                    Some(redlink_definitions::SoundEffect::Monster("DSBOSCUB"))
+                    Some(SoundEffect::Monster("DSBOSCUB"))
                 });
                 self.spawn_fly(id, player);
             }
             ActionFunction::SpawnFly => self.spawn_fly(id, player),
-            ActionFunction::VileStart => self.actor_sound(id, |_| {
-                Some(redlink_definitions::SoundEffect::Monster("DSVILATK"))
-            }),
+            ActionFunction::VileStart => {
+                self.actor_sound(id, |_| Some(SoundEffect::Monster("DSVILATK")))
+            }
             ActionFunction::StartFire => {
                 self.actor_sound(id, |_| {
-                    Some(redlink_definitions::SoundEffect::Monster("DSFLAMST"))
+                    Some(SoundEffect::Monster("DSFLAMST"))
                 });
                 self.fire(id, player);
             }
             ActionFunction::FireCrackle => {
-                self.actor_sound(id, |_| {
-                    Some(redlink_definitions::SoundEffect::Monster("DSFLAME"))
-                });
+                self.actor_sound(id, |_| Some(SoundEffect::Monster("DSFLAME")));
                 self.fire(id, player);
             }
             ActionFunction::VileChase => self.vile_chase(id, player),
@@ -198,30 +194,24 @@ impl RuntimeLevel {
         if self.hears_player(id, player)
             || self.look_for_player(id, player, false)
         {
-            self.effect_sound(
-                id,
-                ActorClass::sight_variants,
-                ActorClass::sight_sound,
-            );
+            self.effect_sound(id, |sounds| sounds.see, SoundId::sight_variants);
             self.enter_label(id, StateLabel::See, player);
         }
     }
 
     /// Plays the monster sound `lump` at the position of actor `id`.
     pub(super) fn monster_sound(&mut self, id: ActorId, lump: &'static str) {
-        self.actor_sound(id, |_| {
-            Some(redlink_definitions::SoundEffect::Monster(lump))
-        });
+        self.actor_sound(id, |_| Some(SoundEffect::Monster(lump)));
     }
 
     /// Plays the sight or death sound of actor `id` as classic `A_Look` and
-    /// `A_Scream` do: a class with variants draws one at random, and the
+    /// `A_Scream` do: a sound with variants draws one at random, and the
     /// Spider Mastermind and Cyberdemon play theirs centered at full volume.
     fn effect_sound(
         &mut self,
         id: ActorId,
-        variants: fn(ActorClass) -> &'static [&'static str],
-        fixed: fn(ActorClass) -> Option<redlink_definitions::SoundEffect>,
+        select: fn(&ActorSounds) -> SoundId,
+        variants: fn(SoundId) -> &'static [SoundId],
     ) {
         let Some(class) = self
             .actor(id)
@@ -230,17 +220,14 @@ impl RuntimeLevel {
         else {
             return;
         };
-        let effect = match variants(class) {
-            [] => fixed(class),
-            lumps => {
-                let index = usize::from(self.random_mut().byte()) % lumps.len();
-                lumps
-                    .get(index)
-                    .copied()
-                    .map(redlink_definitions::SoundEffect::Monster)
-            }
-        };
-        let Some(effect) = effect else { return };
+        let game = GameDefinitions::builtin();
+        let mut sound = select(&game.actor(class).sounds);
+        let variants = variants(sound);
+        if !variants.is_empty() {
+            let index = usize::from(self.random_mut().byte()) % variants.len();
+            sound = variants.get(index).copied().unwrap_or(sound);
+        }
+        let Some(effect) = game.sound(sound) else { return };
         if class.sounds_at_full_volume() {
             self.emit_centered_sound(effect);
         } else {
@@ -251,7 +238,7 @@ impl RuntimeLevel {
     pub(super) fn actor_sound(
         &mut self,
         id: ActorId,
-        select: impl FnOnce(ActorClass) -> Option<redlink_definitions::SoundEffect>,
+        select: impl FnOnce(ActorClass) -> Option<SoundEffect>,
     ) {
         let Some(actor) = self.actor(id) else { return };
         let Some(effect) =
@@ -290,6 +277,14 @@ impl RuntimeLevel {
         }
         true
     }
+}
+
+/// Picks a sound of an actor's own class, for [`RuntimeLevel::actor_sound`].
+pub(super) fn class_sound(
+    select: fn(&ActorSounds) -> SoundId,
+) -> impl FnOnce(ActorClass) -> Option<SoundEffect> {
+    let game = GameDefinitions::builtin();
+    move |class| game.sound(select(&game.actor(class).sounds))
 }
 
 /// Whether `target` is in the front half of an actor's view, or within

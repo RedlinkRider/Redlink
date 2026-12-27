@@ -101,6 +101,27 @@ fn the_cast_sounds_belong_to_the_states_the_original_names() {
 }
 
 #[test]
+fn sounds_vary_within_the_groups_the_original_names() {
+    let game = GameDefinitions::builtin();
+    let names = |group: &[super::SoundId]| -> Vec<_> {
+        group.iter().filter_map(|&id| game.sound_lump(id)).collect()
+    };
+    let sounds = |class| game.actor(class).sounds;
+    let zombie = sounds(ActorClass::ZombieMan);
+    let imp = sounds(ActorClass::DoomImp);
+    for (group, lumps) in [
+        (zombie.see.sight_variants(), "DSPOSIT1 DSPOSIT2 DSPOSIT3"),
+        (imp.see.sight_variants(), "DSBGSIT1 DSBGSIT2"),
+        (zombie.death.death_variants(), "DSPODTH1 DSPODTH2 DSPODTH3"),
+        (imp.death.death_variants(), "DSBGDTH1 DSBGDTH2"),
+        (zombie.see.death_variants(), ""),
+        (imp.death.sight_variants(), ""),
+    ] {
+        assert_eq!(names(group).join(" "), lumps);
+    }
+}
+
+#[test]
 fn a_state_belongs_to_the_label_that_leads_to_it() {
     let game = GameDefinitions::builtin();
     let label = |class, id| game.label(class, StateId(id));

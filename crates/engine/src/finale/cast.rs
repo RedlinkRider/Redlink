@@ -3,7 +3,9 @@
 
 use crate::ActorState;
 use redlink_definitions::actors::{ActorClass, StateLabel};
-use redlink_definitions::{CAST_CALL, GameMission, cast_sound};
+use redlink_definitions::{
+    CAST_CALL, GameDefinitions, GameMission, cast_sound,
+};
 
 /// State changes a member walks before it attacks, and before it stops
 /// attacking. Source: `castframes`.
@@ -99,10 +101,11 @@ impl CastCall {
         if self.tics <= 0 {
             self.change_state();
         }
+        let game = GameDefinitions::builtin();
         let sound = if self.member != member {
-            CAST_CALL
-                .get(self.member)
-                .and_then(|member| member.class.sight_sound())
+            CAST_CALL.get(self.member).and_then(|member| {
+                game.sound(game.actor(member.class).sounds.see)
+            })
         } else if before.1 != self.state {
             cast_sound(self.state.id())
         } else {
@@ -122,7 +125,8 @@ impl CastCall {
         self.tics = death.tics();
         self.frames = 0;
         self.attacking = false;
-        self.state.class().death_sound()
+        let game = GameDefinitions::builtin();
+        game.sound(game.actor(self.state.class()).sounds.death)
     }
 
     fn change_state(&mut self) {

@@ -1,13 +1,14 @@
 //! The classic `Chase` action function and monster walking.
 
+use super::actions::class_sound;
 use crate::level::{
     ActorId, MAX_STEP_HEIGHT, MapPoint, MoveDirection, PLAYER_RADIUS,
     RuntimeActor, RuntimeLevel, RuntimeLine, SightBody,
     overlapping_solid_thing, query_position,
 };
 use crate::specials::{LineActivator, Trigger};
-use redlink_definitions::actors::ActorClass;
 use redlink_definitions::actors::{ActorFlags, StateLabel};
+use redlink_definitions::{GameDefinitions, SoundId};
 
 /// Line flag that blocks everything.
 const BLOCKING: u32 = 0x0001;
@@ -62,18 +63,19 @@ impl RuntimeLevel {
         if actor.move_count < 0 || !self.move_actor(id, player) {
             self.new_chase_direction(id, target.position, player);
         }
-        let sound = self
-            .actor(id)
-            .and_then(|actor| actor.state)
-            .and_then(|state| state.class().active_sound());
-        if sound.is_some()
+        let game = GameDefinitions::builtin();
+        let sound =
+            self.actor(id).and_then(|actor| actor.state).is_some_and(|state| {
+                game.actor(state.class()).sounds.active != SoundId::default()
+            });
+        if sound
             && (self.level_tics() as u64)
                 .wrapping_mul(0x9E37_79B9)
                 .wrapping_add(id.sound_origin_key())
                 .to_le_bytes()[3]
                 < 3
         {
-            self.actor_sound(id, ActorClass::active_sound);
+            self.actor_sound(id, class_sound(|sounds| sounds.active));
         }
     }
 
@@ -89,7 +91,7 @@ impl RuntimeLevel {
         let Some(actor) = self.actor(id) else { return false };
         let Some(state) = actor.state else { return false };
         if state.has(StateLabel::Melee) && self.in_melee_range(actor, target) {
-            self.actor_sound(id, ActorClass::attack_sound);
+            self.actor_sound(id, class_sound(|sounds| sounds.attack));
             self.enter_label(id, StateLabel::Melee, player);
             return true;
         }
