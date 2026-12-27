@@ -380,9 +380,7 @@ impl RuntimeLevel {
         if let Some(missile) = self.actor_mut(id) {
             missile.state = Some(state);
         }
-        if let Some(action) = state.action() {
-            self.call_action(id, action, player);
-        }
+        self.run_entered_state(id, state, player);
     }
 
     /// The floor and ceiling a missile at `destination` fits between, from

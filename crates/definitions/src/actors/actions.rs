@@ -172,6 +172,24 @@ pub enum ActionFunction {
     Light1,
     /// Set the second weapon light level.
     Light2,
+    /// Explode with the thing's own damage as the splash damage.
+    Detonate,
+    /// Spawn the thing numbered `misc1`, `misc2` map units higher.
+    Spawn,
+    /// Turn by `misc1` degrees.
+    Turn,
+    /// Face `misc1` degrees.
+    Face,
+    /// Hit a target in melee range for `misc1` damage, with the sound
+    /// numbered `misc2`.
+    Scratch,
+    /// Play the sound numbered `misc1`, at full volume everywhere unless
+    /// `misc2` is 0.
+    PlaySound,
+    /// Enter the state numbered `misc1` in `misc2` of 256 cases.
+    RandomJump,
+    /// Die at once.
+    Die,
 }
 
 /// The monsters `A_SpawnFly` can bring at a boss target. Source: the

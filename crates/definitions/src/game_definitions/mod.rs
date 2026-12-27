@@ -94,8 +94,10 @@ pub struct State {
     /// The state that follows.
     pub next: StateId,
     /// Where a weapon entering the state goes, in units of the 320 by 200
-    /// screen from its top left; left where it is if the first is 0. Source:
-    /// `misc1` and `misc2`, DeHackEd's `Unknown 1` and `Unknown 2`.
+    /// screen from its top left; left where it is if the first is 0. For a
+    /// thing, what some of MBF's [action functions](ActionFunction::Spawn)
+    /// work with. Source: `misc1` and `misc2`, DeHackEd's `Unknown 1` and
+    /// `Unknown 2`.
     pub misc: [i32; 2],
 }
 
@@ -728,8 +730,34 @@ impl GameDefinitions {
         (id != StateId::NULL).then_some(id)
     }
 
-    /// The states that follow from `first`, each once, in the order they
-    /// follow. [`StateId::NULL`] ends a row of states and is no part of it.
+    /// The state that [`ActionFunction::RandomJump`] in state `id` may go to.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::ActionFunction;
+    /// use redlink_definitions::{GameDefinitions, State, StateId};
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// let id = StateId(90);
+    /// assert_eq!(game.jump_from(id), None);
+    /// let state = *game.state(id).ok_or("no blood")?;
+    /// let action = Some(ActionFunction::RandomJump);
+    /// game.replace_state(id, State { action, misc: [174, 128], ..state });
+    /// assert_eq!(game.jump_from(id), Some(StateId(174)));
+    /// # Ok::<(), &str>(())
+    /// ```
+    #[must_use]
+    pub fn jump_from(&self, id: StateId) -> Option<StateId> {
+        let state = self.state(id)?;
+        if state.action != Some(ActionFunction::RandomJump) {
+            return None;
+        }
+        let target = StateId(u32::try_from(state.misc[0]).ok()?);
+        self.state(target).map(|_| target)
+    }
+
+    /// The states that follow from `first`, or that a random jump reaches,
+    /// each once, in the order they follow. [`StateId::NULL`] ends a row of
+    /// states and is no part of it.
     ///
     /// ```
     /// use redlink_definitions::actors::ActorClass;
@@ -746,13 +774,17 @@ impl GameDefinitions {
         first: impl IntoIterator<Item = StateId>,
     ) -> Vec<StateId> {
         let mut found = Vec::new();
-        for mut id in first {
-            while id != StateId::NULL
-                && !found.contains(&id)
-                && let Some(state) = self.state(id)
-            {
-                found.push(id);
-                id = state.next;
+        for first in first {
+            let mut ahead = vec![first];
+            while let Some(mut id) = ahead.pop() {
+                while id != StateId::NULL
+                    && !found.contains(&id)
+                    && let Some(state) = self.state(id)
+                {
+                    found.push(id);
+                    ahead.extend(self.jump_from(id));
+                    id = state.next;
+                }
             }
         }
         found
@@ -811,9 +843,16 @@ impl GameDefinitions {
         found: &mut Vec<ActorClass>,
     ) {
         for id in self.class_states(class) {
-            let action = self.state(id).and_then(|state| state.action);
-            for spawned in
-                action.into_iter().flat_map(ActionFunction::spawned_classes)
+            let Some(state) = self.state(id) else { continue };
+            let thing = (state.action == Some(ActionFunction::Spawn))
+                .then(|| self.thing(u16::try_from(state.misc[0]).ok()?))
+                .flatten()
+                .map(|thing| thing.class);
+            let action = state.action;
+            for spawned in action
+                .into_iter()
+                .flat_map(ActionFunction::spawned_classes)
+                .chain(thing)
             {
                 if !found.contains(&spawned) {
                     found.push(spawned);

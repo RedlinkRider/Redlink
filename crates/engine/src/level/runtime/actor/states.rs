@@ -223,11 +223,16 @@ impl ActorState {
     /// The state after this one; `None` when the actor is gone.
     #[must_use]
     pub(crate) fn following(&self) -> Option<Self> {
-        let next = self.numbered()?.next;
-        if next == StateId::NULL {
+        self.enter_numbered(self.numbered()?.next)
+    }
+
+    /// The state numbered `state`, freshly entered by the same actor; `None`
+    /// when that removes the actor.
+    pub(crate) fn enter_numbered(&self, state: StateId) -> Option<Self> {
+        if state == StateId::NULL {
             return None;
         }
-        Self::at(self.game(), self.class, next)
+        Self::at(self.game(), self.class, state)
             .map(|state| state.with_fast_monsters(self.fast))
     }
 }

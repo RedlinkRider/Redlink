@@ -22,6 +22,7 @@ mod respawn;
 mod revenant;
 mod skull;
 mod splash;
+mod state_arguments;
 mod teleport;
 mod voodoo;
 

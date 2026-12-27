@@ -138,6 +138,15 @@ impl RuntimeLevel {
                     actor.flags.solid = false;
                 }
             }
+            ActionFunction::Detonate
+            | ActionFunction::Spawn
+            | ActionFunction::Turn
+            | ActionFunction::Face
+            | ActionFunction::Scratch
+            | ActionFunction::PlaySound
+            | ActionFunction::Die => {
+                self.call_state_action(id, action, player);
+            }
             _ => {}
         }
     }
@@ -181,15 +190,29 @@ impl RuntimeLevel {
     ) {
         let mut passed = Vec::new();
         loop {
-            if let Some(action) = state.action() {
-                self.call_action(id, action, player);
+            let mut jump = None;
+            match state.action() {
+                Some(ActionFunction::RandomJump) => {
+                    jump = self.random_jump(state);
+                }
+                Some(action) => self.call_action(id, action, player),
+                None => {}
             }
             let current = self.actor(id).and_then(|actor| actor.state);
-            if state.tics() != 0 || current != Some(state) {
+            if jump.is_none() && state.tics() != 0 || current != Some(state) {
                 return;
             }
-            passed.push(state.id());
-            let Some(next) = state.following() else {
+            // A jump that may fail can go back until it does.
+            if jump.as_ref().is_some_and(|jump| !jump.certain) {
+                passed.clear();
+            } else {
+                passed.push(state.id());
+            }
+            let next = match jump {
+                Some(jump) => state.enter_numbered(jump.state),
+                None => state.following(),
+            };
+            let Some(next) = next else {
                 self.remove_actor(id);
                 return;
             };

@@ -33,6 +33,8 @@
   longer leaves the level by sliding over an exit.
 - Follow the `comp_*` entries of a WAD's `OPTIONS` lump, as for ghosts, stairs or stuck monsters,
   from Boom's rules on.
+- Patches can use MBF's action functions `Detonate`, `Spawn`, `Turn`, `Face`, `Scratch`,
+  `PlaySound`, `RandomJump` and `Die`.
 
 ### Fixed bugs
 

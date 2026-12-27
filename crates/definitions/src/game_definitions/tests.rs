@@ -150,14 +150,7 @@ fn only_mbf_s_own_action_functions_are_unknown() {
         .filter_map(|row| row.split_whitespace().nth(6))
         .filter(|&it| it != "-" && ActionFunction::from_name(it).is_none())
         .collect();
-    let expected = [
-        "BetaSkullAttack",
-        "Detonate",
-        "Die",
-        "FireOldBFG",
-        "Mushroom",
-        "Stop",
-    ];
+    let expected = ["BetaSkullAttack", "FireOldBFG", "Mushroom", "Stop"];
     assert_eq!(unknown, BTreeSet::from(expected));
 }
 

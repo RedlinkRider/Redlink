@@ -259,14 +259,43 @@ impl RuntimeLevel {
             }
             let roll = u16::from(self.random_mut().byte() % melee.sides);
             let damage = (roll + 1) * melee.multiplier;
-            match self.actor(id).and_then(|actor| actor.target) {
-                Some(ActorTarget::Actor(victim)) => {
-                    self.damage_by_actor(victim, damage, id, player);
-                }
-                _ => self.hit_player(id, damage),
-            }
+            self.hit_target(id, damage, player);
         } else if let Some(missile) = missile {
             self.spawn_missile(id, missile, target, player);
+        }
+    }
+
+    /// `Scratch`: faces the target and, in melee range, hits it for `damage`
+    /// with `sound`.
+    pub(super) fn melee_attack(
+        &mut self,
+        id: ActorId,
+        damage: u16,
+        sound: Option<redlink_definitions::SoundEffect>,
+        player: Option<SightBody>,
+    ) {
+        let Some((target, _)) = self.face_target(id, player) else { return };
+        let in_melee_range = self
+            .actor(id)
+            .is_some_and(|actor| self.in_melee_range(actor, target));
+        if in_melee_range {
+            self.actor_sound(id, |_| sound);
+            self.hit_target(id, damage, player);
+        }
+    }
+
+    /// Damages the target of actor `id` with its own attack.
+    fn hit_target(
+        &mut self,
+        id: ActorId,
+        damage: u16,
+        player: Option<SightBody>,
+    ) {
+        match self.actor(id).and_then(|actor| actor.target) {
+            Some(ActorTarget::Actor(victim)) => {
+                self.damage_by_actor(victim, damage, id, player);
+            }
+            _ => self.hit_player(id, damage),
         }
     }
 

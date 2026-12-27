@@ -48,7 +48,10 @@ can hand out names and sounds without copying them or counting references.
 
 Action functions are the original ones, named as DEHACKED/BEX codepointers (`Look`, `Chase`, `PosAttack`, `TroopAttack`,
 …). The engine implements them on shared routines (bullet attack, melee strike, missile launch), so their classic damage
-and behavior stay exact. Parameterized MBF21 action functions can later be added on the same routines.
+and behavior stay exact. Those of MBF that a patch can give to any thing (`Spawn`, `Scratch`, `RandomJump`, …) read
+their numbers from the state's `misc1` and `misc2`, and work under every compatibility level, as in Helion. A state that
+a random jump reaches, or a thing that `Spawn` brings, counts among the class's own, so its pictures load with the
+level. Parameterized MBF21 action functions can later be added on the same routines.
 
 ### Flags
 
@@ -176,7 +179,8 @@ the table, each bright as its state is in the original (`FF_FULLBRIGHT`), so lam
 key frames glow in dark rooms.
 
 On entering a state, the actor runs the state's action function; one that changes state runs the new state's action
-function at once. Every action function of these classes that acts on the world is implemented. `Pain`, `Scream`
+function at once. A random jump that may fail can go back to a state without tics it already passed; one that always
+goes there ends the run instead of never coming back. Every action function of these classes that acts on the world is implemented. `Pain`, `Scream`
 and `XScream` only play a sound; `Metal`, `Hoof` and `BabyMetal` play a footstep and then chase.
 
 ## Barrels

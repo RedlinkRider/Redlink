@@ -451,12 +451,12 @@ fn states_take_action_functions_by_name() {
           \n\
           FRAME 2 = look\n\
           Frame 10 = NULL\n\
-          Frame 3 = Detonate\n\
+          Frame 3 = BetaSkullAttack\n\
           Frame 99999 = Look\n\
           Thing = Look\n",
     );
     let expected = [
-        "line 7: `Detonate` is not supported yet",
+        "line 7: `BetaSkullAttack` is not supported yet",
         "line 8: there is no frame 99999",
         "line 9: unknown text `Thing`",
     ];

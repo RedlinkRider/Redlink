@@ -336,12 +336,16 @@ fn actor_keys(level: &RuntimeLevel) -> impl Iterator<Item = ActorImagesKey> {
                 .collect();
         };
         let definition = state.definition();
-        let dropped = definition.drop_item.and_then(|it| game.thing(it));
-        std::iter::once(definition.class)
-            .chain(dropped.map(|thing| thing.class))
+        let with_drop = |class| {
+            let item = game.actor(class).drop_item;
+            let dropped = item.and_then(|it| game.thing(it));
+            std::iter::once(class).chain(dropped.map(|thing| thing.class))
+        };
+        with_drop(definition.class)
             .flat_map(|class| {
                 std::iter::once(class).chain(game.spawned_classes(class))
             })
+            .flat_map(with_drop)
             .map(ActorImagesKey::Class)
             .collect()
     });
