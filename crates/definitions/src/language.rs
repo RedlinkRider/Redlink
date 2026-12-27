@@ -79,6 +79,16 @@ pub fn common_string(name: &str) -> Option<&'static str> {
     COMMON.get(name).map(String::as_str)
 }
 
+/// The source names of every string of the original that reads `text`, in any
+/// game. The case of letters does not matter.
+pub(crate) fn names_of(text: &str) -> impl Iterator<Item = &'static str> {
+    [&COMMON, &DOOM, &DOOM_II, &TNT, &PLUTONIA]
+        .into_iter()
+        .flat_map(|file| file.iter())
+        .filter(move |(_, value)| value.eq_ignore_ascii_case(text))
+        .map(|(&name, _)| name)
+}
+
 fn entries(source: &str) -> impl Iterator<Item = (&str, String)> {
     source.lines().filter_map(|line| {
         let (name, value) = line.split_once(" = ")?;

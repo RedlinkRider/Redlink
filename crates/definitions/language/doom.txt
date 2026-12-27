@@ -53,3 +53,10 @@ QUITMSG4 = "you're trying to say you like dos\nbetter than me, right?";
 QUITMSG5 = "don't leave yet -- there's a\ndemon around that corner!";
 QUITMSG6 = "ya know, next time you come in here\ni'm gonna toast ya.";
 QUITMSG7 = "go ahead and leave. see if i care.";
+
+// The flats behind the finale texts, from linuxdoom-1.10/f_finale.c, under
+// Boom's names.
+BGFLATE1 = "FLOOR4_8";
+BGFLATE2 = "SFLR6_1";
+BGFLATE3 = "MFLR8_4";
+BGFLATE4 = "MFLR8_3";

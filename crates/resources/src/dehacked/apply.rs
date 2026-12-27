@@ -63,8 +63,8 @@ impl Block {
                 }
             }
         };
-        match self.kind {
-            BlockKind::Thing(number) => {
+        match &self.kind {
+            &BlockKind::Thing(number) => {
                 let missing =
                     || ProblemKind::Missing(format!("thing {number}"));
                 let number = u16::try_from(number).map_err(|_| missing())?;
@@ -72,19 +72,19 @@ impl Block {
                 each(&mut |property| change_thing(&mut thing, property, game));
                 game.replace_thing(number, thing);
             }
-            BlockKind::Frame(number) => {
+            &BlockKind::Frame(number) => {
                 let id = StateId(number);
                 let mut state = *existing_state(game, id)?;
                 each(&mut |property| change_state(&mut state, property, game));
                 game.replace_state(id, state);
             }
-            BlockKind::Pointer { frame } => {
+            &BlockKind::Pointer { frame } => {
                 let id = StateId(frame);
                 let mut state = *existing_state(game, id)?;
                 each(&mut |property| change_action(&mut state, property));
                 game.replace_state(id, state);
             }
-            BlockKind::Weapon(number) => {
+            &BlockKind::Weapon(number) => {
                 let weapon = numbered(&WeaponType::ALL, number, "weapon")?;
                 let mut changed = game.weapon(weapon);
                 each(&mut |property| {
@@ -92,7 +92,7 @@ impl Block {
                 });
                 game.replace_weapon(weapon, changed);
             }
-            BlockKind::Ammo(number) => {
+            &BlockKind::Ammo(number) => {
                 let kind = numbered(&AmmoType::ALL, number, "ammo")?;
                 let mut ammo = game.ammo(kind);
                 each(&mut |property| change_ammo(&mut ammo, property));
@@ -104,7 +104,13 @@ impl Block {
             BlockKind::Sound(_) => return Err(unsupported("Sound")),
             BlockKind::Sprite(_) => return Err(unsupported("Sprite")),
             BlockKind::Cheat => return Err(unsupported("Cheat")),
-            BlockKind::Text { .. } => return Err(unsupported("Text")),
+            BlockKind::Text { old, new } => {
+                if !game.replace_text(old, new) {
+                    let old = old.escape_default();
+                    let text = format!("text `{old}` in the original");
+                    return Err(ProblemKind::Missing(text));
+                }
+            }
         }
         Ok(())
     }

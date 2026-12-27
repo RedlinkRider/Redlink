@@ -39,12 +39,8 @@ pub(super) fn picture_names(
         }
     }
     names.push(finale_picture(edition, naming_scheme, current));
-    if let Some(finale) = redlink_definitions::finale_text(
-        current.as_str(),
-        game_mission(resources, naming_scheme),
-    ) {
-        names.push(LumpName::parse(finale.flat).ok());
-    }
+    let mission = game_mission(resources, naming_scheme);
+    names.push(finale_flat(game, mission, current));
     if current.as_str() == BUNNY_MAP {
         names.extend(
             std::iter::once("PFUB2".to_owned())
@@ -59,7 +55,7 @@ pub(super) fn picture_names(
     if naming_scheme == MapNamingScheme::Numbered
         && current.as_str() == CAST_MAP
     {
-        names.push(LumpName::parse(CAST_BACKGROUND).ok());
+        names.push(cast_background(game));
         names.extend(cast_picture_names(game, resources).map(Some));
     }
     let mut names: Vec<_> = names
@@ -188,8 +184,21 @@ pub(super) fn map_exit_route(
     })
 }
 
+/// The flat behind the finale text shown on leaving `map`, if there is one.
+/// Source: `F_StartFinale`.
+pub(super) fn finale_flat(
+    game: &GameDefinitions,
+    mission: GameMission,
+    map: LumpName,
+) -> Option<LumpName> {
+    let finale = redlink_definitions::finale_text(map.as_str(), mission)?;
+    LumpName::parse(game.string(mission, &finale.flat)?).ok()
+}
+
 /// The picture behind the cast call. Source: `F_CastDrawer`.
-pub(super) const CAST_BACKGROUND: &str = "BOSSBACK";
+pub(super) fn cast_background(game: &GameDefinitions) -> Option<LumpName> {
+    LumpName::parse(game.string(GameMission::DoomII, "BGCASTCALL")?).ok()
+}
 
 /// The front view of every frame the cast walks, attacks and dies in.
 fn cast_picture_names<'a>(

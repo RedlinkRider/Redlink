@@ -348,8 +348,9 @@ impl Session {
     pub(super) fn build_cast_ui(&self, cast: &CastCall) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
-        if let Some(background) = self.picture(map_progression::CAST_BACKGROUND)
-        {
+        let background = map_progression::cast_background(self.definitions())
+            .and_then(|name| self.screen_pictures.as_ref()?.get(name));
+        if let Some(background) = background {
             builder.picture(background, background_origin(background));
         }
         let rotation = cast.sprite_frame().and_then(|(sprite, frame)| {

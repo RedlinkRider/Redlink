@@ -13,8 +13,9 @@
 
 - Load DeHackEd patches from `DEHACKED` lumps and with `--deh FILE` (or `-deh`). Things, frames,
   pointers, weapons, ammunition and `Misc` numbers such as starting bullets change so far, and
-  decorations and items a patch brings to life act. Things may name their flags, as in Boom. The log
-  names what is left out, such as texts and Boom's sections.
+  decorations and items a patch brings to life act. Messages, map names, stories and other texts of
+  the game change too. Things may name their flags, as in Boom. The log names what is left out, such
+  as cheats and Boom's sections.
 
 - Native loading screens and map loading messages show the current stage. The window title stays
   `Redlink`. Native startup and new games skip the loading screen when ready within 150 ms.

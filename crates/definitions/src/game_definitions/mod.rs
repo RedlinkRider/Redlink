@@ -14,7 +14,7 @@ pub use actor::{
 use crate::actors::{
     ActionFunction, ActorClass, AmmoType, StateLabel, WeaponType,
 };
-use crate::language::GameMission;
+use crate::language::{GameMission, names_of};
 use crate::{LumpName, SoundEffect, common_string};
 
 mod actor;
@@ -516,6 +516,27 @@ impl GameDefinitions {
     /// ```
     pub fn replace_string(&mut self, name: &str, text: &str) {
         self.strings.insert(name.to_owned(), text.to_owned());
+    }
+
+    /// Replaces the strings that read `old` in the original, whatever their
+    /// names, and returns whether there are any. DeHackEd patches name texts
+    /// this way.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// assert!(game.replace_text("Picked up a stimpack.", "Ouch!"));
+    /// assert_eq!(game.common_string("GOTSTIM"), Some("Ouch!"));
+    /// assert!(!game.replace_text("Ouch!", "Picked up a stimpack."));
+    /// ```
+    pub fn replace_text(&mut self, old: &str, new: &str) -> bool {
+        let mut found = false;
+        for name in names_of(old) {
+            self.replace_string(name, new);
+            found = true;
+        }
+        found
     }
 
     /// How much there is of a kind of ammunition. See the

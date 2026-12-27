@@ -3,12 +3,14 @@
 
 use crate::GameMission;
 
-/// The flat behind a finale text and the text's source name.
+/// The source names of a finale's strings, to look up with
+/// [`GameDefinitions::string`](crate::GameDefinitions::string). See the
+/// [example](finale_text).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FinaleText {
-    /// Flat lump name displayed behind this finale text.
-    pub flat: &'static str,
-    /// Finale text selected for this map and game mission.
+    /// The string that names the flat behind the text.
+    pub flat: String,
+    /// The text.
     pub text: String,
 }
 
@@ -17,26 +19,26 @@ pub struct FinaleText {
 #[must_use]
 ///
 /// ```
-/// use redlink_definitions::{finale_text, GameMission, MapNamingScheme, COMMERCIAL_TITLE_PAGES};
+/// use redlink_definitions::{GameDefinitions, GameMission, finale_text};
 ///
-/// let mission = GameMission::for_scheme(MapNamingScheme::Numbered);
-/// assert!(mission.string("HUSTR_1").is_some());
-/// assert!(COMMERCIAL_TITLE_PAGES.iter().all(|page| page.tics > 0));
+/// let mission = GameMission::DoomII;
 /// assert!(finale_text("MAP01", mission).is_none());
 /// let finale = finale_text("MAP06", mission).ok_or("missing finale")?;
-/// assert!(!finale.text.is_empty());
+/// let flat = GameDefinitions::builtin().string(mission, &finale.flat);
+/// assert_eq!(flat, Some("SLIME16"));
 /// # Ok::<(), &'static str>(())
 /// ```
 pub fn finale_text(map: &str, mission: GameMission) -> Option<FinaleText> {
     let map = map.to_ascii_uppercase();
     let (flat, text) = if let Some(number) = map.strip_prefix("MAP") {
-        let (flat, part) = match number.parse::<u8>().ok()? {
-            6 => ("SLIME16", 1),
-            11 => ("RROCK14", 2),
-            20 => ("RROCK07", 3),
-            30 => ("RROCK17", 4),
-            15 => ("RROCK13", 5),
-            31 => ("RROCK19", 6),
+        let number = number.parse::<u8>().ok()?;
+        let part = match number {
+            6 => 1,
+            11 => 2,
+            20 => 3,
+            30 => 4,
+            15 => 5,
+            31 => 6,
             _ => return None,
         };
         let game = match mission {
@@ -44,17 +46,13 @@ pub fn finale_text(map: &str, mission: GameMission) -> Option<FinaleText> {
             GameMission::Plutonia => 'P',
             GameMission::Doom | GameMission::DoomII => 'C',
         };
-        (flat, format!("{game}{part}TEXT"))
+        (format!("BGFLAT{number:02}"), format!("{game}{part}TEXT"))
     } else {
         let episode = map.strip_prefix('E')?.chars().next()?;
-        let flat = match episode {
-            '1' => "FLOOR4_8",
-            '2' => "SFLR6_1",
-            '3' => "MFLR8_4",
-            '4' => "MFLR8_3",
-            _ => return None,
-        };
-        (flat, format!("E{episode}TEXT"))
+        if !('1'..='4').contains(&episode) {
+            return None;
+        }
+        (format!("BGFLATE{episode}"), format!("E{episode}TEXT"))
     };
     Some(FinaleText { flat, text })
 }
@@ -74,7 +72,8 @@ mod tests {
             ("MAP31", GameMission::Plutonia, "RROCK19", "P6TEXT"),
         ] {
             let finale = finale_text(map, mission).unwrap();
-            assert_eq!((finale.flat, finale.text.as_str()), (flat, text));
+            assert_eq!(mission.string(&finale.flat), Some(flat));
+            assert_eq!(finale.text, text);
             assert!(mission.string(text).is_some(), "{text}");
         }
         assert_eq!(finale_text("MAP07", GameMission::DoomII), None);

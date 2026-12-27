@@ -134,11 +134,12 @@ impl Session {
         }
         let pictures = IntermissionPictures {
             background,
-            finale_flat: redlink_definitions::finale_text(
-                map.as_str(),
+            finale_flat: map_progression::finale_flat(
+                self.definitions(),
                 mission,
+                map,
             )
-            .and_then(|text| self.picture(text.flat)),
+            .and_then(picture),
             finale_art: map_progression::finale_picture(
                 edition,
                 naming_scheme,

@@ -2,8 +2,9 @@ use redlink_definitions::actors::{
     ActionFunction, ActorClass, ActorFlags, AmmoType, WeaponType,
 };
 use redlink_definitions::{
-    ActorDefinition, ActorSounds, FirstStates, GameDefinitions, MiscDefinition,
-    SoundId, SpriteId, StateId, WeaponDefinition, WeaponFirstStates,
+    ActorDefinition, ActorSounds, FirstStates, GameDefinitions, GameMission,
+    MiscDefinition, SoundId, SpriteId, StateId, WeaponDefinition,
+    WeaponFirstStates,
 };
 
 use super::{BlockKind, Patch, Property};
@@ -393,6 +394,24 @@ fn misc_takes_every_classic_property() {
     };
     assert_eq!(game.misc(), expected);
     assert_eq!(game.weapon(WeaponType::Bfg9000).ammo_use, 15);
+}
+
+#[test]
+fn text_blocks_replace_every_string_with_the_old_text() {
+    let (game, problems) = applied(
+        b"Text 21 5\n\
+          Picked up a stimpack.Ouch!\n\
+          Text 7 5\n\
+          RROCK07FLAT1\n\
+          Text 3 3\n\
+          a\n\
+          bxyz\n",
+    );
+    assert_eq!(problems, ["line 5: there is no text `a\\nb` in the original"]);
+    assert_eq!(game.common_string("GOTSTIM"), Some("Ouch!"));
+    let flat = |mission| game.string(mission, "BGFLAT20");
+    assert_eq!(flat(GameMission::DoomII), Some("FLAT1"));
+    assert_eq!(flat(GameMission::Plutonia), Some("FLAT1"));
 }
 
 #[test]

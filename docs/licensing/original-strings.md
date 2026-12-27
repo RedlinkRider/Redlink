@@ -12,6 +12,8 @@ numbered tables of states and things have [a record of their own](original-table
   `QUITMSG1` to `QUITMSG7` and `QUITMSG8` to `QUITMSG14` as in the community `LANGUAGE` convention. The release's list
   lacks the comma between the last Doom line and the first Doom II line, which joins them; they are kept apart as the
   executables show them. The unused Final Doom and debug lines are not included.
+- **Finale pictures:** the flats behind the finale texts and the picture behind the cast call are literals in
+  `f_finale.c`. They have the names Boom gave them, `BGFLATE1` to `BGFLAT31` and `BGCASTCALL`, as patches use those.
 - **Licence as found:** the release's README says "Licensed under the GNU General Public License 2.0" and ships the GPL
   v2 text. The file headers still carry the older DOOM Source Code License notice.
 - **Owner decision (2026-12-09):** the strings are taken as GPL-2.0-or-later, which Redlink's GPL-3.0-only may include,
