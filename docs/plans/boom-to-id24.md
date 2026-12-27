@@ -20,8 +20,8 @@ In Plan 3, most of UMAPINFO can start at any time, while `ID24HACKED` needs Plan
 Three parts of about ten commits each. The owner reviews after each part. Correct the later steps as the earlier ones
 teach something.
 
-**Today:** actor definitions are static data chosen by a fixed `ActorClass` list. States belong to the class that plays
-them, without numbers. `--deh` is a reserved option.
+**Today:** actors, weapons, states and sounds are numbered tables that nothing changes yet. Decorations and pickups are
+still a list in the engine. `--deh` is a reserved option.
 
 **Terms:** DeHackEd's "frame" is Redlink's *state*; see the [glossary](../glossary.md).
 
@@ -36,7 +36,7 @@ them, without numbers. `--deh` is a reserved option.
 - [x] **5. Properties and sounds** from the table, in the ranges patches need.
 - [ ] **6. Decorations and pickups** from the table.
 - [ ] **7. Give the level its definitions**, and the sprite loader, the weapon sprites and the cast call.
-- [ ] **8. Remove the old definitions.**
+- [x] **8. Remove the old definitions.** Done before step 6, as nothing read them any more.
 
 ### Part B: classic patches and BEX
 

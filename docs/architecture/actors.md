@@ -21,43 +21,30 @@ integration can resolve actors through their IDs in the level and run scripts fr
 
 ## Definitions
 
-Actor definitions live in [`redlink-definitions`](../../crates/definitions/src/actors/mod.rs); action function behavior
-lives in the engine. A definition holds:
+[`GameDefinitions`](../../crates/definitions/src/game_definitions/mod.rs) in `redlink-definitions` holds the original's
+numbered tables; action function behavior lives in the engine. The tables are read from the files in
+[`crates/definitions/data/`](../../crates/definitions/data/states.txt), whose origin has [a record of its
+own](../licensing/original-tables.md). DeHackEd patches use the same numbers. They hold:
 
-* **Properties:** actor class, editor number (none for actors spawned only at runtime, such as missiles), health,
-  radius, height, speed, mass, missile damage, pain chance, reaction time and drop item.
-* **Flags:** the classic flags these actors use, named as in DECORATE.
-* **States** under the state labels `Spawn`, `See`, `Melee`, `Missile`, `Pain`, `Death`, `XDeath`, `Raise`, `Heal` (the
-  arch-vile's pose while it raises a corpse) and `Crush` (the gibs). An absent label means the actor has no such
-  behavior.
-* **Weapon** properties for weapon classes: ammo type, ammo use and the states under `Select`, `Deselect`, `Ready`,
-  `Fire` and `Flash`. The `Spawn` state is the pickup picture. A flash sequence ends with `Stop`, which turns the flash
-  and its light off, in place of DECORATE's `Goto LightDone`.
+* **Properties** of each actor class: editor number (none for actors spawned only at runtime, such as missiles), health,
+  radius, height, speed, mass, missile damage, pain chance, reaction time, drop item, sounds and the classic flags.
+* **States:** a sprite and frame, a duration in tics with `-1` lasting forever, brightness, an optional action function
+  and the state that follows.
+* **First states** of each class under the state labels `Spawn`, `See`, `Melee`, `Missile`, `Pain`, `Death`, `XDeath`,
+  `Raise`, `Heal` (the arch-vile's pose while it raises a corpse) and `Crush` (the gibs). An absent label means the actor
+  has no such behavior.
+* **Weapons:** ammo type, ammo use and the first states under `Select`, `Deselect`, `Ready`, `Fire` and `Flash`. A flash
+  ends in a state that turns its light off, `S_LIGHTDONE`. The `Spawn` state of a weapon's class is the pickup picture.
 
-States are written like DECORATE state lines: a sprite, frame letters (one state each), a duration in tics with `-1`
-lasting forever, brightness and an optional action function. Each sequence ends with DECORATE flow control: `Loop`,
-`Goto` a label with an optional offset, or `Stop`.
+An actor or weapon is in a numbered state, and the state names the one that follows. Its class only says where each
+label starts, so classes can share states. A state does not know its label. `GameDefinitions::label` searches for it,
+for reports, tests and the weapon a dead player lowers. Rules that name one state, such as the gibs or the puff of a
+punch, use the constants of `StateId`, as the original does. The pictures to load are found by following every state a
+class can reach.
 
 Action functions are the original ones, named as DEHACKED/BEX codepointers (`Look`, `Chase`, `PosAttack`, `TroopAttack`,
 …). The engine implements them on shared routines (bullet attack, melee strike, missile launch), so their classic damage
 and behavior stay exact. Parameterized MBF21 action functions can later be added on the same routines.
-
-### Numbered tables
-
-[`GameDefinitions`](../../crates/definitions/src/game_definitions/mod.rs) holds the original's numbered states and
-sprite names, and the first state of each thing a class or a weapon can do. It is read from the files in
-[`crates/definitions/data/`](../../crates/definitions/data/states.txt), whose origin has [a record of its
-own](../licensing/original-tables.md). DeHackEd patches use the same numbers.
-
-An actor or weapon is in a numbered state, and the state names the one that follows. Its class only says where each
-label starts. A state does not know its label. `GameDefinitions::label` searches for it, for reports, tests and the
-weapon a dead player lowers.
-Rules that name one state, such as the gibs or the puff of a punch, use the constants of `StateId`, as the original does.
-
-The pictures to load are found by following every state a class can reach. Properties still come from the definitions
-written per class. A test compares their sequences
-with the numbered states one by one. The tables replace them step by step; see [the
-plan](../plans/boom-to-id24.md#part-a-numbered-tables-with-play-unchanged).
 
 ## Actor identity and removal
 
@@ -85,9 +72,9 @@ DeHackEd, DECORATE and ZScript are all part of the
 [long-term target](../compatibility/status.md#long-term-target). Keep whatever they can change, such as properties,
 flags, states and action arguments, in definitions rather than in engine code that checks for a particular class.
 
-* **DeHackEd:** classic patches address frames by number. States will move from the classes into one
-  numbered table that the classes point into. A patch that redirects two actors to one frame and
-  changes its duration then affects both.
+* **DeHackEd:** classic patches address frames by number. The states are one numbered table that the
+  classes point into, so a patch that redirects two actors to one frame and changes its duration
+  affects both.
 * **DECORATE:** resolve class names, inheritance, state labels and action names as definitions load.
   Exercise inheritance with a derived actor that overrides a property and redirects a state.
   Report an unresolved label with its source location. Execute resolved actions through the same
@@ -119,9 +106,8 @@ When scripting or a patch first needs it, give each actor its own flags:
 ## Provenance
 
 The numbered tables come from id Software's released source and PrBoom+; see [their
-record](../licensing/original-tables.md). The definitions written per class are facts about classic Doom, checked against
-those tables. No code was copied; see [Source
-and asset provenance](../engineering-standards.md#source-and-asset-provenance).
+record](../licensing/original-tables.md). No code was copied; see [Source and asset
+provenance](../engineering-standards.md#source-and-asset-provenance).
 
 ## Coverage
 
@@ -161,11 +147,10 @@ attacker or weapon. The engine spawns the monsters and barrels of a map from the
 
 ## Runtime states
 
-Each map-spawned monster with a definition holds its current state: label, state within the sequence and tics left. On
+Each map-spawned monster with a definition holds its current state: the state's number and the tics left. On
 spawn, a state with positive tics is shortened to `1 + random % tics` so monsters of one kind do not animate in step.
 Every world tic, actors step before the sector movers, in the same fixed-step loop: tics count down, and at zero the
-actor enters the next state or follows the sequence's flow control. A state lasting forever (`-1`) holds; `Stop` removes
-the actor.
+actor enters the state that follows. A state lasting forever (`-1`) holds; an actor that no state follows is removed.
 
 When the level loads, the app resolves the rotations of every sprite frame shown by the states of each class present and
 of the classes their action functions or the player's weapons spawn, such as missiles, bullet puffs and blood. It uses
@@ -333,7 +318,7 @@ shooter and lines flagged as blocking, and stops at one-sided lines, openings it
 bodies, the floor and the ceiling. The original lets a missile climb a step of up to 24 units and explode on its upper
 edge; Redlink stops it at the lower wall, as Helion does. Hitting the player or another monster deals 1 to 8 times the
 missile's damage, from its shooter; a monster of the shooter's own kind takes none, as in classic `PIT_CheckThing`. A
-stopped missile enters its `Death` state, shortened by up to 3 tics, and is removed when the sequence ends; one blocked
+stopped missile enters its `Death` state, shortened by up to 3 tics, and is removed when its states end; one blocked
 under a sky ceiling vanishes instead. A no-clip missile, the boss brain's spawn shot, passes through everything and is
 held at the floor or ceiling it reaches, as in classic `P_ZMovement`.
 

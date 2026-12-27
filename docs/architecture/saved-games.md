@@ -43,7 +43,7 @@ The state types derive Serde's traits, and the file is JSON.
   change the meaning of old saves. JSON stores names, and a save can be read when something goes wrong. JSON cannot hold
   infinite numbers; the saved state has none.
 
-An actor's state is saved as its class, the [number of its state](actors.md#numbered-tables) and the tics left in it. A
+An actor's state is saved as its class, the [number of its state](actors.md#definitions) and the tics left in it. A
 state has no other name, and the numbers are the original's, so they never change.
 
 The file starts with a format number. A save with another number is refused with a message, as `G_DoLoadGame` refuses

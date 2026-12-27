@@ -82,15 +82,16 @@ pub const fn cast_sound(state: StateId) -> Option<SoundEffect> {
 #[cfg(test)]
 mod tests {
     use super::CAST_CALL;
+    use crate::{GameDefinitions, StateId};
 
     #[test]
     fn every_member_is_named_and_can_walk_attack_and_die() {
         assert_eq!(CAST_CALL.len(), 17);
         for member in CAST_CALL {
             assert!(crate::GameMission::DoomII.string(member.name).is_some());
-            let states = member.class.definition().states;
-            assert!(states.see.is_some() && states.death.is_some());
-            assert!(states.melee.is_some() || states.missile.is_some());
+            let states = GameDefinitions::builtin().actor(member.class).states;
+            assert!(![states.see, states.death].contains(&StateId::NULL));
+            assert_ne!([states.melee, states.missile], [StateId::NULL; 2]);
         }
     }
 }

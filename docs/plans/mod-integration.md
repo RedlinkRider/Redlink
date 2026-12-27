@@ -12,7 +12,7 @@ for evidence about playable content.
 | Foundation | Assessment and remaining work |
 |---|---|
 | Stable actor identity | Full within one live level. [Actor IDs](../../crates/engine/src/level/runtime/actor/mod.rs) distinguish reused slots by generation. Script references would also need to track the owning level. |
-| Extensible definitions | Partial. [Built-in actors](../architecture/actors.md) separate properties and state sequences from behavior. Classes, labels and actions are Rust enums. Mods cannot register arbitrary new ones. |
+| Extensible definitions | Partial. [Built-in actors](../architecture/actors.md) separate properties and numbered states from behavior. Classes, labels and actions are Rust enums. Mods cannot register arbitrary new ones. |
 | Engine-owned mutations | Mostly in place for runtime actors. The level owns insertion, removal and spatial links. Spawn paths still differ in initialization and there is no script interface. |
 | Explicit compatibility rules | Mostly in place for classic and Boom rule selection. [Game content](../architecture/game-content.md) separates encoding, dialect and compatibility level. MBF and MBF21 content still runs under Boom rules. |
 | Serializable simulation | Mostly in place for classic play. [Saved games](../architecture/saved-games.md) preserve actor IDs, movers and random state and rebuild spatial links. Some settings come from the session. Script objects and suspended execution have no representation yet. |

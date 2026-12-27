@@ -452,6 +452,4 @@ pub struct ActorFlags {
 }
 
 #[cfg(test)]
-pub(crate) use tests::labeled;
-#[cfg(test)]
 mod tests;
