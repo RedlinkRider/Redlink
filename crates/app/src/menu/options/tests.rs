@@ -119,6 +119,7 @@ fn settings_appear_once_in_each_of_their_categories() {
         ("Mouse Controls", Setting::DoubleClickUse),
         ("Mouse Controls", Setting::InvertMouse),
         ("Gameplay", Setting::AlwaysRun),
+        ("Gameplay", Setting::AlwaysAllowFists),
         ("Display Options", Setting::FieldOfView),
         #[cfg(not(target_arch = "wasm32"))]
         ("Display Options", Setting::WindowSize),

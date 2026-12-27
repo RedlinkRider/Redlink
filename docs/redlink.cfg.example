@@ -24,6 +24,8 @@ screenblocks 10
 usegamma 0
 # Run without holding the run key.
 autorun 0
+# Allow slot 1 to select fists while holding the chainsaw.
+redlink_always_allow_fists 0
 # Stretch the sky to the height of the view.
 stretchsky 0
 

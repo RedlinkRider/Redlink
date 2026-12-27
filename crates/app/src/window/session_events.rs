@@ -526,6 +526,11 @@ impl WindowSession {
             #[cfg(feature = "devtools")]
             MenuAction::ToggleDev(option) => self.toggle_dev_option(option),
             MenuAction::ToggleMessages => self.toggle_messages(),
+            MenuAction::ToggleAlwaysAllowFists => {
+                self.change_settings(|settings| {
+                    settings.always_allow_fists = !settings.always_allow_fists;
+                })
+            }
             MenuAction::ToggleAlwaysRun => self.change_settings(|settings| {
                 settings.always_run = !settings.always_run;
             }),

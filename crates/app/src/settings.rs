@@ -99,6 +99,7 @@ impl WindowSize {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Settings {
     pub always_run: bool,
+    pub always_allow_fists: bool,
     /// Whether changes of screen melt the old screen away.
     pub screen_melt: bool,
     /// Whether game messages are shown. Source: `showMessages`.
@@ -119,6 +120,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             always_run: false,
+            always_allow_fists: false,
             screen_melt: true,
             show_messages: true,
             mouse_sensitivity: 5,

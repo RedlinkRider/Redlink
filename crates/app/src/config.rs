@@ -123,6 +123,9 @@ impl Config {
                 number(2..=12).map(|value| self.screen_blocks = value)
             }
             "usegamma" => number(0..=4).map(|value| self.gamma = value),
+            "redlink_always_allow_fists" => {
+                set_flag(&mut self.settings.always_allow_fists)
+            }
             "autorun" => set_flag(&mut self.settings.always_run),
             "stretchsky" => set_flag(&mut self.redlink.stretch_sky),
             "redlink_dynamic_sky" => set_flag(&mut self.redlink.dynamic_sky),
@@ -248,6 +251,10 @@ impl Config {
             ("show_messages", flag(self.settings.show_messages)),
             ("screenblocks", self.screen_blocks.to_string()),
             ("usegamma", self.gamma.to_string()),
+            (
+                "redlink_always_allow_fists",
+                flag(self.settings.always_allow_fists),
+            ),
             ("autorun", flag(self.settings.always_run)),
             ("stretchsky", flag(self.redlink.stretch_sky)),
             ("redlink_dynamic_sky", flag(self.redlink.dynamic_sky)),
@@ -395,6 +402,7 @@ mod tests {
         config.settings.double_click_use = true;
         config.settings.invert_mouse = true;
         config.settings.always_run = true;
+        config.settings.always_allow_fists = true;
         config.settings.screen_melt = false;
         config.redlink.vsync = false;
         config.redlink.stretch_sky = true;

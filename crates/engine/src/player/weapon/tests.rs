@@ -141,7 +141,9 @@ fn tics_until_ready(
 ) -> u32 {
     for tic in 1..=100 {
         step(weapon, false, true, inventory);
-        if weapon.state().label() == StateLabel::Ready {
+        if weapon.state().label() == StateLabel::Ready
+            && inventory.pending_weapon().is_none()
+        {
             return tic;
         }
     }
@@ -499,4 +501,25 @@ fn a_chaingun_refire_frame_without_bullets_still_plays_the_pistol_sound_once() {
     }
     assert_eq!(shots, 1);
     assert_eq!(sounds, [SoundEffect::Pistol]);
+}
+
+#[test]
+fn slot_one_toggles_the_chainsaw_with_berserk_or_the_fists_option() {
+    let (mut weapon, mut inventory) = ready_with(WeaponType::Chainsaw);
+    inventory.select_slot(1);
+    assert_eq!(inventory.pending_weapon(), None);
+    inventory.select_slot_with_fists(1, true);
+    assert_eq!(inventory.pending_weapon(), Some(WeaponType::Fist));
+    tics_until_ready(&mut weapon, &mut inventory);
+    assert_eq!(inventory.ready_weapon(), WeaponType::Fist);
+    inventory.select_slot_with_fists(1, true);
+    assert_eq!(inventory.pending_weapon(), Some(WeaponType::Chainsaw));
+    tics_until_ready(&mut weapon, &mut inventory);
+    give(&mut inventory, DoomPickupKind::Berserk);
+    tics_until_ready(&mut weapon, &mut inventory);
+    inventory.select_slot(1);
+    tics_until_ready(&mut weapon, &mut inventory);
+    assert_eq!(inventory.ready_weapon(), WeaponType::Chainsaw);
+    inventory.select_slot(1);
+    assert_eq!(inventory.pending_weapon(), Some(WeaponType::Fist));
 }

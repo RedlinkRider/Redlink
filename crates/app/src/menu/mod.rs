@@ -119,6 +119,7 @@ pub(super) enum MenuAction {
     ToggleGhostMonsters,
     ToggleCompatibility(CompatibilityOption),
     ToggleAlwaysRun,
+    ToggleAlwaysAllowFists,
     ToggleMouselook,
     ToggleLookstrafe,
     ToggleDoubleClickUse,
@@ -229,6 +230,10 @@ impl MenuController {
     pub(super) fn show_screen_melt(&mut self, enabled: bool) {
         self.debug.show_screen_melt(enabled);
         self.doom.options.screen_melt = enabled;
+    }
+
+    pub(super) fn show_always_allow_fists(&mut self, enabled: bool) {
+        self.doom.options.always_allow_fists = enabled;
     }
 
     pub(super) fn show_always_run(&mut self, enabled: bool) {

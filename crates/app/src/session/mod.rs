@@ -519,6 +519,7 @@ impl Session {
         self.dev = redlink.dev.active();
         if let Some(runtime) = &mut self.runtime {
             runtime.set_always_run(settings.always_run);
+            runtime.set_always_allow_fists(settings.always_allow_fists);
             runtime.set_mouselook(settings.mouselook);
             runtime.set_lookstrafe(settings.lookstrafe);
             runtime.set_double_click_use(settings.double_click_use);
@@ -531,6 +532,7 @@ impl Session {
             menu.show_mouse_sensitivity(settings.mouse_sensitivity);
             menu.show_options_field_of_view(redlink.field_of_view_degrees);
             menu.show_always_run(settings.always_run);
+            menu.show_always_allow_fists(settings.always_allow_fists);
             menu.show_screen_melt(settings.screen_melt);
             menu.show_mouselook(settings.mouselook);
             menu.show_lookstrafe(settings.lookstrafe);

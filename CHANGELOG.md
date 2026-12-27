@@ -4,6 +4,9 @@
 
 ### Features
 
+- Enable Always Allow Fists under Options > Gameplay to switch from the chainsaw to fists
+  with slot 1 even without berserk. It defaults to off.
+
 - Native loading screens and map loading messages show the current stage. The window title stays
   `Redlink`. Native startup and new games skip the loading screen when ready within 150 ms.
 - Check with `redlink dev map-geometry --audit` that no floor, ceiling or wall is missing on any map

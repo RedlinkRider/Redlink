@@ -70,6 +70,7 @@ enum Setting {
     Volume(crate::settings::Volume),
     FieldOfView,
     AlwaysRun,
+    AlwaysAllowFists,
     Mouselook,
     Lookstrafe,
     DoubleClickUse,
@@ -192,6 +193,8 @@ const COMPATIBILITY: &[Entry] = &[
 
 const FIELD_OF_VIEW: Entry =
     Entry::Setting("Field of View", Setting::FieldOfView);
+const ALWAYS_ALLOW_FISTS: Entry =
+    Entry::Setting("Always Allow Fists", Setting::AlwaysAllowFists);
 const ALWAYS_RUN: Entry = Entry::Setting("Always Run", Setting::AlwaysRun);
 const SHOW_MESSAGES: Entry = Entry::Setting("Messages", Setting::Messages);
 const SCREEN_MELT: Entry = Entry::Setting("Screen Melt", Setting::ScreenMelt);
@@ -251,7 +254,7 @@ const CATEGORIES: &[Entry] = &[
         &[MOUSE_SPEED, MOUSELOOK, LOOKSTRAFE, INVERT_MOUSE, DOUBLE_CLICK_USE],
     ),
     Entry::Category("Controller Setup", &[Entry::ComingSoon]),
-    Entry::Category("Gameplay", &[ALWAYS_RUN]),
+    Entry::Category("Gameplay", &[ALWAYS_RUN, ALWAYS_ALLOW_FISTS]),
     Entry::Category(COMPATIBILITY_LABEL, COMPATIBILITY),
     Entry::Category("Display Options", DISPLAY_OPTIONS),
     Entry::Category("Video Settings", &[GAMMA, VSYNC]),
@@ -284,6 +287,7 @@ pub(super) struct OptionsMenu {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) window_size: WindowSize,
     pub(super) always_run: bool,
+    pub(super) always_allow_fists: bool,
     pub(super) mouselook: bool,
     pub(super) lookstrafe: bool,
     pub(super) double_click_use: bool,
@@ -342,6 +346,7 @@ impl OptionsMenu {
             #[cfg(not(target_arch = "wasm32"))]
             window_size: WindowSize::default(),
             always_run: false,
+            always_allow_fists: false,
             mouselook: true,
             lookstrafe: false,
             double_click_use: false,
@@ -443,6 +448,9 @@ impl OptionsMenu {
     /// Whether an on or off `setting` is on, and the action that toggles it.
     fn switch(&self, setting: Setting) -> Option<(bool, MenuAction)> {
         Some(match setting {
+            Setting::AlwaysAllowFists => {
+                (self.always_allow_fists, MenuAction::ToggleAlwaysAllowFists)
+            }
             Setting::AlwaysRun => {
                 (self.always_run, MenuAction::ToggleAlwaysRun)
             }

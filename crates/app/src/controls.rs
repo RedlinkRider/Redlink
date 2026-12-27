@@ -72,6 +72,7 @@ pub(super) struct RuntimeController {
     player: PlayerController,
     views: CameraViews,
     always_run: bool,
+    always_allow_fists: bool,
     mouselook: bool,
     lookstrafe: bool,
     double_click_use: bool,
@@ -170,6 +171,7 @@ impl RuntimeController {
             player,
             views: CameraViews::new(initial_view, noclip),
             always_run: false,
+            always_allow_fists: false,
             mouselook: true,
             lookstrafe: false,
             double_click_use: false,
@@ -209,7 +211,10 @@ impl RuntimeController {
     }
 
     pub(super) fn select_weapon_slot(&mut self, slot: u8) {
-        self.player.world.body_mut().select_weapon_slot(slot);
+        self.player
+            .world
+            .body_mut()
+            .select_weapon_slot_with_fists(slot, self.always_allow_fists);
     }
 
     pub(super) fn set_ghost_monsters(&mut self, enabled: bool) {
@@ -221,6 +226,10 @@ impl RuntimeController {
         flags: redlink_definitions::CompatibilityFlags,
     ) {
         self.player.world.level_mut().set_compatibility_flags(flags);
+    }
+
+    pub(super) fn set_always_allow_fists(&mut self, enabled: bool) {
+        self.always_allow_fists = enabled;
     }
 
     pub(super) fn set_always_run(&mut self, enabled: bool) {

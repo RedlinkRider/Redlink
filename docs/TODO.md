@@ -35,7 +35,6 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] Gravity often applied on "flying" corpses when the player touches them.
   Cause: dying never clears the actor's no-gravity flag. The original's `P_KillMobj` clears it for all but lost souls.
 - [ ] It is possible to get stuck into walls on sharp edges when running.
-- [ ] After obtaining the chainsaw, it's impossible to switch back to hand.
 - [ ] Gravity is applied on explosion effects coming from the IoS.
 - [ ] Sprite distance from ground still doesn't fit everywhere (berserk pack, invulnerability, etc)
 - [ ] Thing 81, the pool of brains (`BRS1`), is missing: maps that place it show nothing there.

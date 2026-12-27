@@ -444,6 +444,18 @@ impl PlayerBody {
         }
     }
 
+    /// Selects a number-key slot, optionally allowing slot 1 to switch from
+    /// the chainsaw to fists without berserk.
+    pub fn select_weapon_slot_with_fists(
+        &mut self,
+        slot: u8,
+        always_allow_fists: bool,
+    ) {
+        if self.is_alive() {
+            self.inventory.select_slot_with_fists(slot, always_allow_fists);
+        }
+    }
+
     /// Steps the weapon one world tic. Returns the attack it fired.
     pub(crate) fn step_weapon(
         &mut self,

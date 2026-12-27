@@ -314,6 +314,14 @@ impl PlayerInventory {
     /// berserk, and slot 3 the super shotgun over the shotgun unless it is
     /// in hand.
     pub(super) fn select_slot(&mut self, slot: u8) {
+        self.select_slot_with_fists(slot, false);
+    }
+
+    pub(super) fn select_slot_with_fists(
+        &mut self,
+        slot: u8,
+        always_allow_fists: bool,
+    ) {
         let Some(&weapon) =
             WeaponType::ALL.get(usize::from(slot.wrapping_sub(1)))
         else {
@@ -323,7 +331,7 @@ impl PlayerInventory {
             WeaponType::Fist
                 if self.can_select(WeaponType::Chainsaw)
                     && !(self.ready_weapon == WeaponType::Chainsaw
-                        && self.powers.berserk()) =>
+                        && (self.powers.berserk() || always_allow_fists)) =>
             {
                 WeaponType::Chainsaw
             }
