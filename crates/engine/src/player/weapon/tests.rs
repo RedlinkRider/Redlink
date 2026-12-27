@@ -31,7 +31,7 @@ fn step(
 
 fn raised() -> (PlayerWeapon, PlayerInventory) {
     let mut weapon = PlayerWeapon::pistol().unwrap();
-    let mut inventory = PlayerInventory::new();
+    let mut inventory = PlayerInventory::new(GameDefinitions::builtin());
     for _ in 0..16 {
         assert_eq!(step(&mut weapon, false, true, &mut inventory), None);
     }
@@ -57,7 +57,7 @@ fn shots(
 #[test]
 fn the_pistol_raises_from_the_bottom_in_sixteen_tics() {
     let mut weapon = PlayerWeapon::pistol().unwrap();
-    let mut inventory = PlayerInventory::new();
+    let mut inventory = PlayerInventory::new(GameDefinitions::builtin());
     assert_eq!(weapon.offset_y(), WEAPON_BOTTOM);
     for _ in 0..15 {
         step(&mut weapon, false, true, &mut inventory);
@@ -123,12 +123,16 @@ fn pistol_with_a_detour(back: bool) -> PlayerWeapon {
     let next = StateId(detour.start);
     game.replace_state(fire, State { next, ..first });
     let game = Box::leak(Box::new(game));
-    PlayerWeapon::bring_up(game, &mut PlayerInventory::new()).unwrap()
+    PlayerWeapon::bring_up(
+        game,
+        &mut PlayerInventory::new(GameDefinitions::builtin()),
+    )
+    .unwrap()
 }
 
 #[test]
 fn a_weapon_passes_all_states_without_tics_in_one_tic() {
-    let mut inventory = PlayerInventory::new();
+    let mut inventory = PlayerInventory::new(GameDefinitions::builtin());
     let mut weapon = pistol_with_a_detour(false);
     shots(&mut weapon, &mut inventory, |_| false, 16);
     let fired = shots(&mut weapon, &mut inventory, |_| true, 6);

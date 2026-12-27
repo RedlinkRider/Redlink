@@ -140,7 +140,10 @@ impl PlayerWeapon {
     /// The pistol, starting lowered and raising.
     #[cfg(test)]
     pub(super) fn pistol() -> Option<Self> {
-        Self::bring_up(GameDefinitions::builtin(), &mut PlayerInventory::new())
+        Self::bring_up(
+            GameDefinitions::builtin(),
+            &mut PlayerInventory::new(GameDefinitions::builtin()),
+        )
     }
 
     /// The pending weapon, or else the one in hand, starting lowered and

@@ -4,28 +4,39 @@ use serde::{Deserialize, Serialize};
 
 use super::ActorClass;
 
-/// Classic ammunition types. Source: `ammotype_t`.
+/// Classic ammunition types, in the order of their numbers. Source:
+/// `ammotype_t`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AmmoType {
     /// Pistol and chaingun rounds.
     Bullets,
     /// Shotgun shells.
     Shells,
-    /// Rocket launcher ammunition.
-    Rockets,
     /// Plasma rifle and BFG ammunition.
     Cells,
+    /// Rocket launcher ammunition.
+    Rockets,
+}
+
+impl AmmoType {
+    /// Every ammunition type, by number.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::AmmoType;
+    ///
+    /// assert_eq!(AmmoType::ALL[2], AmmoType::Cells);
+    /// ```
+    pub const ALL: [Self; 4] =
+        [Self::Bullets, Self::Shells, Self::Cells, Self::Rockets];
 }
 
 /// The player's weapons. Source: `weapontype_t`; DECORATE: the weapon
 /// class names.
 ///
 /// ```
-/// use redlink_definitions::actors::{ActorClass, AmmoType, WeaponType};
+/// use redlink_definitions::actors::{ActorClass, WeaponType};
 ///
 /// let weapon = WeaponType::SuperShotgun;
-/// assert_eq!(weapon.ammo_type(), Some(AmmoType::Shells));
-/// assert_eq!(WeaponType::Fist.ammo_type(), None);
 /// assert_eq!(weapon.class(), ActorClass::SuperShotgun);
 /// ```
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -77,19 +88,6 @@ impl WeaponType {
             Self::Bfg9000 => ActorClass::Bfg9000,
             Self::Chainsaw => ActorClass::Chainsaw,
             Self::SuperShotgun => ActorClass::SuperShotgun,
-        }
-    }
-
-    /// The ammunition this weapon uses; `None` for melee weapons.
-    /// See the [example](Self).
-    #[must_use]
-    pub const fn ammo_type(self) -> Option<AmmoType> {
-        match self {
-            Self::Fist | Self::Chainsaw => None,
-            Self::Pistol | Self::Chaingun => Some(AmmoType::Bullets),
-            Self::Shotgun | Self::SuperShotgun => Some(AmmoType::Shells),
-            Self::RocketLauncher => Some(AmmoType::Rockets),
-            Self::PlasmaRifle | Self::Bfg9000 => Some(AmmoType::Cells),
         }
     }
 }

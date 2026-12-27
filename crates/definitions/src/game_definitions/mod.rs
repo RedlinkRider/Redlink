@@ -6,9 +6,13 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 
-pub use actor::{ActorDefinition, ActorSounds, SoundId, WeaponDefinition};
+pub use actor::{
+    ActorDefinition, ActorSounds, AmmoDefinition, SoundId, WeaponDefinition,
+};
 
-use crate::actors::{ActionFunction, ActorClass, StateLabel, WeaponType};
+use crate::actors::{
+    ActionFunction, ActorClass, AmmoType, StateLabel, WeaponType,
+};
 use crate::{LumpName, SoundEffect};
 
 mod actor;
@@ -169,6 +173,8 @@ pub struct GameDefinitions {
     others: Vec<ActorDefinition>,
     /// The thing number that map things of each editor number have.
     map_things: HashMap<u16, u16>,
+    /// By kind, in the order of [`AmmoType::ALL`].
+    ammunition: Vec<AmmoDefinition>,
     /// By weapon, in the order of [`WeaponType::ALL`].
     weapons: Vec<WeaponDefinition>,
 }
@@ -423,6 +429,54 @@ impl GameDefinitions {
     #[must_use]
     pub fn weapon(&self, weapon: WeaponType) -> WeaponDefinition {
         self.weapons.get(weapon as usize).copied().unwrap_or_default()
+    }
+
+    /// Changes what a weapon uses and where its states start.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::WeaponType;
+    /// use redlink_definitions::{GameDefinitions, WeaponDefinition};
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// let bfg = game.weapon(WeaponType::Bfg9000);
+    /// let cheap = WeaponDefinition { ammo_use: 1, ..bfg };
+    /// game.replace_weapon(WeaponType::Bfg9000, cheap);
+    /// assert_eq!(game.weapon(WeaponType::Bfg9000), cheap);
+    /// ```
+    pub fn replace_weapon(
+        &mut self,
+        weapon: WeaponType,
+        definition: WeaponDefinition,
+    ) {
+        if let Some(old) = self.weapons.get_mut(weapon as usize) {
+            *old = definition;
+        }
+    }
+
+    /// How much there is of a kind of ammunition. See the
+    /// [example](Self::replace_ammo).
+    #[must_use]
+    pub fn ammo(&self, kind: AmmoType) -> AmmoDefinition {
+        self.ammunition.get(kind as usize).copied().unwrap_or_default()
+    }
+
+    /// Changes how much there is of a kind of ammunition.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::AmmoType;
+    /// use redlink_definitions::{AmmoDefinition, GameDefinitions};
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// let cells = game.ammo(AmmoType::Cells);
+    /// assert_eq!((cells.max, cells.per_clip), (300, 20));
+    /// let fewer = AmmoDefinition { max: 200, ..cells };
+    /// game.replace_ammo(AmmoType::Cells, fewer);
+    /// assert_eq!(game.ammo(AmmoType::Cells), fewer);
+    /// ```
+    pub fn replace_ammo(&mut self, kind: AmmoType, definition: AmmoDefinition) {
+        if let Some(old) = self.ammunition.get_mut(kind as usize) {
+            *old = definition;
+        }
     }
 
     /// Where a weapon starts in the states.

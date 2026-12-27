@@ -544,7 +544,7 @@ pub struct RuntimeLevel {
 /// The [definitions](GameDefinitions) something is played with. They take one
 /// word in debug output, and only the same ones are equal.
 #[derive(Clone, Copy)]
-struct Definitions(&'static GameDefinitions);
+pub(crate) struct Definitions(pub(crate) &'static GameDefinitions);
 
 impl Default for Definitions {
     fn default() -> Self {

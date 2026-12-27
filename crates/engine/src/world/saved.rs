@@ -84,7 +84,7 @@ impl World {
         self.level.restore(level)?;
         self.movers = movers;
         self.body = body;
-        self.body.restore_weapon_states(self.level.definitions())?;
+        self.body.restore_definitions(self.level.definitions())?;
         self.body.set_missing_weapons(self.level.missing_weapons());
         self.pending_use = false;
         self.forward_clicks = forward_clicks;

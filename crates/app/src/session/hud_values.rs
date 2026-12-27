@@ -7,9 +7,6 @@ use std::f64::consts::{PI, TAU};
 
 use redlink_ui::{FaceInput, HudAmmo, HudKey, HudValues};
 
-/// The ammo types in both HUDs' order.
-const AMMO: [AmmoType; 4] =
-    [AmmoType::Bullets, AmmoType::Shells, AmmoType::Cells, AmmoType::Rockets];
 /// The weapons the arms panel's numbers 2 to 7 light up for. Classic Doom
 /// lights 3 for the shotgun only, not the super shotgun.
 const ARMS: [WeaponType; 6] = [
@@ -27,14 +24,11 @@ pub(crate) fn hud_values(player: &PlayerBody) -> HudValues {
     HudValues {
         health: inventory.health(),
         armor: inventory.armor(),
-        ammo: AMMO.map(|kind| HudAmmo {
+        ammo: AmmoType::ALL.map(|kind| HudAmmo {
             held: inventory.ammo(kind),
             most: inventory.max_ammo(kind),
         }),
-        ready_ammo: inventory
-            .ready_weapon()
-            .ammo_type()
-            .map(|kind| inventory.ammo(kind)),
+        ready_ammo: inventory.ready_ammo().map(|kind| inventory.ammo(kind)),
         arms: ARMS.map(|weapon| inventory.owns_weapon(weapon)),
         keys: [KeyColor::Blue, KeyColor::Yellow, KeyColor::Red]
             .map(|color| held_key(player, color)),

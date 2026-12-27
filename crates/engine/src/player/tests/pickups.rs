@@ -2,13 +2,15 @@
 
 use std::ops::ControlFlow;
 
+use redlink_definitions::{AmmoDefinition, GameDefinitions, WeaponDefinition};
+
 use super::*;
 use crate::level::{SkillLevel, SoundOrigin};
 use crate::things::DoomPickupKind;
 
 #[test]
 fn baby_and_nightmare_double_ammo_pickups() {
-    let mut baby = PlayerInventory::new();
+    let mut baby = PlayerInventory::new(GameDefinitions::builtin());
     assert!(baby.apply_pickup(
         DoomPickupKind::BulletClip,
         SkillLevel::Baby,
@@ -16,7 +18,7 @@ fn baby_and_nightmare_double_ammo_pickups() {
     ));
     assert_eq!(baby.ammo(AmmoType::Bullets), 70);
 
-    let mut medium = PlayerInventory::new();
+    let mut medium = PlayerInventory::new(GameDefinitions::builtin());
     assert!(medium.apply_pickup(
         DoomPickupKind::BulletClip,
         SkillLevel::Medium,
@@ -24,7 +26,7 @@ fn baby_and_nightmare_double_ammo_pickups() {
     ));
     assert_eq!(medium.ammo(AmmoType::Bullets), 60);
 
-    let mut nightmare = PlayerInventory::new();
+    let mut nightmare = PlayerInventory::new(GameDefinitions::builtin());
     assert!(nightmare.apply_pickup(
         DoomPickupKind::BulletClip,
         SkillLevel::Nightmare,
@@ -51,7 +53,7 @@ fn player_contacts_are_separate_from_the_motion_only_update() {
 
 #[test]
 fn blue_armor_is_refused_at_200_points_from_armor_bonuses() {
-    let mut inventory = PlayerInventory::new();
+    let mut inventory = PlayerInventory::new(GameDefinitions::builtin());
     for _ in 0..200 {
         inventory.apply_pickup(
             DoomPickupKind::ArmorBonus,
@@ -290,7 +292,7 @@ fn a_dropped_clip_gives_half_the_ammo_and_disappears() {
 #[test]
 fn weapon_pickups_give_the_weapon_and_two_clips_or_one_when_dropped() {
     let shotgun = DoomPickupKind::Weapon(WeaponType::Shotgun);
-    let mut inventory = PlayerInventory::new();
+    let mut inventory = PlayerInventory::new(GameDefinitions::builtin());
     assert!(inventory.owns_weapon(WeaponType::Fist));
     assert!(inventory.owns_weapon(WeaponType::Pistol));
     assert!(!inventory.owns_weapon(WeaponType::Shotgun));
@@ -307,8 +309,36 @@ fn weapon_pickups_give_the_weapon_and_two_clips_or_one_when_dropped() {
 #[test]
 fn an_owned_weapon_without_ammo_stays_where_it_lies() {
     let chainsaw = DoomPickupKind::Weapon(WeaponType::Chainsaw);
-    let mut inventory = PlayerInventory::new();
+    let mut inventory = PlayerInventory::new(GameDefinitions::builtin());
     assert!(inventory.apply_pickup(chainsaw, SkillLevel::Medium, false));
     assert!(inventory.owns_weapon(WeaponType::Chainsaw));
     assert!(!inventory.apply_pickup(chainsaw, SkillLevel::Medium, false));
+}
+
+#[test]
+fn a_patch_changes_what_ammunition_and_weapons_give() {
+    let mut game = GameDefinitions::builtin().clone();
+    let ammo = AmmoDefinition { max: 60, per_clip: 7 };
+    game.replace_ammo(AmmoType::Cells, ammo);
+    // The shotgun uses cells, and the pistol nothing.
+    for (weapon, ammo_type) in [
+        (WeaponType::Shotgun, Some(AmmoType::Cells)),
+        (WeaponType::Pistol, None),
+    ] {
+        let old = game.weapon(weapon);
+        game.replace_weapon(weapon, WeaponDefinition { ammo_type, ..old });
+    }
+    let mut inventory = PlayerInventory::new(Box::leak(Box::new(game)));
+    assert_eq!(inventory.ready_ammo(), None);
+    let mut cells_after = |pickup, dropped| {
+        inventory.apply_pickup(pickup, SkillLevel::Medium, dropped);
+        (inventory.ammo(AmmoType::Cells), inventory.max_ammo(AmmoType::Cells))
+    };
+    let shotgun = DoomPickupKind::Weapon(WeaponType::Shotgun);
+    assert_eq!(cells_after(shotgun, true), (7, 60));
+    assert_eq!(cells_after(shotgun, false), (21, 60));
+    assert_eq!(cells_after(DoomPickupKind::EnergyCell, false), (28, 60));
+    assert_eq!(cells_after(DoomPickupKind::EnergyCellPack, false), (60, 60));
+    assert_eq!(cells_after(DoomPickupKind::Backpack, false), (67, 120));
+    assert_eq!(inventory.ammo(AmmoType::Shells), 4);
 }

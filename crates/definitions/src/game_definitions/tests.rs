@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::read::{SPRITES, STATES, THINGS, WEAPONS, rows};
+use super::read::{AMMUNITION, SPRITES, STATES, THINGS, WEAPONS, rows};
 use super::{GameDefinitions, StateId};
 use crate::actors::{ActionFunction, ActorClass, StateLabel, WeaponType};
 
@@ -14,6 +14,7 @@ fn every_row_reads_and_is_numbered_in_order() {
     for (table, read) in [
         (STATES, game.states.len()),
         (SPRITES, game.sprites.len()),
+        (AMMUNITION, game.ammunition.len()),
         (WEAPONS, game.weapons.len()),
     ] {
         let numbers: Vec<_> = rows(table).map(number).collect();

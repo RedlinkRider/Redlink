@@ -235,7 +235,7 @@ impl PlayerBody {
     ) -> Result<Self, PlayerSpawnError> {
         Self::spawn_with_inventory_for_player(
             level,
-            PlayerInventory::new(),
+            PlayerInventory::new(level.definitions()),
             player_number,
         )
     }
@@ -281,6 +281,7 @@ impl PlayerBody {
             level.sector(sector).ok_or(PlayerSpawnError::OutsideLevel)?;
         let feet_z = bounds.floor_height + start.height;
         inventory.set_missing_weapons(level.missing_weapons());
+        inventory.set_definitions(level.definitions());
         let weapon =
             PlayerWeapon::bring_up(level.definitions(), &mut inventory);
         Ok(Self {
@@ -324,11 +325,12 @@ impl PlayerBody {
         })
     }
 
-    /// Looks the states of a loaded game's weapon up in `game`.
-    pub(crate) fn restore_weapon_states(
+    /// Goes on with the definitions of `game` after loading a game.
+    pub(crate) fn restore_definitions(
         &mut self,
         game: &'static GameDefinitions,
     ) -> Result<(), RestoreError> {
+        self.inventory.set_definitions(game);
         self.weapon.as_mut().map_or(Ok(()), |it| it.restore_states(game))
     }
 

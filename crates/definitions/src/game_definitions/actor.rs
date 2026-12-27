@@ -194,6 +194,17 @@ impl ActorDefinition {
     }
 }
 
+/// How much of a kind of ammunition there is to carry and to find. Source:
+/// `maxammo` and `clipammo`. See the
+/// [example](super::GameDefinitions::replace_ammo).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AmmoDefinition {
+    /// The most the player can carry; a backpack doubles it.
+    pub max: u16,
+    /// What a clip or its like gives. Boxes and weapons give several.
+    pub per_clip: u16,
+}
+
 /// The ammunition a weapon uses and where its states start. Source:
 /// `weaponinfo_t`. See the [example](super::GameDefinitions::weapon).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

@@ -10,8 +10,8 @@ use serde::de::IntoDeserializer;
 use serde::de::value::Error;
 
 use super::{
-    ActorDefinition, ActorSounds, FirstStates, GameDefinitions, SoundId,
-    SpriteId, State, StateId, WeaponDefinition, WeaponFirstStates,
+    ActorDefinition, ActorSounds, AmmoDefinition, FirstStates, GameDefinitions,
+    SoundId, SpriteId, State, StateId, WeaponDefinition, WeaponFirstStates,
 };
 use crate::LumpName;
 use crate::actors::{ActionFunction, ActorClass, ActorFlags, AmmoType};
@@ -20,6 +20,7 @@ pub(super) const STATES: &str = include_str!("../../data/states.txt");
 pub(super) const SPRITES: &str = include_str!("../../data/sprites.txt");
 pub(super) const SOUNDS: &str = include_str!("../../data/sounds.txt");
 pub(super) const THINGS: &str = include_str!("../../data/things.txt");
+pub(super) const AMMUNITION: &str = include_str!("../../data/ammunition.txt");
 pub(super) const WEAPONS: &str = include_str!("../../data/weapons.txt");
 
 /// The last thing of the original. Source: `NUMMOBJTYPES`.
@@ -37,6 +38,7 @@ pub(super) fn builtin() -> GameDefinitions {
         others: others(&things),
         map_things: map_things(&things),
         things,
+        ammunition: rows(AMMUNITION).filter_map(ammunition).collect(),
         weapons: rows(WEAPONS).filter_map(weapon).collect(),
         sprites,
     }
@@ -82,14 +84,19 @@ fn sound(row: &str) -> Option<LumpName> {
     format!("DS{name}").parse().ok()
 }
 
+fn ammunition(row: &str) -> Option<AmmoDefinition> {
+    let mut columns = row.split_whitespace().skip(2);
+    Some(AmmoDefinition {
+        max: columns.next()?.parse().ok()?,
+        per_clip: columns.next()?.parse().ok()?,
+    })
+}
+
 fn weapon(row: &str) -> Option<WeaponDefinition> {
     let mut columns = row.split_whitespace().skip(2);
-    let ammo_type = match columns.next()? {
-        "0" => Some(AmmoType::Bullets),
-        "1" => Some(AmmoType::Shells),
-        "2" => Some(AmmoType::Cells),
-        "3" => Some(AmmoType::Rockets),
-        _ => None,
+    let ammo_type = match columns.next()?.parse::<usize>() {
+        Ok(number) => Some(*AmmoType::ALL.get(number)?),
+        Err(_) => None,
     };
     let ammo_use = columns.next()?.parse().ok()?;
     let mut states = columns.map(state_id);
