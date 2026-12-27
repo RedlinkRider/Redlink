@@ -158,6 +158,13 @@ fn actor_sprite_frames_cover_every_state_once_in_state_order() {
 }
 
 #[test]
+fn a_dropped_weapon_needs_no_pictures_of_the_one_in_hand() {
+    let game = GameDefinitions::builtin();
+    let shotgun = redlink_definitions::actors::ActorClass::Shotgun;
+    assert_eq!(actor_sprite_frames(game, shotgun), [("SHOT", 'A')]);
+}
+
+#[test]
 fn things_without_states_draw_their_map_thing_picture() {
     let game = GameDefinitions::builtin();
     assert_eq!(thing_sprite_frame(game, 2007), Some(("CLIP", 'A')));

@@ -357,15 +357,19 @@ pub(super) fn thing_sprite_frame(
     game.sprite(state.sprite).zip(state.frame_letter())
 }
 
-/// Sprite frames an actor's states show, in state order without repeats.
+/// Sprite frames an actor's states show, in state order without repeats. A
+/// weapon only lies on the map; the player's screen shows its other states.
 pub(super) fn actor_sprite_frames(
     game: &'static GameDefinitions,
     class: ActorClass,
 ) -> Vec<(&'static str, char)> {
+    let states = if WEAPONS.contains(&class) {
+        game.following_states([game.first_states(class).spawn])
+    } else {
+        game.class_states(class)
+    };
     let mut frames = Vec::new();
-    for state in
-        game.class_states(class).into_iter().filter_map(|id| game.state(id))
-    {
+    for state in states.into_iter().filter_map(|id| game.state(id)) {
         if let Some(frame) = game.sprite(state.sprite).zip(state.frame_letter())
             && !frames.contains(&frame)
         {
