@@ -13,6 +13,8 @@
 
 ### Fixed bugs
 
+- Pictures whose columns share post data now decode correctly, fixing diagnostic checker textures in some WADs.
+
 - Preserve distant sound effects on map 8.
 
 - Correct OPL carrier and additive modulator attenuation.

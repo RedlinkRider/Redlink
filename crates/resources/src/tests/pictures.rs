@@ -207,3 +207,29 @@ fn graphics_decode_errors_identify_the_source_and_entry() {
     assert!(error.contains("entry 0"));
     assert!(error.contains("broken.wad"));
 }
+
+#[test]
+fn columns_can_share_a_post_chain() {
+    let mut patch = vec![8, 0, 20, 0, 0, 0, 0, 0];
+    for _ in 0..8 {
+        patch.extend_from_slice(&40_i32.to_le_bytes());
+    }
+    patch.extend_from_slice(&[0, 20, 0]);
+    patch.extend(1..=20);
+    patch.extend_from_slice(&[0, 255]);
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("shared.wad", wad(&[("PATCHA", &patch)])).unwrap();
+    let id = store
+        .find(Namespace::Global, LumpName::parse("PATCHA").unwrap())
+        .unwrap();
+    let image = store.decode_picture(id).unwrap();
+    for row in 0..20 {
+        for column in 0..8 {
+            assert_eq!(
+                image.pixels[row * 8 + column],
+                u8::try_from(row + 1).unwrap()
+            );
+            assert_eq!(image.coverage[row * 8 + column], 255);
+        }
+    }
+}

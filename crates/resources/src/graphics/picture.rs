@@ -5,7 +5,9 @@ use crustywad::gfx::Picture;
 #[cfg(not(target_arch = "wasm32"))]
 use std::panic::resume_unwind;
 
-use super::{IndexedImage, Palette, coverage_bytes};
+use super::{
+    IndexedImage, Palette, checked_picture_dimensions, coverage_bytes,
+};
 use crate::{ResourceError, ResourceId, ResourceStore, png};
 
 impl ResourceStore {
@@ -60,8 +62,15 @@ impl ResourceStore {
                 .map_err(|error| self.graphics_error(id, "picture", error));
         }
 
-        let picture = Picture::parse(bytes, &ParseOptions::default())
-            .map_err(|error| self.graphics_error(id, "picture", error))?;
+        let picture = match Picture::parse(bytes, &ParseOptions::default()) {
+            Ok(picture) => picture,
+            Err(crustywad::gfx::GfxError::ExcessivePostData { .. }) => {
+                return decode_shared_picture(bytes).map_err(|error| {
+                    self.graphics_error(id, "picture", error)
+                });
+            }
+            Err(error) => return Err(self.graphics_error(id, "picture", error)),
+        };
         if picture.height <= u16::from(u8::MAX) {
             let image = picture.to_indexed();
             return Ok(IndexedImage {
@@ -74,9 +83,8 @@ impl ResourceStore {
             });
         }
 
-        let image = decode_tall_picture(&picture, bytes)
-            .map_err(|error| self.graphics_error(id, "picture", error))?;
-        Ok(image)
+        decode_shared_picture(bytes)
+            .map_err(|error| self.graphics_error(id, "picture", error))
     }
 }
 
@@ -183,32 +191,42 @@ pub(super) fn decode_pictures(
     decoded.into_iter().flatten().collect()
 }
 
-/// Decodes relative post offsets used by tall classic patches. `Picture::parse`
-/// validates every column first; this pass rereads its post headers so empty
-/// posts still advance the relative offset.
-fn decode_tall_picture(
-    picture: &Picture,
-    bytes: &[u8],
-) -> Result<IndexedImage, String> {
-    let pixel_count = usize::from(picture.width)
-        .checked_mul(usize::from(picture.height))
-        .ok_or_else(|| {
-            format!(
-                "picture dimensions {}x{} overflow",
-                picture.width, picture.height
-            )
-        })?;
+/// Decode columns independently. Column offsets may alias the same post chain.
+fn decode_shared_picture(bytes: &[u8]) -> Result<IndexedImage, String> {
+    let header = bytes.first_chunk::<8>().ok_or("truncated picture header")?;
+    let width = u16::from_le_bytes([header[0], header[1]]);
+    let height = u16::from_le_bytes([header[2], header[3]]);
+    checked_picture_dimensions(width, height)
+        .ok_or("invalid picture dimensions")?;
+    let pixel_count = usize::from(width) * usize::from(height);
     let mut image = IndexedImage {
-        width: picture.width,
-        height: picture.height,
-        left_offset: picture.left_offset,
-        top_offset: picture.top_offset,
+        width,
+        height,
+        left_offset: i16::from_le_bytes([header[4], header[5]]),
+        top_offset: i16::from_le_bytes([header[6], header[7]]),
         pixels: vec![0; pixel_count],
         coverage: vec![0; pixel_count],
     };
-    for column in 0..usize::from(picture.width) {
-        decode_tall_column(&mut image, column, bytes)
-            .map_err(|error| format!("column {column} {error}"))?;
+    let mut decoded = std::collections::HashMap::new();
+    for column in 0..usize::from(width) {
+        let offset = column_offset(bytes, column)?;
+        if let Some(&first) = decoded.get(&offset) {
+            for row in 0..usize::from(height) {
+                let start = row * usize::from(width);
+                for plane in [&mut image.pixels, &mut image.coverage] {
+                    let value = *plane
+                        .get(start + first)
+                        .ok_or("missing source pixel")?;
+                    *plane
+                        .get_mut(start + column)
+                        .ok_or("missing destination pixel")? = value;
+                }
+            }
+        } else {
+            decode_tall_column(&mut image, column, bytes)
+                .map_err(|error| format!("column {column} {error}"))?;
+            decoded.insert(offset, column);
+        }
     }
     Ok(image)
 }
@@ -230,7 +248,9 @@ fn decode_tall_column(
             *bytes.get(position + 1).ok_or("has a truncated post header")?;
         let (top_delta, length) = (usize::from(top_delta), usize::from(length));
         let top = match previous_top {
-            Some(previous) if top_delta <= previous => previous + top_delta,
+            Some(previous) if height > 255 && top_delta <= previous => {
+                previous + top_delta
+            }
             _ => top_delta,
         };
         previous_top = Some(top);

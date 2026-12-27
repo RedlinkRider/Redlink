@@ -41,9 +41,6 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] Thing 81, the pool of brains (`BRS1`), is missing: maps that place it show nothing there.
 - [ ] `cchest4.wad` MAP12 does not load: its map uses `TRANSADD`, a lump that is no picture, as a wall texture, and the
   level fails with "picture dimensions exceed composite limits".
-- [ ] Some textures show as magenta checkers, such as `BROWNGR2`, `BIGDOOR8` and `ALLBLACK` in cchest4.wad. `crustywad`
-  0.9.6 refuses pictures whose columns share data ("cumulative post data exceeded"); the original has no such limit.
-  Can be fixed without changing `crustywad`: decode pictures from the raw lump in `redlink-resources`.
 - [ ] Boom: line 260 draws every translucent line at 66%. Mixing tables a map brings (`TRANMAP` or a named lump) are not
   used. Another todo: use them?
 - [ ] Sometimes I still suspect missing puff effects. Example: shooting outside the window in Doom2 MAP01. Is it maybe expected there?
