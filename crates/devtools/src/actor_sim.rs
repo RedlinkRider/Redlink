@@ -138,10 +138,10 @@ fn count_missiles(level: &RuntimeLevel, labels: &mut Labels) -> usize {
     level
         .actors()
         .filter(|actor| {
-            actor.state().is_some_and(|state| {
-                state.definition().flags.missile
-                    && labels.of(state) == Some(StateLabel::Spawn)
-            })
+            actor.flags().missile
+                && actor.state().is_some_and(|state| {
+                    labels.of(state) == Some(StateLabel::Spawn)
+                })
         })
         .count()
 }

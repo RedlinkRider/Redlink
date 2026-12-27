@@ -161,11 +161,7 @@ pub(super) fn actors_on_floor(
     sector: RuntimeSectorId,
 ) -> Vec<ActorId> {
     let on_floor = |actor: &RuntimeActor| {
-        actor.grounded()
-            && actor.state().is_none_or(|state| {
-                let flags = state.definition().flags;
-                !flags.missile && !flags.no_blockmap
-            })
+        actor.grounded() && !actor.flags().missile && !actor.flags().no_blockmap
     };
     level
         .actors_reaching(sector, on_floor)

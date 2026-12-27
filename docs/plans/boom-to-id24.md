@@ -54,7 +54,7 @@ and the texts and cheats, as far as classic patches and Boom's extension go.
 
 ### Part C: MBF, MBF21 and more slots
 
-- [ ] **1. Flags on [each actor](../architecture/actors.md#fuzz-and-other-flags-on-a-single-actor).**
+- [x] **1. Flags on [each actor](../architecture/actors.md#flags).**
 - [ ] **2. Own rules for MBF and MBF21** instead of Boom's, and the `OPTIONS` lump.
 - [ ] **3. MBF's action functions and actors**, and `BOUNCES` and `TOUCHY`. See [what MBF changes](#what-mbf-changes).
 - [ ] **4. Friendly monsters.**

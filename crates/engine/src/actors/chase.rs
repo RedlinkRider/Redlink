@@ -225,6 +225,7 @@ impl RuntimeLevel {
             return false;
         };
         let definition = state.definition();
+        let flags = actor.flags();
         let [momentum_x, momentum_y, _] = actor.momentum;
         let momentum = [momentum_x, momentum_y];
         let friction = self.friction_of(actor);
@@ -235,7 +236,7 @@ impl RuntimeLevel {
             y: actor.position().y + speed * step_y,
         };
         let from = actor.position();
-        match self.try_move(actor, destination, definition.flags, player) {
+        match self.try_move(actor, destination, flags, player) {
             Ok(_) if friction.is_ice() => {
                 let push = speed * ICE_PUSH * friction.thrust(momentum);
                 let Some(actor) = self.actor_mut(id) else { return false };
@@ -245,13 +246,10 @@ impl RuntimeLevel {
                 true
             }
             Ok(floor_z) => {
-                let feet_z =
-                    if definition.flags.float { actor.feet_z } else { floor_z };
+                let feet_z = if flags.float { actor.feet_z } else { floor_z };
                 self.step_to(id, (from, destination), feet_z, player)
             }
-            Err(blocked) => {
-                self.blocked_step(id, blocked, definition.flags.float)
-            }
+            Err(blocked) => self.blocked_step(id, blocked, flags.float),
         }
     }
 

@@ -29,9 +29,7 @@ impl RuntimeLevel {
             return;
         }
         let Some(corpse) = self.actor_mut(id) else { return };
-        let counted = corpse
-            .state
-            .is_some_and(|state| state.definition().flags.count_kill);
+        let counted = corpse.flags.count_kill;
         if corpse.is_alive() || !counted {
             return;
         }

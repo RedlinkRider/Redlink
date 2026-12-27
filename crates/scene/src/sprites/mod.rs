@@ -413,7 +413,7 @@ impl WorldThingSprites {
         view: &OverheadView,
     ) -> Option<WorldSprite> {
         let state = actor.state();
-        if state.is_some_and(|state| state.definition().flags.no_sector) {
+        if actor.flags().no_sector {
             return None;
         }
         let (at, feet_z) = actor.interpolated_pose(frame.interpolation_alpha);
@@ -459,7 +459,7 @@ impl WorldThingSprites {
             position,
             floor_height,
             light_level,
-            fuzz: state.is_some_and(|state| state.definition().flags.shadow),
+            fuzz: actor.flags().shadow,
         })
     }
 

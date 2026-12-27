@@ -313,11 +313,7 @@ pub fn thing_triangles(
         .map(|thing| (thing.position, thing.angle_degrees));
     let actors = level
         .actors()
-        .filter(|actor| {
-            !actor
-                .state()
-                .is_some_and(|state| state.definition().flags.no_sector)
-        })
+        .filter(|actor| !actor.flags().no_sector)
         .map(|actor| (actor.position(), actor.angle_degrees()));
     things
         .chain(actors)

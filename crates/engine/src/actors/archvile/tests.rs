@@ -324,3 +324,17 @@ fn a_raised_corpse_plays_the_resurrection_sound_at_its_position() {
     assert_eq!(sounds[0].origin, SoundOrigin::Actor(dead));
     assert_eq!(sounds[0].position, level.actor(dead).map(|a| a.position()));
 }
+
+#[test]
+fn a_flag_changes_one_actor_until_it_is_raised() {
+    let (mut level, vile) = room(ActorTarget::Player);
+    level.actor_mut(vile).unwrap().target = None;
+    let dead = corpse(&mut level, ZOMBIEMAN, point(50., 0.), 20);
+    let other = corpse(&mut level, ZOMBIEMAN, point(200., 0.), 20);
+    level.actor_mut(dead).unwrap().flags.shadow = true;
+    assert!(!level.actor(other).unwrap().flags().shadow);
+    level.vile_chase(vile, None);
+    let raised = level.actor(dead).unwrap();
+    assert!(raised.is_alive() && raised.is_solid());
+    assert!(!raised.flags().shadow);
+}

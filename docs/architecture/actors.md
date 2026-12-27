@@ -53,8 +53,9 @@ and behavior stay exact. Parameterized MBF21 action functions can later be added
 ### Flags
 
 `RuntimeActor::flags` are an actor's own, as `mobj->flags` in the original. The definition supplies the first ones when
-the actor spawns, respawns or is raised. Whether an actor is solid is a flag too, but the code that spawns it chooses:
-effects never are.
+the actor spawns, respawns or is raised, and rules and drawing read only the actor's. So a flag that changes in play
+changes one actor, and aiming at a shadow follows the same flag as drawing one. A player's partial invisibility stays
+the player's power. Whether an actor is solid is a flag too, but the code that spawns it chooses: effects never are.
 
 ## Actor identity and removal
 

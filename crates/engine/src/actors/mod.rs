@@ -58,8 +58,7 @@ impl RuntimeLevel {
     /// a missile that hit something is not.
     fn move_for_tic(&mut self, id: ActorId, player: Option<SightBody>) -> bool {
         let Some(actor) = self.actor(id) else { return false };
-        let missile =
-            actor.state.is_some_and(|state| state.definition().flags.missile);
+        let missile = actor.flags().missile;
         if actor.skull_fly {
             self.fly_skull(id, player);
         } else if missile {

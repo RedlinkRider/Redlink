@@ -54,6 +54,11 @@ fn a_pain_elemental_spits_a_charging_lost_soul_at_its_target() {
     // 4 units beyond one and a half times both radii.
     assert!((position.x - 74.5).abs() < 1e-9 && position.y.abs() < 1e-9);
     assert!(charging && alive);
+    // Like one the map placed, except that it already charges.
+    let soul = level.actors().last().unwrap().flags();
+    let class = level.definitions().actor(ActorClass::LostSoul).flags;
+    assert!(soul.float && soul.no_gravity);
+    assert_eq!(soul, class);
 }
 
 #[test]

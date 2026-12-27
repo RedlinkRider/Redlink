@@ -66,10 +66,9 @@ impl RuntimeLevel {
     fn target_is_shadow(&self, actor: &RuntimeActor) -> bool {
         match actor.target {
             Some(ActorTarget::Player) => self.player_shadow(),
-            Some(ActorTarget::Actor(other)) => self
-                .actor(other)
-                .and_then(|other| other.state)
-                .is_some_and(|state| state.definition().flags.shadow),
+            Some(ActorTarget::Actor(other)) => {
+                self.actor(other).is_some_and(|other| other.flags().shadow)
+            }
             None => false,
         }
     }

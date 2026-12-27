@@ -96,10 +96,7 @@ impl RuntimeLevel {
         }) {
             return Contact::Player;
         }
-        let Some(flags) = actor.state.map(|state| state.definition().flags)
-        else {
-            return Contact::Wall;
-        };
+        let flags = actor.flags();
         let from = actor.position();
         let feet_z = actor.feet_z;
         if self.try_move(actor, destination, flags, player).is_err() {
