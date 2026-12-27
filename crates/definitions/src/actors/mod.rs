@@ -239,8 +239,12 @@ impl ActorClass {
     }
 }
 
-/// Classic actor flags used by these definitions, named as in DECORATE.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// Classic actor flags used by these definitions, named as in DECORATE. Saved
+/// as one number.
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize,
+)]
+#[serde(from = "u64", into = "u64")]
 pub struct ActorFlags {
     /// Blocks movement through this actor.
     pub solid: bool,
@@ -362,6 +366,44 @@ impl ActorFlags {
             .iter()
             .find(|(known, _)| known.eq_ignore_ascii_case(name))
             .map(|&(_, bit)| bit)
+    }
+}
+
+/// The bit of [`ActorFlags::missile_more`] in a saved number, above the 32 of
+/// the original. Source: MBF21's `RANGEHALF`, in its own word of flags.
+const MISSILE_MORE_BIT: u64 = 0x40 << 32;
+
+impl From<ActorFlags> for u64 {
+    fn from(flags: ActorFlags) -> Self {
+        [
+            (flags.special, 0x1),
+            (flags.solid, 0x2),
+            (flags.shootable, 0x4),
+            (flags.no_sector, 0x8),
+            (flags.no_blockmap, 0x10),
+            (flags.spawn_ceiling, 0x100),
+            (flags.no_gravity, 0x200),
+            (flags.dropoff, 0x400),
+            (flags.no_clip, 0x1000),
+            (flags.float, 0x4000),
+            (flags.missile, 0x1_0000),
+            (flags.shadow, 0x4_0000),
+            (flags.no_blood, 0x8_0000),
+            (flags.count_kill, 0x40_0000),
+            (flags.missile_more, MISSILE_MORE_BIT),
+        ]
+        .into_iter()
+        .filter(|&(set, _)| set)
+        .fold(0, |bits, (_, bit)| bits | bit)
+    }
+}
+
+impl From<u64> for ActorFlags {
+    fn from(bits: u64) -> Self {
+        let missile_more = bits & MISSILE_MORE_BIT != 0;
+        let classic = u32::try_from(bits & u64::from(u32::MAX));
+        Self { missile_more, ..Self::default() }
+            .with_bits(classic.unwrap_or_default())
     }
 }
 

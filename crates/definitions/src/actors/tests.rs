@@ -1,4 +1,6 @@
-use super::{ActionFunction, ActorClass, AmmoType, StateLabel, WeaponType};
+use super::{
+    ActionFunction, ActorClass, ActorFlags, AmmoType, StateLabel, WeaponType,
+};
 use crate::{ActorDefinition, GameDefinitions, State, StateId};
 
 fn spawned_classes(class: ActorClass) -> Vec<ActorClass> {
@@ -302,4 +304,20 @@ fn guns_use_one_round_and_flash_brightly() {
         assert_eq!(off.action, Some(ActionFunction::Light0));
         assert!(!lit.is_empty() && lit.iter().all(|it| it.bright));
     }
+}
+
+#[test]
+fn every_flag_survives_being_saved_as_a_number() {
+    let game = GameDefinitions::builtin();
+    let one = |bit: u32| ActorFlags::default().with_bits(1 << bit);
+    let range = ActorFlags { missile_more: true, ..ActorFlags::default() };
+    let of_class = |class| game.actor(class).flags;
+    for flags in (0..32).map(one).chain([
+        range,
+        of_class(ActorClass::Cyberdemon),
+        of_class(ActorClass::Cacodemon),
+    ]) {
+        assert_eq!(ActorFlags::from(u64::from(flags)), flags);
+    }
+    assert_eq!(u64::from(one(18)), 0x4_0000);
 }
