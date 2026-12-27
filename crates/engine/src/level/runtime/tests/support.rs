@@ -71,13 +71,13 @@ impl RuntimeLevel {
         level
     }
 
-    /// Gives the level the built-in definitions with some changes.
+    /// Changes the definitions of the level, first the built-in ones.
     #[cfg(test)]
     pub(crate) fn patch_test_definitions(
         &mut self,
         change: impl FnOnce(&mut GameDefinitions),
     ) {
-        let mut game = GameDefinitions::builtin().clone();
+        let mut game = self.definitions().clone();
         change(&mut game);
         self.definitions = Definitions(Box::leak(Box::new(game)));
     }

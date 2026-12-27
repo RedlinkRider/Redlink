@@ -180,8 +180,9 @@ key frames glow in dark rooms.
 
 On entering a state, the actor runs the state's action function; one that changes state runs the new state's action
 function at once. A random jump that may fail can go back to a state without tics it already passed; one that always
-goes there ends the run instead of never coming back. Every action function of these classes that acts on the world is implemented. `Pain`, `Scream`
-and `XScream` only play a sound; `Metal`, `Hoof` and `BabyMetal` play a footstep and then chase.
+goes there ends the run instead of never coming back. Every action function of these classes that acts on the world is
+implemented. `Pain`, `Scream` and `XScream` only play a sound; `Metal`, `Hoof` and `BabyMetal` play a footstep and then
+chase.
 
 ## Barrels
 

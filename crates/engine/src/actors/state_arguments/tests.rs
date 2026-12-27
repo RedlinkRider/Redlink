@@ -120,15 +120,7 @@ fn play_sound_is_heard_from_the_thing_or_everywhere() {
 #[test]
 fn detonate_hurts_by_the_things_own_damage() {
     let (mut level, id) = acting(ActionFunction::Detonate, [0, 0], 10);
-    level.patch_test_definitions(|game| {
-        let number = ActorClass::ZombieMan.thing_number().unwrap();
-        let mut thing = *game.thing(number).unwrap();
-        thing.damage = 30;
-        game.replace_thing(number, thing);
-    });
-    let old = level.actor(id).unwrap().state().unwrap();
-    let state = old.restored(level.definitions()).unwrap();
-    level.actor_mut(id).unwrap().state = Some(state);
+    with_damage(&mut level, id, 30);
     // 15 units from its edge.
     let victim =
         level.add_test_monster(MapPoint { x: 35.0, y: 0.0 }, ZOMBIEMAN);
@@ -180,4 +172,41 @@ fn the_states_of_a_class_include_those_a_jump_reaches() {
     let (level, _) = acting(ActionFunction::RandomJump, [442, 10], 10);
     let states = level.definitions().class_states(ActorClass::ZombieMan);
     assert!(states.contains(&StateId(442)) && states.contains(&StateId(443)));
+}
+
+/// Gives a zombieman's explosion this much damage.
+fn with_damage(level: &mut RuntimeLevel, id: ActorId, damage: i32) {
+    level.patch_test_definitions(|game| {
+        let number = ActorClass::ZombieMan.thing_number().unwrap();
+        let mut thing = *game.thing(number).unwrap();
+        thing.damage = damage;
+        game.replace_thing(number, thing);
+    });
+    let old = level.actor(id).unwrap().state().unwrap();
+    let state = old.restored(level.definitions()).unwrap();
+    level.actor_mut(id).unwrap().state = Some(state);
+}
+
+#[test]
+fn a_mushroom_throws_a_square_of_falling_fireballs() {
+    // How high and how fast by default, then as the state says.
+    for (misc, climb, kept) in
+        [([0, 0], 4.0, 0.5), ([2 * 65536, 65536], 2.0, 1.0)]
+    {
+        let (mut level, id) = acting(ActionFunction::Mushroom, misc, 10);
+        with_damage(&mut level, id, 16);
+        run(&mut level, id, None);
+        let balls: Vec<_> = level
+            .actors()
+            .filter(|it| it.state().unwrap().class() == ActorClass::FatShot)
+            .collect();
+        // From -16 to 16 in steps of 8, both ways.
+        assert_eq!(balls.len(), 25);
+        assert!(balls.iter().all(|it| !it.flags().no_gravity));
+        // The last is aimed 16 units out both ways, one tic away.
+        let [x, y, z] = balls.last().unwrap().momentum;
+        assert!((x.hypot(y) - 20.0 * kept).abs() < 1e-9);
+        assert!((x - y).abs() < 1e-9);
+        assert_eq!(z, 24.0 * climb * kept);
+    }
 }

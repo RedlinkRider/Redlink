@@ -190,6 +190,12 @@ pub enum ActionFunction {
     RandomJump,
     /// Die at once.
     Die,
+    /// Explode and throw up a cloud of the mancubus's fireballs, which fall:
+    /// one for every 8 units up to the thing's own damage, both ways along x
+    /// and y. `misc1` is how high they are aimed for each unit outward and
+    /// `misc2` how much of their speed they keep, in 65536ths; 4 and a half
+    /// unless above 0.
+    Mushroom,
 }
 
 /// The monsters `A_SpawnFly` can bring at a boss target. Source: the
@@ -284,6 +290,7 @@ impl ActionFunction {
             Self::SpawnSound | Self::SpawnFly => Some(ActorClass::SpawnFire),
             Self::VileTarget => Some(ActorClass::ArchvileFire),
             Self::BfgSpray => Some(ActorClass::BfgExtra),
+            Self::Mushroom => Some(ActorClass::FatShot),
             _ => None,
         };
         let brought: &[ActorClass] = match self {

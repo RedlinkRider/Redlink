@@ -5,10 +5,15 @@
 
 use super::whole_degrees;
 use crate::level::{
-    ActorId, ActorState, MapPoint, RuntimeActorSpawn, RuntimeLevel, SightBody,
+    ActorId, ActorState, MapPoint, RuntimeActor, RuntimeActorSpawn,
+    RuntimeLevel, SightBody, approx_distance,
 };
-use redlink_definitions::actors::{ActionFunction, StateLabel};
+use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
 use redlink_definitions::{SoundEffect, SoundId, StateId};
+
+/// Map units between the aims of a [`Mushroom`](ActionFunction::Mushroom)'s
+/// fireballs. Source: `A_Mushroom`.
+const MUSHROOM_SPACING: usize = 8;
 
 /// The state a [`RandomJump`](ActionFunction::RandomJump) goes to.
 pub(super) struct Jump {
@@ -62,6 +67,13 @@ impl RuntimeLevel {
                 }
                 self.kill_actor(id, false, player);
             }
+            ActionFunction::Mushroom => {
+                let reach = in_range(state.definition().damage);
+                let height = fixed_or(first, 4.0);
+                let kept_speed = fixed_or(second, 0.5);
+                self.explode(id, player);
+                self.throw_mushroom(id, reach, [height, kept_speed], player);
+            }
             _ => {}
         }
     }
@@ -103,6 +115,41 @@ impl RuntimeLevel {
         }
     }
 
+    /// Fires the fireballs of [`Mushroom`](ActionFunction::Mushroom) at a
+    /// square of aims that goes `reach` units out from actor `id`.
+    fn throw_mushroom(
+        &mut self,
+        id: ActorId,
+        reach: u16,
+        [height, kept_speed]: [f64; 2],
+        player: Option<SightBody>,
+    ) {
+        let Some(center) = self.actor(id).map(RuntimeActor::sight_body) else {
+            return;
+        };
+        let aims = || {
+            let reach = i32::from(reach);
+            (-reach..=reach).step_by(MUSHROOM_SPACING).map(f64::from)
+        };
+        for (x, y) in aims().flat_map(|x| aims().map(move |y| (x, y))) {
+            let aim = SightBody {
+                position: MapPoint {
+                    x: center.position.x + x,
+                    y: center.position.y + y,
+                },
+                feet_z: center.feet_z + approx_distance(x, y) * height,
+                ..center
+            };
+            let ball = self.spawn_missile(id, ActorClass::FatShot, aim, player);
+            if let Some(ball) = ball.and_then(|it| self.actor_mut(it)) {
+                ball.momentum = ball.momentum.map(|it| it * kept_speed);
+                ball.flags.no_gravity = false;
+                // One that burst at once falls as an explosion.
+                ball.flags.missile = ball.momentum != [0.0; 3];
+            }
+        }
+    }
+
     fn numbered_sound(&self, number: i32) -> Option<SoundEffect> {
         self.definitions().sound(SoundId(u32::try_from(number).ok()?))
     }
@@ -117,6 +164,12 @@ impl RuntimeLevel {
 /// A patch's `damage`, which may be out of range, as an amount of damage.
 fn in_range(damage: i32) -> u16 {
     u16::try_from(damage.max(0)).unwrap_or(u16::MAX)
+}
+
+/// The fixed-point number a patch gives as `bits`, or `default` unless it is
+/// above 0.
+fn fixed_or(bits: i32, default: f64) -> f64 {
+    if bits > 0 { f64::from(bits) / 65536.0 } else { default }
 }
 
 #[cfg(test)]
