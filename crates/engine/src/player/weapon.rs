@@ -3,7 +3,7 @@
 use std::f64::consts::TAU;
 
 use redlink_definitions::actors::{
-    ActionFunction, ActorClass, ActorDefinition, StateLabel, WeaponType,
+    ActionFunction, ActorClass, StateLabel, WeaponType,
 };
 
 use redlink_definitions::{GameDefinitions, SoundEffect, StateId};
@@ -249,10 +249,6 @@ impl PlayerWeapon {
         self.sound.take()
     }
 
-    fn definition(&self) -> &'static ActorDefinition {
-        self.weapon.definition()
-    }
-
     /// Runs the entered state's action function and passes through the
     /// zero-tic states that follow, as classic `P_SetPsprite` does.
     fn run_entered(
@@ -291,7 +287,7 @@ impl PlayerWeapon {
             }
             ActionFunction::FireCGun => self.fire_chaingun(input.inventory),
             ActionFunction::FireShotgun2 => {
-                self.use_ammo(input.inventory);
+                Self::use_ammo(input.inventory);
                 self.show_flash(0);
                 Some(WeaponAttack::SuperShotgunBlast)
             }
@@ -406,7 +402,7 @@ impl PlayerWeapon {
     /// Classic `P_CheckAmmo`: whether there is ammo for an attack; if not,
     /// picks another weapon and lowers this one.
     fn check_ammo(&mut self, input: &mut WeaponInput<'_>) -> bool {
-        if self.has_ammo(*input.inventory) {
+        if Self::has_ammo(*input.inventory) {
             return true;
         }
         input.inventory.change_for_ammo();
@@ -416,12 +412,12 @@ impl PlayerWeapon {
         false
     }
 
-    fn has_ammo(&self, inventory: PlayerInventory) -> bool {
-        self.definition().weapon.is_none_or(|weapon| {
-            weapon.ammo_type.is_none_or(|ammo| {
-                inventory.ammo(ammo) >= u16::from(weapon.ammo_use)
-            })
-        })
+    fn has_ammo(inventory: PlayerInventory) -> bool {
+        let weapon =
+            GameDefinitions::builtin().weapon(inventory.ready_weapon());
+        weapon
+            .ammo_type
+            .is_none_or(|ammo| inventory.ammo(ammo) >= weapon.ammo_use)
     }
 
     /// `FireCGun`: fires one bullet, accurate unless attack has been held,
@@ -431,7 +427,7 @@ impl PlayerWeapon {
         &mut self,
         inventory: &mut PlayerInventory,
     ) -> Option<WeaponAttack> {
-        if !self.has_ammo(*inventory) {
+        if !Self::has_ammo(*inventory) {
             // QUIRK: A_FireCGun plays its pistol sound before its ammo check,
             // so a refire frame with no ammo still sounds.
             self.sound = Some(SoundEffect::Pistol);
@@ -452,7 +448,7 @@ impl PlayerWeapon {
         count: u8,
         accurate: bool,
     ) -> Option<WeaponAttack> {
-        self.use_ammo(inventory);
+        Self::use_ammo(inventory);
         self.show_flash(flash_offset);
         Some(WeaponAttack::GunShots { count, accurate })
     }
@@ -464,15 +460,15 @@ impl PlayerWeapon {
         inventory: &mut PlayerInventory,
         action: ActionFunction,
     ) -> Option<WeaponAttack> {
-        self.use_ammo(inventory);
+        Self::use_ammo(inventory);
         Some(WeaponAttack::Missile { class: action.missile_class()? })
     }
 
-    fn use_ammo(&self, inventory: &mut PlayerInventory) {
-        if let Some(weapon) = self.definition().weapon
-            && let Some(ammo) = weapon.ammo_type
-        {
-            inventory.use_ammo(ammo, u16::from(weapon.ammo_use));
+    fn use_ammo(inventory: &mut PlayerInventory) {
+        let weapon =
+            GameDefinitions::builtin().weapon(inventory.ready_weapon());
+        if let Some(ammo) = weapon.ammo_type {
+            inventory.use_ammo(ammo, weapon.ammo_use);
         }
     }
 
