@@ -46,6 +46,7 @@ Further IWAD compatibility can be researched on demand; custom IWAD declaration 
 * [ ] HACX
 * [ ] REKKR
 * [ ] STRAIN
+* [ ] Knee-Deep in Knee-Deep in ZDoom
 
 ### Boom
 

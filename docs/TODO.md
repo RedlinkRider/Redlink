@@ -26,6 +26,7 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
   - [ ] [Provenance review](licensing/2026-12-09-gpl3-provenance-review.md),
     which still cites a no-code-copied sentence the README no longer has.
 - [ ] `cargo update`.
+- [ ] Every release: evaluate if a save format version step-up is needed too.
 
 ## Bugs
 
@@ -40,8 +41,12 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] Thing 81, the pool of brains (`BRS1`), is missing: maps that place it show nothing there.
 - [ ] Boom: line 260 draws every translucent line at 66%. Mixing tables a map brings (`TRANMAP` or a named lump) are not
   used. Another todo: use them?
-- [ ] Sometimes I still suspect missing puff effects. Example: shooting outside the window in Doom2 MAP01. Is it maybe expected there?
+- [ ] Sometimes I still suspect missing puff effects. Example: shooting outside the window in Doom2 MAP01. Is it maybe expected there? Also: on raised floor mini-sectors pretending doors on Comatose.
 - [ ] Why autosave calls the save file "right now"?
+- [ ] Boom: monsters cant move on its own on ice
+- [ ] Boom: non-palette lumps are decoded on lump (not sure what gives though)
+- [ ] Boom: sudden flat height changes or teleports can expose out-of-bounds. SOS_Boom MAP32's start did it. 
+- [ ] Shooting through fences may not work
 
 ## Dev features
 
@@ -66,6 +71,10 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] UI builder documentation for Redlink-specific menus.
 - [ ] Display NOCLIP under FPS and rename it from NOCLIP, but we may display NOCLIP when IDCLIP?
   - [ ] Also in that manu, hide the Doomguy face to indicate it's not playing mode.
+- [ ] Re-evalauate whether probing actually supports maps are working.
+- [ ] README.md: separate "build" and "run" requirements.
+- [ ] In freeflight mode, display number of particles/things/whatever on screen
+  - [ ] Maybe make it a debug overlay on normal play too? Reconsider this whole thing
 
 ## Later: classic Doom completeness
 
@@ -209,6 +218,21 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMA
 - [ ] In menu, apply a shader on selected items that "work on every menu shape or color"
 - [ ] Support for commercial Doom games, potentially to the level of Definitions.
 - [ ] Make on-screen messages from some of the logs, with "press any key to continue/exit..."
+- [ ] A crate or even an MCP for agents to generate small test maps.
+
+## Later: crates
+
+- [ ] Should BSP handling be a fully separated crate?
+- [ ] Check the conversion from [`ScenePlane`](../crates/render/src/scene/mesh/mod.rs)
+  to a plane-height index. Reject an unrepresentable sector index before arithmetic
+  can overflow or wrap.
+- [ ] Document that [`WaterColormaps`](../crates/scene/src/water_colormaps.rs) must
+  be queried with the level it was decoded for and that its palette indices
+  belong to the instance that returned them.
+- [ ] If a library caller needs to recover from a failed
+  [`World::restore`](../crates/engine/src/world/saved.rs), provide a way to restore
+  into a fresh candidate and return it only on success. The app already uses a
+  fresh world and discards it on error.
 
 ## Later: dangling fixes
 
@@ -228,6 +252,7 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMA
 - [ ] Test installation and startup failure behavior on clean systems.
 - [ ] Multi-language support.
 - [ ] Give proof that there are many commits but a vast majority of them are of manageable size.
+- [ ] Document down in README the reasons for making a Rust based port.
 
 ## Later: performance
 
@@ -242,8 +267,14 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMA
 - [ ] Establish renderer performance budgets from the repeatable suite and
   optimize scene construction, culling, batching and uploads against those
   representative workloads.
+- [ ] Add repeatable simulation benchmarks for actor ticks, movement and
+  collision in 2D and 3D, line of sight, hitscan traces, and actor creation
+  and removal. Include dense monster scenes with pickups and missiles, plus
+  complex multi-level geometry. Fix seeds and starting state, separate map
+  setup from timed work, and report repeated timings and operation counts.
 - [ ] Above ~15k monsters, performance starts degrading. Start conceiving
-  a way, or ways, to prevent this too.
+  a way, or ways, to prevent this too. Hint: theone.wad will never worth
+  it, as an independent benchmark has shown to me.
 
 ## Documentation maintenance
 
