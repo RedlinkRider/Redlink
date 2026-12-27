@@ -72,7 +72,7 @@ enum AppError {
     #[cfg(not(target_arch = "wasm32"))]
     MissingIwad,
     #[error("IWAD did not produce a startup scene")]
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_arch = "wasm32", test))]
     MissingStartupScene,
     #[error("the selected map {0} is not present in the mounted WADs")]
     MissingMap(String),

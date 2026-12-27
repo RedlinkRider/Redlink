@@ -297,7 +297,7 @@ fn mount_request_resources(
     Ok(ResourceStore::mount_game(iwad, &request.files)?)
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 pub(super) fn load_startup_scene_from_bytes(
     bytes: Vec<u8>,
     phases: &mut StartupPhases,

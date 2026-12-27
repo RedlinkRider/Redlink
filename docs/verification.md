@@ -185,6 +185,21 @@ on each platform and backend separately, as described in
 The workflow does not change the supported target set or produce universal
 macOS packages.
 
+## Screen transition integration test
+
+With a local IWAD and a working GPU adapter, run the following from the
+workspace root, replacing the path with your IWAD's location.
+
+```sh
+REDLINK_TEST_IWAD="$PWD/freedoom2.wad" cargo test -p redlink --bin redlink pending_exit_changes_screen_on_the_next_update -- --nocapture
+```
+
+The test runs at 4:3 and 16:9. It opens and closes the menu over a level,
+then injects an exit request and checks the next update's intermission and
+captured wipe pixels.
+It does not exercise line activation. Without `REDLINK_TEST_IWAD`, the test
+prints a skip message and returns.
+
 ## Checking documents
 
 Documents make claims too, and they go stale in silence.
