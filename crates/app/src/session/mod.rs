@@ -168,6 +168,16 @@ impl Session {
         self.runtime.as_ref().map(RuntimeController::sound_listener)
     }
 
+    pub(crate) fn sound_map_eight(&self) -> bool {
+        self.map_name.is_some_and(|name| {
+            name.as_str() == "MAP08"
+                || matches!(
+                    redlink_definitions::parse_episode_map(name.as_str()),
+                    Some((_, 8))
+                )
+        })
+    }
+
     /// Current map position of a sound origin, or `None` when it has none.
     pub(crate) fn sound_origin_position(
         &self,

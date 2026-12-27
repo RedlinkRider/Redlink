@@ -292,12 +292,13 @@ impl WindowSession {
                     redlink_definitions::SoundPriority::Interface,
                 );
             }
+            let map_eight = self.session.sound_map_eight();
             for (event, listener, facing) in self.session.take_sound_events() {
                 let position = event.position.map(|point| [point.x, point.y]);
                 let gain = match position {
-                    Some(position) => {
-                        redlink_audio::spatial_gains(listener, facing, position)
-                    }
+                    Some(position) => redlink_audio::spatial_gains_for_level(
+                        listener, facing, position, map_eight,
+                    ),
                     None => Some([1.0, 1.0]),
                 };
                 let Some(gain) = gain else { continue };
@@ -328,6 +329,7 @@ impl WindowSession {
                 now,
                 listener,
                 cut_on_removal,
+                session.sound_map_eight(),
                 |origin| {
                     session
                         .sound_origin_position(origin)

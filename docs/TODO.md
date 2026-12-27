@@ -81,7 +81,6 @@ Expand these into smaller tasks only as their prerequisites become active.
   - [ ] DSITMBK when an item respawns, once a deathmatch mode respawns items.
   - [ ] An option for random sound pitch, off by default as in Doom 1.9 and
     Helion.
-  - [ ] The original's map 8 exception to the sound hearing range.
   - [ ] Multiplayer chat cues.
   - [ ] Save and load cues on F2 and F3, with their menus.
   - [ ] Integrate FluidSynth or something like that with a SoundFont if feasible.

@@ -13,6 +13,8 @@
 
 ### Fixed bugs
 
+- Preserve distant sound effects on map 8.
+
 - Correct OPL carrier and additive modulator attenuation.
 
 - Correct OPL music pitch by raising it one octave to match DMX.

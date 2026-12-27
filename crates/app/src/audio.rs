@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use redlink_audio::{
-    AudioOutput, DmxSound, MusicPlayer, MusicScore, SoundOrigin, spatial_gains,
+    AudioOutput, DmxSound, MusicPlayer, MusicScore, SoundOrigin,
 };
 use redlink_definitions::{SoundEffect, SoundPriority};
 use redlink_resources::{
@@ -104,6 +104,7 @@ impl PositionalSounds {
         now: Instant,
         listener: ([f64; 2], f64),
         cut_on_removal: bool,
+        map_eight: bool,
         position_of: impl Fn(redlink_engine::SoundOrigin) -> Option<[f64; 2]>,
         mut apply: impl FnMut(PositionalUpdate),
     ) {
@@ -119,7 +120,12 @@ impl PositionalSounds {
                 }
                 None => {}
             }
-            match spatial_gains(listener.0, listener.1, sound.position) {
+            match redlink_audio::spatial_gains_for_level(
+                listener.0,
+                listener.1,
+                sound.position,
+                map_eight,
+            ) {
                 Some(gain) => {
                     if gain != sound.gain {
                         sound.gain = gain;
@@ -276,6 +282,7 @@ impl AudioManager {
         now: Instant,
         listener: ([f64; 2], f64),
         cut_on_removal: bool,
+        map_eight: bool,
         position_of: impl Fn(redlink_engine::SoundOrigin) -> Option<[f64; 2]>,
     ) {
         let Self { output, positional, .. } = self;
@@ -287,6 +294,7 @@ impl AudioManager {
             now,
             listener,
             cut_on_removal,
+            map_eight,
             position_of,
             |update| {
                 let result = match update {
@@ -614,9 +622,16 @@ mod tests {
         position_of: impl Fn(EngineOrigin) -> Option<[f64; 2]>,
     ) -> Vec<PositionalUpdate> {
         let mut updates = Vec::new();
-        sounds.update(now, ([0.0, 0.0], 0.0), false, position_of, |update| {
-            updates.push(update);
-        });
+        sounds.update(
+            now,
+            ([0.0, 0.0], 0.0),
+            false,
+            false,
+            position_of,
+            |update| {
+                updates.push(update);
+            },
+        );
         updates
     }
 
@@ -676,6 +691,7 @@ mod tests {
             now,
             ([0.0, 0.0], 0.0),
             true,
+            false,
             |_| None,
             |update| {
                 updates.push(update);
@@ -698,6 +714,7 @@ mod tests {
             now,
             ([0.0, 0.0], 0.0),
             true,
+            false,
             |_| None,
             |update| {
                 updates.push(update);

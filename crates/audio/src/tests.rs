@@ -247,3 +247,22 @@ fn origin_controls_are_scoped_and_invalid_updates_preserve_playback() {
     assert_eq!(output[0], [127.0 / 128.0; 2]);
     assert!(mixer.stop_origin(retained));
 }
+
+#[test]
+fn map_eight_keeps_distant_sounds_audible() {
+    let near =
+        crate::spatial_gains_for_level([0.0, 0.0], 0.0, [100.0, 0.0], true)
+            .unwrap();
+    let far =
+        crate::spatial_gains_for_level([0.0, 0.0], 0.0, [2000.0, 0.0], true)
+            .unwrap();
+    let edge =
+        crate::spatial_gains_for_level([0.0, 0.0], 0.0, [1200.0, 0.0], true)
+            .unwrap();
+    assert!(near[0] > far[0] && far[0] > 0.0);
+    assert_eq!(edge, far);
+    assert!(
+        crate::spatial_gains_for_level([0.0, 0.0], 0.0, [2000.0, 0.0], false)
+            .is_none()
+    );
+}

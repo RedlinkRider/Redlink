@@ -20,7 +20,7 @@ mixing uses Doom's approximate two-dimensional distance, full volume up to 160 m
 and attenuation to silence at 1200. Equal-power stereo panning follows the listener's facing.
 Coincident sources stay centered. These calculations do not implement gameplay noise alerts
 or audible wall occlusion. Distance thresholds follow the original's `S_AdjustSoundParams`.
-The original's map 8 distance exception is not applied by this map-independent helper.
+On map 8, the level-aware helper retains a minimum distant gain of 15/127.
 
 A caller-owned sound origin identifies an emitting object. Each origin has one active sound,
 which a subsequent start replaces. Origin-based controls update that sound without restarting

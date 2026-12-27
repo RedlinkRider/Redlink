@@ -35,4 +35,4 @@ pub use output::{AudioOutput, OutputError};
 pub use player::MusicPlayer;
 pub use redlink_resources::DmxSound;
 pub use score::{MusicScore, MusicScoreError, ScheduledEvent};
-pub use spatial::spatial_gains;
+pub use spatial::{spatial_gains, spatial_gains_for_level};
