@@ -105,7 +105,9 @@ impl Block {
             // Redlink's own groups. See `SoundPriority`.
             BlockKind::Sound(_) => {}
             BlockKind::Sprite(_) => return Err(unsupported("Sprite")),
-            BlockKind::Cheat => return Err(unsupported("Cheat")),
+            BlockKind::Cheat => {
+                each(&mut |property| change_cheat(game, property));
+            }
             BlockKind::Text { old, new } => {
                 if !game.replace_text(old, new) {
                     let old = old.escape_default();
@@ -299,6 +301,19 @@ fn change_misc(game: &mut GameDefinitions, property: &Property) -> Change {
     }
     game.replace_misc(misc);
     Ok(())
+}
+
+/// Source: DeHackEd's names for the letters in `st_stuff.c`.
+fn change_cheat(game: &mut GameDefinitions, property: &Property) -> Change {
+    // DeHackEd writes the byte that ends a code in the original, 255, which
+    // is not a character of its own.
+    let end = char::REPLACEMENT_CHARACTER;
+    let code = property.value.split(end).next().unwrap_or_default();
+    if game.replace_cheat(&property.name, code.trim()) {
+        Ok(())
+    } else {
+        Err(unsupported(&property.name))
+    }
 }
 
 /// The one of `all` with this number, which the message calls `what`.

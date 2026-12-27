@@ -3,6 +3,7 @@
 
 use std::fmt::Write as _;
 
+use redlink_definitions::GameDefinitions;
 use redlink_engine::{
     CheatInput, ExitKind, FinalePage, Intermission, IntermissionInput,
     IntermissionPage, LevelOptions, MapExitRoute,
@@ -58,11 +59,12 @@ const INTERMISSION_MAPS: [(&str, [&str; 8]); 2] = [
 const INTERMISSION_TICS: u32 = 6000;
 
 pub(super) fn cheats() -> String {
+    let game = GameDefinitions::builtin();
     let mut text = String::new();
     for typed in CHEATS {
         let mut input = CheatInput::default();
         let actions: Vec<_> =
-            typed.chars().filter_map(|key| input.push(key)).collect();
+            typed.chars().filter_map(|key| input.push(key, game)).collect();
         let _ = writeln!(text, "{typed} {actions:?}");
     }
     text

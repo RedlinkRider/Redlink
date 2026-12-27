@@ -14,7 +14,8 @@ impl Session {
         if !matches!(self.state, SessionState::Playing) {
             return;
         }
-        let Some(action) = self.cheat_input.push(character) else {
+        let game = self.definitions();
+        let Some(action) = self.cheat_input.push(character, game) else {
             return;
         };
         let player = self.runtime.as_ref().and_then(RuntimeController::player);

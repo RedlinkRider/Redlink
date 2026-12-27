@@ -10,6 +10,7 @@ hold facts and numbers only: no engine code, and none of the original's tables o
 | `sprites.txt` | sprite names | 0 to 137, `sprnames` in `info.c` | 138 to 143 |
 | `sounds.txt` | sound names | 1 to 108, `S_sfx` in `sounds.c` | 109 to 113 |
 | `music.txt` | song names | 1 to 67, `S_music` in `sounds.c` | none |
+| `cheats.txt` | codes, and their names in patches | 17 in `st_stuff.c` and `am_map.c` | none |
 | `weapons.txt` | ammunition and first states | 0 to 8, `weaponinfo` in `d_items.c` | none |
 | `ammunition.txt` | the most to carry and what a clip gives | 0 to 3, `maxammo` and `clipammo` in `p_inter.c` | none |
 

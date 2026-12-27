@@ -11,6 +11,8 @@ pub use actor::{
     WeaponDefinition,
 };
 
+pub use cheat::Cheat;
+
 use crate::actors::{
     ActionFunction, ActorClass, AmmoType, StateLabel, WeaponType,
 };
@@ -18,6 +20,7 @@ use crate::language::{GameMission, names_of};
 use crate::{LumpName, SoundEffect, common_string};
 
 mod actor;
+mod cheat;
 mod read;
 #[cfg(test)]
 mod tests;
@@ -188,6 +191,8 @@ pub struct GameDefinitions {
     misc: MiscDefinition,
     /// The strings that differ from the original's, by source name.
     strings: HashMap<String, String>,
+    /// The codes of [`Cheat::ALL`].
+    cheats: Vec<String>,
 }
 
 static BUILTIN: LazyLock<GameDefinitions> = LazyLock::new(read::builtin);

@@ -1,5 +1,7 @@
 //! Input sequence recognition for classic Doom cheat codes.
 
+use redlink_definitions::{Cheat, GameDefinitions};
+
 /// A cheat action recognized from gameplay key input.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CheatAction {
@@ -41,17 +43,18 @@ pub enum CheatAction {
 /// Recognizes cheat sequences from individual ASCII key presses.
 ///
 /// ```
+/// use redlink_definitions::GameDefinitions;
 /// use redlink_engine::{CheatAction, CheatInput};
 ///
+/// let game = GameDefinitions::builtin();
 /// let mut input = CheatInput::default();
-/// let action = "iddqd".chars().find_map(|key| input.push(key));
+/// let action = "iddqd".chars().find_map(|key| input.push(key, game));
 /// assert_eq!(action, Some(CheatAction::GodMode));
 /// assert!(action.is_some_and(CheatAction::refused_on_nightmare));
 /// ```
 #[derive(Clone, Debug, Default)]
 pub struct CheatInput {
-    recent: [u8; 10],
-    len: usize,
+    recent: String,
 }
 
 /// A power `IDBEHOLD` toggles, by the letter typed after it. Source:
@@ -72,20 +75,6 @@ pub enum BeholdPower {
     LightAmplification,
 }
 
-impl BeholdPower {
-    const fn from_letter(letter: u8) -> Option<Self> {
-        Some(match letter {
-            b'v' => Self::Invulnerability,
-            b's' => Self::Strength,
-            b'i' => Self::Invisibility,
-            b'r' => Self::RadiationSuit,
-            b'a' => Self::ComputerMap,
-            b'l' => Self::LightAmplification,
-            _ => return None,
-        })
-    }
-}
-
 impl CheatAction {
     /// Whether the original's executables refuse it on Nightmare, as the
     /// `nightmare_refuses_cheats` flag follows. Only the level warp and the map
@@ -97,81 +86,102 @@ impl CheatAction {
 }
 
 impl CheatInput {
-    /// Adds one typed character and returns a completed cheat, if any.
-    /// See the [example](Self).
-    pub fn push(&mut self, character: char) -> Option<CheatAction> {
-        let character = character.to_ascii_lowercase();
+    /// Adds one typed character and returns the cheat of `game` it completes,
+    /// if any. See the [example](Self).
+    pub fn push(
+        &mut self,
+        character: char,
+        game: &GameDefinitions,
+    ) -> Option<CheatAction> {
         if !character.is_ascii_alphanumeric() {
-            self.len = 0;
+            self.recent.clear();
             return None;
         }
-        if self.len == self.recent.len() {
-            self.recent.copy_within(1.., 0);
-            self.len -= 1;
+        self.recent.push(character.to_ascii_lowercase());
+        let codes = Cheat::ALL
+            .map(|cheat| (cheat, game.cheat_code(cheat)))
+            .into_iter()
+            // A patch may leave a cheat without a code.
+            .filter(|(_, code)| !code.is_empty());
+        let longest = codes.clone().map(|(_, code)| code.len()).max()?;
+        let action =
+            codes.clone().find_map(|(cheat, code)| self.typed(cheat, code));
+        match action {
+            // The bare code only prompts, so a following letter still counts.
+            None | Some(CheatAction::Behold(None)) => {
+                let keep = longest.saturating_add(DIGITS);
+                let extra = self.recent.len().saturating_sub(keep);
+                self.recent.drain(..extra);
+            }
+            Some(_) => self.recent.clear(),
         }
-        *self.recent.get_mut(self.len)? = character as u8;
-        self.len += 1;
-        let input = self.recent.get(..self.len)?;
-        let codes = [
-            (&b"iddqd"[..], CheatAction::GodMode),
-            (b"idfa", CheatAction::AllWeapons),
-            (b"idkfa", CheatAction::AllWeaponsAndKeys),
-            (b"iddt", CheatAction::AutomapReveal),
-            (b"idclip", CheatAction::NoClipping),
-            (b"idspispopd", CheatAction::NoClipping),
-            (b"idchoppers", CheatAction::Choppers),
-            (b"idmypos", CheatAction::Position),
-        ];
-        if let Some(&(_, action)) =
-            codes.iter().find(|(code, _)| input.ends_with(code))
-        {
-            self.len = 0;
-            return Some(action);
-        }
-        if let Some((&letter, rest)) = input.split_last()
-            && rest.ends_with(BEHOLD)
-            && let Some(power) = BeholdPower::from_letter(letter)
-        {
-            self.len = 0;
-            return Some(CheatAction::Behold(Some(power)));
-        }
-        // The bare code only prompts, so a following letter still counts.
-        if input.ends_with(BEHOLD) {
-            return Some(CheatAction::Behold(None));
-        }
-        if let Some((first, second)) = two_digits_after(input, b"idmus") {
-            self.len = 0;
-            return Some(CheatAction::Music { first, second });
-        }
-        let (first, second) = two_digits_after(input, b"idclev")?;
-        Some(CheatAction::LevelWarp { first, second })
+        action
+    }
+
+    /// What `cheat` does if the input ends in its `code`.
+    fn typed(&self, cheat: Cheat, code: &str) -> Option<CheatAction> {
+        let behold = |power| CheatAction::Behold(Some(power));
+        let action = match cheat {
+            Cheat::Music => {
+                let [first, second] = self.digits_after(code)?;
+                return Some(CheatAction::Music { first, second });
+            }
+            Cheat::LevelWarp => {
+                let [first, second] = self.digits_after(code)?;
+                return Some(CheatAction::LevelWarp { first, second });
+            }
+            Cheat::Choppers => CheatAction::Choppers,
+            Cheat::GodMode => CheatAction::GodMode,
+            Cheat::AllWeaponsAndKeys => CheatAction::AllWeaponsAndKeys,
+            Cheat::AllWeapons => CheatAction::AllWeapons,
+            Cheat::NoClipping | Cheat::NoClippingDoomII => {
+                CheatAction::NoClipping
+            }
+            Cheat::Invulnerability => behold(BeholdPower::Invulnerability),
+            Cheat::Strength => behold(BeholdPower::Strength),
+            Cheat::Invisibility => behold(BeholdPower::Invisibility),
+            Cheat::RadiationSuit => behold(BeholdPower::RadiationSuit),
+            Cheat::ComputerMap => behold(BeholdPower::ComputerMap),
+            Cheat::LightAmplification => {
+                behold(BeholdPower::LightAmplification)
+            }
+            Cheat::Behold => CheatAction::Behold(None),
+            Cheat::Position => CheatAction::Position,
+            Cheat::AutomapReveal => CheatAction::AutomapReveal,
+        };
+        self.recent.ends_with(code).then_some(action)
+    }
+
+    /// The two digits that end the input right after `code`.
+    fn digits_after(&self, code: &str) -> Option<[u8; DIGITS]> {
+        let digits = self.recent.len().checked_sub(DIGITS)?;
+        let (before, digits) = self.recent.split_at_checked(digits)?;
+        let digits: [u8; DIGITS] = digits.as_bytes().try_into().ok()?;
+        let typed =
+            before.ends_with(code) && digits.iter().all(u8::is_ascii_digit);
+        typed.then(|| digits.map(|digit| digit - b'0'))
     }
 }
 
-const BEHOLD: &[u8] = b"idbehold";
-
-/// The two digits that end `input` right after `prefix`.
-fn two_digits_after(input: &[u8], prefix: &[u8]) -> Option<(u8, u8)> {
-    let digits = input.len().checked_sub(2)?;
-    let start = digits.checked_sub(prefix.len())?;
-    if input.get(start..digits)? != prefix {
-        return None;
-    }
-    let first = input.get(digits)?.checked_sub(b'0')?;
-    let second = input.last()?.checked_sub(b'0')?;
-    (first <= 9 && second <= 9).then_some((first, second))
-}
+/// How many digits follow the codes for music and levels.
+const DIGITS: usize = 2;
 
 #[cfg(test)]
 mod tests {
+    use redlink_definitions::GameDefinitions;
+
     use super::{BeholdPower, CheatAction, CheatInput};
+
+    fn push(input: &mut CheatInput, character: char) -> Option<CheatAction> {
+        input.push(character, GameDefinitions::builtin())
+    }
 
     #[test]
     fn recognizes_idclev_digits_case_insensitively() {
         let mut input = CheatInput::default();
         let mut action = None;
         for character in "IDCLEV12".chars() {
-            action = input.push(character);
+            action = push(&mut input, character);
         }
         assert_eq!(
             action,
@@ -182,7 +192,8 @@ mod tests {
     #[test]
     fn recognizes_iddqd_after_other_input() {
         let mut input = CheatInput::default();
-        let actions: Vec<_> = "xiddqd".chars().map(|c| input.push(c)).collect();
+        let actions: Vec<_> =
+            "xiddqd".chars().map(|c| push(&mut input, c)).collect();
         assert_eq!(actions.last(), Some(&Some(CheatAction::GodMode)));
         assert!(actions.iter().rev().skip(1).all(Option::is_none));
     }
@@ -191,7 +202,7 @@ mod tests {
     fn recognizes_idfa_and_idkfa() {
         let mut input = CheatInput::default();
         let actions: Vec<_> =
-            "idfaidkfa".chars().filter_map(|c| input.push(c)).collect();
+            "idfaidkfa".chars().filter_map(|c| push(&mut input, c)).collect();
         assert_eq!(
             actions,
             [CheatAction::AllWeapons, CheatAction::AllWeaponsAndKeys]
@@ -201,16 +212,20 @@ mod tests {
     #[test]
     fn recognizes_both_no_clipping_codes() {
         let mut input = CheatInput::default();
-        let actions: Vec<_> =
-            "idclipidspispopd".chars().filter_map(|c| input.push(c)).collect();
+        let actions: Vec<_> = "idclipidspispopd"
+            .chars()
+            .filter_map(|c| push(&mut input, c))
+            .collect();
         assert_eq!(actions, [CheatAction::NoClipping, CheatAction::NoClipping]);
     }
 
     #[test]
     fn recognizes_idchoppers_and_idmypos() {
         let mut input = CheatInput::default();
-        let actions: Vec<_> =
-            "idchoppersidmypos".chars().filter_map(|c| input.push(c)).collect();
+        let actions: Vec<_> = "idchoppersidmypos"
+            .chars()
+            .filter_map(|c| push(&mut input, c))
+            .collect();
         assert_eq!(actions, [CheatAction::Choppers, CheatAction::Position]);
     }
 
@@ -219,7 +234,7 @@ mod tests {
         let mut input = CheatInput::default();
         let actions: Vec<_> = "idbeholdsidbeholdx"
             .chars()
-            .filter_map(|c| input.push(c))
+            .filter_map(|c| push(&mut input, c))
             .collect();
         assert_eq!(
             actions,
@@ -234,8 +249,10 @@ mod tests {
     #[test]
     fn idmus_takes_two_digits() {
         let mut input = CheatInput::default();
-        let actions: Vec<_> =
-            "idmus2xidmus35".chars().filter_map(|c| input.push(c)).collect();
+        let actions: Vec<_> = "idmus2xidmus35"
+            .chars()
+            .filter_map(|c| push(&mut input, c))
+            .collect();
         assert_eq!(actions, [CheatAction::Music { first: 3, second: 5 }]);
     }
 
@@ -243,7 +260,7 @@ mod tests {
     fn recognizes_iddt_beside_iddqd() {
         let mut input = CheatInput::default();
         let actions: Vec<_> =
-            "iddtiddqd".chars().filter_map(|c| input.push(c)).collect();
+            "iddtiddqd".chars().filter_map(|c| push(&mut input, c)).collect();
         assert_eq!(actions, [CheatAction::AutomapReveal, CheatAction::GodMode]);
     }
 
@@ -251,7 +268,26 @@ mod tests {
     fn ignores_incomplete_or_non_numeric_codes() {
         let mut input = CheatInput::default();
         for character in "idclevx".chars() {
-            assert_eq!(input.push(character), None);
+            assert_eq!(push(&mut input, character), None);
         }
+    }
+
+    #[test]
+    fn a_patch_changes_the_codes() {
+        let mut game = GameDefinitions::builtin().clone();
+        for (name, code) in [
+            ("God mode", "averylongcode"),
+            ("Level Warp", "goto"),
+            ("Ammo", ""),
+        ] {
+            assert!(game.replace_cheat(name, code));
+        }
+        let mut input = CheatInput::default();
+        let actions: Vec<_> = "iddqdidfaaverylongcodegoto07"
+            .chars()
+            .filter_map(|c| input.push(c, &game))
+            .collect();
+        let warp = CheatAction::LevelWarp { first: 0, second: 7 };
+        assert_eq!(actions, [CheatAction::GodMode, warp]);
     }
 }

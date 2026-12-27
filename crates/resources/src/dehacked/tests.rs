@@ -2,9 +2,9 @@ use redlink_definitions::actors::{
     ActionFunction, ActorClass, ActorFlags, AmmoType, WeaponType,
 };
 use redlink_definitions::{
-    ActorDefinition, ActorSounds, FirstStates, GameDefinitions, GameMission,
-    MiscDefinition, SoundEffect, SoundId, SpriteId, StateId, WeaponDefinition,
-    WeaponFirstStates,
+    ActorDefinition, ActorSounds, Cheat, FirstStates, GameDefinitions,
+    GameMission, MiscDefinition, SoundEffect, SoundId, SpriteId, StateId,
+    WeaponDefinition, WeaponFirstStates,
 };
 
 use super::{BlockKind, Patch, Property};
@@ -433,6 +433,20 @@ fn text_blocks_rename_what_the_original_calls_so() {
     assert_eq!(game.effect_lump(SoundEffect::Pistol), "DSBOW");
     let first = "D_RUNNIN".parse().unwrap();
     assert_eq!(game.music_lump(first).as_str(), "D_WALKS");
+}
+
+#[test]
+fn cheat_blocks_change_the_codes() {
+    let (game, problems) = applied(
+        b"Cheat 0\n\
+          God mode = MIGHTY\xff\n\
+          No Clipping 1 = ghost\n\
+          Free pizza = pizza\n",
+    );
+    assert_eq!(problems, ["line 4: `Free pizza` is not supported yet"]);
+    assert_eq!(game.cheat_code(Cheat::GodMode), "mighty");
+    assert_eq!(game.cheat_code(Cheat::NoClipping), "ghost");
+    assert_eq!(game.cheat_code(Cheat::NoClippingDoomII), "idclip");
 }
 
 #[test]

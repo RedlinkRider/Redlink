@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use super::read::{
     AMMUNITION, MUSIC, SOUNDS, SPRITES, STATES, THINGS, WEAPONS, rows,
 };
-use super::{GameDefinitions, StateId};
+use super::{Cheat, GameDefinitions, StateId};
 use crate::actors::{ActionFunction, ActorClass, StateLabel, WeaponType};
 
 fn number(row: &str) -> usize {
@@ -24,6 +24,8 @@ fn every_row_reads_and_is_numbered_in_order() {
         let numbers: Vec<_> = rows(table).map(number).collect();
         assert_eq!(numbers, (first..read).collect::<Vec<_>>());
     }
+    assert_eq!(game.cheats.len(), Cheat::ALL.len());
+    assert_eq!(game.cheat_code(Cheat::AutomapReveal), "iddt");
     assert_eq!(game.states.len(), 1_076);
     assert_eq!(game.sprites.len(), 144);
     assert_eq!(game.weapons.len(), WeaponType::ALL.len());

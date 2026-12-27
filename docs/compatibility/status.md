@@ -115,10 +115,11 @@ numbers but two, which Boom and MBF ignore, too: 282 in `hg.wad`, Doom Legacy's 
   carried by its current.
 * The flags that keep things out of deathmatch and cooperative play do nothing, as there is no multiplayer yet.
 
-**Partial:** DeHackEd patches change things, frames, pointers, weapons, ammunition and the `Misc` numbers, from
-`DEHACKED` lumps and `--deh`.
+**Partial:** Classic DeHackEd patches apply, from `DEHACKED` lumps and `--deh`. Two of their blocks change nothing:
+`Sound`, because Redlink decides with [its own groups](../../crates/definitions/src/sound.rs) which sound gives way, and
+`Sprite`, which holds a place in the original's program file and which Boom ignores too.
 
-**Missing:** The rest of DeHackEd, Boom's extension of it, and MBF's actors, friendly monsters, monster behavior and
+**Missing:** Boom's extension of DeHackEd, and MBF's actors, friendly monsters, monster behavior and
 `OPTIONS`. The [working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary

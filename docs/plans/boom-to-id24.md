@@ -48,7 +48,7 @@ things, states and pointers in them.
   drop things by number, whatever editor number a patch gives those.
 - [x] **4. Weapons, ammunition and `Misc`**, with the places frames give weapons.
 - [x] **5. Texts from a value that patches can change**, with play unchanged.
-- [ ] **6. `Text`, `Sound`, `Sprite` and `Cheat`**, including Freedoom's own strings.
+- [x] **6. `Text`, `Sound`, `Sprite` and `Cheat`**, including Freedoom's own strings.
 - [ ] **7. BEX:** named action functions, strings, par times and includes. Flag names are done: Ancient Aliens names
   those of its monsters, which nothing could hit without them.
 - [ ] **8. BEX names** of sprites, sounds and music.

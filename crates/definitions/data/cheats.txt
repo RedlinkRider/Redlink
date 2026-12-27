@@ -1,0 +1,23 @@
+# The cheats of Doom, in the order of `Cheat`.
+# Origin: docs/licensing/original-tables.md
+#
+# Columns: code, and the name DeHackEd patches call it by. Two digits follow
+# the codes for music and levels.
+
+idmus      Change music
+idchoppers Chainsaw
+iddqd      God mode
+idkfa      Ammo & Keys
+idfa       Ammo
+idspispopd No Clipping 1
+idclip     No Clipping 2
+idbeholdv  Invincibility
+idbeholds  Berserk
+idbeholdi  Invisibility
+idbeholdr  Radiation Suit
+idbeholda  Auto-map
+idbeholdl  Lite-Amp Goggles
+idbehold   BEHOLD menu
+idclev     Level Warp
+idmypos    Player Position
+iddt       Map cheat

@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde::de::IntoDeserializer;
 use serde::de::value::Error;
 
+use super::cheat::codes_and_names;
 use super::{
     ActorDefinition, ActorSounds, AmmoDefinition, FirstStates, GameDefinitions,
     MiscDefinition, SoundId, SpriteId, State, StateId, WeaponDefinition,
@@ -21,6 +22,7 @@ pub(super) const STATES: &str = include_str!("../../data/states.txt");
 pub(super) const SPRITES: &str = include_str!("../../data/sprites.txt");
 pub(super) const SOUNDS: &str = include_str!("../../data/sounds.txt");
 pub(super) const MUSIC: &str = include_str!("../../data/music.txt");
+pub(super) const CHEATS: &str = include_str!("../../data/cheats.txt");
 pub(super) const THINGS: &str = include_str!("../../data/things.txt");
 pub(super) const AMMUNITION: &str = include_str!("../../data/ammunition.txt");
 pub(super) const WEAPONS: &str = include_str!("../../data/weapons.txt");
@@ -43,6 +45,7 @@ pub(super) fn builtin() -> GameDefinitions {
         sprites,
         misc: MiscDefinition::default(),
         strings: HashMap::new(),
+        cheats: codes_and_names().map(|(code, _)| code.to_owned()).collect(),
     }
 }
 
