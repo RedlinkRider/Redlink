@@ -18,7 +18,8 @@ use crate::{
 pub struct LoadedMap {
     /// Shared geometry and original map lumps for rendering and inspection.
     pub map: Arc<DecodedMap>,
-    /// The map's records, which the engine builds the level from.
+    /// The map's records, which the engine builds the level from, without
+    /// [flags](GameDefinitions::thing_flags) newer than its WAD.
     pub data: MapData,
     /// The wall textures the map names.
     pub textures: WallTextureCatalog,
@@ -100,7 +101,11 @@ impl ResourceStore {
             self.find_map(name).ok_or(ResourceError::MissingMap(name))?;
         on_status("Parsing map");
         let map = Arc::new(self.decode_map(marker)?);
-        let data = map.map_data();
+        let definitions = self.definitions_for(marker);
+        let mut data = map.map_data();
+        for thing in &mut data.things {
+            thing.flags = definitions.thing_flags(thing.flags);
+        }
         on_status("Decoding map textures");
         let textures = self.decode_wall_textures_for_map(&map, palette)?;
         let compat_level = self.compat_level(marker);
@@ -111,7 +116,7 @@ impl ResourceStore {
             textures,
             compat_level,
             compat_options,
-            definitions: self.definitions_for(marker),
+            definitions,
         })
     }
 

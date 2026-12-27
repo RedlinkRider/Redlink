@@ -29,6 +29,17 @@ const fn rows(standard: CompatibilityStandard) -> Option<Rows> {
     }
 }
 
+/// The flags of map things that came after Doom. Source: `MTF_NOTDM`,
+/// `MTF_NOTCOOP` and `MTF_FRIEND`.
+const THING_FLAGS: [(u32, CompatibilityStandard); 3] = [
+    (0x20, CompatibilityStandard::Boom),
+    (0x40, CompatibilityStandard::Boom),
+    (0x80, CompatibilityStandard::Mbf),
+];
+/// Set by old editors that set every bit they did not know. It takes away all
+/// newer flags. Source: `MTF_RESERVED` of MBF.
+const RESERVED_THING_FLAG: u32 = 0x100;
+
 impl GameDefinitions {
     /// The [built-in definitions](Self::builtin) without what is newer than
     /// `standard`. Patches cannot bring it back.
@@ -54,6 +65,29 @@ impl GameDefinitions {
             game.map_things = read::map_things(&game.things);
         }
         game
+    }
+
+    /// The `flags` of a map thing without those that are newer than these
+    /// definitions, or that an old editor set by accident.
+    ///
+    /// ```
+    /// use redlink_definitions::{CompatibilityStandard, GameDefinitions};
+    ///
+    /// // On all skills, and a friend.
+    /// let friend = 0x87;
+    /// assert_eq!(GameDefinitions::builtin().thing_flags(friend), 0x87);
+    /// assert_eq!(GameDefinitions::builtin().thing_flags(friend | 0x100), 0x07);
+    /// let boom = GameDefinitions::builtin_for(CompatibilityStandard::Boom);
+    /// assert_eq!(boom.thing_flags(friend), 0x07);
+    /// ```
+    #[must_use]
+    pub fn thing_flags(&self, flags: u32) -> u32 {
+        let standard = self.newest_standard();
+        let reserved = flags & RESERVED_THING_FLAG != 0;
+        THING_FLAGS
+            .iter()
+            .filter(|(_, origin)| reserved || !standard.includes(*origin))
+            .fold(flags & !RESERVED_THING_FLAG, |kept, (bit, _)| kept & !bit)
     }
 
     /// The newest standard whose content these definitions hold.

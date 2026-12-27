@@ -284,6 +284,8 @@ pub struct ActorFlags {
     pub bounces: bool,
     /// Dies when something solid touches it. Source: MBF's `MF_TOUCHY`.
     pub touchy: bool,
+    /// Fights for the player. Source: MBF's `MF_FRIEND`.
+    pub friend: bool,
 }
 
 const VANILLA: CompatibilityStandard = CompatibilityStandard::Vanilla;
@@ -358,6 +360,7 @@ impl ActorFlags {
             count_kill: bits & 0x40_0000 != 0,
             touchy: bits & 0x1000_0000 != 0,
             bounces: bits & 0x2000_0000 != 0,
+            friend: bits & 0x4000_0000 != 0,
             // A rule of the original's code, not a flag of its own.
             missile_more: self.missile_more,
         }
@@ -430,6 +433,7 @@ impl From<ActorFlags> for u64 {
             (flags.count_kill, 0x40_0000),
             (flags.touchy, 0x1000_0000),
             (flags.bounces, 0x2000_0000),
+            (flags.friend, 0x4000_0000),
             (flags.missile_more, MISSILE_MORE_BIT),
         ]
         .into_iter()
