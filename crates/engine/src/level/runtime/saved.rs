@@ -4,13 +4,14 @@
 use std::collections::BTreeSet;
 
 use redlink_definitions::LumpName;
+use redlink_definitions::actors::ActorClass;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::actor::SavedActors;
 use super::{
-    ActorTarget, BossBrain, RuntimeLevel, RuntimeSector, RuntimeSectorId,
-    RuntimeThingId,
+    ActorTarget, BossBrain, RuntimeActor, RuntimeLevel, RuntimeSector,
+    RuntimeSectorId, RuntimeThingId,
 };
 use crate::level::LevelOptions;
 use crate::random::GameplayRandom;
@@ -35,6 +36,14 @@ pub enum RestoreError {
         saved: usize,
         /// Sectors in the loaded map.
         map: usize,
+    },
+    /// An actor or weapon is in a state the game's definitions do not have.
+    #[error("{class:?} is in unknown state {state}")]
+    UnknownState {
+        /// The class of the actor or weapon.
+        class: ActorClass,
+        /// The number of the state.
+        state: u32,
     },
     /// An actor's record contradicts itself or the other actors.
     #[error("actor {0} of the save is damaged")]
@@ -164,6 +173,7 @@ impl RuntimeLevel {
         self.collected_things = collected_things;
         self.keys.retain(|key| keys.contains(&key.id));
         self.actors.restore(actors)?;
+        self.restore_actor_states()?;
         self.check_actors()?;
         if brain.next != 0 && brain.next >= brain.targets.len() {
             return Err(RestoreError::DamagedBossBrain);
@@ -191,6 +201,20 @@ impl RuntimeLevel {
             .filter(|(_, (line, initial))| line.special != initial.special)
             .map(|(index, (line, _))| (index, line.special.raw))
             .collect()
+    }
+
+    /// Looks the actors' states up in this level's definitions.
+    fn restore_actor_states(&mut self) -> Result<(), RestoreError> {
+        let game = self.definitions();
+        let ids: Vec<_> = self.actors.iter().map(RuntimeActor::id).collect();
+        for id in ids {
+            if let Some(actor) = self.actor_mut(id)
+                && let Some(state) = &mut actor.state
+            {
+                *state = state.restored(game)?;
+            }
+        }
+        Ok(())
     }
 
     /// Checks that what the actors refer to is in the map.

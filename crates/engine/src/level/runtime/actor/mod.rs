@@ -520,8 +520,12 @@ impl RuntimeLevel {
         &mut self,
         definition: &ActorDefinition,
     ) -> Option<ActorState> {
-        let mut state = ActorState::enter(definition.class, StateLabel::Spawn)?
-            .with_fast_monsters(self.fast_monsters());
+        let mut state = ActorState::enter(
+            self.definitions(),
+            definition.class,
+            StateLabel::Spawn,
+        )?
+        .with_fast_monsters(self.fast_monsters());
         state.randomize_tics(self.random.byte());
         Some(state)
     }

@@ -152,8 +152,10 @@ impl RuntimeLevel {
     ) -> Option<ActorId> {
         let definition = self.definitions().actor(class);
         let mut state = match state {
-            Some(state) => ActorState::at(class, state)?,
-            None => ActorState::enter(class, StateLabel::Spawn)?,
+            Some(state) => ActorState::at(self.definitions(), class, state)?,
+            None => {
+                ActorState::enter(self.definitions(), class, StateLabel::Spawn)?
+            }
         };
         let spawn = RuntimeActorSpawn::of(definition, position, feet_z, false);
         let id = self.add_actor(spawn, false, None, 0).ok()?;

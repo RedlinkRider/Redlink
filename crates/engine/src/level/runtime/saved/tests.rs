@@ -133,6 +133,6 @@ fn an_unknown_state_is_refused() {
     let mut bad = saved(&fight());
     *bad.pointer_mut("/actors/slots/0/actor/state/state").unwrap() =
         json!(99_999);
-    let error = from_value::<SavedLevel>(bad).unwrap_err().to_string();
-    assert!(error.contains("DoomImp is in unknown state 99999"), "{error}");
+    let error = restore(bad).unwrap_err().to_string();
+    assert_eq!(error, "DoomImp is in unknown state 99999");
 }

@@ -4,6 +4,9 @@ use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
 use redlink_definitions::{ActorDefinition, GameDefinitions, State, StateId};
 use serde::{Deserialize, Serialize};
 
+use crate::level::RestoreError;
+use crate::level::runtime::Definitions;
+
 /// The state an actor is in and the tics left in it.
 ///
 /// ```
@@ -25,34 +28,17 @@ use serde::{Deserialize, Serialize};
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(try_from = "SavedState")]
 pub struct ActorState {
+    /// Where the class and the state are looked up. Not saved: a loaded state
+    /// [takes the level's](Self::restored).
+    #[serde(skip)]
+    game: Definitions,
     class: ActorClass,
     state: StateId,
     /// Tics left; `-1` lasts forever.
     tics: i32,
     /// Whether fast states last half as long, as with fast monsters.
     fast: bool,
-}
-
-/// An actor's state in a saved game, before its number is checked.
-#[derive(Deserialize)]
-struct SavedState {
-    class: ActorClass,
-    state: StateId,
-    tics: i32,
-    fast: bool,
-}
-
-impl TryFrom<SavedState> for ActorState {
-    type Error = String;
-
-    fn try_from(saved: SavedState) -> Result<Self, Self::Error> {
-        let SavedState { class, state, tics, fast } = saved;
-        Self::at(class, state)
-            .map(|state| Self { tics, fast, ..state })
-            .ok_or_else(|| format!("{class:?} is in unknown state {}", state.0))
-    }
 }
 
 /// What a tic of an actor's state did.
@@ -67,15 +53,42 @@ pub(crate) enum StateTic {
 impl ActorState {
     /// The first state of `class` under `label`, freshly entered.
     #[must_use]
-    pub(crate) fn enter(class: ActorClass, label: StateLabel) -> Option<Self> {
-        Self::at(class, GameDefinitions::builtin().first_state(class, label)?)
+    pub(crate) fn enter(
+        game: &'static GameDefinitions,
+        class: ActorClass,
+        label: StateLabel,
+    ) -> Option<Self> {
+        Self::at(game, class, game.first_state(class, label)?)
     }
 
     /// The state numbered `state`, freshly entered by an actor of `class`.
     #[must_use]
-    pub(crate) fn at(class: ActorClass, state: StateId) -> Option<Self> {
-        let tics = GameDefinitions::builtin().state(state)?.tics;
-        Some(Self { class, state, tics, fast: false })
+    pub(crate) fn at(
+        game: &'static GameDefinitions,
+        class: ActorClass,
+        state: StateId,
+    ) -> Option<Self> {
+        let tics = game.state(state)?.tics;
+        let game = Definitions(game);
+        Some(Self { game, class, state, tics, fast: false })
+    }
+
+    /// This state from a saved game, looked up in `game` from now on. Fails if
+    /// `game` has no state of that number.
+    pub(crate) fn restored(
+        self,
+        game: &'static GameDefinitions,
+    ) -> Result<Self, RestoreError> {
+        let Self { class, state, .. } = self;
+        if game.state(state).is_none() {
+            return Err(RestoreError::UnknownState { class, state: state.0 });
+        }
+        Ok(Self { game: Definitions(game), ..self })
+    }
+
+    /// The definitions the state is looked up in.
+    pub(crate) const fn game(&self) -> &'static GameDefinitions {
+        self.game.0
     }
 
     /// Makes fast states last half as long from this one on, as classic
@@ -90,24 +103,23 @@ impl ActorState {
 
     /// The first state under `label` of the same actor class.
     pub(crate) fn enter_label(&self, label: StateLabel) -> Option<Self> {
-        Self::enter(self.class, label)
+        Self::enter(self.game(), self.class, label)
             .map(|state| state.with_fast_monsters(self.fast))
     }
 
     /// Whether the class has a state under `label`.
     pub(crate) fn has(&self, label: StateLabel) -> bool {
-        GameDefinitions::builtin().first_state(self.class, label).is_some()
+        self.game().first_state(self.class, label).is_some()
     }
 
     /// Whether this is the first state under `label`.
     #[must_use]
     pub(crate) fn is_entry(&self, label: StateLabel) -> bool {
-        GameDefinitions::builtin().first_state(self.class, label)
-            == Some(self.state)
+        self.game().first_state(self.class, label) == Some(self.state)
     }
 
     fn numbered(&self) -> Option<&'static State> {
-        GameDefinitions::builtin().state(self.state)
+        self.game().state(self.state)
     }
 
     /// The class of the actor in this state. See the [example](Self).
@@ -116,11 +128,11 @@ impl ActorState {
         self.class
     }
 
-    #[must_use]
     /// Definition of the class of the actor in this state.
     /// See the [example](Self).
+    #[must_use]
     pub fn definition(&self) -> &'static ActorDefinition {
-        GameDefinitions::builtin().actor(self.class)
+        self.game().actor(self.class)
     }
 
     /// The number of this state. See the [example](Self).
@@ -133,7 +145,7 @@ impl ActorState {
     /// [`GameDefinitions::label`]. See the [example](Self).
     #[must_use]
     pub fn label(&self) -> Option<StateLabel> {
-        GameDefinitions::builtin().label(self.class, self.state)
+        self.game().label(self.class, self.state)
     }
 
     /// Tics left in this state; `-1` lasts forever. See the [example](Self).
@@ -146,7 +158,7 @@ impl ActorState {
     #[must_use]
     pub fn sprite_frame(&self) -> Option<(&'static str, char)> {
         let state = self.numbered()?;
-        let sprite = GameDefinitions::builtin().sprite(state.sprite)?;
+        let sprite = self.game().sprite(state.sprite)?;
         Some((sprite, state.frame_letter()?))
     }
 
@@ -203,7 +215,7 @@ impl ActorState {
         if next == StateId::NULL {
             return None;
         }
-        Self::at(self.class, next)
+        Self::at(self.game(), self.class, next)
             .map(|state| state.with_fast_monsters(self.fast))
     }
 }
@@ -211,11 +223,11 @@ impl ActorState {
 #[cfg(test)]
 mod tests {
     use super::{ActorState, StateTic};
-    use redlink_definitions::StateId;
     use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
+    use redlink_definitions::{GameDefinitions, StateId};
 
     fn enter(class: ActorClass, label: StateLabel) -> ActorState {
-        ActorState::enter(class, label).unwrap()
+        ActorState::enter(GameDefinitions::builtin(), class, label).unwrap()
     }
 
     fn run(state: &mut ActorState, tics: u32) -> StateTic {
@@ -312,8 +324,12 @@ mod tests {
     fn a_flash_ends_by_turning_its_light_off() {
         // The two flashes a plasma rifle picks from.
         for state in [79, 80].map(StateId) {
-            let mut flash =
-                ActorState::at(ActorClass::PlasmaRifle, state).unwrap();
+            let mut flash = ActorState::at(
+                GameDefinitions::builtin(),
+                ActorClass::PlasmaRifle,
+                state,
+            )
+            .unwrap();
             assert_eq!(run(&mut flash, 3), StateTic::Continue);
             assert_eq!(flash.tic(), StateTic::Entered);
             assert_eq!(flash.id(), StateId::LIGHT_DONE);

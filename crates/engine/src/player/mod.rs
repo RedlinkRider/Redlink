@@ -1,13 +1,13 @@
 //! The player: its body, inventory and weapon, and how it starts a level.
 
 use crate::level::{
-    DoomPlayerNumber, MapPoint, PLAYER_HEIGHT, RuntimeLevel, SightBody,
-    SilentArrival,
+    DoomPlayerNumber, MapPoint, PLAYER_HEIGHT, RestoreError, RuntimeLevel,
+    SightBody, SilentArrival,
 };
 use crate::random::GameplayRandom;
 use crate::specials::KeyLock;
 use crate::tic_command::{TicCommandBuilder, TicInput};
-use redlink_definitions::SoundEffect;
+use redlink_definitions::{GameDefinitions, SoundEffect};
 use serde::{Deserialize, Serialize};
 
 mod contact;
@@ -281,7 +281,8 @@ impl PlayerBody {
             level.sector(sector).ok_or(PlayerSpawnError::OutsideLevel)?;
         let feet_z = bounds.floor_height + start.height;
         inventory.set_missing_weapons(level.missing_weapons());
-        let weapon = PlayerWeapon::bring_up(&mut inventory);
+        let weapon =
+            PlayerWeapon::bring_up(level.definitions(), &mut inventory);
         Ok(Self {
             player_number,
             position: start.position,
@@ -321,6 +322,14 @@ impl PlayerBody {
             attack_pressed: false,
             just_attacked: false,
         })
+    }
+
+    /// Looks the states of a loaded game's weapon up in `game`.
+    pub(crate) fn restore_weapon_states(
+        &mut self,
+        game: &'static GameDefinitions,
+    ) -> Result<(), RestoreError> {
+        self.weapon.as_mut().map_or(Ok(()), |it| it.restore_states(game))
     }
 
     /// Sets the weapons the game lacks, which are never selected.

@@ -10,7 +10,7 @@ use redlink_definitions::{GameDefinitions, SoundEffect, StateId};
 use serde::{Deserialize, Serialize};
 
 use super::inventory::PlayerInventory;
-use crate::level::{ActorState, StateTic};
+use crate::level::{ActorState, RestoreError, StateTic};
 use crate::random::GameplayRandom;
 
 /// Weapon height below the view's top edge when fully raised. Source:
@@ -142,14 +142,17 @@ impl PlayerWeapon {
     /// The pistol, starting lowered and raising.
     #[cfg(test)]
     pub(super) fn pistol() -> Option<Self> {
-        Self::bring_up(&mut PlayerInventory::new())
+        Self::bring_up(GameDefinitions::builtin(), &mut PlayerInventory::new())
     }
 
     /// The pending weapon, or else the one in hand, starting lowered and
     /// raising. Source: `P_BringUpWeapon`.
-    pub(super) fn bring_up(inventory: &mut PlayerInventory) -> Option<Self> {
+    pub(super) fn bring_up(
+        game: &'static GameDefinitions,
+        inventory: &mut PlayerInventory,
+    ) -> Option<Self> {
         let class = inventory.bring_up_weapon().class();
-        let weapon = ActorState::enter(class, StateLabel::Select)?;
+        let weapon = ActorState::enter(game, class, StateLabel::Select)?;
         Some(Self {
             weapon,
             flash: None,
@@ -165,6 +168,22 @@ impl PlayerWeapon {
             sound: (class == ActorClass::Chainsaw)
                 .then_some(SoundEffect::SawRaise),
         })
+    }
+
+    /// Looks the states of a loaded game's weapon up in `game`.
+    pub(super) fn restore_states(
+        &mut self,
+        game: &'static GameDefinitions,
+    ) -> Result<(), RestoreError> {
+        self.weapon = self.weapon.restored(game)?;
+        self.flash =
+            self.flash.map(|flash| flash.restored(game)).transpose()?;
+        Ok(())
+    }
+
+    /// The definitions the weapon is played with.
+    const fn game(&self) -> &'static GameDefinitions {
+        self.weapon.game()
     }
 
     /// The weapon's current state. See the [example](Self).
@@ -287,7 +306,7 @@ impl PlayerWeapon {
             }
             ActionFunction::FireCGun => self.fire_chaingun(input.inventory),
             ActionFunction::FireShotgun2 => {
-                Self::use_ammo(input.inventory);
+                self.use_ammo(input.inventory);
                 self.show_flash(0);
                 Some(WeaponAttack::SuperShotgunBlast)
             }
@@ -336,7 +355,8 @@ impl PlayerWeapon {
         label: StateLabel,
         input: &mut WeaponInput<'_>,
     ) -> Option<WeaponAttack> {
-        self.weapon = ActorState::enter(self.weapon.class(), label)?;
+        self.weapon =
+            ActorState::enter(self.game(), self.weapon.class(), label)?;
         self.run_entered(input)
     }
 
@@ -402,7 +422,7 @@ impl PlayerWeapon {
     /// Classic `P_CheckAmmo`: whether there is ammo for an attack; if not,
     /// picks another weapon and lowers this one.
     fn check_ammo(&mut self, input: &mut WeaponInput<'_>) -> bool {
-        if Self::has_ammo(*input.inventory) {
+        if self.has_ammo(*input.inventory) {
             return true;
         }
         input.inventory.change_for_ammo();
@@ -412,9 +432,8 @@ impl PlayerWeapon {
         false
     }
 
-    fn has_ammo(inventory: PlayerInventory) -> bool {
-        let weapon =
-            GameDefinitions::builtin().weapon(inventory.ready_weapon());
+    fn has_ammo(&self, inventory: PlayerInventory) -> bool {
+        let weapon = self.game().weapon(inventory.ready_weapon());
         weapon
             .ammo_type
             .is_none_or(|ammo| inventory.ammo(ammo) >= weapon.ammo_use)
@@ -427,7 +446,7 @@ impl PlayerWeapon {
         &mut self,
         inventory: &mut PlayerInventory,
     ) -> Option<WeaponAttack> {
-        if !Self::has_ammo(*inventory) {
+        if !self.has_ammo(*inventory) {
             // QUIRK: A_FireCGun plays its pistol sound before its ammo check,
             // so a refire frame with no ammo still sounds.
             self.sound = Some(SoundEffect::Pistol);
@@ -448,7 +467,7 @@ impl PlayerWeapon {
         count: u8,
         accurate: bool,
     ) -> Option<WeaponAttack> {
-        Self::use_ammo(inventory);
+        self.use_ammo(inventory);
         self.show_flash(flash_offset);
         Some(WeaponAttack::GunShots { count, accurate })
     }
@@ -460,13 +479,12 @@ impl PlayerWeapon {
         inventory: &mut PlayerInventory,
         action: ActionFunction,
     ) -> Option<WeaponAttack> {
-        Self::use_ammo(inventory);
+        self.use_ammo(inventory);
         Some(WeaponAttack::Missile { class: action.missile_class()? })
     }
 
-    fn use_ammo(inventory: &mut PlayerInventory) {
-        let weapon =
-            GameDefinitions::builtin().weapon(inventory.ready_weapon());
+    fn use_ammo(&self, inventory: &mut PlayerInventory) {
+        let weapon = self.game().weapon(inventory.ready_weapon());
         if let Some(ammo) = weapon.ammo_type {
             inventory.use_ammo(ammo, weapon.ammo_use);
         }
@@ -477,10 +495,11 @@ impl PlayerWeapon {
     /// `A_GunFlash`, `A_FirePlasma`, `A_FireCGun`.
     fn show_flash(&mut self, offset: i64) {
         let class = self.weapon.class();
-        let flash = GameDefinitions::builtin()
+        let game = self.game();
+        let flash = game
             .first_state(class, StateLabel::Flash)
             .and_then(|first| u32::try_from(i64::from(first.0) + offset).ok())
-            .and_then(|state| ActorState::at(class, StateId(state)));
+            .and_then(|state| ActorState::at(game, class, StateId(state)));
         self.enter_flash(flash);
     }
 
@@ -523,7 +542,8 @@ impl PlayerWeapon {
             return None;
         }
         let class = input.inventory.bring_up_weapon().class();
-        self.weapon = ActorState::enter(class, StateLabel::Select)?;
+        self.weapon =
+            ActorState::enter(self.game(), class, StateLabel::Select)?;
         if class == ActorClass::Chainsaw {
             self.sound = Some(SoundEffect::SawRaise);
         }

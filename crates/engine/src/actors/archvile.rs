@@ -133,9 +133,11 @@ impl RuntimeLevel {
         let Some((target, _)) = self.face_target(id, player) else { return };
         let victim = self.actor(id).and_then(|vile| vile.target);
         let definition = self.definitions().actor(ActorClass::ArchvileFire);
-        let Some(state) =
-            ActorState::enter(definition.class, StateLabel::Spawn)
-        else {
+        let Some(state) = ActorState::enter(
+            self.definitions(),
+            definition.class,
+            StateLabel::Spawn,
+        ) else {
             return;
         };
         let spawn = RuntimeActorSpawn::of(

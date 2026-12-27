@@ -44,7 +44,8 @@ impl RuntimeLevel {
             .sector(thing.sector)
             .ok_or(ActorSpawnError::OutsideLevel)?
             .floor_height;
-        let definition = self.definitions().actor(ActorClass::DoomPlayer);
+        let game = self.definitions();
+        let definition = game.actor(ActorClass::DoomPlayer);
         let id = self.spawn_actor(RuntimeActorSpawn::of(
             definition,
             thing.position,
@@ -55,7 +56,8 @@ impl RuntimeLevel {
             doll.map_thing = Some(thing.id);
             doll.type_id = Some(thing.type_id);
             doll.angle_degrees = spawn_angle_degrees(thing.angle_degrees);
-            doll.state = ActorState::enter(definition.class, StateLabel::Spawn);
+            doll.state =
+                ActorState::enter(game, definition.class, StateLabel::Spawn);
         }
         Ok(id)
     }

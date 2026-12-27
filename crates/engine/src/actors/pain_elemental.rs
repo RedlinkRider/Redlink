@@ -134,12 +134,14 @@ impl RuntimeLevel {
     /// Starts a spat lost soul `id` in its spawn state, ready to attack
     /// `target` at once on Nightmare.
     fn wake_lost_soul(&mut self, id: ActorId, target: Option<ActorTarget>) {
-        let soul = self.definitions().actor(ActorClass::LostSoul);
+        let game = self.definitions();
+        let soul = game.actor(ActorClass::LostSoul);
         let nightmare = self.skill() == SkillLevel::Nightmare;
         let fast = self.fast_monsters();
         if let Some(actor) = self.actor_mut(id) {
-            actor.state = ActorState::enter(soul.class, StateLabel::Spawn)
-                .map(|state| state.with_fast_monsters(fast));
+            actor.state =
+                ActorState::enter(game, soul.class, StateLabel::Spawn)
+                    .map(|state| state.with_fast_monsters(fast));
             actor.reaction_time =
                 if nightmare { 0 } else { soul.reaction_time };
             actor.target = target;

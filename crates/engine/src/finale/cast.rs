@@ -63,8 +63,11 @@ pub struct CastCall {
 
 impl CastCall {
     pub(crate) fn new(mission: GameMission) -> Option<Self> {
-        let state =
-            ActorState::enter(CAST_CALL.first()?.class, StateLabel::See)?;
+        let state = ActorState::enter(
+            GameDefinitions::builtin(),
+            CAST_CALL.first()?.class,
+            StateLabel::See,
+        )?;
         Some(Self {
             member: 0,
             state,
@@ -183,7 +186,7 @@ impl CastCall {
     fn walk_on_next(&mut self) {
         let member = (self.member + 1) % CAST_CALL.len();
         let Some(state) = CAST_CALL.get(member).and_then(|member| {
-            ActorState::enter(member.class, StateLabel::See)
+            ActorState::enter(self.state.game(), member.class, StateLabel::See)
         }) else {
             return;
         };

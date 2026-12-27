@@ -44,11 +44,12 @@ The state types derive Serde's traits, and the file is JSON.
   infinite numbers; the saved state has none.
 
 An actor's state is saved as its class, the [number of its state](actors.md#definitions) and the tics left in it. A
-state has no other name, and the numbers are the original's, so they never change.
+state has no other name, and the numbers are the original's, so they never change. On loading, the number is looked up in
+the [level's definitions](actors.md#definitions); a save with a state they do not have is refused as damaged.
 
 The file starts with a format number. A save with another number is refused with a message, as `G_DoLoadGame` refuses
-one from another version of the game. Any change to the saved types needs a new number, and a test holding a sample save
-shows when. A damaged save, or one that does not fit the loaded map, leaves the running game as it is and says so in a
+one from another version of the game. A change to the saved types normally needs a new number, and a test holding a sample
+save shows when; until others play Redlink, the number stays. A damaged save, or one that does not fit the loaded map, leaves the running game as it is and says so in a
 message.
 
 ## The map and the WADs
