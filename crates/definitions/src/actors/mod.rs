@@ -147,6 +147,9 @@ pub enum ActorClass {
     /// The player's body. Redlink moves the player itself; the class gives
     /// its sprite states to the cast call.
     DoomPlayer,
+    /// A thing that Redlink's rules never name, such as a torch, by its
+    /// number in DeHackEd.
+    Thing(u16),
 }
 
 impl ActorClass {
@@ -158,6 +161,73 @@ impl ActorClass {
             Self::HellKnight => Self::BaronOfHell,
             class => class,
         }
+    }
+
+    /// Its thing number, as in DeHackEd's `Thing` blocks; `None` for the
+    /// weapons no map holds and for the boss brain's explosion, which the
+    /// original makes from a rocket.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::ActorClass;
+    ///
+    /// assert_eq!(ActorClass::DoomImp.thing_number(), Some(12));
+    /// assert_eq!(ActorClass::Thing(80).thing_number(), Some(80));
+    /// assert_eq!(ActorClass::Fist.thing_number(), None);
+    /// ```
+    #[must_use]
+    pub const fn thing_number(self) -> Option<u16> {
+        Some(match self {
+            Self::ZombieMan => 2,
+            Self::ShotgunGuy => 3,
+            Self::DoomImp => 12,
+            Self::Demon => 13,
+            Self::Spectre => 14,
+            Self::Cacodemon => 15,
+            Self::BaronOfHell => 16,
+            Self::LostSoul => 19,
+            Self::SpiderMastermind => 20,
+            Self::Cyberdemon => 22,
+            Self::ChaingunGuy => 11,
+            Self::HellKnight => 18,
+            Self::WolfensteinSS => 24,
+            Self::Arachnotron => 21,
+            Self::Fatso => 9,
+            Self::PainElemental => 23,
+            Self::Revenant => 6,
+            Self::CommanderKeen => 25,
+            Self::Archvile => 4,
+            Self::BossBrain => 26,
+            Self::ExplosiveBarrel => 31,
+            Self::DoomImpBall => 32,
+            Self::CacodemonBall => 33,
+            Self::BaronBall => 17,
+            Self::Rocket => 34,
+            Self::PlasmaBall => 35,
+            Self::BfgBall => 36,
+            Self::BfgExtra => 43,
+            Self::ArachnotronPlasma => 37,
+            Self::FatShot => 10,
+            Self::RevenantTracer => 7,
+            Self::RevenantTracerSmoke => 8,
+            Self::ArchvileFire => 5,
+            Self::BossSpit => 27,
+            Self::BossTarget => 28,
+            Self::SpawnShot => 29,
+            Self::SpawnFire => 30,
+            Self::TeleportFog => 40,
+            Self::BulletPuff => 38,
+            Self::Blood => 39,
+            Self::Shotgun => 78,
+            Self::Chaingun => 74,
+            Self::RocketLauncher => 76,
+            Self::PlasmaRifle => 77,
+            Self::Bfg9000 => 73,
+            Self::Chainsaw => 75,
+            Self::SuperShotgun => 79,
+            Self::DoomPlayer => 1,
+            Self::Thing(number) => number,
+            Self::Fist | Self::Pistol | Self::BrainExplosion => return None,
+        })
     }
 
     /// Whether the sight and death sounds play centered at full volume, as

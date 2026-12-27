@@ -165,3 +165,28 @@ fn only_actors_answer_to_a_map_things_number() {
     ];
     assert_eq!(found, expected);
 }
+
+#[test]
+fn every_named_class_has_the_number_of_its_thing() {
+    let game = GameDefinitions::builtin();
+    assert_eq!(game.things.len(), 144);
+    for (number, thing) in (1..).zip(&game.things) {
+        assert_eq!(thing.class.thing_number(), Some(number));
+        assert_eq!(game.actor(thing.class), thing);
+    }
+    for class in
+        [ActorClass::Fist, ActorClass::Pistol, ActorClass::BrainExplosion]
+    {
+        assert_eq!(game.actor(class).class, class);
+    }
+}
+
+#[test]
+fn no_map_holds_the_things_boom_and_mbf_add_yet() {
+    let game = GameDefinitions::builtin();
+    let found: Vec<_> = [888, 2016, 2017, 5001, 5002]
+        .into_iter()
+        .filter(|&number| game.map_thing(number).is_some())
+        .collect();
+    assert!(found.is_empty(), "{found:?}");
+}

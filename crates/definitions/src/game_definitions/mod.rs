@@ -1,6 +1,7 @@
 //! The numbered tables of a game: its states, sprite names, and where each
 //! class and weapon starts in them. DeHackEd patches use the same numbers.
 
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
@@ -162,8 +163,12 @@ pub struct GameDefinitions {
     sprites: Vec<LumpName>,
     /// The lump of each sound; the first is none.
     sounds: Vec<LumpName>,
-    /// By class, in the order of [`ActorClass`].
-    actors: Vec<ActorDefinition>,
+    /// By thing number; the first thing is number 1.
+    things: Vec<ActorDefinition>,
+    /// The few classes without a [thing number](ActorClass::thing_number).
+    others: Vec<ActorDefinition>,
+    /// The thing number that map things of each editor number have.
+    map_things: HashMap<u16, u16>,
     /// By weapon, in the order of [`WeaponType::ALL`].
     weapons: Vec<WeaponDefinition>,
 }
@@ -218,13 +223,39 @@ impl GameDefinitions {
     #[must_use]
     pub fn actor(&self, class: ActorClass) -> &ActorDefinition {
         static NONE: LazyLock<ActorDefinition> =
-            LazyLock::new(|| ActorDefinition::empty(ActorClass::ZombieMan));
-        // The reader gives every class its properties.
-        self.actors.get(class as usize).unwrap_or(&NONE)
+            LazyLock::new(|| ActorDefinition::empty(ActorClass::Thing(0)));
+        let found = match class.thing_number() {
+            Some(number) => self.thing(number),
+            None => self.others.iter().find(|actor| actor.class == class),
+        };
+        // Only a number no thing has finds nothing.
+        found.unwrap_or(&NONE)
+    }
+
+    fn thing(&self, number: u16) -> Option<&ActorDefinition> {
+        self.things.get(usize::from(number).checked_sub(1)?)
+    }
+
+    /// What map things of `editor_number` are: actors, items, decorations
+    /// or the marker of a teleport destination. `None` for player starts and
+    /// for unknown numbers.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// let lamp = game.map_thing(85).ok_or("no lamp")?;
+    /// assert!(lamp.flags.solid && !lamp.flags.special);
+    /// assert!(game.map_thing(1).is_none());
+    /// # Ok::<(), &'static str>(())
+    /// ```
+    #[must_use]
+    pub fn map_thing(&self, editor_number: u16) -> Option<&ActorDefinition> {
+        self.thing(*self.map_things.get(&editor_number)?)
     }
 
     /// The class of the actor that map things of `editor_number` spawn;
-    /// `None` for an item, which is no actor until something moves it.
+    /// `None` for what [is static](ActorDefinition::is_static).
     ///
     /// ```
     /// use redlink_definitions::GameDefinitions;
@@ -233,16 +264,30 @@ impl GameDefinitions {
     /// let game = GameDefinitions::builtin();
     /// let imp = game.map_actor(3001).map(|actor| actor.class);
     /// assert_eq!(imp, Some(ActorClass::DoomImp));
-    /// // A player start and a shotgun.
-    /// assert!(game.map_actor(1).is_none());
+    /// // A shotgun.
     /// assert!(game.map_actor(2001).is_none());
     /// ```
     #[must_use]
     pub fn map_actor(&self, editor_number: u16) -> Option<&ActorDefinition> {
-        self.actors
-            .iter()
-            .find(|actor| actor.editor_number == Some(editor_number))
-            .filter(|actor| !actor.flags.special)
+        self.map_thing(editor_number).filter(|thing| !thing.is_static())
+    }
+
+    /// The item or decoration that map things of `editor_number` are; `None`
+    /// for actors and for what is never drawn.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// assert!(game.static_thing(2001).is_some_and(|gun| gun.flags.special));
+    /// // An imp and a teleport destination.
+    /// assert!(game.static_thing(3001).is_none());
+    /// assert!(game.static_thing(14).is_none());
+    /// ```
+    #[must_use]
+    pub fn static_thing(&self, editor_number: u16) -> Option<&ActorDefinition> {
+        self.map_thing(editor_number)
+            .filter(|thing| thing.is_static() && !thing.flags.no_sector)
     }
 
     /// Where a class starts in the states. See the [example](Self).

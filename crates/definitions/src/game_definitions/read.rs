@@ -22,15 +22,21 @@ pub(super) const SOUNDS: &str = include_str!("../../data/sounds.txt");
 pub(super) const THINGS: &str = include_str!("../../data/things.txt");
 pub(super) const WEAPONS: &str = include_str!("../../data/weapons.txt");
 
+/// The last thing of the original. Source: `NUMMOBJTYPES`.
+const LAST_THING_OF_DOOM: u16 = 137;
+
 pub(super) fn builtin() -> GameDefinitions {
     let sprites: Vec<_> = rows(SPRITES).filter_map(sprite).collect();
+    let things = things();
     GameDefinitions {
         states: rows(STATES).filter_map(|row| state(row, &sprites)).collect(),
         sounds: [LumpName::default()]
             .into_iter()
             .chain(rows(SOUNDS).filter_map(sound))
             .collect(),
-        actors: actors(),
+        others: others(&things),
+        map_things: map_things(&things),
+        things,
         weapons: rows(WEAPONS).filter_map(weapon).collect(),
         sprites,
     }
@@ -100,41 +106,54 @@ fn weapon(row: &str) -> Option<WeaponDefinition> {
     })
 }
 
-/// The properties of every class, in the order of [`ActorClass`].
-fn actors() -> Vec<ActorDefinition> {
-    let mut actors = Vec::new();
-    // These two are only ever held.
-    for class in [ActorClass::Fist, ActorClass::Pistol] {
-        set(&mut actors, ActorDefinition::empty(class));
-    }
+/// The things by number.
+fn things() -> Vec<ActorDefinition> {
     let numbers = editor_numbers();
-    let mut current = None;
+    let mut things: Vec<ActorDefinition> = Vec::new();
     for row in rows(THINGS) {
         if let Some(heading) = row.strip_prefix("thing ") {
-            if let Some(actor) = current {
-                set(&mut actors, actor);
-            }
-            current = heading
-                .split_whitespace()
-                .nth(2)
-                .and_then(actor_class)
-                .map(ActorDefinition::empty);
-        } else if let Some(actor) = &mut current {
+            let mut words = heading.split_whitespace();
+            let Some(number) = words.next().and_then(|it| it.parse().ok())
+            else {
+                continue;
+            };
+            let class = words.nth(1).and_then(actor_class);
+            things.push(ActorDefinition::empty(
+                class.unwrap_or(ActorClass::Thing(number)),
+            ));
+        } else if let Some(thing) = things.last_mut() {
             for (key, value) in
                 row.split_whitespace().filter_map(|it| it.split_once('='))
             {
-                read_property(actor, key, value, &numbers);
+                read_property(thing, key, value, &numbers);
             }
         }
     }
-    if let Some(actor) = current {
-        set(&mut actors, actor);
+    things
+}
+
+/// The classes without a thing number.
+fn others(things: &[ActorDefinition]) -> Vec<ActorDefinition> {
+    let rocket = things.iter().find(|it| it.class == ActorClass::Rocket);
+    // The first two are only ever held.
+    [ActorClass::Fist, ActorClass::Pistol]
+        .map(ActorDefinition::empty)
+        .into_iter()
+        .chain(rocket.copied().map(brain_explosion))
+        .collect()
+}
+
+/// The thing number of each editor number. The first thing with an editor
+/// number has it, as in `P_SpawnMapThing`.
+fn map_things(things: &[ActorDefinition]) -> HashMap<u16, u16> {
+    // TODO: Boom's and MBF's own things wait for the rules that need them.
+    let mut numbers = HashMap::new();
+    for (number, thing) in (1..=LAST_THING_OF_DOOM).zip(things) {
+        if let Some(editor_number) = thing.editor_number {
+            numbers.entry(editor_number).or_insert(number);
+        }
     }
-    let rocket = actors.get(ActorClass::Rocket as usize).copied();
-    if let Some(rocket) = rocket {
-        set(&mut actors, brain_explosion(rocket));
-    }
-    actors
+    numbers
 }
 
 /// The boss brain's explosion is no thing of its own: the original spawns a
@@ -149,16 +168,6 @@ fn brain_explosion(rocket: ActorDefinition) -> ActorDefinition {
         sounds: ActorSounds::default(),
         flags: ActorFlags { no_blockmap: true, ..ActorFlags::default() },
         ..rocket
-    }
-}
-
-fn set(actors: &mut Vec<ActorDefinition>, actor: ActorDefinition) {
-    let index = actor.class as usize;
-    if index >= actors.len() {
-        actors.resize(index + 1, ActorDefinition::empty(actor.class));
-    }
-    if let Some(slot) = actors.get_mut(index) {
-        *slot = actor;
     }
 }
 

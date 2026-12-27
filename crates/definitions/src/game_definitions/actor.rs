@@ -155,6 +155,47 @@ impl ActorDefinition {
         }
     }
 
+    /// Whether map things of this class are not [actors] but lie still until
+    /// something moves them: items and decorations.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// let is_static = |number| game.map_thing(number).map(|it| it.is_static());
+    /// // A stimpack, a tall blue torch and an imp.
+    /// assert_eq!([2011, 44, 3001].map(is_static), [true, true, false].map(Some));
+    /// ```
+    ///
+    /// [actors]: super::GameDefinitions::map_actor
+    #[must_use]
+    pub const fn is_static(&self) -> bool {
+        self.flags.special || matches!(self.class, ActorClass::Thing(_))
+    }
+
+    /// The height of the feet of a map thing placed `offset` above its floor,
+    /// or below its ceiling if it hangs. Source: `P_SpawnMapThing`.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// let torch = game.map_thing(44).ok_or("no torch")?;
+    /// assert_eq!(torch.feet_z(8.0, 128.0, 0.0), 8.0);
+    /// // A hanging victim, 88 units tall.
+    /// let victim = game.map_thing(73).ok_or("no victim")?;
+    /// assert_eq!(victim.feet_z(8.0, 128.0, 0.0), 40.0);
+    /// # Ok::<(), &'static str>(())
+    /// ```
+    #[must_use]
+    pub fn feet_z(&self, floor: f64, ceiling: f64, offset: f64) -> f64 {
+        if self.flags.spawn_ceiling {
+            ceiling - self.height - offset
+        } else {
+            floor + offset
+        }
+    }
+
     /// Map units per chase step. See the [example](Self).
     #[must_use]
     pub fn walking_speed(&self) -> f64 {
