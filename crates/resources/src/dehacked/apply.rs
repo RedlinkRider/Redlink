@@ -1,0 +1,217 @@
+//! What the blocks of a patch change in the game's definitions.
+
+use redlink_definitions::{
+    ActorDefinition, GameDefinitions, SoundId, SpriteId, State, StateId,
+};
+
+use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property};
+
+/// Set in a state's `Sprite subnumber` for full brightness. Source:
+/// `FF_FULLBRIGHT`.
+const FULL_BRIGHT: i32 = 0x8000;
+
+type Change = Result<(), ProblemKind>;
+
+impl Patch {
+    /// Makes the patch's changes to `game`, and returns those that could not
+    /// be made. The rest of the patch still counts.
+    ///
+    /// Give the definitions with the patches before this one already applied.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    /// use redlink_resources::dehacked::Patch;
+    ///
+    /// let patch = Patch::read(b"Thing 2\nHit points = 30\nSpeed = fast\n");
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// let problems = patch.apply(&mut game);
+    /// assert_eq!(game.map_thing(3004).map(|it| it.health), Some(30));
+    /// let problems: Vec<_> = problems.iter().map(ToString::to_string).collect();
+    /// assert_eq!(problems, ["line 3: `fast` is not a number"]);
+    /// ```
+    pub fn apply(&self, game: &mut GameDefinitions) -> Vec<Problem> {
+        let mut problems = Vec::new();
+        for block in &self.blocks {
+            let mut report = |line, kind| problems.push(Problem { line, kind });
+            if let Err(kind) = block.apply(game, &mut report) {
+                report(block.line, kind);
+            }
+        }
+        problems
+    }
+}
+
+impl Block {
+    /// Reports the properties it cannot apply. Fails if it cannot apply any.
+    fn apply(
+        &self,
+        game: &mut GameDefinitions,
+        report: &mut impl FnMut(usize, ProblemKind),
+    ) -> Change {
+        let mut each = |change: &mut dyn FnMut(&Property) -> Change| {
+            for property in &self.properties {
+                if let Err(kind) = change(property) {
+                    report(property.line, kind);
+                }
+            }
+        };
+        match self.kind {
+            BlockKind::Thing(number) => {
+                let missing =
+                    || ProblemKind::Missing(format!("thing {number}"));
+                let number = u16::try_from(number).map_err(|_| missing())?;
+                let mut thing = *game.thing(number).ok_or_else(missing)?;
+                each(&mut |property| change_thing(&mut thing, property, game));
+                game.replace_thing(number, thing);
+            }
+            BlockKind::Frame(number) => {
+                let id = StateId(number);
+                let mut state = *existing_state(game, id)?;
+                each(&mut |property| change_state(&mut state, property, game));
+                game.replace_state(id, state);
+            }
+            BlockKind::Pointer { frame } => {
+                let id = StateId(frame);
+                let mut state = *existing_state(game, id)?;
+                each(&mut |property| change_action(&mut state, property));
+                game.replace_state(id, state);
+            }
+            BlockKind::Weapon(_) => return Err(unsupported("Weapon")),
+            BlockKind::Ammo(_) => return Err(unsupported("Ammo")),
+            BlockKind::Misc => return Err(unsupported("Misc")),
+            BlockKind::Sound(_) => return Err(unsupported("Sound")),
+            BlockKind::Sprite(_) => return Err(unsupported("Sprite")),
+            BlockKind::Cheat => return Err(unsupported("Cheat")),
+            BlockKind::Text { .. } => return Err(unsupported("Text")),
+        }
+        Ok(())
+    }
+}
+
+/// Source: DeHackEd's names for the fields of `mobjinfo_t`.
+fn change_thing(
+    thing: &mut ActorDefinition,
+    property: &Property,
+    game: &GameDefinitions,
+) -> Change {
+    let number = || number(property);
+    let state = || state(property, game);
+    let sound = || sound(property, game);
+    let (states, sounds) = (&mut thing.states, &mut thing.sounds);
+    match property.name.to_ascii_lowercase().as_str() {
+        // -1 is for things that no map places.
+        "id #" => thing.editor_number = u16::try_from(number()?).ok(),
+        "hit points" => thing.health = number()?,
+        "reaction time" => thing.reaction_time = number()?,
+        "pain chance" => thing.pain_chance = number()?,
+        "speed" => thing.speed = number()?,
+        "width" => thing.radius = map_units(number()?),
+        "height" => thing.height = map_units(number()?),
+        "mass" => thing.mass = number()?,
+        "missile damage" => thing.damage = number()?,
+        "bits" => {
+            thing.flags = thing.flags.with_bits(number()?.cast_unsigned());
+        }
+        "initial frame" => states.spawn = state()?,
+        "first moving frame" => states.see = state()?,
+        "injury frame" => states.pain = state()?,
+        "close attack frame" => states.melee = state()?,
+        "far attack frame" => states.missile = state()?,
+        "death frame" => states.death = state()?,
+        "exploding frame" => states.xdeath = state()?,
+        "respawn frame" => states.raise = state()?,
+        "alert sound" => sounds.see = sound()?,
+        "attack sound" => sounds.attack = sound()?,
+        "pain sound" => sounds.pain = sound()?,
+        "death sound" => sounds.death = sound()?,
+        "action sound" => sounds.active = sound()?,
+        _ => return Err(unsupported(&property.name)),
+    }
+    Ok(())
+}
+
+/// Source: DeHackEd's names for the fields of `state_t`.
+fn change_state(
+    changed: &mut State,
+    property: &Property,
+    game: &GameDefinitions,
+) -> Change {
+    match property.name.to_ascii_lowercase().as_str() {
+        "sprite number" => {
+            let sprite = u32::try_from(number(property)?).map(SpriteId);
+            changed.sprite = sprite
+                .ok()
+                .filter(|&sprite| game.sprite(sprite).is_some())
+                .ok_or_else(|| missing(property))?;
+        }
+        "sprite subnumber" => {
+            let number = number(property)?;
+            changed.frame = u8::try_from(number & !FULL_BRIGHT)
+                .map_err(|_| missing(property))?;
+            changed.bright = number & FULL_BRIGHT != 0;
+        }
+        "duration" => changed.tics = number(property)?,
+        "next frame" => changed.next = state(property, game)?,
+        _ => return Err(unsupported(&property.name)),
+    }
+    Ok(())
+}
+
+fn change_action(changed: &mut State, property: &Property) -> Change {
+    if !property.name.eq_ignore_ascii_case("Codep Frame") {
+        return Err(unsupported(&property.name));
+    }
+    // The action the state had before any patch, whatever its order.
+    let original = GameDefinitions::builtin();
+    let source = state(property, original)?;
+    changed.action = existing_state(original, source)?.action;
+    Ok(())
+}
+
+fn existing_state(
+    game: &GameDefinitions,
+    id: StateId,
+) -> Result<&State, ProblemKind> {
+    game.state(id)
+        .ok_or_else(|| ProblemKind::Missing(format!("frame {}", id.0)))
+}
+
+fn state(
+    property: &Property,
+    game: &GameDefinitions,
+) -> Result<StateId, ProblemKind> {
+    let id = u32::try_from(number(property)?).map(StateId);
+    id.ok()
+        .filter(|&id| game.state(id).is_some())
+        .ok_or_else(|| missing(property))
+}
+
+fn sound(
+    property: &Property,
+    game: &GameDefinitions,
+) -> Result<SoundId, ProblemKind> {
+    let id = u32::try_from(number(property)?).map(SoundId);
+    id.ok()
+        .filter(|&id| id == SoundId(0) || game.sound_lump(id).is_some())
+        .ok_or_else(|| missing(property))
+}
+
+fn number(property: &Property) -> Result<i32, ProblemKind> {
+    property
+        .number()
+        .ok_or_else(|| ProblemKind::NotANumber(property.value.clone()))
+}
+
+/// Widths and heights are in 65,536ths of a map unit. Source: `FRACUNIT`.
+fn map_units(number: i32) -> f64 {
+    f64::from(number) / 65_536.0
+}
+
+fn missing(property: &Property) -> ProblemKind {
+    let Property { name, value, .. } = property;
+    ProblemKind::Missing(format!("{} {value}", name.to_ascii_lowercase()))
+}
+
+fn unsupported(name: &str) -> ProblemKind {
+    ProblemKind::Unsupported(name.to_owned())
+}

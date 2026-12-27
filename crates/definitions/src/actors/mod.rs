@@ -275,5 +275,40 @@ pub struct ActorFlags {
     pub special: bool,
 }
 
+impl ActorFlags {
+    /// These flags with those of the original taken from `bits`, numbered as
+    /// in its `mobjflag_t`. Bits for flags without a field have no effect.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::ActorFlags;
+    ///
+    /// let flags = ActorFlags { float: true, ..ActorFlags::default() };
+    /// let changed = flags.with_bits(0x2 | 0x4 | 0x200);
+    /// assert!(changed.solid && changed.shootable && changed.no_gravity);
+    /// assert!(!changed.float);
+    /// ```
+    #[must_use]
+    pub const fn with_bits(self, bits: u32) -> Self {
+        Self {
+            special: bits & 0x1 != 0,
+            solid: bits & 0x2 != 0,
+            shootable: bits & 0x4 != 0,
+            no_sector: bits & 0x8 != 0,
+            no_blockmap: bits & 0x10 != 0,
+            spawn_ceiling: bits & 0x100 != 0,
+            no_gravity: bits & 0x200 != 0,
+            dropoff: bits & 0x400 != 0,
+            no_clip: bits & 0x1000 != 0,
+            float: bits & 0x4000 != 0,
+            missile: bits & 0x1_0000 != 0,
+            shadow: bits & 0x4_0000 != 0,
+            no_blood: bits & 0x8_0000 != 0,
+            count_kill: bits & 0x40_0000 != 0,
+            // A rule of the original's code, not a flag of its own.
+            missile_more: self.missile_more,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

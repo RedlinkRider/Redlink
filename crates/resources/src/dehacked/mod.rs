@@ -1,10 +1,8 @@
-//! Reads DeHackEd patches into blocks.
-//!
-//! This is only about the text: which blocks a patch has, what each says and
-//! on which line. What a property means depends on the tables it changes.
+//! Reads DeHackEd patches and applies them to the game's definitions.
 
 use std::fmt;
 
+mod apply;
 mod read;
 #[cfg(test)]
 mod tests;
@@ -153,7 +151,7 @@ pub enum ProblemKind {
     /// A property stands before the first heading, or after a `Text` block.
     #[error("`{0}` belongs to no block")]
     OutsideBlock(String),
-    /// The section or directive is one Redlink does not read yet.
+    /// The section, block or property is one Redlink does not know yet.
     #[error("`{0}` is not supported yet")]
     Unsupported(String),
     /// A `Pointer` heading does not say which state it is for.
@@ -165,6 +163,12 @@ pub enum ProblemKind {
         /// How many bytes are missing.
         missing: usize,
     },
+    /// The property needs a number.
+    #[error("`{0}` is not a number")]
+    NotANumber(String),
+    /// The game's tables have nothing with this number.
+    #[error("there is no {0}")]
+    Missing(String),
     /// The patch is in a format other than 6, the only one with this syntax.
     #[error("patch format {0} is not supported; reading it as format 6")]
     PatchFormat(String),

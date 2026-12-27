@@ -232,8 +232,55 @@ impl GameDefinitions {
         found.unwrap_or(&NONE)
     }
 
-    fn thing(&self, number: u16) -> Option<&ActorDefinition> {
+    /// The thing with this number, as in DeHackEd's `Thing` blocks; the first
+    /// is 1. See the [example](Self::replace_thing).
+    #[must_use]
+    pub fn thing(&self, number: u16) -> Option<&ActorDefinition> {
         self.things.get(usize::from(number).checked_sub(1)?)
+    }
+
+    /// Changes the thing with this number to `thing`, for its map things as
+    /// well. Does nothing if there is no such thing.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    /// use redlink_definitions::actors::ActorClass;
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// let mut zombie = *game.thing(2).ok_or("no thing 2")?;
+    /// assert_eq!(zombie.class, ActorClass::ZombieMan);
+    /// zombie.editor_number = Some(9_001);
+    /// game.replace_thing(2, zombie);
+    /// assert_eq!(game.map_thing(9_001), Some(&zombie));
+    /// assert_eq!(game.map_thing(3_004), None);
+    /// # Ok::<(), &'static str>(())
+    /// ```
+    pub fn replace_thing(&mut self, number: u16, thing: ActorDefinition) {
+        let index = usize::from(number).checked_sub(1);
+        if let Some(old) = index.and_then(|it| self.things.get_mut(it)) {
+            *old = thing;
+            self.others = read::others(&self.things);
+            self.map_things = read::map_things(&self.things);
+        }
+    }
+
+    /// Changes the state with this number to `state`. Does nothing if there
+    /// is no such state.
+    ///
+    /// ```
+    /// use redlink_definitions::{GameDefinitions, State, StateId};
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// let state = *game.state(StateId(174)).ok_or("no state 174")?;
+    /// game.replace_state(StateId(174), State { tics: 3, ..state });
+    /// assert_eq!(game.state(StateId(174)).map(|it| it.tics), Some(3));
+    /// # Ok::<(), &'static str>(())
+    /// ```
+    pub fn replace_state(&mut self, id: StateId, state: State) {
+        let index = usize::try_from(id.0).ok();
+        if let Some(old) = index.and_then(|it| self.states.get_mut(it)) {
+            *old = state;
+        }
     }
 
     /// What map things of `editor_number` are: actors, items, decorations

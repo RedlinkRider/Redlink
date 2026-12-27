@@ -133,7 +133,7 @@ fn things() -> Vec<ActorDefinition> {
 }
 
 /// The classes without a thing number.
-fn others(things: &[ActorDefinition]) -> Vec<ActorDefinition> {
+pub(super) fn others(things: &[ActorDefinition]) -> Vec<ActorDefinition> {
     let rocket = things.iter().find(|it| it.class == ActorClass::Rocket);
     // The first two are only ever held.
     [ActorClass::Fist, ActorClass::Pistol]
@@ -145,7 +145,7 @@ fn others(things: &[ActorDefinition]) -> Vec<ActorDefinition> {
 
 /// The thing number of each editor number. The first thing with an editor
 /// number has it, as in `P_SpawnMapThing`.
-fn map_things(things: &[ActorDefinition]) -> HashMap<u16, u16> {
+pub(super) fn map_things(things: &[ActorDefinition]) -> HashMap<u16, u16> {
     // TODO: Boom's and MBF's own things wait for the rules that need them.
     let mut numbers = HashMap::new();
     for (number, thing) in (1..=LAST_THING_OF_DOOM).zip(things) {

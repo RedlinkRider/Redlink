@@ -1,3 +1,9 @@
+use redlink_definitions::actors::{ActionFunction, ActorClass};
+use redlink_definitions::{
+    ActorDefinition, ActorSounds, FirstStates, GameDefinitions, SoundId,
+    SpriteId, StateId,
+};
+
 use super::{BlockKind, Patch, Property};
 
 fn problems(patch: &Patch) -> Vec<String> {
@@ -175,4 +181,144 @@ proptest::proptest! {
             proptest::prop_assert!((1..=last).contains(&line));
         }
     }
+}
+
+fn applied(text: &[u8]) -> (GameDefinitions, Vec<String>) {
+    let mut game = GameDefinitions::builtin().clone();
+    let problems = Patch::read(text).apply(&mut game);
+    (game, problems.iter().map(ToString::to_string).collect())
+}
+
+#[test]
+fn things_take_every_classic_property() {
+    let (game, problems) = applied(
+        b"Thing 12 (Imp)\n\
+          ID # = 7000\n\
+          Initial frame = 1\n\
+          Hit points = 2\n\
+          First moving frame = 3\n\
+          Alert sound = 4\n\
+          Reaction time = 5\n\
+          Attack sound = 6\n\
+          Injury frame = 7\n\
+          Pain chance = 8\n\
+          Pain sound = 9\n\
+          Close attack frame = 10\n\
+          Far attack frame = 11\n\
+          Death frame = 12\n\
+          Exploding frame = 13\n\
+          Death sound = 14\n\
+          Speed = 15\n\
+          Width = 1048576\n\
+          Height = 98304\n\
+          Mass = 18\n\
+          Missile damage = 19\n\
+          Action sound = 20\n\
+          Bits = 4194310\n\
+          Respawn frame = 22\n",
+    );
+    assert_eq!(problems, [""; 0]);
+    let old = *GameDefinitions::builtin().thing(12).unwrap();
+    let expected = ActorDefinition {
+        editor_number: Some(7000),
+        health: 2,
+        reaction_time: 5,
+        pain_chance: 8,
+        speed: 15,
+        radius: 16.0,
+        height: 1.5,
+        mass: 18,
+        damage: 19,
+        states: FirstStates {
+            spawn: StateId(1),
+            see: StateId(3),
+            pain: StateId(7),
+            melee: StateId(10),
+            missile: StateId(11),
+            death: StateId(12),
+            xdeath: StateId(13),
+            raise: StateId(22),
+        },
+        sounds: ActorSounds {
+            see: SoundId(4),
+            attack: SoundId(6),
+            pain: SoundId(9),
+            death: SoundId(14),
+            active: SoundId(20),
+        },
+        ..old
+    };
+    // Its flags are the original imp's: solid, shootable and counted.
+    assert_eq!(game.map_thing(7000), Some(&expected));
+    assert!(game.map_thing(3001).is_none());
+}
+
+#[test]
+fn states_change_for_every_actor_that_shares_them() {
+    // The demon and the spectre share state 477.
+    let (game, problems) = applied(
+        b"Frame 477\n\
+          Sprite number = 28\n\
+          Sprite subnumber = 32770\n\
+          Duration = -1\n\
+          Next frame = 0\n",
+    );
+    assert_eq!(problems, [""; 0]);
+    for class in [ActorClass::Demon, ActorClass::Spectre] {
+        let state = game.state(game.first_states(class).see).unwrap();
+        assert_eq!((state.sprite, state.frame), (SpriteId(28), 2));
+        assert_eq!((state.bright, state.tics), (true, -1));
+        assert_eq!(state.next, StateId::NULL);
+    }
+}
+
+#[test]
+fn pointers_copy_the_action_a_state_had_before_any_patch() {
+    let (game, problems) = applied(
+        b"Pointer 1 (Frame 442)\n\
+          Codep Frame = 477\n\
+          Pointer 2 (Frame 477)\n\
+          Codep Frame = 442\n\
+          Pointer 3 (Frame 174)\n\
+          Codep Frame = 0\n",
+    );
+    assert_eq!(problems, [""; 0]);
+    let action = |state| game.state(StateId(state)).unwrap().action;
+    assert_eq!(action(442), Some(ActionFunction::Chase));
+    assert_eq!(action(477), Some(ActionFunction::Look));
+    assert_eq!(action(174), None);
+}
+
+#[test]
+fn what_cannot_be_applied_is_reported_and_changes_nothing() {
+    let (game, problems) = applied(
+        b"Thing 0\n\
+          Hit points = 1\n\
+          Thing 70000\n\
+          Frame 99999\n\
+          Thing 2\n\
+          Hit points = many\n\
+          Death frame = 99999\n\
+          Pain sound = -5\n\
+          Retro Bits = 3\n\
+          Frame 174\n\
+          Sprite number = 5000\n\
+          Sprite subnumber = 1000\n\
+          Weapon 1\n\
+          Ammo type = 5\n",
+    );
+    let expected = [
+        "line 1: there is no thing 0",
+        "line 3: there is no thing 70000",
+        "line 4: there is no frame 99999",
+        "line 6: `many` is not a number",
+        "line 7: there is no death frame 99999",
+        "line 8: there is no pain sound -5",
+        "line 9: `Retro Bits` is not supported yet",
+        "line 11: there is no sprite number 5000",
+        "line 12: there is no sprite subnumber 1000",
+        "line 13: `Weapon` is not supported yet",
+    ];
+    assert_eq!(problems, expected);
+    assert_eq!(&game, GameDefinitions::builtin());
 }
