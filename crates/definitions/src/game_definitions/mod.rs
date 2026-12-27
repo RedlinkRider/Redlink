@@ -18,11 +18,14 @@ use crate::actors::{
     ActionFunction, ActorClass, AmmoType, StateLabel, WeaponType,
 };
 use crate::language::{GameMission, names_of};
-use crate::{LumpName, SoundEffect, common_string, par_seconds};
+use crate::{
+    CompatibilityStandard, LumpName, SoundEffect, common_string, par_seconds,
+};
 
 mod actor;
 mod cheat;
 mod names;
+mod origin;
 mod read;
 #[cfg(test)]
 mod tests;
@@ -176,6 +179,8 @@ pub struct WeaponFirstStates {
 /// ```
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameDefinitions {
+    /// The newest standard whose content this holds; `None` for all of it.
+    limit: Option<CompatibilityStandard>,
     states: Vec<State>,
     sprites: Vec<LumpName>,
     /// The lump of each sound; the first is none.

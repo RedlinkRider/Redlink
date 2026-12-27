@@ -5,6 +5,7 @@ use serde::de::IntoDeserializer;
 use serde::de::value::{Error, StringDeserializer};
 
 use super::ActorClass;
+use crate::CompatibilityStandard;
 
 /// Classic action functions, named as in DEHACKED/BEX codepointers, without
 /// the `A_` prefix.
@@ -233,6 +234,107 @@ impl ActionFunction {
         let name: StringDeserializer<Error> =
             name.to_ascii_lowercase().into_deserializer();
         Self::deserialize(name).ok()
+    }
+
+    /// The standard that introduced this action function. Older ones do not
+    /// have it, so patches for them cannot use it.
+    ///
+    /// ```
+    /// use redlink_definitions::CompatibilityStandard;
+    /// use redlink_definitions::actors::ActionFunction;
+    ///
+    /// let origin = ActionFunction::Mushroom.introduced_by();
+    /// assert_eq!(origin, CompatibilityStandard::Mbf);
+    /// ```
+    #[must_use]
+    pub const fn introduced_by(self) -> CompatibilityStandard {
+        // Without a wildcard, so that a new one cannot be forgotten.
+        match self {
+            Self::Look
+            | Self::Chase
+            | Self::FaceTarget
+            | Self::PosAttack
+            | Self::SPosAttack
+            | Self::TroopAttack
+            | Self::SargAttack
+            | Self::HeadAttack
+            | Self::BruisAttack
+            | Self::SkullAttack
+            | Self::CyberAttack
+            | Self::SpidRefire
+            | Self::CPosAttack
+            | Self::CPosRefire
+            | Self::BspiAttack
+            | Self::BabyMetal
+            | Self::FatRaise
+            | Self::FatAttack1
+            | Self::FatAttack2
+            | Self::FatAttack3
+            | Self::PainAttack
+            | Self::PainDie
+            | Self::SkelWhoosh
+            | Self::SkelFist
+            | Self::SkelMissile
+            | Self::Tracer
+            | Self::KeenDie
+            | Self::VileChase
+            | Self::VileStart
+            | Self::VileTarget
+            | Self::VileAttack
+            | Self::StartFire
+            | Self::Fire
+            | Self::FireCrackle
+            | Self::BrainScream
+            | Self::BrainPain
+            | Self::BrainExplode
+            | Self::BrainDie
+            | Self::BrainAwake
+            | Self::BrainSpit
+            | Self::SpawnSound
+            | Self::SpawnFly
+            | Self::Metal
+            | Self::Hoof
+            | Self::Pain
+            | Self::Scream
+            | Self::XScream
+            | Self::PlayerScream
+            | Self::Fall
+            | Self::BossDeath
+            | Self::Explode
+            | Self::WeaponReady
+            | Self::Lower
+            | Self::Raise
+            | Self::ReFire
+            | Self::Punch
+            | Self::FirePistol
+            | Self::FireShotgun
+            | Self::FireCGun
+            | Self::FireShotgun2
+            | Self::CheckReload
+            | Self::OpenShotgun2
+            | Self::LoadShotgun2
+            | Self::CloseShotgun2
+            | Self::Saw
+            | Self::FireMissile
+            | Self::FirePlasma
+            | Self::FireBfg
+            | Self::BfgSound
+            | Self::BfgSpray
+            | Self::GunFlash
+            | Self::Light0
+            | Self::Light1
+            | Self::Light2 => CompatibilityStandard::Vanilla,
+            Self::Detonate
+            | Self::Spawn
+            | Self::Turn
+            | Self::Face
+            | Self::Scratch
+            | Self::PlaySound
+            | Self::RandomJump
+            | Self::Die
+            | Self::LineEffect
+            | Self::Mushroom => CompatibilityStandard::Mbf,
+        }
     }
 
     /// The missile class this action function fires, if any.

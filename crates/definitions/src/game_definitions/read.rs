@@ -34,6 +34,7 @@ pub(super) fn builtin() -> GameDefinitions {
     let sprites: Vec<_> = rows(SPRITES).filter_map(sprite).collect();
     let things = things();
     GameDefinitions {
+        limit: None,
         states: rows(STATES).filter_map(|row| state(row, &sprites)).collect(),
         sounds: lumps("DS", SOUNDS),
         music: lumps("D_", MUSIC),

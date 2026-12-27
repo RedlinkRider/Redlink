@@ -59,7 +59,8 @@ pub enum CompatLevel {
     Id24,
 }
 
-/// Named map/gameplay feature standard, independent of engine map limits.
+/// Named map/gameplay feature standard, independent of engine map limits. From
+/// the oldest to the newest, each [includes](Self::includes) those before it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CompatibilityStandard {
     /// Original Doom-family actions, including the release-specific variants
@@ -73,6 +74,25 @@ pub enum CompatibilityStandard {
     Mbf21,
     /// ID24 specification features.
     Id24,
+}
+
+impl CompatibilityStandard {
+    /// The newest standard that added anything Redlink's tables hold.
+    pub const NEWEST: Self = Self::Mbf;
+
+    /// Whether content made for `older` works under this standard. Each
+    /// standard adds to the one before it; only rules may change back.
+    ///
+    /// ```
+    /// use redlink_definitions::CompatibilityStandard as Standard;
+    ///
+    /// assert!(Standard::Mbf.includes(Standard::Boom));
+    /// assert!(!Standard::Boom.includes(Standard::Mbf));
+    /// ```
+    #[must_use]
+    pub const fn includes(self, older: Self) -> bool {
+        self as u8 >= older as u8
+    }
 }
 
 impl CompatLevel {

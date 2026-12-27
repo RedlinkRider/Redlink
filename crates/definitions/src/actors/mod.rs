@@ -12,6 +12,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::CompatibilityStandard;
+
 mod actions;
 mod boss_death;
 mod states;
@@ -284,41 +286,45 @@ pub struct ActorFlags {
     pub touchy: bool,
 }
 
-/// The names patches give the flags, by bit.
-const FLAG_BITS: [(&str, u32); 33] = [
-    ("SPECIAL", 0x1),
-    ("SOLID", 0x2),
-    ("SHOOTABLE", 0x4),
-    ("NOSECTOR", 0x8),
-    ("NOBLOCKMAP", 0x10),
-    ("AMBUSH", 0x20),
-    ("JUSTHIT", 0x40),
-    ("JUSTATTACKED", 0x80),
-    ("SPAWNCEILING", 0x100),
-    ("NOGRAVITY", 0x200),
-    ("DROPOFF", 0x400),
-    ("PICKUP", 0x800),
-    ("NOCLIP", 0x1000),
-    ("SLIDE", 0x2000),
-    ("FLOAT", 0x4000),
-    ("TELEPORT", 0x8000),
-    ("MISSILE", 0x1_0000),
-    ("DROPPED", 0x2_0000),
-    ("SHADOW", 0x4_0000),
-    ("NOBLOOD", 0x8_0000),
-    ("CORPSE", 0x10_0000),
-    ("INFLOAT", 0x20_0000),
-    ("COUNTKILL", 0x40_0000),
-    ("COUNTITEM", 0x80_0000),
-    ("SKULLFLY", 0x100_0000),
-    ("NOTDMATCH", 0x200_0000),
-    ("TRANSLATION", 0x400_0000),
-    ("TRANSLATION1", 0x400_0000),
-    ("TRANSLATION2", 0x800_0000),
-    ("TOUCHY", 0x1000_0000),
-    ("BOUNCES", 0x2000_0000),
-    ("FRIEND", 0x4000_0000),
-    ("TRANSLUCENT", 0x8000_0000),
+const VANILLA: CompatibilityStandard = CompatibilityStandard::Vanilla;
+const BOOM: CompatibilityStandard = CompatibilityStandard::Boom;
+const MBF: CompatibilityStandard = CompatibilityStandard::Mbf;
+
+/// The names patches give the flags, by bit, and what introduced each.
+const FLAG_BITS: [(&str, u32, CompatibilityStandard); 33] = [
+    ("SPECIAL", 0x1, VANILLA),
+    ("SOLID", 0x2, VANILLA),
+    ("SHOOTABLE", 0x4, VANILLA),
+    ("NOSECTOR", 0x8, VANILLA),
+    ("NOBLOCKMAP", 0x10, VANILLA),
+    ("AMBUSH", 0x20, VANILLA),
+    ("JUSTHIT", 0x40, VANILLA),
+    ("JUSTATTACKED", 0x80, VANILLA),
+    ("SPAWNCEILING", 0x100, VANILLA),
+    ("NOGRAVITY", 0x200, VANILLA),
+    ("DROPOFF", 0x400, VANILLA),
+    ("PICKUP", 0x800, VANILLA),
+    ("NOCLIP", 0x1000, VANILLA),
+    ("SLIDE", 0x2000, VANILLA),
+    ("FLOAT", 0x4000, VANILLA),
+    ("TELEPORT", 0x8000, VANILLA),
+    ("MISSILE", 0x1_0000, VANILLA),
+    ("DROPPED", 0x2_0000, VANILLA),
+    ("SHADOW", 0x4_0000, VANILLA),
+    ("NOBLOOD", 0x8_0000, VANILLA),
+    ("CORPSE", 0x10_0000, VANILLA),
+    ("INFLOAT", 0x20_0000, VANILLA),
+    ("COUNTKILL", 0x40_0000, VANILLA),
+    ("COUNTITEM", 0x80_0000, VANILLA),
+    ("SKULLFLY", 0x100_0000, VANILLA),
+    ("NOTDMATCH", 0x200_0000, VANILLA),
+    ("TRANSLATION", 0x400_0000, VANILLA),
+    ("TRANSLATION1", 0x400_0000, VANILLA),
+    ("TRANSLATION2", 0x800_0000, VANILLA),
+    ("TOUCHY", 0x1000_0000, MBF),
+    ("BOUNCES", 0x2000_0000, MBF),
+    ("FRIEND", 0x4000_0000, MBF),
+    ("TRANSLUCENT", 0x8000_0000, BOOM),
 ];
 
 impl ActorFlags {
@@ -371,8 +377,33 @@ impl ActorFlags {
     pub fn bit(name: &str) -> Option<u32> {
         FLAG_BITS
             .iter()
-            .find(|(known, _)| known.eq_ignore_ascii_case(name))
-            .map(|&(_, bit)| bit)
+            .find(|(known, ..)| known.eq_ignore_ascii_case(name))
+            .map(|&(_, bit, _)| bit)
+    }
+
+    /// The names of the flags in `bits` that `standard` does not have yet,
+    /// each with its bit.
+    ///
+    /// ```
+    /// use redlink_definitions::CompatibilityStandard;
+    /// use redlink_definitions::actors::ActorFlags;
+    ///
+    /// let newer = |standard| -> Vec<_> {
+    ///     ActorFlags::newer_than(standard, 0x2 | 0x2000_0000).collect()
+    /// };
+    /// assert_eq!(newer(CompatibilityStandard::Boom), [("BOUNCES", 0x2000_0000)]);
+    /// assert!(newer(CompatibilityStandard::Mbf).is_empty());
+    /// ```
+    pub fn newer_than(
+        standard: CompatibilityStandard,
+        bits: u32,
+    ) -> impl Iterator<Item = (&'static str, u32)> {
+        FLAG_BITS
+            .iter()
+            .filter(move |(_, bit, origin)| {
+                bits & bit != 0 && !standard.includes(*origin)
+            })
+            .map(|&(name, bit, _)| (name, bit))
     }
 }
 
