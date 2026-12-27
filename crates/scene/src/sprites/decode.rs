@@ -47,7 +47,8 @@ impl WorldThingSprites {
             // interpreting Hexen, UDMF, Doom 64, or unknown map type IDs.
             return result;
         }
-        let mut decoder = SpriteDecoder::new(resources, palette);
+        let mut decoder =
+            SpriteDecoder::new(level.definitions(), resources, palette);
         let placements: Vec<_> = level
             .things()
             .filter_map(|thing| decoder.placement(level, thing))
@@ -103,6 +104,7 @@ impl SpriteImage {
 
 /// Decodes each sprite lump once, however many frames show it.
 pub(super) struct SpriteDecoder<'a> {
+    game: &'static GameDefinitions,
     resources: &'a ResourceStore,
     palette: &'a Palette,
     pub(super) images: Vec<SpriteImage>,
@@ -114,10 +116,12 @@ pub(super) struct SpriteDecoder<'a> {
 
 impl<'a> SpriteDecoder<'a> {
     pub(super) fn new(
+        game: &'static GameDefinitions,
         resources: &'a ResourceStore,
         palette: &'a Palette,
     ) -> Self {
         Self {
+            game,
             resources,
             palette,
             images: Vec::new(),
@@ -134,7 +138,7 @@ impl<'a> SpriteDecoder<'a> {
         thing: &RuntimeThing,
     ) -> Option<ThingPlacement> {
         let thing_type = thing.type_id;
-        let game = GameDefinitions::builtin();
+        let game = self.game;
         let definition = game.static_thing(thing_type)?;
         let spawn = definition.states.spawn;
         let first = game.state(spawn)?;
@@ -195,11 +199,16 @@ impl<'a> SpriteDecoder<'a> {
     fn actor_images(&mut self, key: ActorImagesKey) -> Vec<ActorFrameImages> {
         let (sprite_frames, thing_type) = match key {
             ActorImagesKey::Class(class) => {
-                let definition = GameDefinitions::builtin().actor(class);
-                (actor_sprite_frames(class), definition.editor_number)
+                let definition = self.game.actor(class);
+                (
+                    actor_sprite_frames(self.game, class),
+                    definition.editor_number,
+                )
             }
             ActorImagesKey::EditorNumber(editor_number) => (
-                thing_sprite_frame(editor_number).into_iter().collect(),
+                thing_sprite_frame(self.game, editor_number)
+                    .into_iter()
+                    .collect(),
                 Some(editor_number),
             ),
         };
@@ -244,12 +253,12 @@ impl<'a> SpriteDecoder<'a> {
 
     /// The picture of a map thing's state, which has no rotations.
     fn state_image(&mut self, state: &State, thing_type: u16) -> Option<u32> {
-        let sprite = GameDefinitions::builtin().sprite(state.sprite)?;
+        let sprite = self.game.sprite(state.sprite)?;
         let letter = state.frame_letter()?;
         match LumpName::parse(&format!("{sprite}{letter}0")) {
             Ok(name) => self.image(name, Some(thing_type)),
             Err(error) => {
-                warn!(thing_type, %error, "invalid built-in map-thing sprite name");
+                warn!(thing_type, %error, "invalid map-thing sprite name");
                 None
             }
         }
@@ -314,7 +323,7 @@ impl<'a> SpriteDecoder<'a> {
 /// The actors whose sprites the level can show: those on it, what they fire,
 /// spawn and drop, and what the player's weapons spawn.
 fn actor_keys(level: &RuntimeLevel) -> impl Iterator<Item = ActorImagesKey> {
-    let game = GameDefinitions::builtin();
+    let game = level.definitions();
     let weapon_effects = WEAPONS
         .iter()
         .flat_map(|&weapon| game.spawned_classes(weapon))
@@ -341,18 +350,18 @@ fn actor_keys(level: &RuntimeLevel) -> impl Iterator<Item = ActorImagesKey> {
 /// The sprite and frame of a map thing's first picture, such as the item a
 /// killed monster drops.
 pub(super) fn thing_sprite_frame(
+    game: &'static GameDefinitions,
     editor_number: u16,
 ) -> Option<(&'static str, char)> {
-    let game = GameDefinitions::builtin();
     let state = game.state(game.map_thing(editor_number)?.states.spawn)?;
     game.sprite(state.sprite).zip(state.frame_letter())
 }
 
 /// Sprite frames an actor's states show, in state order without repeats.
 pub(super) fn actor_sprite_frames(
+    game: &'static GameDefinitions,
     class: ActorClass,
 ) -> Vec<(&'static str, char)> {
-    let game = GameDefinitions::builtin();
     let mut frames = Vec::new();
     for state in
         game.class_states(class).into_iter().filter_map(|id| game.state(id))

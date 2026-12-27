@@ -139,8 +139,8 @@ provenance](../engineering-standards.md#source-and-asset-provenance).
 | `Fist`, `Chainsaw`, `Pistol`, `Shotgun`, `SuperShotgun`, `Chaingun`, `RocketLauncher`, `PlasmaRifle`, `Bfg9000` | — | Yes |
 | `DoomPlayer` (states for the cast call only) | — | Yes |
 
-Pickups and decorations are not actor classes yet; they come from the engine's thing appearance table. An item a monster
-drops is an actor without states.
+Pickups and decorations stay map things without a state, unless a floor may carry them; the table gives their pictures
+and sizes. An item a monster drops is an actor without states.
 
 Hitscan action functions name `BulletPuff` and `Blood` among the classes they spawn, so their pictures load with the
 attacker or weapon. The engine spawns the monsters and barrels of a map from these definitions.
@@ -160,9 +160,9 @@ lumps, the newest WAD's lump wins, and a frame that lacks a rotation shows anoth
 live actor, including those spawned during play, with the frame of its current state. It picks the rotation from the
 actor's current angle and position and lights it by its current sector, or at full brightness when the state is bright.
 Positions are interpolated between the previous world tic and the current one, as sector planes are, so actors move
-smoothly at any frame rate. Map pickups and decorations without actor states cycle the spawn pictures of the engine's
-thing appearance table, each picture marked bright as its spawn state is in the original (`FF_FULLBRIGHT`), so lamps,
-torches, power-ups and the blinking key frames glow in dark rooms.
+smoothly at any frame rate. Map pickups and decorations without actor states cycle the pictures of their spawn states in
+the table, each bright as its state is in the original (`FF_FULLBRIGHT`), so lamps, torches, power-ups and the blinking
+key frames glow in dark rooms.
 
 On entering a state, the actor runs the state's action function; one that changes state runs the new state's action
 function at once. Every action function of these classes that acts on the world is implemented. `Pain`, `Scream`

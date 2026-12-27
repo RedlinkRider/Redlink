@@ -5,6 +5,7 @@ use super::{
     OverheadView, SpriteFrame, SpriteImage, ThingFrame, WorldThingSprites,
     direction_index, frame_for_tick, sprite_in_view, world_position,
 };
+use redlink_definitions::GameDefinitions;
 use redlink_engine::{
     CompatLevel, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, World,
 };
@@ -145,8 +146,10 @@ fn world_sprite_culling_accounts_for_billboard_size_and_picture_offset() {
 
 #[test]
 fn actor_sprite_frames_cover_every_state_once_in_state_order() {
-    let frames =
-        actor_sprite_frames(redlink_definitions::actors::ActorClass::ZombieMan);
+    let frames = actor_sprite_frames(
+        GameDefinitions::builtin(),
+        redlink_definitions::actors::ActorClass::ZombieMan,
+    );
     let (gibs, own) = frames.split_last().unwrap();
     let letters: String = own.iter().map(|(_, frame)| *frame).collect();
     assert_eq!(letters, "ABCDEFGHIJKLMNOPQRSTU");
@@ -156,8 +159,9 @@ fn actor_sprite_frames_cover_every_state_once_in_state_order() {
 
 #[test]
 fn dropped_items_draw_their_map_thing_picture() {
-    assert_eq!(thing_sprite_frame(2007), Some(("CLIP", 'A')));
-    assert_eq!(thing_sprite_frame(2014), Some(("BON1", 'A')));
+    let game = GameDefinitions::builtin();
+    assert_eq!(thing_sprite_frame(game, 2007), Some(("CLIP", 'A')));
+    assert_eq!(thing_sprite_frame(game, 2014), Some(("BON1", 'A')));
 }
 
 /// A 90 degree view from the map's origin, pitched up by `degrees`.
@@ -234,7 +238,8 @@ fn a_frame_that_lacks_a_rotation_shows_another_of_its_own() {
         .mount_wad_bytes("test.wad", sprite_wad(&["XKELE2E8", "XKELE5"]))
         .unwrap();
     let (_, palette) = resources.decode_game_palettes().unwrap();
-    let mut decoder = SpriteDecoder::new(&resources, &palette);
+    let mut decoder =
+        SpriteDecoder::new(GameDefinitions::builtin(), &resources, &palette);
     let found = decoder.rotations("XKEL", 'E', None).unwrap();
     let [front, right, _, _, back, _, _, left] = found;
     assert_eq!(front, right);

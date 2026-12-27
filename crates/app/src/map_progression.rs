@@ -10,6 +10,7 @@ use redlink_engine::{
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
 pub(super) fn picture_names(
+    game: &GameDefinitions,
     resources: &ResourceStore,
     edition: &str,
     naming_scheme: MapNamingScheme,
@@ -59,7 +60,7 @@ pub(super) fn picture_names(
         && current.as_str() == CAST_MAP
     {
         names.push(LumpName::parse(CAST_BACKGROUND).ok());
-        names.extend(cast_picture_names(resources).map(Some));
+        names.extend(cast_picture_names(game, resources).map(Some));
     }
     let mut names: Vec<_> = names
         .into_iter()
@@ -191,10 +192,10 @@ pub(super) fn map_exit_route(
 pub(super) const CAST_BACKGROUND: &str = "BOSSBACK";
 
 /// The front view of every frame the cast walks, attacks and dies in.
-fn cast_picture_names(
-    resources: &ResourceStore,
-) -> impl Iterator<Item = LumpName> + '_ {
-    let game = GameDefinitions::builtin();
+fn cast_picture_names<'a>(
+    game: &'a GameDefinitions,
+    resources: &'a ResourceStore,
+) -> impl Iterator<Item = LumpName> + 'a {
     redlink_definitions::CAST_CALL
         .iter()
         .flat_map(|member| {

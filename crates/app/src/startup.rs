@@ -1,6 +1,6 @@
 //! Loading the startup map: resources, scene, level and player.
 
-use redlink_definitions::IwadProfile;
+use redlink_definitions::{GameDefinitions, IwadProfile};
 #[cfg(target_arch = "wasm32")]
 use redlink_engine::SkillLevel;
 use redlink_engine::{
@@ -111,7 +111,11 @@ fn load_title(
     let colormaps = resources.decode_game_colormaps()?;
     let pictures = screen::DecodedPictures::load(
         &resources,
-        &screen_picture_names(&resources, iwad_profile)?,
+        &screen_picture_names(
+            GameDefinitions::builtin(),
+            &resources,
+            iwad_profile,
+        )?,
         &palette,
     );
     Ok(TitleStartup {
@@ -393,8 +397,11 @@ fn load_mounted_startup_scene(
     )?;
     let water_colormaps =
         WaterColormaps::decode(resources, &map, &level, &palette, &palettes)?;
-    let mut picture_names = screen_picture_names(resources, iwad_profile)?;
+    let game = level.definitions();
+    let mut picture_names =
+        screen_picture_names(game, resources, iwad_profile)?;
     picture_names.extend(crate::map_progression::picture_names(
+        game,
         resources,
         iwad_profile.id,
         iwad_profile.map_naming_scheme,
@@ -432,6 +439,7 @@ fn load_mounted_startup_scene(
 /// Pictures every screen may show: the font, the status bar, the weapon,
 /// the automap marks, the menus and the title pages.
 fn screen_picture_names(
+    game: &GameDefinitions,
     resources: &ResourceStore,
     iwad_profile: IwadProfile,
 ) -> Result<Vec<LumpName>, AppError> {
@@ -442,7 +450,7 @@ fn screen_picture_names(
         .collect::<Result<Vec<_>, _>>()?;
     names.extend(screen::font_glyph_names(resources));
     names.extend(redlink_ui::hud_picture_names(resources));
-    names.extend(crate::weapon_sprite::picture_names(resources));
+    names.extend(crate::weapon_sprite::picture_names(game, resources));
     names.extend(crate::menu::picture_names(iwad_profile));
     Ok(names)
 }

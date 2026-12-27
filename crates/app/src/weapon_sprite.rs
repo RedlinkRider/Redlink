@@ -19,10 +19,12 @@ const VIEW_CENTER: [f32; 2] = [160.0, 100.0];
 const SCREEN_HEIGHT: f32 = 200.0;
 const STATUS_BAR_VIEW_HEIGHT: f32 = 168.0;
 
-/// Pictures of every frame the weapons' states show.
-pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
+/// Pictures of every frame the weapons' states in `game` show.
+pub(crate) fn picture_names(
+    game: &GameDefinitions,
+    resources: &ResourceStore,
+) -> Vec<LumpName> {
     let mut names = Vec::new();
-    let game = GameDefinitions::builtin();
     for weapon in WeaponType::ALL {
         let first = game.weapon_states(weapon);
         let states = game.following_states([
