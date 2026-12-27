@@ -430,6 +430,7 @@ impl ApplicationHandler for WindowLoop {
     ) {
         if let (Some(session), DeviceEvent::MouseMotion { delta: (x, y) }) =
             (&mut self.session, event)
+            && session.quit_at.is_none()
             && session.focused
             && session.input.mouse_captured
         {

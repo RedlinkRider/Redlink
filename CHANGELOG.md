@@ -13,6 +13,8 @@
 
 ### Fixed bugs
 
+- Ignore mouse input while the quit sound plays so a click cannot reopen the menu.
+
 - Match Doom’s spacing below “Entering” and above “Finished!” on intermission screens.
 
 - Reduce classic sky fade arithmetic in the scene shader.

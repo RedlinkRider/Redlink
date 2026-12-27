@@ -58,6 +58,7 @@ impl WindowSession {
                 );
                 self.last_frame = Instant::now();
             }
+            _ if self.quit_at.is_some() => return Ok(false),
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor_position = [position.x as f32, position.y as f32];
                 if self.session.menu_open() && !self.input.mouse_captured {
@@ -84,9 +85,6 @@ impl WindowSession {
         event: &KeyEvent,
         synthetic: bool,
     ) -> Result<bool, AppError> {
-        if self.quit_at.is_some() {
-            return Ok(false);
-        }
         let pressed = event.state == ElementState::Pressed;
         let code = match event.physical_key {
             PhysicalKey::Code(code) => Some(code),
@@ -463,9 +461,6 @@ impl WindowSession {
         &mut self,
         action: Option<MenuAction>,
     ) -> Result<bool, AppError> {
-        if self.quit_at.is_some() {
-            return Ok(false);
-        }
         match action {
             Some(MenuAction::BeginRebind(action)) => {
                 self.binding_capture = Some(action);
