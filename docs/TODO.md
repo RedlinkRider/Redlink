@@ -38,8 +38,6 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] Gravity is applied on explosion effects coming from the IoS.
 - [ ] Sprite distance from ground still doesn't fit everywhere (berserk pack, invulnerability, etc)
 - [ ] Thing 81, the pool of brains (`BRS1`), is missing: maps that place it show nothing there.
-- [ ] `cchest4.wad` MAP12 does not load: its map uses `TRANSADD`, a lump that is no picture, as a wall texture, and the
-  level fails with "picture dimensions exceed composite limits".
 - [ ] Boom: line 260 draws every translucent line at 66%. Mixing tables a map brings (`TRANMAP` or a named lump) are not
   used. Another todo: use them?
 - [ ] Sometimes I still suspect missing puff effects. Example: shooting outside the window in Doom2 MAP01. Is it maybe expected there?
