@@ -5,7 +5,6 @@ use crate::level::{
     ActorId, ActorState, ActorTarget, MapPoint, RuntimeActor,
     RuntimeActorSpawn, RuntimeLevel, SightBody, SkillLevel, SoundOrigin,
 };
-use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::{ActorClass, BossDeathEffect, StateLabel};
 
 /// Tics per frame of a spawn shot. Source: `S_SPAWN1` to `S_SPAWN4`.
@@ -153,7 +152,7 @@ impl RuntimeLevel {
         feet_z: f64,
         player: Option<SightBody>,
     ) {
-        let definition = GameDefinitions::builtin().actor(class);
+        let definition = self.definitions().actor(class);
         let spawn = RuntimeActorSpawn::of(definition, position, feet_z, true);
         let Ok(id) = self.spawn_actor(spawn) else { return };
         self.stomps(id, position, spawn.radius, player);

@@ -5,7 +5,6 @@ use crate::level::{
     ActorId, MapPoint, PositionQueryInput, RuntimeActor, RuntimeLevel,
     SightBody, SkillLevel, query_position,
 };
-use redlink_definitions::GameDefinitions;
 
 /// Tics a corpse lies before it may rise. Source: `12*TICRATE` in
 /// `P_MobjThinker`.
@@ -84,9 +83,8 @@ impl RuntimeLevel {
         else {
             return;
         };
-        let Some(definition) = corpse
-            .type_id
-            .and_then(|it| GameDefinitions::builtin().map_actor(it))
+        let Some(definition) =
+            corpse.type_id.and_then(|it| self.definitions().map_actor(it))
         else {
             return;
         };

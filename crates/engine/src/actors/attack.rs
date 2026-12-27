@@ -9,7 +9,7 @@ use crate::level::{
     approx_distance, hitscan_actors, hitscan_thing_fraction, line_trace,
 };
 use redlink_definitions::actors::{ActorClass, StateLabel};
-use redlink_definitions::{ActorDefinition, GameDefinitions};
+use redlink_definitions::{ActorDefinition, StateId};
 
 /// Reach of hitscan attacks. Source: `MISSILERANGE`.
 pub(super) const MISSILE_RANGE: f64 = 2048.0;
@@ -614,9 +614,7 @@ fn hold_fire_chance(
     distance: f64,
     definition: &ActorDefinition,
 ) -> Option<f64> {
-    let has_melee = GameDefinitions::builtin()
-        .first_state(definition.class, StateLabel::Melee)
-        .is_some();
+    let has_melee = definition.states.melee != StateId::NULL;
     let bias = if has_melee { 64.0 } else { 192.0 };
     let mut chance = (distance - bias).floor();
     let threshold = definition.melee_threshold;

@@ -7,8 +7,8 @@ use crate::level::{
     overlapping_solid_thing, query_position,
 };
 use crate::specials::{LineActivator, Trigger};
+use redlink_definitions::SoundId;
 use redlink_definitions::actors::{ActorFlags, StateLabel};
-use redlink_definitions::{GameDefinitions, SoundId};
 
 /// Line flag that blocks everything.
 const BLOCKING: u32 = 0x0001;
@@ -63,7 +63,7 @@ impl RuntimeLevel {
         if actor.move_count < 0 || !self.move_actor(id, player) {
             self.new_chase_direction(id, target.position, player);
         }
-        let game = GameDefinitions::builtin();
+        let game = self.definitions();
         let sound =
             self.actor(id).and_then(|actor| actor.state).is_some_and(|state| {
                 game.actor(state.class()).sounds.active != SoundId::default()
@@ -75,7 +75,10 @@ impl RuntimeLevel {
                 .to_le_bytes()[3]
                 < 3
         {
-            self.actor_sound(id, class_sound(|sounds| sounds.active));
+            self.actor_sound(
+                id,
+                class_sound(self.definitions(), |sounds| sounds.active),
+            );
         }
     }
 
@@ -91,7 +94,10 @@ impl RuntimeLevel {
         let Some(actor) = self.actor(id) else { return false };
         let Some(state) = actor.state else { return false };
         if state.has(StateLabel::Melee) && self.in_melee_range(actor, target) {
-            self.actor_sound(id, class_sound(|sounds| sounds.attack));
+            self.actor_sound(
+                id,
+                class_sound(self.definitions(), |sounds| sounds.attack),
+            );
             self.enter_label(id, StateLabel::Melee, player);
             return true;
         }

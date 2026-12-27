@@ -7,7 +7,6 @@ use crate::level::{
     ActorId, ActorState, ActorTarget, MapPoint, RuntimeActor,
     RuntimeActorSpawn, RuntimeLevel, SightBody, SkillLevel,
 };
-use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// Lost souls on the map beyond which no more are spat.
@@ -47,7 +46,7 @@ impl RuntimeLevel {
         angle: f64,
         player: Option<SightBody>,
     ) {
-        let soul = GameDefinitions::builtin().actor(ActorClass::LostSoul);
+        let soul = self.definitions().actor(ActorClass::LostSoul);
         let Some(spitter) = self.actor(id) else { return };
         let Some(spitter_radius) =
             spitter.state.map(|state| state.definition().radius)
@@ -135,7 +134,7 @@ impl RuntimeLevel {
     /// Starts a spat lost soul `id` in its spawn state, ready to attack
     /// `target` at once on Nightmare.
     fn wake_lost_soul(&mut self, id: ActorId, target: Option<ActorTarget>) {
-        let soul = GameDefinitions::builtin().actor(ActorClass::LostSoul);
+        let soul = self.definitions().actor(ActorClass::LostSoul);
         let nightmare = self.skill() == SkillLevel::Nightmare;
         let fast = self.fast_monsters();
         if let Some(actor) = self.actor_mut(id) {

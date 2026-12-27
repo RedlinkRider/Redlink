@@ -5,7 +5,6 @@ use crate::level::{
     ActorId, ActorState, MapPoint, RuntimeActor, RuntimeActorSpawn,
     RuntimeLevel,
 };
-use redlink_definitions::GameDefinitions;
 use redlink_definitions::StateId;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
@@ -151,7 +150,7 @@ impl RuntimeLevel {
         rise: f64,
         shorten: u8,
     ) -> Option<ActorId> {
-        let definition = GameDefinitions::builtin().actor(class);
+        let definition = self.definitions().actor(class);
         let mut state = match state {
             Some(state) => ActorState::at(class, state)?,
             None => ActorState::enter(class, StateLabel::Spawn)?,

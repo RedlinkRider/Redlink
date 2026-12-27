@@ -22,7 +22,10 @@ impl RuntimeLevel {
             ActionFunction::Pain => {
                 // A hit on a voodoo doll already sounds at the player.
                 if !self.actor(id).is_some_and(RuntimeActor::is_voodoo_doll) {
-                    self.actor_sound(id, class_sound(|sounds| sounds.pain));
+                    self.actor_sound(
+                        id,
+                        class_sound(self.definitions(), |sounds| sounds.pain),
+                    );
                 }
             }
             ActionFunction::Scream => self.effect_sound(
@@ -220,7 +223,7 @@ impl RuntimeLevel {
         else {
             return;
         };
-        let game = GameDefinitions::builtin();
+        let game = self.definitions();
         let mut sound = select(&game.actor(class).sounds);
         let variants = variants(sound);
         if !variants.is_empty() {
@@ -279,11 +282,11 @@ impl RuntimeLevel {
     }
 }
 
-/// Picks a sound of an actor's own class, for [`RuntimeLevel::actor_sound`].
+/// Picks the sound `game` gives an actor's own class, for [`RuntimeLevel::actor_sound`].
 pub(super) fn class_sound(
+    game: &'static GameDefinitions,
     select: fn(&ActorSounds) -> SoundId,
 ) -> impl FnOnce(ActorClass) -> Option<SoundEffect> {
-    let game = GameDefinitions::builtin();
     move |class| game.sound(select(&game.actor(class).sounds))
 }
 

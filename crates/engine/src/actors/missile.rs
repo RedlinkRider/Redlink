@@ -11,7 +11,6 @@ use crate::level::{
     RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeSectorId, SightBody,
     SoundOrigin, approx_distance, overlapping_solid_thing, query_position,
 };
-use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// Height above the shooter's feet that missiles start at.
@@ -103,9 +102,7 @@ impl RuntimeLevel {
 
     /// Classic missile speed, faster for some with fast monsters.
     fn missile_speed(&self, class: ActorClass) -> f64 {
-        GameDefinitions::builtin()
-            .actor(class)
-            .missile_speed(self.fast_monsters())
+        self.definitions().actor(class).missile_speed(self.fast_monsters())
     }
 
     /// Spawns a missile 32 units above `launch.feet_z`, half a move ahead,
@@ -116,7 +113,7 @@ impl RuntimeLevel {
         launch: MissileLaunch,
         player: Option<SightBody>,
     ) -> Option<ActorId> {
-        let definition = GameDefinitions::builtin().actor(class);
+        let definition = self.definitions().actor(class);
         let mut state = ActorState::enter(class, StateLabel::Spawn)?;
         let momentum = launch.momentum;
         // The half move is taken whether or not it fits, so a missile
@@ -149,7 +146,8 @@ impl RuntimeLevel {
                 return None;
             }
         }
-        if let Some(effect) = class_sound(|sounds| sounds.see)(class)
+        if let Some(effect) =
+            class_sound(self.definitions(), |sounds| sounds.see)(class)
             && let Some(position) = self.actor(id).map(|actor| actor.position())
         {
             self.emit_positioned_sound(
@@ -354,7 +352,9 @@ impl RuntimeLevel {
     fn explode_missile(&mut self, id: ActorId, player: Option<SightBody>) {
         let sound = self.actor(id).and_then(|missile| {
             Some((
-                class_sound(|sounds| sounds.death)(missile.state?.class())?,
+                class_sound(self.definitions(), |sounds| sounds.death)(
+                    missile.state?.class(),
+                )?,
                 missile.position(),
             ))
         });

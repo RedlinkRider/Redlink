@@ -5,7 +5,6 @@ use crate::level::{
     ActorId, ActorState, ActorTarget, MapPoint, RuntimeActor,
     RuntimeActorSpawn, RuntimeLevel, SightBody,
 };
-use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// How far in front of its victim the fire burns.
@@ -133,8 +132,7 @@ impl RuntimeLevel {
     ) {
         let Some((target, _)) = self.face_target(id, player) else { return };
         let victim = self.actor(id).and_then(|vile| vile.target);
-        let definition =
-            GameDefinitions::builtin().actor(ActorClass::ArchvileFire);
+        let definition = self.definitions().actor(ActorClass::ArchvileFire);
         let Some(state) =
             ActorState::enter(definition.class, StateLabel::Spawn)
         else {
