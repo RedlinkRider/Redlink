@@ -173,6 +173,8 @@ pub struct GameDefinitions {
     sprites: Vec<LumpName>,
     /// The lump of each sound; the first is none.
     sounds: Vec<LumpName>,
+    /// The song lumps by number; 0 is none.
+    music: Vec<LumpName>,
     /// By thing number; the first thing is number 1.
     things: Vec<ActorDefinition>,
     /// The few classes without a [thing number](ActorClass::thing_number).
@@ -211,6 +213,14 @@ impl GameDefinitions {
         self.sprites.get(usize::try_from(id.0).ok()?).map(LumpName::as_str)
     }
 
+    /// The name this sprite has in the original, whatever a patch calls it.
+    /// What an item gives goes by its sprite's number. See the
+    /// [example](Self::replace_text).
+    #[must_use]
+    pub fn original_sprite(id: SpriteId) -> Option<&'static str> {
+        Self::builtin().sprite(id)
+    }
+
     /// The lump of a sound; `None` for no sound. See the
     /// [example](ActorDefinition).
     #[must_use]
@@ -220,6 +230,9 @@ impl GameDefinitions {
     }
 
     /// The effect that plays a sound; `None` for no sound.
+    ///
+    /// The effect has the original's lump, and [`Self::effect_lump`] finds the
+    /// one to play.
     ///
     /// ```
     /// use redlink_definitions::actors::ActorClass;
@@ -231,7 +244,47 @@ impl GameDefinitions {
     /// ```
     #[must_use]
     pub fn sound(&'static self, id: SoundId) -> Option<SoundEffect> {
-        self.sound_lump(id).map(SoundEffect::Monster)
+        let original = Self::builtin().sound_lump(id);
+        original.or_else(|| self.sound_lump(id)).map(SoundEffect::Monster)
+    }
+
+    /// The lump that plays an effect, which a patch may have renamed.
+    ///
+    /// ```
+    /// use redlink_definitions::{GameDefinitions, SoundEffect};
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// game.replace_text("pistol", "bow");
+    /// assert_eq!(game.effect_lump(SoundEffect::Pistol), "DSBOW");
+    /// assert_eq!(game.effect_lump(SoundEffect::Plasma), "DSPLASMA");
+    /// ```
+    #[must_use]
+    pub fn effect_lump(&self, effect: SoundEffect) -> &str {
+        let lump = effect.digital_lump();
+        let original = &Self::builtin().sounds;
+        let index = original.iter().position(|it| it.as_str() == lump);
+        let renamed = index.and_then(|index| self.sounds.get(index));
+        renamed.map_or(lump, LumpName::as_str)
+    }
+
+    /// The lump that plays a song of the original, which a patch may have
+    /// renamed. Any other lump stands for itself.
+    ///
+    /// ```
+    /// use redlink_definitions::{GameDefinitions, LumpName};
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// game.replace_text("runnin", "walkin");
+    /// let first = LumpName::parse("D_RUNNIN")?;
+    /// assert_eq!(game.music_lump(first).as_str(), "D_WALKIN");
+    /// # Ok::<(), redlink_definitions::LumpNameError>(())
+    /// ```
+    #[must_use]
+    pub fn music_lump(&self, song: LumpName) -> LumpName {
+        let original = &Self::builtin().music;
+        let index = original.iter().position(|&it| it == song);
+        let renamed = index.and_then(|index| self.music.get(index));
+        renamed.copied().unwrap_or(song)
     }
 
     /// The properties of a class. See the [example](ActorDefinition).
@@ -518,20 +571,30 @@ impl GameDefinitions {
         self.strings.insert(name.to_owned(), text.to_owned());
     }
 
-    /// Replaces the strings that read `old` in the original, whatever their
-    /// names, and returns whether there are any. DeHackEd patches name texts
-    /// this way.
+    /// Replaces what reads `old` in the original: every string, whatever its
+    /// name, and the names of sprites, sounds and songs, without `DS` and
+    /// `D_`. Returns whether there is any. DeHackEd patches name texts this
+    /// way.
     ///
     /// ```
-    /// use redlink_definitions::GameDefinitions;
+    /// use redlink_definitions::{GameDefinitions, SpriteId, StateId};
     ///
     /// let mut game = GameDefinitions::builtin().clone();
     /// assert!(game.replace_text("Picked up a stimpack.", "Ouch!"));
     /// assert_eq!(game.common_string("GOTSTIM"), Some("Ouch!"));
     /// assert!(!game.replace_text("Ouch!", "Picked up a stimpack."));
+    ///
+    /// assert!(game.replace_text("TROO", "FROG"));
+    /// assert_eq!(game.sprite(SpriteId(0)), Some("FROG"));
+    /// let original = GameDefinitions::original_sprite(SpriteId(0));
+    /// assert_eq!(original, Some("TROO"));
     /// ```
     pub fn replace_text(&mut self, old: &str, new: &str) -> bool {
-        let mut found = false;
+        let builtin = Self::builtin();
+        let mut found =
+            rename(&mut self.sprites, &builtin.sprites, "", old, new)
+                | rename(&mut self.sounds, &builtin.sounds, "DS", old, new)
+                | rename(&mut self.music, &builtin.music, "D_", old, new);
         for name in names_of(old) {
             self.replace_string(name, new);
             found = true;
@@ -753,4 +816,27 @@ impl GameDefinitions {
             }
         })
     }
+}
+
+/// Gives the lump that is `prefix` and `old` in the original table the name
+/// `prefix` and `new`. Returns whether there is one.
+fn rename(
+    names: &mut [LumpName],
+    original: &[LumpName],
+    prefix: &str,
+    old: &str,
+    new: &str,
+) -> bool {
+    let Ok(old) = LumpName::parse(&format!("{prefix}{old}")) else {
+        return false;
+    };
+    let index = original.iter().position(|&it| it == old);
+    let Some(name) = index.and_then(|index| names.get_mut(index)) else {
+        return false;
+    };
+    let Ok(new) = LumpName::parse(&format!("{prefix}{new}")) else {
+        return false;
+    };
+    *name = new;
+    true
 }

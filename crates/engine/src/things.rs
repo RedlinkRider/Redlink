@@ -59,10 +59,10 @@ pub enum DoomPickupKind {
 
 /// The sprite of the item that an editor number places, by which the original
 /// tells items apart. Source: `P_TouchSpecialThing`.
-fn item_sprite(game: &GameDefinitions, type_id: u16) -> Option<&str> {
+fn item_sprite(game: &GameDefinitions, type_id: u16) -> Option<&'static str> {
     let item =
         game.static_thing(type_id).filter(|thing| thing.flags.special)?;
-    game.sprite(game.state(item.states.spawn)?.sprite)
+    GameDefinitions::original_sprite(game.state(item.states.spawn)?.sprite)
 }
 
 /// What touching the item of an editor number in `game` gives; `None` for keys and for
@@ -85,7 +85,7 @@ pub fn doom_pickup_kind(
     pickup_of_sprite(item_sprite(game, type_id)?)
 }
 
-/// What touching an item that shows `sprite` gives.
+/// What touching an item that shows `sprite`, by its original name, gives.
 pub(crate) fn pickup_of_sprite(sprite: &str) -> Option<DoomPickupKind> {
     Some(match sprite {
         "ARM1" => DoomPickupKind::GreenArmor,

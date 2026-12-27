@@ -20,6 +20,7 @@ use crate::actors::{ActionFunction, ActorClass, ActorFlags, AmmoType};
 pub(super) const STATES: &str = include_str!("../../data/states.txt");
 pub(super) const SPRITES: &str = include_str!("../../data/sprites.txt");
 pub(super) const SOUNDS: &str = include_str!("../../data/sounds.txt");
+pub(super) const MUSIC: &str = include_str!("../../data/music.txt");
 pub(super) const THINGS: &str = include_str!("../../data/things.txt");
 pub(super) const AMMUNITION: &str = include_str!("../../data/ammunition.txt");
 pub(super) const WEAPONS: &str = include_str!("../../data/weapons.txt");
@@ -32,10 +33,8 @@ pub(super) fn builtin() -> GameDefinitions {
     let things = things();
     GameDefinitions {
         states: rows(STATES).filter_map(|row| state(row, &sprites)).collect(),
-        sounds: [LumpName::default()]
-            .into_iter()
-            .chain(rows(SOUNDS).filter_map(sound))
-            .collect(),
+        sounds: lumps("DS", SOUNDS),
+        music: lumps("D_", MUSIC),
         others: others(&things),
         map_things: map_things(&things),
         things,
@@ -84,9 +83,14 @@ fn state_id(number: &str) -> Option<StateId> {
     number.parse().ok().map(StateId)
 }
 
-fn sound(row: &str) -> Option<LumpName> {
-    let name = row.split_whitespace().nth(1)?;
-    format!("DS{name}").parse().ok()
+/// The lumps a table names, from number 1. 0 is none.
+fn lumps(prefix: &str, table: &str) -> Vec<LumpName> {
+    let lump = |row: &str| {
+        let name = row.split_whitespace().nth(1)?;
+        format!("{prefix}{name}").parse().ok()
+    };
+    let named = rows(table).filter_map(lump);
+    [LumpName::default()].into_iter().chain(named).collect()
 }
 
 fn ammunition(row: &str) -> Option<AmmoDefinition> {

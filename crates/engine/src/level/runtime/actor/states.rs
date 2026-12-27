@@ -162,6 +162,11 @@ impl ActorState {
         Some((sprite, state.frame_letter()?))
     }
 
+    /// The original's name of the sprite this state shows.
+    pub(crate) fn original_sprite(&self) -> Option<&'static str> {
+        GameDefinitions::original_sprite(self.numbered()?.sprite)
+    }
+
     /// Whether this state is drawn at full brightness, ignoring sector light.
     /// See the [example](Self).
     #[must_use]

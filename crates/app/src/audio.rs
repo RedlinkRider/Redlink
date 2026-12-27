@@ -230,9 +230,8 @@ impl AudioManager {
         if self.disabled || self.no_sfx {
             return None;
         }
-        let Ok(name) = LumpName::parse(effect.digital_lump()) else {
-            return None;
-        };
+        let lump = store.game_definitions().effect_lump(effect);
+        let name = LumpName::parse(lump).ok()?;
         let id = store.find(Namespace::Global, name)?;
         let origin = origin.unwrap_or_else(|| {
             let origin = SoundOrigin::new(self.next_world_sound);

@@ -101,7 +101,9 @@ impl Block {
             BlockKind::Misc => {
                 each(&mut |property| change_misc(game, property));
             }
-            BlockKind::Sound(_) => return Err(unsupported("Sound")),
+            // Which sound gives way when all channels are busy, which goes by
+            // Redlink's own groups. See `SoundPriority`.
+            BlockKind::Sound(_) => {}
             BlockKind::Sprite(_) => return Err(unsupported("Sprite")),
             BlockKind::Cheat => return Err(unsupported("Cheat")),
             BlockKind::Text { old, new } => {

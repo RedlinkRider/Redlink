@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 
-use super::read::{AMMUNITION, SPRITES, STATES, THINGS, WEAPONS, rows};
+use super::read::{
+    AMMUNITION, MUSIC, SOUNDS, SPRITES, STATES, THINGS, WEAPONS, rows,
+};
 use super::{GameDefinitions, StateId};
 use crate::actors::{ActionFunction, ActorClass, StateLabel, WeaponType};
 
@@ -11,14 +13,16 @@ fn number(row: &str) -> usize {
 #[test]
 fn every_row_reads_and_is_numbered_in_order() {
     let game = GameDefinitions::builtin();
-    for (table, read) in [
-        (STATES, game.states.len()),
-        (SPRITES, game.sprites.len()),
-        (AMMUNITION, game.ammunition.len()),
-        (WEAPONS, game.weapons.len()),
+    for (table, first, read) in [
+        (STATES, 0, game.states.len()),
+        (SPRITES, 0, game.sprites.len()),
+        (SOUNDS, 1, game.sounds.len()),
+        (MUSIC, 1, game.music.len()),
+        (AMMUNITION, 0, game.ammunition.len()),
+        (WEAPONS, 0, game.weapons.len()),
     ] {
         let numbers: Vec<_> = rows(table).map(number).collect();
-        assert_eq!(numbers, (0..read).collect::<Vec<_>>());
+        assert_eq!(numbers, (first..read).collect::<Vec<_>>());
     }
     assert_eq!(game.states.len(), 1_076);
     assert_eq!(game.sprites.len(), 144);

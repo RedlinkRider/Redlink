@@ -35,16 +35,17 @@ impl ResourceStore {
             if let Some(id) = std::str::from_utf8(&direct)
                 .ok()
                 .and_then(|name| LumpName::parse(name).ok())
-                .and_then(|name| self.find(Namespace::Global, name))
+                .and_then(|name| self.find_music(name, false))
             {
                 return Some(id);
             }
         }
         let fallback = LumpName::parse(classic_level_music(map)?).ok()?;
-        self.find(Namespace::Global, fallback)
+        self.find_music(fallback, false)
     }
 
     /// Resolves a named music lump, preferring the OPL title intro when asked.
+    /// The songs a DeHackEd patch renames are found under their new names.
     ///
     /// With `opl_intro`, only `D_INTRO` gets the classic `D_INTROA` preference;
     /// if that lump is absent, lookup falls back to the requested name. Missing
@@ -56,7 +57,9 @@ impl ResourceStore {
         name: LumpName,
         opl_intro: bool,
     ) -> Option<ResourceId> {
+        let renamed = self.game_definitions().music_lump(name);
         if opl_intro
+            && renamed == name
             && name.as_str() == "D_INTRO"
             && let Some(intro_a) = LumpName::parse("D_INTROA")
                 .ok()
@@ -64,6 +67,6 @@ impl ResourceStore {
         {
             return Some(intro_a);
         }
-        self.find(Namespace::Global, name)
+        self.find(Namespace::Global, renamed)
     }
 }

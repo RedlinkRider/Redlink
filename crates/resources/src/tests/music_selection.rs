@@ -30,6 +30,17 @@ fn level_music_uses_numbered_map_names_and_e4_fallbacks() {
 }
 
 #[test]
+fn a_song_a_patch_renames_is_found_by_its_new_name() {
+    let store = store_with(&[
+        ("D_E1M1", b"old"),
+        ("D_NEW", b"new"),
+        ("DEHACKED", b"Text 4 3\ne1m1new\n"),
+    ]);
+    let song = store.find_level_music(name("E1M1")).unwrap();
+    assert_eq!(store.original_name(song), Some("D_NEW"));
+}
+
+#[test]
 fn direct_music_lumps_work_for_custom_map_markers() {
     let store = store_with(&[("D_CUSTOM", b"custom map tune")]);
     let selected = store.find_level_music(name("CUSTOM")).unwrap();

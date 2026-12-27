@@ -309,10 +309,10 @@ impl RuntimeActor {
         let Some(state) = self.state else {
             return doom_pickup_kind(game, self.type_id?);
         };
-        let (sprite, _) = state
-            .sprite_frame()
-            .filter(|_| state.definition().flags.special)?;
-        pickup_of_sprite(sprite)
+        if !state.definition().flags.special {
+            return None;
+        }
+        pickup_of_sprite(state.original_sprite()?)
     }
 
     /// The flags of the actor's class; none for an item or a decoration,

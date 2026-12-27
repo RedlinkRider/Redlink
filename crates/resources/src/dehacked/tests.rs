@@ -3,7 +3,7 @@ use redlink_definitions::actors::{
 };
 use redlink_definitions::{
     ActorDefinition, ActorSounds, FirstStates, GameDefinitions, GameMission,
-    MiscDefinition, SoundId, SpriteId, StateId, WeaponDefinition,
+    MiscDefinition, SoundEffect, SoundId, SpriteId, StateId, WeaponDefinition,
     WeaponFirstStates,
 };
 
@@ -412,6 +412,27 @@ fn text_blocks_replace_every_string_with_the_old_text() {
     let flat = |mission| game.string(mission, "BGFLAT20");
     assert_eq!(flat(GameMission::DoomII), Some("FLAT1"));
     assert_eq!(flat(GameMission::Plutonia), Some("FLAT1"));
+}
+
+#[test]
+fn text_blocks_rename_what_the_original_calls_so() {
+    let (game, problems) = applied(
+        b"Text 4 4\nTROOPOSS\n\
+          Text 4 4\nPOSSFROG\n\
+          Text 6 3\npistolbow\n\
+          Text 6 5\nrunninwalks\n\
+          Text 4 9\nSPOSLONGNAMES\n\
+          Sound 1\nValue = 5\n",
+    );
+    assert_eq!(problems, ["line 9: there is no text `SPOS` in the original"]);
+    // Patches name the original's texts, not those changed before.
+    let imp = game.map_thing(3001).unwrap().states.spawn;
+    let zombie = game.map_thing(3004).unwrap().states.spawn;
+    let sprite = |id| game.sprite(game.state(id).unwrap().sprite);
+    assert_eq!((sprite(imp), sprite(zombie)), (Some("POSS"), Some("FROG")));
+    assert_eq!(game.effect_lump(SoundEffect::Pistol), "DSBOW");
+    let first = "D_RUNNIN".parse().unwrap();
+    assert_eq!(game.music_lump(first).as_str(), "D_WALKS");
 }
 
 #[test]
