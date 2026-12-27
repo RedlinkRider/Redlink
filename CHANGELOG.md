@@ -29,6 +29,8 @@
 
 - The dead lost soul that some maps place vanishes after a few tics, as in the original.
 
+- Health and armor bonuses and soul spheres are taken at 200% too, as in the original.
+
 - `--no-monsters` leaves out only lost souls and what counts as a kill, as in the original.
 
 - Draw Doom II's pool of brains, map thing 81, which was missing.

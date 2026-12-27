@@ -68,6 +68,32 @@ fn blue_armor_is_refused_at_200_points_from_armor_bonuses() {
         false
     ));
     assert_eq!(inventory.armor_class(), 1);
+    // A mega sphere is taken, but leaves that armor alone, too.
+    assert!(inventory.apply_pickup(
+        DoomPickupKind::MegaSphere,
+        SkillLevel::Medium,
+        false
+    ));
+    assert_eq!((inventory.armor(), inventory.armor_class()), (200, 1));
+}
+
+#[test]
+fn bonuses_and_soul_spheres_are_taken_without_need() {
+    let mut inventory = PlayerInventory::new(GameDefinitions::builtin());
+    inventory.apply_pickup(
+        DoomPickupKind::MegaSphere,
+        SkillLevel::Medium,
+        false,
+    );
+    let full = inventory;
+    for pickup in [
+        DoomPickupKind::HealthBonus,
+        DoomPickupKind::ArmorBonus,
+        DoomPickupKind::SoulSphere,
+    ] {
+        assert!(inventory.apply_pickup(pickup, SkillLevel::Medium, false));
+        assert_eq!(inventory, full);
+    }
 }
 
 #[test]

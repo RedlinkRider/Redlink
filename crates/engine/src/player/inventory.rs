@@ -457,17 +457,13 @@ impl PlayerInventory {
             skill_ammo(skill, clip.saturating_mul(count))
         };
         match pickup {
-            DoomPickupKind::HealthBonus => self.heal(1, 200),
+            DoomPickupKind::HealthBonus => self.add_health(1, 200),
             DoomPickupKind::Stimpack => self.heal(10, 100),
             DoomPickupKind::Medikit => self.heal(25, 100),
-            DoomPickupKind::SoulSphere => self.heal(100, 200),
+            DoomPickupKind::SoulSphere => self.add_health(100, 200),
             DoomPickupKind::ArmorBonus => self.add_armor_bonus(),
-            DoomPickupKind::GreenArmor => {
-                self.armor < 100 && self.wear_armor(100, 1)
-            }
-            DoomPickupKind::BlueArmor => {
-                self.armor < 200 && self.wear_armor(200, 2)
-            }
+            DoomPickupKind::GreenArmor => self.give_armor(1),
+            DoomPickupKind::BlueArmor => self.give_armor(2),
             DoomPickupKind::BulletClip if dropped => {
                 let half = game.ammo(AmmoType::Bullets).per_clip / 2;
                 self.add_ammo(AmmoType::Bullets, skill_ammo(skill, half))
@@ -523,7 +519,8 @@ impl PlayerInventory {
                 // TODO: Only expose editor number 83 in commercial mode once
                 // the runtime receives the active game mode.
                 self.health = 200;
-                self.wear_armor(200, 2)
+                self.give_armor(2);
+                true
             }
             DoomPickupKind::Weapon(weapon) => {
                 let count = if dropped { 1 } else { 2 };
@@ -532,12 +529,16 @@ impl PlayerInventory {
         }
     }
 
+    /// Adds `amount` of health, up to `maximum`. Taken even without need, as
+    /// in `P_TouchSpecialThing`.
+    fn add_health(&mut self, amount: u16, maximum: u16) -> bool {
+        self.health = self.health.saturating_add(amount).min(maximum);
+        true
+    }
+
     /// Adds one point of armor, up to 200, and makes it count as green
-    /// armor if the player wore none.
+    /// armor if the player wore none. Taken even without need, too.
     fn add_armor_bonus(&mut self) -> bool {
-        if self.armor == 200 {
-            return false;
-        }
         self.armor = (self.armor + 1).min(200);
         if self.armor_class == 0 {
             self.armor_class = 1;
@@ -545,8 +546,14 @@ impl PlayerInventory {
         true
     }
 
-    fn wear_armor(&mut self, armor: u16, class: u8) -> bool {
-        self.armor = armor;
+    /// Puts on armor of 100 points per `class`, unless the player has as many
+    /// already. Source: `P_GiveArmor`.
+    fn give_armor(&mut self, class: u8) -> bool {
+        let points = u16::from(class) * 100;
+        if self.armor >= points {
+            return false;
+        }
+        self.armor = points;
         self.armor_class = class;
         true
     }
