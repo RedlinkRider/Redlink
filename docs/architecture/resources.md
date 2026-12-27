@@ -322,7 +322,7 @@ Loading should produce structured diagnostics suitable for a CLI, log or future 
 enough context to identify the source and resource without requiring the parser to know about presentation.
 
 New malformed-map discoveries, parser limitations and map-geometry interpretation failures must also be recorded in the
-[map compatibility log](../map-compatibility-log.md). Runtime recovery must emit a contextual warning or error so a
+[map compatibility log](../compatibility/map-log.md). Runtime recovery must emit a contextual warning or error so a
 tolerated defect still leaves an execution trace.
 
 ## Alternatives considered

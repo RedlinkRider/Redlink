@@ -67,7 +67,7 @@ These are design questions for future compatibility work. Definitions describe p
 and transitions. The engine executes actions and owns the lifetime of runtime actors.
 
 DeHackEd, DECORATE and ZScript are all part of the
-[long-term target](../compatibility-status.md#long-term-target). Keep whatever they can change, such as properties,
+[long-term target](../compatibility/status.md#long-term-target). Keep whatever they can change, such as properties,
 flags, states and action arguments, in definitions rather than in engine code that checks for a particular class.
 
 * **DeHackEd:** classic patches address frames by number. States will move from the classes into one
@@ -335,7 +335,7 @@ Each follows the action function of the same name, with its classic numbers:
 * **Arch-vile** (`VileChase`, `VileTarget`, `VileAttack`): raises corpses that fit where they lie, and lights a fire
   before its victim that hurts for 20, throws it upward and explodes for 70 splash damage while the victim stays in
   sight. A corpse raised from gibs becomes a ghost monster, as in the original, unless the [compatibility
-  flag](../compatibility-flags.md) for it is off.
+  flag](../compatibility/flags.md) for it is off.
 * **Boss brain** (`BrainAwake`, `BrainSpit`, `SpawnFly`, `BrainDie`): the eye spits cubes at the boss targets in turn;
   each brings a random monster, which telefrags what stands there. The brain's death fills the room with explosions and
   ends the level.

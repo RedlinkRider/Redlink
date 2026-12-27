@@ -106,7 +106,7 @@ effects, weapons, sectors, lights, animated and scrolling textures, item sprites
 The world view MUST never show a hole that the original does not: a pixel where no wall, flat, sky or sprite of the map
 was drawn, so the clear colour or an earlier frame shows through. Where the map itself draws nothing, as on a one-sided
 line without a texture, the view shows a hall of mirrors
-([`hall_of_mirrors`](compatibility-flags.md#hall_of_mirrors)). The original's tutti-frutti glitch is not reproduced.
+([`hall_of_mirrors`](compatibility/flags.md#hall_of_mirrors)). The original's tutti-frutti glitch is not reproduced.
 
 * A wall that is solid in the original stays solid: a texture's transparent texels show palette index 0 on one-sided
   lines and on upper and lower spans. Only a two-sided line's middle texture is cut out.
@@ -385,7 +385,7 @@ target to Redlink's support commitment.
 Advanced features, including Boom support and historical demo playback, may
 progress alongside classic Doom work. Their completion is optional for this
 milestone. Protect ordinary play in the IWADs listed below and describe partial
-support with [evidence](compatibility-status.md).
+support with [evidence](compatibility/status.md).
 
 * **Campaign IWADs:** Every map of Ultimate Doom (episodes 1–4) and Freedoom
   Phase 1 (`freedoom1.wad`) must be playable from start to finish.
@@ -580,7 +580,7 @@ stage and hand over a commit, not continuing and splitting later.
 
 ## Compatibility status
 
-Compatibility documentation MUST follow [Compatibility status](compatibility-status.md).
+Compatibility documentation MUST follow [Compatibility status](compatibility/status.md).
 Claims about an IWAD, map, mod, renderer path, or gameplay behavior MUST name
 the relevant scope and evidence. A passing smoke test or successful process
 start MUST NOT be used as evidence of general compatibility.

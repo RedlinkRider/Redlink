@@ -57,7 +57,7 @@ driver, platform, external input, or existing data, exercise the affected path
 with representative hardware or data. Record checks that skipped, targets
 that were unavailable, and failures that reproduce on the baseline. Follow
 the [required verification](engineering-standards.md#required-verification)
-and [compatibility guidance](compatibility-status.md) when reporting results.
+and [compatibility guidance](compatibility/status.md) when reporting results.
 
 For example, a wgpu upgrade can compile while rejecting a shader pipeline at
 runtime. Check actual pipeline creation and drawing, startup, resize,

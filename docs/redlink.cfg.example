@@ -121,7 +121,7 @@ redlink_dev_renderer_info 0
 # Show the current level's simulation tic count.
 redlink_dev_show_world_tics 0
 
-# Compatibility flags. docs/compatibility-flags.md describes each one.
+# Compatibility flags. docs/compatibility/flags.md describes each one.
 compat_ghost_monsters 1
 compat_hitscan_thing_diagonal 0
 compat_blockmap_hitscan_miss 1

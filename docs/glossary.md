@@ -627,7 +627,7 @@ where it lives.
 * **Compatibility profile.** The rules a map runs under: its game family,
   compatibility level and compatibility flags. Code: `CompatibilityProfile`.
 * **Compatibility flag.** One switchable classic quirk, named for the quirk
-  and documented in [Compatibility flags](compatibility-flags.md). Where Boom
+  and documented in [Compatibility flags](compatibility/flags.md). Where Boom
   has a `comp_*` option for it, the entry names it.
 * **Debug menu.** The in-game F12 menu of developer switches and
   compatibility flags. Code: `crates/ui/src/debug_menu.rs`.

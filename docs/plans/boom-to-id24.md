@@ -1,13 +1,13 @@
 # Plan: Boom to ID24
 
 A temporary working plan for the second and third step of the [long-term
-target](../compatibility-status.md#long-term-target). It is not a status record or a release condition. Plan 1, Boom's
-line and sector actions, is done; the [compatibility status](../compatibility-status.md#boom-and-mbf-features) says
+target](../compatibility/status.md#long-term-target). It is not a status record or a release condition. Plan 1, Boom's
+line and sector actions, is done; the [compatibility status](../compatibility/status.md#boom-and-mbf-features) says
 what works and what differs.
 
 **How long it lives.** Each commit of a plan ticks its own step here. When a plan is finished, remove its section; the
 commit that finishes the last one deletes this file and its links. Before removing anything, move what must last into
-the architecture documents, the [compatibility status](../compatibility-status.md) or the [TODO](../TODO.md).
+the architecture documents, the [compatibility status](../compatibility/status.md) or the [TODO](../TODO.md).
 
 **How to use it.** A step is about one commit, or the few it names. The [commit
 size](../engineering-standards.md#commit-size) and [approval rules](../../AGENTS.md#commits) apply to each. Sizes are

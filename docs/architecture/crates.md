@@ -268,4 +268,4 @@ scene::mesh` for CPU scene tests. The `redlink dev iwad`, `dev map-geometry`, `d
 ([reference](../developer-tools/tools.md)). Renderer tests
 can also exercise pipelines when a GPU adapter is available. [GPU
 validation](platform-rendering.md#gpu-validation-in-tests) · [Compatibility evidence
-standard](../compatibility-status.md#evidence-standard)
+standard](../compatibility/status.md#evidence-standard)

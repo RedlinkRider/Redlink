@@ -1,8 +1,7 @@
 # Compatibility status
 
-Redlink's compatibility goal is broad and staged. This document defines how
-documentation, issues, and change descriptions report its current state
-without turning an aspiration or a successful launch into an unsupported
+Redlink's compatibility goal is broad and staged. This document defines how documentation, issues, and change
+descriptions report its current state without turning an aspiration or a successful launch into an unsupported
 compatibility claim.
 
 ## Scope
@@ -10,72 +9,62 @@ compatibility claim.
 Record compatibility at the narrowest useful scope. Examples include:
 
 * a named IWAD and release, episode, map, or demo-independent gameplay path;
-* a map feature such as a malformed `BLOCKMAP`, linedef special, or sector
-  layout;
+* a map feature such as a malformed `BLOCKMAP`, linedef special, or sector layout;
 * a resource or mod-loading behavior, including mount ordering and overrides;
 * a gameplay behavior, save/load path, input path, or audio behavior; and
 * a renderer/backend/platform combination, including the visual oracle used.
 
-An entry must not imply results for other IWADs, maps, mods, platforms, or
-renderers unless its evidence covers them. Commercial IWADs and PWADs must not
-be committed or redistributed; identify a contributor-supplied input only as
-far as provenance and licensing permit. Prefer generated or freely licensed
-fixtures for automated regression coverage.
+An entry must not imply results for other IWADs, maps, mods, platforms, or renderers unless its evidence covers them.
+Commercial IWADs and PWADs must not be committed or redistributed; identify a contributor-supplied input only as far as
+provenance and licensing permit. Prefer generated or freely licensed fixtures for automated regression coverage.
 
 ## Vanilla target
 
-Until further notice, "vanilla" means the Doom and Doom II **1.9**
-executables. Quirks, defaults and compatibility flags follow 1.9; the
-release-specific differences of earlier versions (1.2, 1.666) and of the
-later Ultimate Doom and Final Doom executables are not targeted. The default
-profile's `CompatLevel::Doom19` records this in code. Add-on WADs made for
-Boom are detected and run under Boom rules, whose support is partial. The owner's reference
-shareware IWAD is the 1.9 release.
+Until further notice, "vanilla" means the Doom and Doom II **1.9** executables. Quirks, defaults and compatibility flags
+follow 1.9; the release-specific differences of earlier versions (1.2, 1.666) and of the later Ultimate Doom and Final
+Doom executables are not targeted. The default profile's `CompatLevel::Doom19` records this in code. Add-on WADs made
+for Boom are detected and run under Boom rules, whose support is partial. The owner's reference shareware IWAD is the
+1.9 release.
 
-As in Helion, whose "Vanilla" level is likewise 1.9-era behaviour, vanilla
-defaults to 1.9 and individual quirks are compatibility flags. `CompatLevel`
-keeps the other executables, so per-version differences can be added later,
-but emulating them in ordinary play is not a project goal.
+As in Helion, whose "Vanilla" level is likewise 1.9-era behaviour, vanilla defaults to 1.9 and individual quirks are
+compatibility flags. `CompatLevel` keeps the other executables, so per-version differences can be added later, but
+emulating them in ordinary play is not a project goal.
 
-[Demo playback](TODO.md#later-classic-doom-completeness) starts with
-recordings made with 1.9. The rules of other executables may be added later,
-only for playing back their demos.
+[Demo playback](../TODO.md#later-classic-doom-completeness) starts with recordings made with 1.9. The rules of other
+executables may be added later, only for playing back their demos.
 
 ## Long-term target
 
-The long-term goal is to run mods made for Boom and UZDoom, and for the
-standards source ports share, and to offer the features those mods use. This
-is a direction, not a status: it claims no current support and is not required
-for `v1.0.0`.
+The long-term goal is to run mods made for Boom and UZDoom, and for the standards source ports share, and to offer the
+features those mods use. This is a direction, not a status: it claims no current support and is not required for
+`v1.0.0`.
 
 The intended order, which may change as prerequisites become clear:
 
 1. Boom line and sector actions.
-2. Actor definitions and states as data that DeHackEd patches can change, from
-   classic patches through BEX and MBF to MBF21.
+2. Actor definitions and states as data that DeHackEd patches can change, from classic patches through BEX and MBF to
+   MBF21.
 3. UMAPINFO and ID24.
 4. UDMF maps, ACS and DECORATE.
 5. ZScript, by far the largest step.
 
-UZDoom's map features, such as slopes, 3D floors and portals, may come
-alongside the later steps. Boom, MBF, MBF21 and ID24 add no scripting language;
-ACS, DECORATE and ZScript come from the ZDoom family.
+UZDoom's map features, such as slopes, 3D floors and portals, may come alongside the later steps. Boom, MBF, MBF21 and
+ID24 add no scripting language; ACS, DECORATE and ZScript come from the ZDoom family.
 
-Boom and UZDoom can play the same map differently. The compatibility profile
-must select such rules, so that support for one does not change play under
-the other.
+Boom and UZDoom can play the same map differently. The compatibility profile must select such rules, so that support for
+one does not change play under the other.
 
 ## Voodoo dolls
 
 **Implemented.** Earlier starts of the player leave dolls that move, cross lines and teleport as the player, under every
 profile, and hand the player their damage and the items they touch. The
-[actor record](architecture/actors.md#voodoo-dolls) has the details and the small differences left.
+[actor record](../architecture/actors.md#voodoo-dolls) has the details and the small differences left.
 
 ## Boom and MBF features
 
-**Partial.** Add-on WADs made for Boom, MBF or MBF21 run under Boom rules. What works, with its evidence in the
-records of [line specials](architecture/line-specials.md#compatibility-status) and
-[sector movers](architecture/sector-movers.md#compatibility-status):
+**Partial.** Add-on WADs made for Boom, MBF or MBF21 run under Boom rules. What works, with its evidence in the records
+of [line specials](../architecture/line-specials.md#compatibility-status) and
+[sector movers](../architecture/sector-movers.md#compatibility-status):
 
 * choosing the rules from `COMPLVL` or the specials the maps use;
 * `ANIMATED` and `SWITCHES` lumps;
@@ -84,8 +73,8 @@ records of [line specials](architecture/line-specials.md#compatibility-status) a
 * generalized crushers, which also start when crossed, unlike in Boom;
 * generalized lifts: every target, speed and wait, and perpetual ones;
 * generalized stairs: every step and speed, both directions in turn, and chains across flats;
-* Boom's [numbered versions](linedef-action-reference.md#boom-numbered-linedefs) of Doom's actions, and lines that only
-  change a floor's flat and sector type;
+* Boom's [numbered versions](../linedef-action-reference.md#boom-numbered-linedefs) of Doom's actions, and lines that
+  only change a floor's flat and sector type;
 * elevators, which move a floor and ceiling together, and instant floor toggles;
 * teleporters used as switches, and silent teleports to a destination or to another line;
 * exits that work by a shot;
@@ -126,13 +115,12 @@ numbers but two, which Boom and MBF ignore, too: 282 in `hg.wad`, Doom Legacy's 
   carried by its current.
 * The flags that keep things out of deathmatch and cooperative play do nothing, as there is no multiplayer yet.
 
-**Missing:** Boom's extended DeHackEd patches, and MBF's actors, friendly monsters, monster behavior and `OPTIONS`.
-The [working plan](plans/boom-to-id24.md) has the steps.
+**Missing:** Boom's extended DeHackEd patches, and MBF's actors, friendly monsters, monster behavior and `OPTIONS`. The
+[working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary
 
-Use one of these statuses in compatibility-facing documents and change
-descriptions:
+Use one of these statuses in compatibility-facing documents and change descriptions:
 
 | Status | Meaning |
 |---|---|
@@ -143,69 +131,56 @@ descriptions:
 | **Blocked** | Verification or implementation cannot proceed because a required environment, licensed local input, dependency, or decision is unavailable. State the blocker and what would unblock it. |
 | **Regression** | Previously evidenced behavior now fails. Link the evidence, affected scope, and tracking work; do not downgrade the claim silently. |
 
-"Planned", "target", and TODO items describe direction, not a compatibility
-status. Experimental behavior may be listed as **Partial** only when its
-working and non-working scope is explicit; otherwise it is **Untested**.
+"Planned", "target", and TODO items describe direction, not a compatibility status. Experimental behavior may be listed
+as **Partial** only when its working and non-working scope is explicit; otherwise it is **Untested**.
 
 ## Evidence standard
 
-Every **Implemented**, **Partial**, or **Regression** entry must retain enough
-evidence for another contributor to evaluate the claim:
+Every **Implemented**, **Partial**, or **Regression** entry must retain enough evidence for another contributor to
+evaluate the claim:
 
 * input identity and provenance (or a reproducible generated fixture);
 * Redlink revision, platform, and renderer/backend when relevant;
 * setup and exact action or command;
 * expected and observed behavior;
-* the automated test, corpus result, image comparison, or manual-verification
-  record that supports the result; and
+* the automated test, corpus result, image comparison, or manual-verification record that supports the result; and
 * limitations, fallback behavior, and known deviations.
 
-Use behavior-oriented assertions. For visual or renderer work, a valid scene
-construction or emitted geometry count is an integrity signal, not proof of
-correct appearance; retain a rendered-view or image-based oracle where visual
-correctness is claimed. Performance claims require a recorded measurement,
-machine context, and workload; unmeasured claims must remain unproven.
+Use behavior-oriented assertions. For visual or renderer work, a valid scene construction or emitted geometry count is
+an integrity signal, not proof of correct appearance; retain a rendered-view or image-based oracle where visual
+correctness is claimed. Performance claims require a recorded measurement, machine context, and workload; unmeasured
+claims must remain unproven.
 
-For cross-port features, consult the applicable specification and record its
-revision. Compare named port versions using reproducible inputs; treat existing
-implementations, including DSDA Doom and demo recordings for Boom-lineage
-behavior, as evidence rather than universal authority.
+For cross-port features, consult the applicable specification and record its revision. Compare named port versions using
+reproducible inputs; treat existing implementations, including DSDA Doom and demo recordings for Boom-lineage behavior,
+as evidence rather than universal authority.
 
-Historical demo playback is a long-term goal. Limit synchronization claims to
-the recording, engine version, compatibility rules, IWAD revision and ordered
-add-ons tested. Compare gameplay state with a matching reference through the
-end of the recording and report the first divergence. A synchronized demo
-alone cannot establish general gameplay compatibility.
+Historical demo playback is a long-term goal. Limit synchronization claims to the recording, engine version,
+compatibility rules, IWAD revision and ordered add-ons tested. Compare gameplay state with a matching reference through
+the end of the recording and report the first divergence. A synchronized demo alone cannot establish general gameplay
+compatibility.
 
 ## Where to record evidence
 
-* Record malformed-map and recovery-policy findings in
-  [Map compatibility log](map-compatibility-log.md), with generated regression
+* Record malformed-map and recovery-policy findings in [Map compatibility log](map-log.md), with generated regression
   coverage where possible.
-* Keep mutable planned work in [Working TODO](TODO.md), without marking it
-  compatible merely because it is listed.
-* Put lasting architecture or policy decisions in their applicable architecture
-  document, including alternatives, limitations, and why the chosen scope is
-  safe.
-* Put focused regression tests beside the subsystem. Record external/manual
-  evidence in the relevant issue, change description, or a focused document;
-  identify inputs without committing proprietary content.
+* Keep mutable planned work in [Working TODO](../TODO.md), without marking it compatible merely because it is listed.
+* Put lasting architecture or policy decisions in their applicable architecture document, including alternatives,
+  limitations, and why the chosen scope is safe.
+* Put focused regression tests beside the subsystem. Record external/manual evidence in the relevant issue, change
+  description, or a focused document; identify inputs without committing proprietary content.
 
-When a feature becomes more compatible, update the established status record
-in the same change. Do not erase limitations just because the happy path now
-works.
+When a feature becomes more compatible, update the established status record in the same change. Do not erase
+limitations just because the happy path now works.
 
 ## Review checklist
 
 Before describing compatibility, ask:
 
 1. What exact input, behavior, platform, and renderer does this claim cover?
-2. What evidence supports it, and can another contributor reproduce or inspect
-   that evidence lawfully?
+2. What evidence supports it, and can another contributor reproduce or inspect that evidence lawfully?
 3. Which nearby inputs or interactions remain untested, partial, or unsupported?
-4. Does the wording distinguish a parser/integrity pass from gameplay and
-   rendered visual correctness?
+4. Does the wording distinguish a parser/integrity pass from gameplay and rendered visual correctness?
 5. Are fallback paths, diagnostics, and data-loss or crash risks disclosed?
 
-If any answer is absent, use **Untested**, **Partial**, or **Blocked** rather
-than implying complete compatibility.
+If any answer is absent, use **Untested**, **Partial**, or **Blocked** rather than implying complete compatibility.

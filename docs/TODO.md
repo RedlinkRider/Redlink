@@ -135,7 +135,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 
 ## Later: scripting and Boom
 
-The [long-term target](compatibility-status.md#long-term-target) gives the intended order.
+The [long-term target](compatibility/status.md#long-term-target) gives the intended order.
 The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMAPINFO and ID24; do not repeat them here.
 
 - [ ] Compare Boom's actions in play with another port: Team TNT's `BOOMEDIT.WAD`, which shows most of them, and the voodoo
@@ -372,7 +372,7 @@ concrete need and its prerequisites justify design work.
 - [ ] Evaluate ZDoom `MAPINFO` and `ZMAPINFO` for campaign and engine settings
   beyond UMAPINFO.
 - [ ] ZScript, after ACS and DECORATE: the last and largest step of the
-  [long-term target](compatibility-status.md#long-term-target), for the very far future.
+  [long-term target](compatibility/status.md#long-term-target), for the very far future.
 - [ ] Re-think threading before attempting to make the experimental
   `wasm32-unknown-unknown` browser build work. The current threading model is
   incompatible with the browser target; design and verify a browser worker or

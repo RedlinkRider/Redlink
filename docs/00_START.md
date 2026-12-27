@@ -35,7 +35,7 @@ Subsystem work must also follow the relevant architecture documents:
 * [Automap architecture](architecture/automap.md) for automap state, line classification, the map view and GPU-assisted line mapping.
 * [Saved games](architecture/saved-games.md) for what a save holds, its format, and quicksave and quickload.
 * [Resource throttling](resource-throttling.md) for the local Linux launch helper and its CPU and memory limits.
-* [Compatibility status](compatibility-status.md) for the evidence required to describe
+* [Compatibility status](compatibility/status.md) for the evidence required to describe
   IWAD, map, gameplay, renderer, and mod-support behavior accurately.
 * [Research findings](research.md) for revision-specific investigations and measurements.
 * [Rust library API guidelines](rust-api-guidelines.md) for public interfaces in definitions, resources, engine, render and scene.
@@ -106,7 +106,7 @@ order.
 Compatibility is a claim about a defined input, behavior, and evidence; it is
 not established by a successful launch alone. Record implemented, partial,
 unsupported, untested, and blocked behavior according to
-[Compatibility status](compatibility-status.md). Do not describe a planned or
+[Compatibility status](compatibility/status.md). Do not describe a planned or
 untested capability as compatible.
 
 ## Ownership

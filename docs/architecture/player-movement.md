@@ -42,7 +42,7 @@ not renderer mesh construction or window event handling.
   number of grid cells use a safe full-line fallback. Tests compare indexed results with an all-linedef oracle.
 * Blocking Doom map decorations use a second 128-unit spatial index. Their source collision radius gives them a square
   box, and movement slides along its sides. They are infinitely tall for every body but missiles (see [compatibility
-  flags](../compatibility-flags.md)); their height and floor-or-ceiling origin matter only when that flag is off or for
+  flags](../compatibility/flags.md)); their height and floor-or-ceiling origin matter only when that flag is off or for
   missiles. Nonblocking decorations and pickups do not obstruct movement. Other map formats do not inherit Doom
   collision rules.
 * The implemented player body is a square box of radius (half side) 16, height 56 and maximum step 24 map units, with
@@ -238,7 +238,7 @@ view height sinks by 1 unit to 6 and it turns 5 degrees toward where its killer 
 faces the killer, or when there is none (`P_DeathThink`).
 
 By default the player moves and slides as the original does (`classic_wall_sliding`, see [compatibility
-flags](../compatibility-flags.md)). Each tic's momentum is tried in one move, or in two halves when it exceeds 15 toward
+flags](../compatibility/flags.md)). Each tic's momentum is tried in one move, or in two halves when it exceeds 15 toward
 positive x or y (`P_XYMovement`, `positive_moves_split_only`). A rejected move traces from the three leading corners of
 the box along the momentum and takes the nearest line that blocks the slide: a one-sided line seen from its front, or a
 two-sided line whose opening is too low, too short or too high a step; the blocking flag is not tested

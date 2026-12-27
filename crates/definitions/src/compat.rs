@@ -100,7 +100,7 @@ impl CompatLevel {
 }
 
 /// Switches for single engine quirks, documented in
-/// `docs/compatibility-flags.md`.
+/// `docs/compatibility/flags.md`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CompatibilityFlags {
     /// Hitscans and autoaim test a thing along the diagonal of its box, as

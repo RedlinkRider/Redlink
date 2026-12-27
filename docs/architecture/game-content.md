@@ -80,7 +80,7 @@ Hexen or UDMF fields.
    implemented.
 5. Translate supported actions into the engine's semantic model. Keep action execution independent of the source
    numbering scheme.
-6. Document evidence and limits in the [compatibility status](../compatibility-status.md) record. An IWAD identity match
+6. Document evidence and limits in the [compatibility status](../compatibility/status.md) record. An IWAD identity match
    alone does not establish map or gameplay compatibility.
 
 The [resource architecture](resources.md#map-encoding-and-action-rules) documents decoding and ownership. The [specials
@@ -112,5 +112,5 @@ registry of map standards. If a compatibility note includes one, name the port o
 supported there. In particular, do not infer ID24 support from MBF21 support or assign ID24 a complevel number by its
 name.
 
-Every label remains subject to the [compatibility evidence standard](../compatibility-status.md#evidence-standard): state
+Every label remains subject to the [compatibility evidence standard](../compatibility/status.md#evidence-standard): state
 the tested inputs, behavior, limitations, and status. Planned support does not justify a compatibility claim.

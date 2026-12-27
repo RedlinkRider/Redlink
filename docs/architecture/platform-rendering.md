@@ -489,7 +489,7 @@ rounding](classic-rendering.md#bsp-partition-and-seg-rounding) for the carrier i
 fallback rules. The earlier title-image upload path remains renderer capability but is not the current IWAD startup
 presentation.
 
-Known gaps in drawn geometry are in the [map compatibility log](../map-compatibility-log.md); `redlink dev
+Known gaps in drawn geometry are in the [map compatibility log](../compatibility/map-log.md); `redlink dev
 view-coverage` and `dev map-geometry` look for new ones. Redlink is intended to support maps substantially larger than
 ordinary IWAD levels; renderer performance must be characterized with the representative workload suite rather than
 inferred from one map.

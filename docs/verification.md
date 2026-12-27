@@ -93,7 +93,7 @@ Moving code should be its own commit, so that it can be checked by itself:
 
 ## Comparing with the original
 
-The [vanilla target](compatibility-status.md#vanilla-target) is Doom 1.9, and its released source decides what is right.
+The [vanilla target](compatibility/status.md#vanilla-target) is Doom 1.9, and its released source decides what is right.
 
 * Name the routine you compare with (`P_ChangeSector`), in the code or the test, so the next reader can look it up.
 * Take expected values from that source, never from what Redlink does now. A test built from the current output only
@@ -215,4 +215,4 @@ Afterwards, delete the temporary folders you made, and stop only the programs yo
 * Results from one graphics card, driver or system say little about another.
 * Freedoom and test maps don't stand in for the commercial IWADs. Those checks need a contributor's own copy.
 
-See [Compatibility status](compatibility-status.md#evidence-standard) for the evidence a compatibility claim needs.
+See [Compatibility status](compatibility/status.md#evidence-standard) for the evidence a compatibility claim needs.
