@@ -11,12 +11,12 @@
 - Enable Toggle Fists and Chainsaw under Options > Gameplay to switch from the chainsaw to fists
   with slot 1 even without berserk. It defaults to off.
 
-- Load DeHackEd patches from `DEHACKED` lumps and with `--deh FILE` (or `-deh`). Things, frames,
-  pointers, weapons, ammunition and `Misc` numbers such as starting bullets change so far, and
-  decorations and items a patch brings to life act. Messages, map names, stories and other texts of
-  the game change too. Patches may also rename sprites, sounds and songs and change
-  cheat codes. Boom's extension counts too: names of flags, action functions and texts, par
-  times, and patch files that include others. The log names what is left out.
+- Load DeHackEd patches from `DEHACKED` lumps and with `--deh FILE` (or `-deh`). They change things,
+  frames, pointers, weapons, ammunition, `Misc` numbers such as starting bullets, cheat codes,
+  messages, map names, stories and other texts, and rename sprites, sounds and songs. Decorations
+  and items a patch brings to life act. Boom's extension counts too: names of flags, action
+  functions and texts, par times, patch files that include others, and the `[SPRITES]`, `[SOUNDS]`
+  and `[MUSIC]` sections of later ports. The log names what is left out.
 
 - Native loading screens and map loading messages show the current stage. The window title stays
   `Redlink`. Native startup and new games skip the loading screen when ready within 150 ms.

@@ -20,8 +20,8 @@ In Plan 3, most of UMAPINFO can start at any time, while `ID24HACKED` needs Plan
 Three parts of about ten commits each. The owner reviews after each part. Correct the later steps as the earlier ones
 teach something.
 
-**Today:** things, weapons, states and sounds are numbered tables. `DEHACKED` lumps and the files of `--deh` change the
-things, states and pointers in them.
+**Today:** things, weapons, states and sounds are numbered tables. `DEHACKED` lumps and the files of `--deh` change them,
+and the texts and cheats, as far as classic patches and Boom's extension go.
 
 **Terms:** DeHackEd's "frame" is Redlink's *state*; see the [glossary](../glossary.md).
 
@@ -50,7 +50,7 @@ things, states and pointers in them.
 - [x] **5. Texts from a value that patches can change**, with play unchanged.
 - [x] **6. `Text`, `Sound`, `Sprite` and `Cheat`**, including Freedoom's own strings.
 - [x] **7. BEX:** named flags, action functions and strings, par times and included files.
-- [ ] **8. BEX names** of sprites, sounds and music.
+- [x] **8. BEX names** of sprites, sounds and music. New numbers wait for Part C's additional slots.
 
 ### Part C: MBF, MBF21 and more slots
 

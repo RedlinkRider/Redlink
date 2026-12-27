@@ -4,8 +4,8 @@ use redlink_definitions::actors::{
     ActionFunction, ActorFlags, AmmoType, WeaponType,
 };
 use redlink_definitions::{
-    ActorDefinition, AmmoDefinition, GameDefinitions, SoundId, SpriteId, State,
-    StateId, WeaponDefinition, is_string_name,
+    ActorDefinition, AmmoDefinition, GameDefinitions, NameTable, SoundId,
+    SpriteId, State, StateId, WeaponDefinition, is_string_name,
 };
 
 use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property};
@@ -121,6 +121,9 @@ impl Block {
             }
             BlockKind::ParTimes => {
                 each(&mut |property| change_par_time(game, property));
+            }
+            &BlockKind::Names(table) => {
+                each(&mut |property| change_name(game, table, property));
             }
             BlockKind::Include { file, .. } => {
                 return Err(ProblemKind::IncludeOutsideFile(file.clone()));
@@ -397,6 +400,30 @@ fn change_par_time(game: &mut GameDefinitions, property: &Property) -> Change {
     };
     game.replace_par_seconds(&map, seconds);
     Ok(())
+}
+
+/// Reads `TROO = FROG` and `0 = FROG`. Names are the original's, whatever a
+/// patch calls them.
+fn change_name(
+    game: &mut GameDefinitions,
+    table: NameTable,
+    property: &Property,
+) -> Change {
+    let Property { name: old, value, .. } = property;
+    // Some patches add a remark after the name.
+    let new = value.split_whitespace().next().unwrap_or_default();
+    let lump =
+        table.lump(new).ok_or_else(|| ProblemKind::NotAName(new.to_owned()))?;
+    let number = old.parse().ok().or_else(|| table.number_of(old));
+    if number.is_some_and(|number| game.replace_name(table, number, lump)) {
+        return Ok(());
+    }
+    let what = match table {
+        NameTable::Sprites => "sprite",
+        NameTable::Sounds => "sound",
+        NameTable::Songs => "song",
+    };
+    Err(ProblemKind::Missing(format!("{what} {old}")))
 }
 
 /// The one of `all` with this number, which the message calls `what`.

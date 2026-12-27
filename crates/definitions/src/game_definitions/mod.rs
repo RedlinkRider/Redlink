@@ -12,6 +12,7 @@ pub use actor::{
 };
 
 pub use cheat::Cheat;
+pub use names::NameTable;
 
 use crate::actors::{
     ActionFunction, ActorClass, AmmoType, StateLabel, WeaponType,
@@ -21,6 +22,7 @@ use crate::{LumpName, SoundEffect, common_string, par_seconds};
 
 mod actor;
 mod cheat;
+mod names;
 mod read;
 #[cfg(test)]
 mod tests;
@@ -597,11 +599,13 @@ impl GameDefinitions {
     /// assert_eq!(original, Some("TROO"));
     /// ```
     pub fn replace_text(&mut self, old: &str, new: &str) -> bool {
-        let builtin = Self::builtin();
-        let mut found =
-            rename(&mut self.sprites, &builtin.sprites, "", old, new)
-                | rename(&mut self.sounds, &builtin.sounds, "DS", old, new)
-                | rename(&mut self.music, &builtin.music, "D_", old, new);
+        let mut found = false;
+        for table in NameTable::ALL {
+            let number = table.number_of(old);
+            if let (Some(number), Some(new)) = (number, table.lump(new)) {
+                found |= self.replace_name(table, number, new);
+            }
+        }
         for name in names_of(old) {
             self.replace_string(name, new);
             found = true;
@@ -845,27 +849,4 @@ impl GameDefinitions {
             }
         })
     }
-}
-
-/// Gives the lump that is `prefix` and `old` in the original table the name
-/// `prefix` and `new`. Returns whether there is one.
-fn rename(
-    names: &mut [LumpName],
-    original: &[LumpName],
-    prefix: &str,
-    old: &str,
-    new: &str,
-) -> bool {
-    let Ok(old) = LumpName::parse(&format!("{prefix}{old}")) else {
-        return false;
-    };
-    let index = original.iter().position(|&it| it == old);
-    let Some(name) = index.and_then(|index| names.get_mut(index)) else {
-        return false;
-    };
-    let Ok(new) = LumpName::parse(&format!("{prefix}{new}")) else {
-        return false;
-    };
-    *name = new;
-    true
 }

@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use redlink_definitions::NameTable;
+
 mod apply;
 mod read;
 #[cfg(test)]
@@ -85,6 +87,10 @@ pub enum BlockKind {
     /// The par times of maps: Boom's `[PARS]`. Their properties are called
     /// `par` and have two or three numbers.
     ParTimes,
+    /// New names for sprites, sounds or songs, by number or by the old name:
+    /// `[SPRITES]`, `[SOUNDS]` and `[MUSIC]`, which later ports added to
+    /// Boom's sections.
+    Names(NameTable),
     /// Another patch that applies here: Boom's `INCLUDE`.
     /// [`ResourceStore::mount_patch_path`] reads it; [`Patch::apply`] only
     /// reports it.
@@ -184,6 +190,9 @@ pub enum ProblemKind {
     /// The property needs a number.
     #[error("`{0}` is not a number")]
     NotANumber(String),
+    /// The name is too long for a lump, or no four letters for a sprite.
+    #[error("`{0}` cannot be the name of a lump of this kind")]
+    NotAName(String),
     /// A patch includes another, but is in a WAD or not from a file.
     #[error("`{0}` is left out, as only patch files can include others")]
     IncludeOutsideFile(String),

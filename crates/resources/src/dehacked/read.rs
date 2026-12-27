@@ -1,5 +1,7 @@
 //! The lines of a patch, and what each of them starts or says.
 
+use redlink_definitions::NameTable;
+
 use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property};
 
 /// Lines that say something about the patch itself, or only to other
@@ -106,6 +108,9 @@ impl Reader<'_> {
             "[CODEPTR]" => BlockKind::ActionFunctions,
             "[STRINGS]" => BlockKind::Strings,
             "[PARS]" => BlockKind::ParTimes,
+            "[SPRITES]" => BlockKind::Names(NameTable::Sprites),
+            "[SOUNDS]" => BlockKind::Names(NameTable::Sounds),
+            "[MUSIC]" => BlockKind::Names(NameTable::Songs),
             _ => {
                 self.problem(ProblemKind::Unsupported(section.to_owned()));
                 self.place = Place::LeftOut;
@@ -276,7 +281,7 @@ fn included(line: &str) -> Option<&str> {
     word.eq_ignore_ascii_case("INCLUDE").then(|| rest.trim_start())
 }
 
-/// The heading of a section Boom added.
+/// The heading of a section that Boom or a later port added.
 fn section(line: &str) -> Option<&str> {
     let first = line.split_ascii_whitespace().next()?;
     (first.starts_with('[') && first.ends_with(']')).then_some(first)

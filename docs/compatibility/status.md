@@ -119,12 +119,12 @@ numbers but two, which Boom and MBF ignore, too: 282 in `hg.wad`, Doom Legacy's 
 `Sound`, because Redlink decides with [its own groups](../../crates/definitions/src/sound.rs) which sound gives way, and
 `Sprite`, which holds a place in the original's program file and which Boom ignores too.
 
-Of Boom's extension, `[CODEPTR]`, `[STRINGS]`, `[PARS]` and the names of flags apply. Strings
-that other ports added, such as obituaries, are left out and listed in the log. A patch file may include others; a patch
-in a WAD may not, as in Boom.
+Boom's extension applies: `[CODEPTR]`, `[STRINGS]`, `[PARS]` and the names of flags. So do `[SPRITES]`, `[SOUNDS]` and
+`[MUSIC]` of later ports. Strings that other ports added, such as obituaries, are left out and listed in the log. So are
+numbers past the tables of the original and MBF. A patch file may include others; a patch in a WAD may not, as in Boom.
 
-**Missing:** The rest of Boom's extension (`[SPRITES]`, `[SOUNDS]` and `[MUSIC]`), and MBF's actors, friendly
-monsters, monster behavior and `OPTIONS`. The [working plan](../plans/boom-to-id24.md) has the steps.
+**Missing:** MBF's actors, friendly monsters, monster behavior and `OPTIONS`, and MBF21's patches with their additional
+slots. The [working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary
 

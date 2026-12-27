@@ -516,6 +516,37 @@ fn par_times_are_for_maps_of_episodes_or_without() {
 }
 
 #[test]
+fn sections_rename_by_number_or_by_the_original_name() {
+    let (game, problems) = applied(
+        b"[SPRITES]\n\
+          troo = POSS with a remark\n\
+          29 = FROG\n\
+          SPOS = LONG1\n\
+          247 = NEWS\n\
+          [SOUNDS]\n\
+          1 = bow\n\
+          0 = none\n\
+          SHOTGN = boom\n\
+          [Music]\n\
+          runnin = walks\n\
+          shotgn = walks\n",
+    );
+    let expected = [
+        "line 4: `LONG1` cannot be the name of a lump of this kind",
+        "line 5: there is no sprite 247",
+        "line 8: there is no sound 0",
+        "line 12: there is no song shotgn",
+    ];
+    assert_eq!(problems, expected);
+    let sprites = [0, 29].map(|id| game.sprite(SpriteId(id)));
+    assert_eq!(sprites, [Some("POSS"), Some("FROG")]);
+    assert_eq!(game.effect_lump(SoundEffect::Pistol), "DSBOW");
+    assert_eq!(game.effect_lump(SoundEffect::Shotgun), "DSBOOM");
+    let first = "D_RUNNIN".parse().unwrap();
+    assert_eq!(game.music_lump(first).as_str(), "D_WALKS");
+}
+
+#[test]
 fn what_cannot_be_applied_is_reported_and_changes_nothing() {
     let (game, problems) = applied(
         b"Thing 0\n\
