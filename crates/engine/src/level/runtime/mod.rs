@@ -20,12 +20,14 @@ mod bsp;
 mod events;
 mod grid;
 mod line_candidates;
+mod line_effect;
 mod map_data;
 mod parts;
 mod saved;
 mod sight;
 mod spatial;
 pub(crate) use line_candidates::LineCandidates;
+pub(crate) use line_effect::LineEffect;
 pub use saved::RestoreError;
 pub(crate) use saved::SavedLevel;
 

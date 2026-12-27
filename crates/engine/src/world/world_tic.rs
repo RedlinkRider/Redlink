@@ -117,7 +117,7 @@ impl SectorMovers {
         }
     }
 
-    /// Starts what the monsters' deaths, uses, steps and shots of this tic
+    /// Starts what the monsters' deaths, states, uses, steps and shots of this tic
     /// activated.
     fn run_monster_actions(
         &mut self,
@@ -126,6 +126,9 @@ impl SectorMovers {
     ) {
         for effect in level.take_boss_death_effects() {
             self.start_boss_death(level, effect);
+        }
+        for (id, effect) in level.take_line_effects() {
+            self.run_line_effect(level, id, effect, player);
         }
         for (monster, line) in level.take_monster_line_uses() {
             self.use_line_by_monster(level, monster, line, player);

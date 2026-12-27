@@ -1,7 +1,9 @@
 //! What happens during a tic that others act on: hits, lines and boss
 //! deaths are queued here and taken once a tic.
 
-use super::{ActorId, MapPoint, RuntimeLevel, SightBody, SoundEvent};
+use super::{
+    ActorId, LineEffect, MapPoint, RuntimeLevel, SightBody, SoundEvent,
+};
 use crate::level::LineCrossing;
 use redlink_definitions::actors::BossDeathEffect;
 
@@ -26,6 +28,8 @@ pub(super) struct TicEvents {
     monster_shot_lines: Vec<usize>,
     /// Boss death effects due, for the sector movers.
     boss_death_effects: Vec<BossDeathEffect>,
+    /// Lines that states acted as and whose states, for the sector movers.
+    line_effects: Vec<(ActorId, LineEffect)>,
 }
 
 impl TicEvents {
@@ -39,6 +43,7 @@ impl TicEvents {
         self.shot_lines.clear();
         self.monster_shot_lines.clear();
         self.boss_death_effects.clear();
+        self.line_effects.clear();
     }
 }
 
@@ -101,6 +106,15 @@ impl RuntimeLevel {
     /// Queues a boss death effect, for the sector movers.
     pub(crate) fn queue_boss_death_effect(&mut self, effect: BossDeathEffect) {
         self.events.boss_death_effects.push(effect);
+    }
+
+    /// Queues a line that a state of actor `id` acts as, for the sector movers.
+    pub(crate) fn queue_line_effect(
+        &mut self,
+        id: ActorId,
+        effect: LineEffect,
+    ) {
+        self.events.line_effects.push((id, effect));
     }
 
     /// Queues `damage` to the player from `inflictor`, sent by a monster
@@ -167,6 +181,11 @@ impl RuntimeLevel {
     /// activation, in hit order.
     pub(crate) fn take_monster_shot_lines(&mut self) -> Vec<usize> {
         std::mem::take(&mut self.events.monster_shot_lines)
+    }
+
+    /// Takes the lines that states acted as since the last call, in order.
+    pub(crate) fn take_line_effects(&mut self) -> Vec<(ActorId, LineEffect)> {
+        std::mem::take(&mut self.events.line_effects)
     }
 
     /// Takes the boss death effects due since the last call.

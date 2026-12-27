@@ -116,6 +116,8 @@ numbers but two, which Boom and MBF ignore, too: 282 in `hg.wad`, Doom Legacy's 
 * The player passes a silent line-to-line teleport as in Helion, monsters and dolls as in Boom.
 * Each body looks past a water surface from its own height, as in Helion. Decorations that hang under water are not
   carried by its current.
+* An action that works once does so each time MBF's `LineEffect` asks for it, as in Helion. In MBF, the state that asked
+  has no effect any more.
 * The flags that keep things out of deathmatch and cooperative play do nothing, as there is no multiplayer yet.
 
 **Partial:** Classic DeHackEd patches apply, from `DEHACKED` lumps and `--deh`. Two of their blocks change nothing:
@@ -126,10 +128,10 @@ Boom's extension applies: `[CODEPTR]`, `[STRINGS]`, `[PARS]` and the names of fl
 `[MUSIC]` of later ports. Strings that other ports added, such as obituaries, are left out and listed in the log. So are
 numbers past the tables of the original and MBF. A patch file may include others; a patch in a WAD may not, as in Boom.
 
-MBF's action functions `Detonate`, `Spawn`, `Turn`, `Face`, `Scratch`, `PlaySound`, `RandomJump`, `Die` and
-`Mushroom` work in any patch.
+MBF's action functions `Detonate`, `Spawn`, `Turn`, `Face`, `Scratch`, `PlaySound`, `RandomJump`, `Die`,
+`Mushroom` and `LineEffect` work in any patch.
 
-**Missing:** MBF's `LineEffect`, its actors, friendly monsters and monster behavior, with their entries
+**Missing:** MBF's actors, friendly monsters and monster behavior, with their entries
 in `OPTIONS`, and MBF21's patches with their additional slots. The [working plan](../plans/boom-to-id24.md) has the
 steps.
 

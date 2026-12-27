@@ -10,7 +10,9 @@ use std::ops::ControlFlow;
 
 use redlink_definitions::SoundEffect;
 
-use crate::level::{ActorId, LineCrossing, RuntimeLevel, SightBody};
+use crate::level::{
+    ActorId, LineCrossing, LineEffect, RuntimeLevel, SightBody,
+};
 use crate::movers::{SectorMovers, UseOutcome, change_floors};
 use crate::player::PlayerBody;
 use crate::specials::{
@@ -252,6 +254,36 @@ impl SectorMovers {
         {
             level.clear_line_special(line);
         }
+    }
+
+    /// Does what a line with the special and the tag of `effect` does when
+    /// the player, without a key, uses or crosses it. A teleport takes actor
+    /// `id`. One that works once does so on every call, as in Helion; in MBF
+    /// its state has no effect any more. Source: `A_LineEffect`.
+    pub(crate) fn run_line_effect(
+        &mut self,
+        level: &mut RuntimeLevel,
+        id: ActorId,
+        effect: LineEffect,
+        player: Option<SightBody>,
+    ) {
+        let Some(line) = level.effect_line(effect) else { return };
+        let special = line.special;
+        let accepted = special.trigger.is_some_and(|trigger| {
+            let activation = trigger.activation;
+            let set_off = activation.by_use() || activation == Activation::Walk;
+            set_off && trigger.players
+        });
+        if !accepted || refusing_lock(special, None).is_some() {
+            return;
+        }
+        let Some(first) = level.replace_first_line(line) else { return };
+        if let LineAction::Teleport(action) = special.action {
+            level.teleport_actor(id, 0, action, player);
+        } else {
+            self.run_action(level, 0, special);
+        }
+        level.replace_first_line(first);
     }
 
     fn run_action(

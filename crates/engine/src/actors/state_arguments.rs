@@ -5,7 +5,7 @@
 
 use super::whole_degrees;
 use crate::level::{
-    ActorId, ActorState, MapPoint, RuntimeActor, RuntimeActorSpawn,
+    ActorId, ActorState, LineEffect, MapPoint, RuntimeActor, RuntimeActorSpawn,
     RuntimeLevel, SightBody, approx_distance,
 };
 use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
@@ -66,6 +66,12 @@ impl RuntimeLevel {
                     actor.health = 0;
                 }
                 self.kill_actor(id, false, player);
+            }
+            ActionFunction::LineEffect => {
+                self.queue_line_effect(
+                    id,
+                    LineEffect { raw: first, tag: second },
+                );
             }
             ActionFunction::Mushroom => {
                 let reach = in_range(state.definition().damage);

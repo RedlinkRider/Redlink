@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::LineCrossing;
+use crate::level::LineEffect;
+use redlink_definitions::actors::ActionFunction;
 
 /// Generalized doors at normal speed that open and stay.
 const WALK_ONCE_DOOR: i32 = 0x3C00 | 0x28;
@@ -203,4 +205,50 @@ fn a_flagged_line_passes_the_use_on_to_the_lines_behind_it() {
         );
         assert_eq!(movers.active_count(), usize::from(works), "{rules:?}");
     }
+}
+
+#[test]
+fn a_state_acts_as_a_line_that_is_used_or_crossed() {
+    const MONSTERS_ONLY_TELEPORT: i32 = 126;
+    const USE_ONCE_DOOR: i32 = 103;
+    let effect = |raw| LineEffect { raw, tag: 5 };
+    let (mut level, _) = boom_corridor(0);
+    let id = level.add_test_monster(p(-40., 0.), 3004);
+    let first = level.line(0).unwrap().clone();
+    for (raw, opens) in [
+        (WALK_ONCE_DOOR, true),
+        (USE_ONCE_DOOR, true),
+        (GUN_ONCE_DOOR, false),
+        (LOCKED_WALK_DOOR, false),
+        (MONSTERS_ONLY_TELEPORT, false),
+        (0, false),
+    ] {
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        // Also a special that a line loses works each time.
+        level.queue_line_effect(id, effect(raw));
+        movers.tic(&mut level, None);
+        assert_eq!(movers.active_count(), usize::from(opens), "{raw}");
+    }
+    assert_eq!(level.line(0), Some(&first));
+
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    movers.run_line_effect(&mut level, id, effect(52), None);
+    assert!(movers.is_exit_requested());
+}
+
+#[test]
+fn the_sectors_a_state_can_move_count_as_movable() {
+    let (mut level, _) = boom_corridor(0);
+    level.set_test_line_special(WEST_DOOR_LINE, 0);
+    level.set_test_line_special(EAST_DOOR_LINE, 0);
+    assert!(movable_sectors(&level).is_empty());
+    level.patch_test_definitions(|game| {
+        let id = redlink_definitions::StateId(174);
+        let state = *game.state(id).unwrap();
+        let action = Some(ActionFunction::LineEffect);
+        let misc = [WALK_ONCE_DOOR, 5];
+        let state = redlink_definitions::State { action, misc, ..state };
+        game.replace_state(id, state);
+    });
+    assert_eq!(movable_sectors(&level), [DOOR].into());
 }

@@ -190,6 +190,9 @@ pub enum ActionFunction {
     RandomJump,
     /// Die at once.
     Die,
+    /// Do what a line with the special `misc1` and the tag `misc2` does when
+    /// the player uses or crosses it.
+    LineEffect,
     /// Explode and throw up a cloud of the mancubus's fireballs, which fall:
     /// one for every 8 units up to the thing's own damage, both ways along x
     /// and y. `misc1` is how high they are aimed for each unit outward and

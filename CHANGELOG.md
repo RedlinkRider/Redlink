@@ -34,7 +34,7 @@
 - Follow the `comp_*` entries of a WAD's `OPTIONS` lump, as for ghosts, stairs or stuck monsters,
   from Boom's rules on.
 - Patches can use MBF's action functions `Detonate`, `Spawn`, `Turn`, `Face`, `Scratch`,
-  `PlaySound`, `RandomJump`, `Die` and `Mushroom`.
+  `PlaySound`, `RandomJump`, `Die`, `Mushroom` and `LineEffect`.
 
 ### Fixed bugs
 

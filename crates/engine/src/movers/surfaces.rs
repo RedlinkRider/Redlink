@@ -37,7 +37,7 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     for tag in level.boss_death_tags() {
         moving.extend(tagged_indices(level, tag.into()));
     }
-    for line in level.lines() {
+    for line in &acting_lines(level) {
         let Some(trigger) = line.special.trigger else { continue };
         match line.special.action {
             LineAction::Donut => {
@@ -81,6 +81,12 @@ pub fn movable_sectors(level: &RuntimeLevel) -> BTreeSet<usize> {
     moving
 }
 
+/// The map's lines with a special, and those that states can act as.
+fn acting_lines(level: &RuntimeLevel) -> Vec<RuntimeLine> {
+    let own = level.lines().filter(|line| line.special.raw != 0).cloned();
+    own.chain(level.effect_lines()).collect()
+}
+
 fn tagged_indices(
     level: &RuntimeLevel,
     tag: i32,
@@ -109,7 +115,7 @@ pub fn scrolling_surfaces(level: &RuntimeLevel) -> BTreeSet<ScrolledSurface> {
 #[must_use]
 pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
     let mut sectors = BTreeSet::new();
-    for line in level.lines() {
+    for line in &acting_lines(level) {
         if line.special.action == LineAction::Donut {
             sectors.extend(level.tagged_sectors(line.tag).filter_map(|hole| {
                 floor::donut_sectors(level, hole).map(|(ring, _)| ring.index())
@@ -133,8 +139,8 @@ pub fn changing_floor_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
 /// See the [example](movable_sectors).
 #[must_use]
 pub fn changing_ceiling_surfaces(level: &RuntimeLevel) -> BTreeSet<usize> {
-    level
-        .lines()
+    acting_lines(level)
+        .iter()
         .filter(|line| {
             matches!(
                 line.special.action,

@@ -217,6 +217,18 @@ impl GameDefinitions {
         self.states.get(usize::try_from(id.0).ok()?)
     }
 
+    /// Every state, in the order of their numbers.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    ///
+    /// let mut states = GameDefinitions::builtin().states();
+    /// assert!(states.any(|state| state.tics == -1));
+    /// ```
+    pub fn states(&self) -> impl Iterator<Item = &State> {
+        self.states.iter()
+    }
+
     /// The four-letter name of a sprite, if there is one with this number.
     /// See the [example](Self).
     #[must_use]

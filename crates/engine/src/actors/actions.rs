@@ -145,6 +145,7 @@ impl RuntimeLevel {
             | ActionFunction::Scratch
             | ActionFunction::PlaySound
             | ActionFunction::Die
+            | ActionFunction::LineEffect
             | ActionFunction::Mushroom => {
                 self.call_state_action(id, action, player);
             }
