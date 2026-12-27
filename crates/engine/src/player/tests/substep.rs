@@ -335,3 +335,42 @@ fn hugging_a_wall_does_not_squeeze_the_body_into_a_passage_as_wide_as_it() {
         assert!(body.position.y < 0., "{degrees}: in to {:?}", body.position);
     }
 }
+
+#[test]
+fn running_into_a_wall_end_still_allows_turning_away() {
+    let map = level(&[(p(20., 0.), p(20., 1000.), Some(0), None, 0)]);
+    let command = PlayerCommand {
+        input: crate::TicInput {
+            forward: true,
+            run: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    for degrees in [45_f64, 60., 75.] {
+        let mut body = PlayerBody::spawn(&map).unwrap();
+        body.position = p(0., -20.);
+        body.yaw_radians = degrees.to_radians();
+        for _ in 0..12 {
+            body.run_tics(&map, command, 1);
+        }
+        let turn = body.position;
+        assert!(
+            turn.y > 0.
+                && !check_position(&map, p(turn.x + 4., turn.y))
+                    .unwrap()
+                    .fits(),
+            "{degrees}: {turn:?}"
+        );
+        body.yaw_radians = std::f64::consts::PI;
+        for _ in 0..35 {
+            body.run_tics(&map, command, 1);
+        }
+        assert!(
+            body.position.x < turn.x - 20.,
+            "{degrees}: {:?}",
+            body.position
+        );
+        assert!(check_position(&map, body.position).unwrap().fits());
+    }
+}
