@@ -2,12 +2,12 @@
 //! sliding with friction, and gravity.
 
 use super::attack::angle_between;
-use super::bounce::{bouncer_gravity, floor_bounce};
+use super::bounce::Bouncer;
 use super::chase::FLOAT_SPEED;
 use crate::level::{
     ActorId, Friction, MAX_STEP_HEIGHT, MapPoint, PlayerHit,
     PositionBlockReason, RuntimeActor, RuntimeLevel, SightBody, SoundOrigin,
-    approx_distance, body_bounce, full_bounce, player_bounce, query_position,
+    approx_distance, query_position,
 };
 use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::ActorFlags;
@@ -236,34 +236,10 @@ impl RuntimeLevel {
         floor
     }
 
-    /// What is left of the momentum of an actor after it hits a wall on its
-    /// way to `destination`, or `None` if it does not bounce. All do on ice,
-    /// a voodoo doll like the player. Source: `P_XYMovement` in MBF.
-    fn bounce_off_wall(
-        &self,
-        actor: &RuntimeActor,
-        destination: MapPoint,
-    ) -> Option<[f64; 2]> {
-        let flags = actor.flags();
-        if !flags.bounces && !self.friction_of(actor).is_ice() {
-            return None;
-        }
-        let line = self.line(self.wall_struck(actor, destination)?)?;
-        let along = [line.end.x - line.start.x, line.end.y - line.start.y];
-        let [x, y, _] = actor.momentum;
-        if actor.is_voodoo_doll() {
-            player_bounce([x, y], along)
-        } else if flags.bounces && flags.no_gravity {
-            Some(full_bounce([x, y], along))
-        } else {
-            Some(body_bounce([x, y], along))
-        }
-    }
-
     /// The wall that keeps `actor` out of `destination`: a one-sided line, a
     /// step too high or an opening too low. A line that only has a blocking
     /// flag is none. Source: `blockline` in `PIT_CheckLine`.
-    fn wall_struck(
+    pub(super) fn wall_struck(
         &self,
         actor: &RuntimeActor,
         destination: MapPoint,
@@ -352,34 +328,14 @@ impl RuntimeLevel {
             .vertical_bounds(actor, flags)
             .unwrap_or((query.geometry.floor_z, query.geometry.ceiling_z));
         let before = actor.momentum[2];
-        let mut rise = before;
-        let mass = actor.state.map_or(0, |state| state.definition().mass);
-        let bouncing = flags.bounces && before != 0.0;
-        let mut feet_z = actor.feet_z + rise;
+        let mut feet_z = actor.feet_z + before;
         if flags.float && !actor.skull_fly && !actor.in_float {
             feet_z += self.float_toward_target(actor, feet_z, player);
         }
-        // QUIRK: under a floor at -32768 there is no lower height, so a body
-        // that falls to it never lands and slides without friction, as in
-        // `P_ZMovement`. Voodoo dolls work as timers there.
-        if wrapped_height(feet_z) <= floor {
-            feet_z = floor;
-            rise = if bouncing && before < 0.0 {
-                floor_bounce(flags, mass, before)
-            } else {
-                rise.max(0.0)
-            };
-        } else if !flags.no_gravity {
-            rise = if bouncing {
-                bouncer_gravity(mass, rise)
-            } else {
-                after_gravity(rise)
-            };
-        }
-        if wrapped_height(feet_z + actor.height) > ceiling {
-            rise = if bouncing { -before.abs() } else { rise.min(0.0) };
-            feet_z = (ceiling - actor.height).max(floor);
-        }
+        let bounced = Bouncer::of(actor)
+            .and_then(|bouncer| bouncer.fall(feet_z, floor, ceiling));
+        let (feet_z, rise) =
+            bounced.unwrap_or_else(|| fall(actor, feet_z, floor, ceiling));
         let position = actor.position();
         self.set_actor_pose(id, position, feet_z);
         if let Some(actor) = self.actor_mut(id) {
@@ -437,6 +393,31 @@ impl RuntimeLevel {
     }
 }
 
+/// Where a body is that has moved to `feet_z`, and its vertical momentum: it
+/// stops at the floor and the ceiling. Source: `P_ZMovement`.
+fn fall(
+    actor: &RuntimeActor,
+    mut feet_z: f64,
+    floor: f64,
+    ceiling: f64,
+) -> (f64, f64) {
+    let mut rise = actor.momentum[2];
+    // QUIRK: under a floor at -32768 there is no lower height, so a body
+    // that falls to it never lands and slides without friction, as in
+    // `P_ZMovement`. Voodoo dolls work as timers there.
+    if wrapped_height(feet_z) <= floor {
+        feet_z = floor;
+        rise = rise.max(0.0);
+    } else if !actor.flags().no_gravity {
+        rise = after_gravity(rise);
+    }
+    if wrapped_height(feet_z + actor.height) > ceiling {
+        rise = rise.min(0.0);
+        feet_z = (ceiling - actor.height).max(floor);
+    }
+    (feet_z, rise)
+}
+
 /// The vertical momentum `rise` after a tic of gravity in the air. A fall
 /// starts twice as fast. Source: `P_ZMovement`.
 pub(super) fn after_gravity(rise: f64) -> f64 {
@@ -445,7 +426,7 @@ pub(super) fn after_gravity(rise: f64) -> f64 {
 
 /// `height` as the original's `fixed_t` holds it, which goes on at the other
 /// end of its range past either end.
-fn wrapped_height(height: f64) -> f64 {
+pub(super) fn wrapped_height(height: f64) -> f64 {
     let half = HEIGHT_RANGE / 2.0;
     if (-half..half).contains(&height) {
         height

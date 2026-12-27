@@ -58,10 +58,10 @@ and the texts and cheats, as far as classic patches and Boom's extension go.
 - [x] **2. Own rules for MBF and MBF21** instead of Boom's, and the `OPTIONS` lump. The later steps add the entries
   for what they bring.
 - [ ] **3. MBF's action functions and actors**, and `BOUNCES` and `TOUCHY`. See [what MBF changes](#what-mbf-changes).
-- [ ] **3a. Keep the feature sets apart**, by [four rules](../architecture/game-content.md#keeping-feature-sets-apart):
+- [x] **3a. Keep the feature sets apart**, by [four rules](../architecture/game-content.md#keeping-feature-sets-apart):
   - [x] content has an origin, and one gate lets it in;
   - [x] nothing outside `CompatibilityProfile` can compare levels;
-  - [ ] bouncing enters the shared code at one place.
+  - [x] bouncing enters the shared code at one place.
 - [ ] **4. Friendly monsters.**
 - [ ] **5. Monster behavior.**
 - [ ] **6. Objects tip over ledges.**

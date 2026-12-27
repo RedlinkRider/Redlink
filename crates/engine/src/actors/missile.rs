@@ -2,7 +2,7 @@
 
 use super::actions::class_sound;
 use super::attack::angle_between;
-use super::bounce::{bouncer_gravity, floor_bounce};
+use super::bounce::Bouncer;
 use super::damage::DamageSource;
 use super::momentum::{after_gravity, next_move_step};
 use super::player_attack::player_shot_start;
@@ -306,7 +306,6 @@ impl RuntimeLevel {
         let Some(missile) = self.actor(id) else { return Impact::Sky };
         let flags = missile.flags();
         let no_clip = flags.no_clip;
-        let mass = missile.state.map_or(0, |state| state.definition().mass);
         let Some(sector) = self
             .point_sector(missile.position())
             .ok()
@@ -319,15 +318,17 @@ impl RuntimeLevel {
         let (position, height) = (missile.position(), missile.height);
         let floor = sector.floor_height;
         let ceiling = sector.ceiling_height;
-        if flags.bounces && dz == 0.0 && feet_z == floor {
+        let bounced = Bouncer::of(missile).and_then(|bouncer| {
+            let sky = self.has_sky_ceiling(sector_id);
+            bouncer.missile_fall(feet_z, floor, ceiling, sky)
+        });
+        if let Some((feet_z, rise)) = bounced {
+            self.set_actor_pose(id, position, feet_z);
+            self.set_rise(id, rise);
             return Impact::Nothing;
         }
         if feet_z <= floor {
             self.set_actor_pose(id, position, floor);
-            if flags.bounces && dz < 0.0 {
-                self.set_rise(id, floor_bounce(flags, mass, dz));
-                return Impact::Nothing;
-            }
             return if no_clip {
                 self.stop_vertical(id, |dz| dz < 0.0);
                 Impact::Nothing
@@ -336,12 +337,7 @@ impl RuntimeLevel {
             };
         }
         if !flags.no_gravity {
-            let rise = if flags.bounces && dz != 0.0 {
-                bouncer_gravity(mass, dz)
-            } else {
-                after_gravity(dz)
-            };
-            self.set_rise(id, rise);
+            self.set_rise(id, after_gravity(dz));
         }
         if feet_z + height > ceiling {
             self.set_actor_pose(id, position, (ceiling - height).max(floor));
@@ -351,10 +347,6 @@ impl RuntimeLevel {
             }
             if self.has_sky_ceiling(sector_id) {
                 return Impact::Sky;
-            }
-            if flags.bounces && dz > 0.0 {
-                self.set_rise(id, -dz);
-                return Impact::Nothing;
             }
             return Impact::Explode;
         }
