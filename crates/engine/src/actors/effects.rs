@@ -163,7 +163,7 @@ impl RuntimeLevel {
             state.shorten_tics(self.random_mut().byte() & shorten);
         }
         if let Some(effect) = self.actor_mut(id) {
-            effect.state = Some(state);
+            effect.begin(state);
             effect.momentum = [0.0, 0.0, rise];
         }
         Some(id)

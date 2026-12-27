@@ -29,7 +29,7 @@ impl RuntimeLevel {
     /// `PainDie`: falls and spits lost souls to the left, back and right.
     pub(super) fn pain_die(&mut self, id: ActorId, player: Option<SightBody>) {
         let Some(actor) = self.actor_mut(id) else { return };
-        actor.solid = false;
+        actor.flags.solid = false;
         let facing = f64::from(actor.angle_degrees);
         for turn in [90.0, 180.0, 270.0] {
             self.spit_lost_soul(id, facing + turn, player);
@@ -83,7 +83,7 @@ impl RuntimeLevel {
         };
         self.wake_lost_soul(soul_id, target);
         let blocked = self.actor(soul_id).is_none_or(|actor| {
-            self.try_move(actor, position, soul.flags, player).is_err()
+            self.try_move(actor, position, actor.flags(), player).is_err()
                 || !anywhere && self.is_in_floor(actor)
         });
         if blocked {
@@ -139,9 +139,11 @@ impl RuntimeLevel {
         let nightmare = self.skill() == SkillLevel::Nightmare;
         let fast = self.fast_monsters();
         if let Some(actor) = self.actor_mut(id) {
-            actor.state =
+            if let Some(state) =
                 ActorState::enter(game, soul.class, StateLabel::Spawn)
-                    .map(|state| state.with_fast_monsters(fast));
+            {
+                actor.begin(state.with_fast_monsters(fast));
+            }
             actor.reaction_time =
                 if nightmare { 0 } else { soul.reaction_time };
             actor.target = target;

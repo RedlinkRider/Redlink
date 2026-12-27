@@ -394,7 +394,7 @@ impl RuntimeLevel {
                 })
         };
         let stopped_by_bodies =
-            actor.solid || !self.profile().nonsolid_actors_pass_bodies();
+            actor.is_solid() || !self.profile().nonsolid_actors_pass_bodies();
         let position_blocked = !query.geometry.fits()
             || (!actor.is_voodoo_doll()
                 && query.contacted_lines.iter().any(monster_line))

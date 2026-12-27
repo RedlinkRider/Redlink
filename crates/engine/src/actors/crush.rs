@@ -34,7 +34,7 @@ impl RuntimeLevel {
                 continue;
             };
             actor.state = Some(gibs);
-            actor.solid = false;
+            actor.flags.solid = false;
             self.flatten_actor(id);
         }
     }

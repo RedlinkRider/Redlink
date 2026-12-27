@@ -133,7 +133,7 @@ impl RuntimeLevel {
         let id = self.add_actor(spawn, false, None, angle_degrees).ok()?;
         state.shorten_tics(self.random_mut().byte() & 3);
         if let Some(missile) = self.actor_mut(id) {
-            missile.state = Some(state);
+            missile.begin(state);
             missile.momentum = momentum;
             missile.shooter = Some(launch.shooter);
         }
@@ -206,7 +206,7 @@ impl RuntimeLevel {
             y: missile.position().y + dy,
         };
         let feet_z = missile.feet_z;
-        if missile.state.is_some_and(|state| state.definition().flags.no_clip) {
+        if missile.flags().no_clip {
             self.set_actor_pose(id, destination, feet_z);
             return Impact::Nothing;
         }
@@ -301,8 +301,7 @@ impl RuntimeLevel {
     /// the boss brain's spawn shot, stops rising or falling there instead.
     fn missile_fall(&mut self, id: ActorId, dz: f64) -> Impact {
         let Some(missile) = self.actor(id) else { return Impact::Sky };
-        let no_clip =
-            missile.state.is_some_and(|state| state.definition().flags.no_clip);
+        let no_clip = missile.flags().no_clip;
         let Some(sector) = self
             .point_sector(missile.position())
             .ok()

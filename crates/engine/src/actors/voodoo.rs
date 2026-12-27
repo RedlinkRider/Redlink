@@ -56,8 +56,11 @@ impl RuntimeLevel {
             doll.map_thing = Some(thing.id);
             doll.type_id = Some(thing.type_id);
             doll.angle_degrees = spawn_angle_degrees(thing.angle_degrees);
-            doll.state =
-                ActorState::enter(game, definition.class, StateLabel::Spawn);
+            if let Some(state) =
+                ActorState::enter(game, definition.class, StateLabel::Spawn)
+            {
+                doll.begin(state);
+            }
         }
         Ok(id)
     }

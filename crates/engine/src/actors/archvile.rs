@@ -116,7 +116,7 @@ impl RuntimeLevel {
         };
         let Some(actor) = self.actor_mut(corpse) else { return };
         actor.health = state.definition().health;
-        actor.solid = true;
+        actor.flags = state.definition().flags;
         actor.target = None;
         self.resize_actor(corpse, radius, height);
         self.monster_sound(corpse, "DSSLOP");
@@ -150,7 +150,7 @@ impl RuntimeLevel {
             return;
         };
         if let Some(actor) = self.actor_mut(fire) {
-            actor.state = Some(state);
+            actor.begin(state);
             actor.shooter = Some(ActorTarget::Actor(id));
             actor.target = victim;
         }

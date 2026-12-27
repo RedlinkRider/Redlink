@@ -7,6 +7,7 @@ use super::{
 };
 use crate::level::MapPoint;
 use crate::level::runtime::saved::RestoreError;
+use redlink_definitions::actors::ActorFlags;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -238,7 +239,11 @@ impl ActorArena {
             radius: spawn.radius,
             height: spawn.height,
             health: spawn.health,
-            solid: spawn.solid && spawn.health > 0,
+            flags: ActorFlags {
+                solid: spawn.solid && spawn.health > 0,
+                shootable: true,
+                ..ActorFlags::default()
+            },
             grounded,
             map_thing,
             type_id,

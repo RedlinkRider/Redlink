@@ -50,6 +50,12 @@ Action functions are the original ones, named as DEHACKED/BEX codepointers (`Loo
 …). The engine implements them on shared routines (bullet attack, melee strike, missile launch), so their classic damage
 and behavior stay exact. Parameterized MBF21 action functions can later be added on the same routines.
 
+### Flags
+
+`RuntimeActor::flags` are an actor's own, as `mobj->flags` in the original. The definition supplies the first ones when
+the actor spawns, respawns or is raised. Whether an actor is solid is a flag too, but the code that spawns it chooses:
+effects never are.
+
 ## Actor identity and removal
 
 An `ActorId` identifies one actor within the `RuntimeLevel` that created it. It pairs an arena
@@ -89,23 +95,13 @@ flags, states and action arguments, in definitions rather than in engine code th
 
 ### Fuzz and other flags on a single actor
 
-Can any monster or thing be drawn as fuzz? The renderer can already do it: `WorldSprite::fuzz` works for every sprite.
-The data cannot say it yet:
+Each actor has [its own flags](#flags), so one monster can be drawn as fuzz while others of its class are not. What is
+still missing:
 
-* `ActorFlags::shadow` belongs to the actor class, so all actors of a class have it or none. The original copies the
-  class's flags to each actor (`mobj->flags`) and changes them there.
-* Pickups and most decorations are map things without an actor, and `redlink-scene` always draws them plain.
-
-When scripting or a patch first needs it, give each actor its own flags:
-
-* `RuntimeActor` gets an `ActorFlags` value, copied from its definition when it spawns, is raised or respawns. Rules and
-  drawing read the actor's flags; the definition only supplies the first value. The separate `solid`, `skull_fly`,
-  `ambush` and `dropped` fields are the same kind of state and can join them.
-* Aiming at a shadow (`target_is_shadow`) and drawing one then follow the same flag, as in the original, where
-  `MF_SHADOW` does both. A player's partial invisibility stays the player's power.
-* A decoration or pickup needs an actor class before it can have flags. Fuzz alone does not justify an actor for every
-  torch; do it when definitions from a mod replace the built-in tables.
-* Measure `dev actor-sim` on a map with thousands of monsters before and after, since every actor grows.
+* The `skull_fly`, `ambush`, `dropped` and similar fields of `RuntimeActor` are the same kind of state and can join the
+  flags when something needs to change them by name.
+* Most pickups and decorations are map things without an actor, and `redlink-scene` always draws them plain. Fuzz alone
+  does not justify an actor for every torch.
 
 ## Provenance
 

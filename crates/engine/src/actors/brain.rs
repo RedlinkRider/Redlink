@@ -160,7 +160,9 @@ impl RuntimeLevel {
             ActorState::enter(self.definitions(), class, StateLabel::Spawn)
                 .map(|state| state.with_fast_monsters(self.fast_monsters()));
         if let Some(actor) = self.actor_mut(id) {
-            actor.state = state;
+            if let Some(state) = state {
+                actor.begin(state);
+            }
             actor.reaction_time = definition.reaction_time;
         }
         if self.look_for_player(id, player, true) {

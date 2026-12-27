@@ -29,7 +29,7 @@ impl RuntimeLevel {
     /// queues the doors tagged 666 to open.
     pub(super) fn keen_die(&mut self, id: ActorId) {
         if let Some(actor) = self.actor_mut(id) {
-            actor.solid = false;
+            actor.flags.solid = false;
         }
         if self.last_of_class(id).is_some() {
             self.queue_boss_death_effect(KEEN_DEATH_EFFECT);

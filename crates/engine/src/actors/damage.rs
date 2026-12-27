@@ -31,10 +31,7 @@ impl RuntimeLevel {
         let total = self
             .actors()
             .filter(|actor| {
-                actor.map_thing.is_some()
-                    && actor.state.is_some_and(|state| {
-                        state.definition().flags.count_kill
-                    })
+                actor.map_thing.is_some() && actor.flags().count_kill
             })
             .count();
         (self.kills(), u32::try_from(total).unwrap_or(u32::MAX))
@@ -182,11 +179,12 @@ impl RuntimeLevel {
         let Some(actor) = self.actor_mut(id) else { return };
         actor.height /= 4.0;
         actor.skull_fly = false;
+        let counted = actor.flags.count_kill;
         let Some(state) = actor.state else {
-            actor.solid = false;
+            actor.flags.solid = false;
             return;
         };
-        if state.definition().flags.count_kill {
+        if counted {
             self.count_kill();
         }
         let label = if overkill && state.has(StateLabel::XDeath) {
@@ -240,7 +238,7 @@ impl RuntimeLevel {
             return;
         };
         if let Some(actor) = self.actor_mut(drop) {
-            actor.state = Some(state);
+            actor.begin(state);
             actor.dropped = true;
         }
     }

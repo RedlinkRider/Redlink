@@ -135,7 +135,7 @@ impl RuntimeLevel {
             ActionFunction::BfgSpray => self.bfg_spray(id, player),
             ActionFunction::Fall => {
                 if let Some(actor) = self.actor_mut(id) {
-                    actor.solid = false;
+                    actor.flags.solid = false;
                 }
             }
             _ => {}

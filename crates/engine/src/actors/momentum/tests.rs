@@ -126,7 +126,7 @@ fn corpses_slide_through_bodies_under_boom_rules() {
         ));
         level.add_test_monster(point(48., 0.), ZOMBIEMAN);
         let actor = level.actor_mut(id).unwrap();
-        actor.solid = false;
+        actor.flags.solid = false;
         actor.momentum[0] = 10.;
         for _ in 0..30 {
             level.step_actors(None);

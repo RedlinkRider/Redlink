@@ -122,6 +122,7 @@ impl RuntimeActorSpawn {
 /// assert_eq!(imp.type_id(), Some(3001));
 /// assert_eq!(imp.map_thing().map(|thing| thing.index()), Some(1));
 /// assert_eq!((imp.radius(), imp.height(), imp.health()), (20.0, 56.0, 60));
+/// assert!(imp.flags().count_kill && !imp.flags().shadow);
 /// assert!(imp.is_solid() && imp.is_shootable() && imp.grounded());
 /// assert!(!imp.is_dropped());
 /// println!("faces {} and hunts {:?}", imp.angle_degrees(), imp.target());
@@ -156,7 +157,8 @@ pub struct RuntimeActor {
     radius: f64,
     pub(crate) height: f64,
     pub(crate) health: i32,
-    pub(crate) solid: bool,
+    /// This actor's own flags. Its class gives the first ones.
+    pub(crate) flags: ActorFlags,
     pub(crate) grounded: bool,
     pub(crate) map_thing: Option<RuntimeThingId>,
     pub(crate) type_id: Option<u16>,
@@ -281,7 +283,7 @@ impl RuntimeActor {
     /// its `Fall` action. See the [example](Self).
     #[must_use]
     pub const fn is_solid(&self) -> bool {
-        self.solid
+        self.flags.solid
     }
 
     /// Current hit points; zero means this actor is dead.
@@ -291,12 +293,11 @@ impl RuntimeActor {
         self.health
     }
 
-    /// Whether attacks can hurt this actor: a living one whose class, if any,
-    /// is shootable. See the [example](Self).
+    /// Whether attacks can hurt this actor: a living one with the
+    /// shootable flag. See the [example](Self).
     #[must_use]
-    pub fn is_shootable(&self) -> bool {
-        self.health > 0
-            && self.state.is_none_or(|state| state.definition().flags.shootable)
+    pub const fn is_shootable(&self) -> bool {
+        self.health > 0 && self.flags.shootable
     }
 
     /// What the player gets by touching this actor, if it is an item, dropped
@@ -309,21 +310,30 @@ impl RuntimeActor {
         let Some(state) = self.state else {
             return doom_pickup_kind(game, self.type_id?);
         };
-        if !state.definition().flags.special {
+        if !self.flags.special {
             return None;
         }
         pickup_of_sprite(state.original_sprite()?)
     }
 
-    /// The flags of the actor's class; none for an item or a decoration,
-    /// which has no states.
-    pub(crate) fn flags(&self) -> ActorFlags {
-        self.state.map(|state| state.definition().flags).unwrap_or_default()
+    /// This actor's own flags. Those of its class are only the first ones.
+    /// See the [example](Self).
+    #[must_use]
+    pub const fn flags(&self) -> ActorFlags {
+        self.flags
+    }
+
+    /// Puts a newly spawned actor in its first state, with the flags of its
+    /// class. Whether it is solid was settled when it spawned.
+    pub(crate) fn begin(&mut self, state: ActorState) {
+        let solid = self.flags.solid;
+        self.flags = ActorFlags { solid, ..state.definition().flags };
+        self.state = Some(state);
     }
 
     /// Whether hits draw blood from this actor. Source: `MF_NOBLOOD`.
-    pub(crate) fn bleeds(&self) -> bool {
-        self.state.is_none_or(|state| !state.definition().flags.no_blood)
+    pub(crate) const fn bleeds(&self) -> bool {
+        !self.flags.no_blood
     }
 
     /// Whether this actor is alive. See the [example](Self).
@@ -473,7 +483,7 @@ impl RuntimeLevel {
         )?;
         // Without health it would not block.
         if let Some(actor) = self.actor_mut(id) {
-            actor.solid = definition.flags.solid;
+            actor.flags.solid = definition.flags.solid;
         }
         self.bring_to_life(id, definition);
         Ok(id)
@@ -491,7 +501,9 @@ impl RuntimeLevel {
         }
         let state = self.map_monster_state(definition);
         if let Some(actor) = self.actor_mut(id) {
-            actor.state = state;
+            if let Some(state) = state {
+                actor.begin(state);
+            }
             actor.health = definition.health;
         }
     }
@@ -533,7 +545,9 @@ impl RuntimeLevel {
             (_, Some(_)) => definition.reaction_time,
         };
         if let Some(actor) = self.actors.get_mut(id) {
-            actor.state = state;
+            if let Some(state) = state {
+                actor.begin(state);
+            }
             actor.reaction_time = reaction_time;
             actor.ambush = thing.flags & super::DOOM_THING_AMBUSH != 0;
         }
