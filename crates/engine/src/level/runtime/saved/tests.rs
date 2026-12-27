@@ -1,3 +1,4 @@
+use redlink_definitions::{GameDefinitions, StateId};
 use serde_json::{Value, from_value, json, to_value};
 
 use super::{RestoreError, SavedLevel};
@@ -9,6 +10,10 @@ const PLAYER: MapPoint = MapPoint { x: -300.0, y: 0.0 };
 
 /// A closed room with monsters, as the map starts it.
 fn room() -> RuntimeLevel {
+    patched_room(|_| ())
+}
+
+fn patched_room(patch: impl FnOnce(&mut GameDefinitions)) -> RuntimeLevel {
     let corners =
         [(-512.0, -512.0), (512.0, -512.0), (512.0, 512.0), (-512.0, 512.0)]
             .map(|(x, y)| MapPoint { x, y });
@@ -18,6 +23,7 @@ fn room() -> RuntimeLevel {
         .map(|(&start, &end)| (start, end, Some(0), None, 0))
         .collect();
     let mut level = RuntimeLevel::test_level(&[(0.0, 128.0)], &lines, PLAYER);
+    level.patch_test_definitions(patch);
     for (x, y, type_id) in [
         (200.0, 150.0, 3001),
         (300.0, 0.0, 3004),
@@ -32,7 +38,10 @@ fn room() -> RuntimeLevel {
 
 /// The room after its monsters have fought for a while, one of them gone.
 fn fight() -> RuntimeLevel {
-    let mut level = room();
+    fight_in(room())
+}
+
+fn fight_in(mut level: RuntimeLevel) -> RuntimeLevel {
     let ids: Vec<_> = level.actors().map(RuntimeActor::id).collect();
     level.noise_alert(PLAYER);
     run(&mut level, 100);
@@ -55,8 +64,14 @@ fn saved(level: &RuntimeLevel) -> Value {
 }
 
 fn restore(saved: Value) -> Result<RuntimeLevel, RestoreError> {
+    restore_in(room(), saved)
+}
+
+fn restore_in(
+    mut level: RuntimeLevel,
+    saved: Value,
+) -> Result<RuntimeLevel, RestoreError> {
     let saved: SavedLevel = from_value(saved).unwrap();
-    let mut level = room();
     level.restore(saved)?;
     Ok(level)
 }
@@ -72,6 +87,28 @@ fn a_restored_fight_goes_on_the_same() {
         assert_eq!(saved(&restored), saved(&played));
     }
     assert!(played.random_draws() > 100);
+}
+
+/// Zombiemen that walk on in the imp's states, as a patch can make them.
+fn walk_as_imps(game: &mut GameDefinitions) {
+    let (zombieman_run, imp_run) = (StateId(176), StateId(444));
+    let mut state = *game.state(zombieman_run).unwrap();
+    state.next = imp_run;
+    state.tics = 9;
+    game.replace_state(zombieman_run, state);
+}
+
+#[test]
+fn a_restored_fight_goes_on_the_same_with_a_patch() {
+    let mut played = fight_in(patched_room(walk_as_imps));
+    assert_ne!(saved(&played), saved(&fight()));
+    let mut restored =
+        restore_in(patched_room(walk_as_imps), saved(&played)).unwrap();
+    for _ in 0..20 {
+        assert_eq!(saved(&restored), saved(&played));
+        run(&mut played, 35);
+        run(&mut restored, 35);
+    }
 }
 
 #[test]
