@@ -318,12 +318,13 @@ upward.
 
 Damage that takes the last of an actor's health kills it, as classic `P_KillMobj` does. The corpse shrinks to a quarter
 of its height and enters its `XDeath` state when the hit exceeds its remaining health plus its spawn health, otherwise
-its `Death` state. The state's first tics are shortened by up to 3. The corpse blocks until its `Fall` action runs; an
-actor without states stops blocking at once. Each death of a monster marked to count adds a kill, whoever caused it, as
-single-player classic Doom does, including monsters spawned in play; the intermission shows kills as a percentage of the
-counted map monsters, which can pass 100%. A monster with a drop item leaves it on the floor beneath it, marked as
-dropped, so a clip or weapon holds half its ammo. The table names that item by its thing number, so a patch may change
-its editor number.
+its `Death` state. It can no longer be shot, may drop off ledges, and falls if it flew, as its flags for floating and
+against gravity are cleared; a lost soul keeps the latter. The state's first tics are shortened by up to 3. The corpse
+blocks until its `Fall` action runs; an actor without states stops blocking at once. Each death of a monster marked to
+count adds a kill, whoever caused it, as single-player classic Doom does, including monsters spawned in play; the
+intermission shows kills as a percentage of the counted map monsters, which can pass 100%. A monster with a drop item
+leaves it on the floor beneath it, marked as dropped, so a clip or weapon holds half its ammo. The table names that item
+by its thing number, so a patch may change its editor number.
 
 ## Missiles
 

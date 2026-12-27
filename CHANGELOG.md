@@ -33,6 +33,9 @@
 - Voodoo dolls glide on over a floor at -32768 and keep pushing against an object until it is gone,
   as in the original. KDiKDiZD's hidden machinery stopped without this, such as its first door.
 
+- Dead cacodemons and pain elementals fall to the floor at once, as in the original, and so does
+  Commander Keen. They hung in the air until something touched them.
+
 - Items and decorations with a picture for each side, as KDiKDiZD has, are drawn and turn as the
   player walks around them. They were missing.
 

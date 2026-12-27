@@ -113,7 +113,7 @@ impl RuntimeLevel {
         // An item or a decoration has no health either, but no states.
         let corpse = actor.health == 0 && actor.state.is_some();
         let mut flags = actor.flags();
-        flags.dropoff |= corpse || self.profile().momentum_crosses_ledges();
+        flags.dropoff |= self.profile().momentum_crosses_ledges();
         let Some(floor) = self.step_by_momentum(id, flags, player) else {
             return;
         };

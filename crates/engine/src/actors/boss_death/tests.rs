@@ -115,7 +115,7 @@ fn killing_the_last_commander_keen_opens_doors_tagged_666_on_any_map() {
 }
 
 #[test]
-fn commander_keen_hangs_from_the_ceiling_alive_and_dead() {
+fn commander_keen_hangs_from_the_ceiling_until_killed() {
     let (mut level, keens) = boss_room("MAP32", &[(point(0., 0.), 72)]);
     let [keen] = keens[..] else { panic!() };
     // The room's ceiling is 128 units up and Keen is 72 tall.
@@ -123,7 +123,8 @@ fn commander_keen_hangs_from_the_ceiling_alive_and_dead() {
     assert_eq!(feet_z(&level), 56.);
     level.damage_actor(keen, 1000, player());
     effects_after_death(&mut level, player());
-    assert_eq!(feet_z(&level), 56.);
+    // As in the original, whose `P_KillMobj` spares only lost souls.
+    assert_eq!(feet_z(&level), 0.);
 }
 
 #[test]

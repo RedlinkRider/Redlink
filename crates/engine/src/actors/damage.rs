@@ -168,6 +168,7 @@ impl RuntimeLevel {
     /// spawned in play, so kills may pass the map's total. The actor shrinks to a
     /// quarter of its height and enters its `XDeath` state on an `overkill` hit, or else its
     /// `Death` state, shortened by up to 3 tics, and leaves its drop item.
+    /// It no longer floats or resists gravity, except a lost soul.
     /// An actor without a state to die in vanishes, and one without any states
     /// stops blocking at once.
     pub(super) fn kill_actor(
@@ -179,6 +180,12 @@ impl RuntimeLevel {
         let Some(actor) = self.actor_mut(id) else { return };
         actor.height /= 4.0;
         actor.skull_fly = false;
+        actor.flags.shootable = false;
+        actor.flags.float = false;
+        actor.flags.dropoff = true;
+        if !is_class(actor, ActorClass::LostSoul) {
+            actor.flags.no_gravity = false;
+        }
         let counted = actor.flags.count_kill;
         let Some(state) = actor.state else {
             actor.flags.solid = false;

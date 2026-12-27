@@ -5,6 +5,7 @@ use crate::level::{
 
 const ZOMBIEMAN: u16 = 3004;
 const CACODEMON: u16 = 3005;
+const LOST_SOUL: u16 = 3006;
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -212,6 +213,25 @@ fn floating_monsters_rise_or_sink_toward_a_close_target() {
     assert_eq!(feet_after(target(100., 0.)), 96.);
     // Farther than three times the height difference: no change.
     assert_eq!(feet_after(target(400., 200.)), 100.);
+}
+
+#[test]
+fn killed_flyers_fall_to_the_floor_but_lost_souls_do_not() {
+    for (kind, falls) in [(CACODEMON, true), (LOST_SOUL, false)] {
+        let (mut level, _) = room(point(400., 400.), false);
+        let id = level.add_test_monster(point(0., 0.), kind);
+        level.set_actor_pose(id, point(0., 0.), 100.);
+        level.actor_mut(id).unwrap().grounded = false;
+        level.step_actors(None);
+        assert_eq!(level.actor(id).unwrap().feet_z(), 100.);
+        level.damage_actor(id, 400, None);
+        // The lost soul is gone after its last state.
+        for _ in 0..if falls { 40 } else { 5 } {
+            level.step_actors(None);
+        }
+        let feet_z = level.actor(id).unwrap().feet_z();
+        assert_eq!(feet_z, if falls { 0. } else { 100. });
+    }
 }
 
 #[test]

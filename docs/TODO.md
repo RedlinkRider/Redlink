@@ -33,8 +33,6 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] Changing AV Ghosts Compatibility Flag doesn't erase existing ghosts.
 - [ ] Handle Lost Soul bouncing off from floor
 - [ ] Semi-epileptic sector lighting blinking when moving in freeflight.
-- [ ] Gravity often applied on "flying" corpses when the player touches them.
-  Cause: dying never clears the actor's no-gravity flag. The original's `P_KillMobj` clears it for all but lost souls.
 - [ ] It is possible to get stuck into walls on sharp edges when running.
 - [ ] Gravity is applied on explosion effects coming from the IoS.
 - [ ] Sprite distance from ground still doesn't fit everywhere (berserk pack, invulnerability, etc)
