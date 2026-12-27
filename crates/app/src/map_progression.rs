@@ -1,7 +1,9 @@
 //! Which map follows another, and the pictures the intermission and finale
 //! screens need for it.
 
-use redlink_definitions::{GameMission, MapNamingScheme, parse_episode_map};
+use redlink_definitions::{
+    GameDefinitions, GameMission, MapNamingScheme, parse_episode_map,
+};
 use redlink_engine::{
     BUNNY_MAP, CAST_MAP, CheatAction, ExitKind, MapExitRoute,
 };
@@ -192,20 +194,25 @@ pub(super) const CAST_BACKGROUND: &str = "BOSSBACK";
 fn cast_picture_names(
     resources: &ResourceStore,
 ) -> impl Iterator<Item = LumpName> + '_ {
-    redlink_definitions::CAST_CALL.iter().flat_map(move |member| {
-        let states = member.class.definition().states;
-        [states.see, states.melee, states.missile, states.death]
-            .into_iter()
-            .flatten()
-            .flat_map(|sequence| sequence.states)
-            .flat_map(move |states| {
-                states.frames.chars().filter_map(move |frame| {
-                    resources
-                        .sprite_rotation(states.sprite, frame, 1)
-                        .map(|rotation| rotation.lump)
-                })
-            })
-    })
+    let game = GameDefinitions::builtin();
+    redlink_definitions::CAST_CALL
+        .iter()
+        .flat_map(|member| {
+            let first = game.first_states(member.class);
+            game.following_states([
+                first.see,
+                first.melee,
+                first.missile,
+                first.death,
+            ])
+        })
+        .filter_map(move |id| {
+            let state = game.state(id)?;
+            let sprite = game.sprite(state.sprite)?;
+            resources
+                .sprite_rotation(sprite, state.frame_letter()?, 1)
+                .map(|rotation| rotation.lump)
+        })
 }
 
 /// The game whose original strings the mounted IWAD uses.

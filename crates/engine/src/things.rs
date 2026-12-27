@@ -1,5 +1,6 @@
 //! Classic Doom map-thing spawn appearances and blocking classification.
 
+use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::{ActorDefinition, WeaponType, doom_actor};
 
 /// Whether a static map thing is scenery or an inventory item.
@@ -497,11 +498,12 @@ fn monster_from_actor(
     type_id: u16,
     actor: &ActorDefinition,
 ) -> Option<DoomMonsterDefinition> {
-    let spawn = actor.states.spawn.states.first()?;
+    let game = GameDefinitions::builtin();
+    let spawn = game.state(game.first_states(actor.class).spawn)?;
     Some(DoomMonsterDefinition {
         type_id,
-        sprite: spawn.sprite,
-        frame: spawn.frames.chars().next()?,
+        sprite: game.sprite(spawn.sprite)?,
+        frame: spawn.frame_letter()?,
         health: actor.health,
         radius: actor.radius,
         height: actor.height,

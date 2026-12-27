@@ -1,6 +1,7 @@
 //! The weapon sprite and its flash drawn in the player's view.
 
-use redlink_definitions::actors::WEAPONS;
+use redlink_definitions::GameDefinitions;
+use redlink_definitions::actors::WeaponType;
 use redlink_engine::{ActorState, PlayerWeapon};
 use redlink_render::{
     ScreenShade, ScreenSprite, SurfaceKind, classic_colormap_row,
@@ -21,23 +22,24 @@ const STATUS_BAR_VIEW_HEIGHT: f32 = 168.0;
 /// Pictures of every frame the weapons' states show.
 pub(crate) fn picture_names(resources: &ResourceStore) -> Vec<LumpName> {
     let mut names = Vec::new();
-    for weapon in WEAPONS.iter().filter_map(|class| class.definition().weapon) {
-        let states = weapon.states;
-        let sequences = [
-            Some(states.select),
-            Some(states.deselect),
-            Some(states.ready),
-            Some(states.fire),
-            states.flash,
-        ];
-        for states in sequences.iter().flatten().flat_map(|seq| seq.states) {
-            for frame in states.frames.chars() {
-                if let Some(name) = picture_name(states.sprite, frame)
-                    && resources.find(Namespace::Sprites, name).is_some()
-                    && !names.contains(&name)
-                {
-                    names.push(name);
-                }
+    let game = GameDefinitions::builtin();
+    for weapon in WeaponType::ALL {
+        let first = game.weapon_states(weapon);
+        let states = game.following_states([
+            first.select,
+            first.deselect,
+            first.ready,
+            first.fire,
+            first.flash,
+        ]);
+        for state in states.into_iter().filter_map(|id| game.state(id)) {
+            if let Some(sprite) = game.sprite(state.sprite)
+                && let Some(frame) = state.frame_letter()
+                && let Some(name) = picture_name(sprite, frame)
+                && resources.find(Namespace::Sprites, name).is_some()
+                && !names.contains(&name)
+            {
+                names.push(name);
             }
         }
     }

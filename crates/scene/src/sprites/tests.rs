@@ -174,9 +174,8 @@ fn world_sprite_culling_accounts_for_billboard_size_and_picture_offset() {
 
 #[test]
 fn actor_sprite_frames_cover_every_state_once_in_state_order() {
-    let definition =
-        redlink_definitions::actors::ActorClass::ZombieMan.definition();
-    let frames = actor_sprite_frames(definition);
+    let frames =
+        actor_sprite_frames(redlink_definitions::actors::ActorClass::ZombieMan);
     let (gibs, own) = frames.split_last().unwrap();
     let letters: String = own.iter().map(|(_, frame)| *frame).collect();
     assert_eq!(letters, "ABCDEFGHIJKLMNOPQRSTU");

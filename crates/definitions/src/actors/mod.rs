@@ -10,8 +10,7 @@
 //! assert_eq!(ActorClass::HellKnight.species(), ActorClass::BaronOfHell);
 //! ```
 //!
-//! From a map thing to its states, and to everything the actor can bring into
-//! play, for example to load the pictures beforehand:
+//! From a map thing to its states:
 //!
 //! ```
 //! use redlink_definitions::actors::{ActorClass, doom_actor};
@@ -20,7 +19,6 @@
 //! assert_eq!(imp.class, ActorClass::DoomImp);
 //! assert_eq!(imp.states.sequences().next(), Some(&imp.states.spawn));
 //! assert!(imp.states.crush().is_some());
-//! assert!(imp.spawned_classes().contains(&ActorClass::DoomImpBall));
 //! # Ok::<(), &'static str>(())
 //! ```
 
@@ -449,38 +447,6 @@ pub struct ActorFlags {
     pub no_clip: bool,
     /// Bullets leave a puff on it instead of blood. Source: `MF_NOBLOOD`.
     pub no_blood: bool,
-}
-
-impl ActorDefinition {
-    /// Classes this actor's or weapon's action functions spawn, each followed
-    /// by every class it spawns in turn, without repeats.
-    /// See the [example](crate::actors).
-    #[must_use]
-    pub fn spawned_classes(&self) -> Vec<ActorClass> {
-        let mut found = Vec::new();
-        self.collect_spawned_classes(&mut found);
-        found
-    }
-
-    fn collect_spawned_classes(&self, found: &mut Vec<ActorClass>) {
-        for class in self.directly_spawned_classes() {
-            if !found.contains(&class) {
-                found.push(class);
-                class.definition().collect_spawned_classes(found);
-            }
-        }
-    }
-
-    fn directly_spawned_classes(&self) -> impl Iterator<Item = ActorClass> {
-        let weapon_sequences =
-            self.weapon.iter().flat_map(|weapon| weapon.states.sequences());
-        self.states
-            .sequences()
-            .chain(weapon_sequences)
-            .flat_map(|sequence| sequence.states)
-            .filter_map(|states| states.action)
-            .flat_map(ActionFunction::spawned_classes)
-    }
 }
 
 #[cfg(test)]

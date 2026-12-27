@@ -3,6 +3,10 @@ use super::{
     StateSequence, doom::doom_actor,
 };
 
+fn spawned_classes(class: ActorClass) -> Vec<ActorClass> {
+    crate::GameDefinitions::builtin().spawned_classes(class)
+}
+
 const DOOM_MONSTERS: [u16; 22] = [
     3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16, 65, 69, 84, 68, 67, 71,
     66, 72, 64, 88, 89, 87,
@@ -145,7 +149,7 @@ fn the_boss_brain_never_wakes_or_attacks() {
 
 #[test]
 fn boss_spit_spits_spawn_shots_that_bring_monsters() {
-    let spawned = ActorClass::BossSpit.definition().spawned_classes();
+    let spawned = spawned_classes(ActorClass::BossSpit);
     assert!(spawned.contains(&ActorClass::SpawnShot));
     assert!(spawned.contains(&ActorClass::SpawnFire));
     // The brought monsters' own missiles and spawns are included too.
@@ -176,7 +180,7 @@ fn bosses_call_boss_death_on_their_last_state() {
 
 #[test]
 fn spawned_classes_name_the_missiles_monsters_fire() {
-    let spawned = |class: ActorClass| class.definition().spawned_classes();
+    let spawned = spawned_classes;
     assert_eq!(spawned(ActorClass::DoomImp), [ActorClass::DoomImpBall]);
     assert_eq!(spawned(ActorClass::BaronOfHell), [ActorClass::BaronBall]);
     assert_eq!(spawned(ActorClass::HellKnight), [ActorClass::BaronBall]);
@@ -226,7 +230,7 @@ fn hitscan_attackers_and_weapons_spawn_bullet_puffs_and_blood() {
         ActorClass::Chainsaw,
         ActorClass::SuperShotgun,
     ] {
-        let spawned = class.definition().spawned_classes();
+        let spawned = spawned_classes(class);
         assert!(effects.iter().all(|effect| spawned.contains(effect)));
     }
     for effect in effects {

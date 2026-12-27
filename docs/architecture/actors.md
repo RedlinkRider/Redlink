@@ -54,7 +54,8 @@ label starts. A state does not know its label. `GameDefinitions::label` searches
 weapon a dead player lowers.
 Rules that name one state, such as the gibs or the puff of a punch, use the constants of `StateId`, as the original does.
 
-Properties, and the pictures to load, still come from the definitions written per class. A test compares their sequences
+The pictures to load are found by following every state a class can reach. Properties still come from the definitions
+written per class. A test compares their sequences
 with the numbered states one by one. The tables replace them step by step; see [the
 plan](../plans/boom-to-id24.md#part-a-numbered-tables-with-play-unchanged).
 

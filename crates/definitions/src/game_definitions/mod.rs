@@ -80,6 +80,22 @@ pub struct State {
     pub next: StateId,
 }
 
+impl State {
+    /// The frame's letter in sprite lumps, from `A`; `None` past the last
+    /// one a lump name can hold.
+    ///
+    /// ```
+    /// use redlink_definitions::{GameDefinitions, StateId};
+    ///
+    /// let blood = GameDefinitions::builtin().state(StateId(90));
+    /// assert_eq!(blood.and_then(|it| it.frame_letter()), Some('C'));
+    /// ```
+    #[must_use]
+    pub fn frame_letter(&self) -> Option<char> {
+        b'A'.checked_add(self.frame).map(char::from)
+    }
+}
+
 /// The first state of each thing an actor can do; [`StateId::NULL`] where it
 /// has no such behavior. Source: the states of `mobjinfo_t`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -241,6 +257,101 @@ impl GameDefinitions {
             StateLabel::Flash => weapon().flash,
         };
         (id != StateId::NULL).then_some(id)
+    }
+
+    /// The states that follow from `first`, each once, in the order they
+    /// follow. [`StateId::NULL`] ends a row of states and is no part of it.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::ActorClass;
+    /// use redlink_definitions::{GameDefinitions, StateId};
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// let blood = game.first_states(ActorClass::Blood).spawn;
+    /// let states = game.following_states([blood]);
+    /// assert_eq!(states, [90, 91, 92].map(StateId));
+    /// ```
+    #[must_use]
+    pub fn following_states(
+        &self,
+        first: impl IntoIterator<Item = StateId>,
+    ) -> Vec<StateId> {
+        let mut found = Vec::new();
+        for mut id in first {
+            while id != StateId::NULL
+                && !found.contains(&id)
+                && let Some(state) = self.state(id)
+            {
+                found.push(id);
+                id = state.next;
+            }
+        }
+        found
+    }
+
+    /// Every state an actor or weapon of `class` can be in, label by label.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::ActorClass;
+    /// use redlink_definitions::{GameDefinitions, StateId};
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// let states = game.class_states(ActorClass::ZombieMan);
+    /// assert_eq!(states.first(), Some(&StateId(174)));
+    /// assert_eq!(states.last(), Some(&StateId::GIBS));
+    /// ```
+    #[must_use]
+    pub fn class_states(&self, class: ActorClass) -> Vec<StateId> {
+        let mut states = self.following_states(
+            StateLabel::ALL
+                .into_iter()
+                .filter(|&label| label != StateLabel::Heal)
+                .filter_map(|label| self.first_state(class, label)),
+        );
+        let heals = |id: &StateId| {
+            self.state(*id).and_then(|state| state.action)
+                == Some(ActionFunction::VileChase)
+        };
+        if states.iter().any(heals) {
+            states.extend(self.following_states([StateId::VILE_HEAL]));
+        }
+        states
+    }
+
+    /// Classes the action functions of `class` spawn, each followed by every
+    /// class it spawns in turn, without repeats.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    /// use redlink_definitions::actors::ActorClass;
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// let spawned = game.spawned_classes(ActorClass::DoomImp);
+    /// assert_eq!(spawned, [ActorClass::DoomImpBall]);
+    /// ```
+    #[must_use]
+    pub fn spawned_classes(&self, class: ActorClass) -> Vec<ActorClass> {
+        let mut found = Vec::new();
+        self.collect_spawned_classes(class, &mut found);
+        found
+    }
+
+    fn collect_spawned_classes(
+        &self,
+        class: ActorClass,
+        found: &mut Vec<ActorClass>,
+    ) {
+        for id in self.class_states(class) {
+            let action = self.state(id).and_then(|state| state.action);
+            for spawned in
+                action.into_iter().flat_map(ActionFunction::spawned_classes)
+            {
+                if !found.contains(&spawned) {
+                    found.push(spawned);
+                    self.collect_spawned_classes(spawned, found);
+                }
+            }
+        }
     }
 
     /// The label a state of `class` belongs to: the first one, in the order

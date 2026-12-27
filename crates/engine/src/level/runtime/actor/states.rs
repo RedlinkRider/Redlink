@@ -149,7 +149,7 @@ impl ActorState {
     pub fn sprite_frame(&self) -> Option<(&'static str, char)> {
         let state = self.numbered()?;
         let sprite = GameDefinitions::builtin().sprite(state.sprite)?;
-        Some((sprite, char::from(b'A'.checked_add(state.frame)?)))
+        Some((sprite, state.frame_letter()?))
     }
 
     /// Whether this state is drawn at full brightness, ignoring sector light.

@@ -2,7 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use redlink_definitions::actors::{ActorClass, ActorDefinition};
+use redlink_definitions::GameDefinitions;
+use redlink_definitions::actors::ActorClass;
 use redlink_engine::{
     DoomThingAppearance, MapPoint, RuntimeLevel, RuntimeThing,
 };
@@ -190,7 +191,7 @@ impl<'a> SpriteDecoder<'a> {
         let (sprite_frames, thing_type) = match key {
             ActorImagesKey::Class(class) => {
                 let definition = class.definition();
-                (actor_sprite_frames(definition), definition.editor_number)
+                (actor_sprite_frames(class), definition.editor_number)
             }
             ActorImagesKey::EditorNumber(editor_number) => (
                 redlink_engine::doom_monster_definition(editor_number)
@@ -309,9 +310,10 @@ impl<'a> SpriteDecoder<'a> {
 /// The actors whose sprites the level can show: those on it, what they fire,
 /// spawn and drop, and what the player's weapons spawn.
 fn actor_keys(level: &RuntimeLevel) -> impl Iterator<Item = ActorImagesKey> {
+    let game = GameDefinitions::builtin();
     let weapon_effects = WEAPONS
         .iter()
-        .flat_map(|weapon| weapon.definition().spawned_classes())
+        .flat_map(|&weapon| game.spawned_classes(weapon))
         .chain([ActorClass::TeleportFog])
         .map(ActorImagesKey::Class);
     let actors = level.actors().flat_map(|actor| -> Vec<_> {
@@ -324,7 +326,7 @@ fn actor_keys(level: &RuntimeLevel) -> impl Iterator<Item = ActorImagesKey> {
         };
         let definition = state.definition();
         std::iter::once(definition.class)
-            .chain(definition.spawned_classes())
+            .chain(game.spawned_classes(definition.class))
             .map(ActorImagesKey::Class)
             .chain(definition.drop_item.map(ActorImagesKey::EditorNumber))
             .collect()
@@ -351,16 +353,17 @@ pub(super) fn thing_sprite_frame(
 
 /// Sprite frames an actor's states show, in state order without repeats.
 pub(super) fn actor_sprite_frames(
-    definition: &ActorDefinition,
+    class: ActorClass,
 ) -> Vec<(&'static str, char)> {
+    let game = GameDefinitions::builtin();
     let mut frames = Vec::new();
-    for states in
-        definition.states.sequences().flat_map(|sequence| sequence.states)
+    for state in
+        game.class_states(class).into_iter().filter_map(|id| game.state(id))
     {
-        for frame in states.frames.chars() {
-            if !frames.contains(&(states.sprite, frame)) {
-                frames.push((states.sprite, frame));
-            }
+        if let Some(frame) = game.sprite(state.sprite).zip(state.frame_letter())
+            && !frames.contains(&frame)
+        {
+            frames.push(frame);
         }
     }
     frames
