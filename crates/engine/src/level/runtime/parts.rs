@@ -59,8 +59,9 @@ impl RuntimeLevel {
             definitions,
         } = parts;
         let (line_grid, overflow_lines) = build_line_grid(&lines);
-        let (thing_grid, overflow_blocking_things) = build_thing_grid(&things);
-        let keys = key_pickups(&things);
+        let (thing_grid, overflow_blocking_things) =
+            build_thing_grid(definitions, &things);
+        let keys = key_pickups(definitions, &things);
         let sector_boxes = sector_boxes(&lines, sectors.len());
         let sector_friction = sector_friction(&lines, &sectors);
         let borrowed_lights = borrowed_lights(&lines, &sectors);
@@ -138,11 +139,14 @@ fn player_starts(things: &[RuntimeThing]) -> [Option<PlayerStart>; 4] {
     starts
 }
 
-fn key_pickups(things: &[RuntimeThing]) -> Vec<KeyPickup> {
+fn key_pickups(
+    game: &GameDefinitions,
+    things: &[RuntimeThing],
+) -> Vec<KeyPickup> {
     things
         .iter()
         .filter_map(|thing| {
-            let (color, item) = key_kind(thing.type_id)?;
+            let (color, item) = key_kind(game, thing.type_id)?;
             Some(KeyPickup {
                 id: thing.id,
                 position: thing.position,

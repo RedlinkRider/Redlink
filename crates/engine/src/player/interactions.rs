@@ -12,7 +12,7 @@ use crate::level::{
     RuntimeLevel, RuntimeThing, RuntimeThingId,
 };
 use crate::specials::{KeyColor, KeyItem};
-use crate::things::{DoomPickupKind, doom_pickup_kind, static_thing};
+use crate::things::{DoomPickupKind, doom_pickup_kind};
 
 /// Pickup flash added per item. Source: `BONUSADD`.
 const BONUS_ADD: u8 = 6;
@@ -269,12 +269,13 @@ impl Collector {
     ) -> Vec<(PickupSource, DoomPickupKind)> {
         let (min, max) = self.position.box_around(PLAYER_RADIUS);
         let candidates = level.thing_candidates(min, max);
+        let game = level.definitions();
         let touched = |thing: &RuntimeThing| {
             if level.thing_collected(thing.id) {
                 return None;
             }
-            let pickup = doom_pickup_kind(thing.type_id)?;
-            let definition = static_thing(thing.type_id)?;
+            let pickup = doom_pickup_kind(game, thing.type_id)?;
+            let definition = game.static_thing(thing.type_id)?;
             let sector = level.sector(thing.sector)?;
             let bottom = definition.feet_z(
                 sector.floor_height,
@@ -296,7 +297,9 @@ impl Collector {
         let mut touched: Vec<_> = level
             .actors_near(self.position, ITEM_REACH)
             .filter(|actor| self.touches(actor.position(), actor.feet_z()))
-            .filter_map(|actor| Some((actor.id(), actor.pickup()?)))
+            .filter_map(|actor| {
+                Some((actor.id(), actor.pickup(level.definitions())?))
+            })
             .collect();
         touched.sort_by_key(|&(id, _)| id);
         touched

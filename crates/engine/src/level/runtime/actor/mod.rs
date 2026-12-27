@@ -8,8 +8,8 @@ use super::{
 };
 use crate::level::PositionQueryInput;
 use crate::things::{DoomPickupKind, doom_pickup_kind};
-use redlink_definitions::ActorDefinition;
 use redlink_definitions::actors::{ActorFlags, StateLabel};
+use redlink_definitions::{ActorDefinition, GameDefinitions};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -301,9 +301,14 @@ impl RuntimeActor {
 
     /// What the player gets by touching this actor, if it is an item, dropped
     /// or loose.
-    pub(crate) fn pickup(&self) -> Option<DoomPickupKind> {
+    pub(crate) fn pickup(
+        &self,
+        game: &GameDefinitions,
+    ) -> Option<DoomPickupKind> {
         let item = self.dropped || self.state.is_none();
-        self.type_id.filter(|_| item).and_then(doom_pickup_kind)
+        self.type_id
+            .filter(|_| item)
+            .and_then(|number| doom_pickup_kind(game, number))
     }
 
     /// The flags of the actor's class; none for an item or a decoration,

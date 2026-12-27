@@ -5,7 +5,6 @@ use super::{
     ActorId, LineCandidates, MapPoint, Opening, RuntimeLevel, RuntimeLine,
     RuntimeSectorId,
 };
-use crate::things::static_thing;
 
 /// Radius of the classic player collision cylinder.
 pub const PLAYER_RADIUS: f64 = 16.0;
@@ -387,8 +386,10 @@ pub(crate) fn overlapping_solid_thing(
     let candidates = level.thing_candidates(min, max);
     let top = feet_z + height;
     for thing in candidates {
-        let Some(definition) =
-            static_thing(thing.type_id).filter(|it| it.flags.solid)
+        let Some(definition) = level
+            .definitions()
+            .static_thing(thing.type_id)
+            .filter(|it| it.flags.solid)
         else {
             continue;
         };

@@ -308,7 +308,7 @@ pub fn thing_triangles(
             level.thing_spawned(thing.id)
                 && !level.thing_collected(thing.id)
                 && !level.thing_is_loose(thing.id)
-                && crate::things::static_thing(thing.type_id).is_some()
+                && level.definitions().static_thing(thing.type_id).is_some()
         })
         .map(|thing| (thing.position, thing.angle_degrees));
     let actors = level

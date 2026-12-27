@@ -6,7 +6,6 @@ use tracing::{Level, debug, enabled, info};
 
 use super::RuntimeLevel;
 use crate::specials::LineAction;
-use redlink_definitions::GameDefinitions;
 
 /// Editor numbers that mark a place and spawn nothing visible: player and
 /// deathmatch starts and teleport destinations.
@@ -84,7 +83,7 @@ impl RuntimeLevel {
             let marks_point = knows_boom && BOOM_POINTS.contains(&number);
             if !PLACE_MARKERS.contains(&number)
                 && !marks_point
-                && GameDefinitions::builtin().map_thing(number).is_none()
+                && self.definitions().map_thing(number).is_none()
             {
                 *found.things.entry(number).or_default() += 1;
             }

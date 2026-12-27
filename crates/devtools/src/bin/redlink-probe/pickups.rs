@@ -34,7 +34,10 @@ pub(super) fn pickups(probe: &Probe, game: &Game) -> String {
         let items: Vec<RuntimeThing> = base
             .level()
             .things()
-            .filter(|thing| doom_pickup_kind(thing.type_id).is_some())
+            .filter(|thing| {
+                doom_pickup_kind(base.level().definitions(), thing.type_id)
+                    .is_some()
+            })
             .cloned()
             .collect();
         let mut kinds = BTreeSet::new();

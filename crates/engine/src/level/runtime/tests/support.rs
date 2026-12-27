@@ -89,7 +89,8 @@ impl RuntimeLevel {
             flags: 0,
             sector: RuntimeSectorId(sector_index),
         });
-        let (grid, overflow) = build_thing_grid(&self.things);
+        let (grid, overflow) =
+            build_thing_grid(self.definitions(), &self.things);
         self.thing_grid = grid;
         self.overflow_blocking_things = overflow;
         id
@@ -302,7 +303,7 @@ impl RuntimeLevel {
         let sector = self.point_sector(position).unwrap();
         let thing = self.add_test_thing(position, 0.0, type_id, sector.0);
         let thing = self.things[thing.0];
-        let definition = GameDefinitions::builtin().map_actor(type_id).unwrap();
+        let definition = self.definitions().map_actor(type_id).unwrap();
         self.spawn_map_monster(&thing, definition).unwrap()
     }
 
@@ -364,7 +365,8 @@ impl RuntimeLevel {
     #[cfg(test)]
     pub(crate) fn set_test_key(&mut self, position: MapPoint, type_id: u16) {
         let sector = self.point_sector(position).unwrap();
-        let (color, item) = crate::things::key_kind(type_id).unwrap();
+        let (color, item) =
+            crate::things::key_kind(self.definitions(), type_id).unwrap();
         let id = RuntimeThingId(self.things.len());
         self.things.push(RuntimeThing {
             id,

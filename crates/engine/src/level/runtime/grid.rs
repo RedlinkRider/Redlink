@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::{MapPoint, RuntimeLine, RuntimeThing};
-use crate::things::static_thing;
+use redlink_definitions::GameDefinitions;
 
 pub(super) type LineGrid = CellGrid;
 pub(super) type ThingGrid = CellGrid;
@@ -140,13 +140,15 @@ pub(super) fn build_line_grid(lines: &[RuntimeLine]) -> (LineGrid, Vec<usize>) {
 }
 
 pub(super) fn build_thing_grid(
+    game: &GameDefinitions,
     things: &[RuntimeThing],
 ) -> (ThingGrid, Vec<usize>) {
     let mut grid = BTreeMap::<(i32, i32), Vec<usize>>::new();
     let mut overflow = Vec::new();
     for (index, thing) in things.iter().enumerate() {
-        let Some(definition) = static_thing(thing.type_id)
-            .filter(|_| is_interactive_thing(thing.type_id))
+        let Some(definition) = game
+            .static_thing(thing.type_id)
+            .filter(|_| is_interactive_thing(game, thing.type_id))
         else {
             continue;
         };
@@ -162,8 +164,12 @@ pub(super) fn build_thing_grid(
     (CellGrid::from_cells(grid), overflow)
 }
 
-pub(super) fn is_interactive_thing(type_id: u16) -> bool {
-    static_thing(type_id).is_some_and(|it| it.flags.solid || it.flags.special)
+pub(super) fn is_interactive_thing(
+    game: &GameDefinitions,
+    type_id: u16,
+) -> bool {
+    game.static_thing(type_id)
+        .is_some_and(|it| it.flags.solid || it.flags.special)
 }
 
 #[cfg(test)]

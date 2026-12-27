@@ -1,6 +1,19 @@
-use super::{DoomPickupKind, doom_pickup_kind, key_kind, static_thing};
+use super::DoomPickupKind;
 use crate::specials::{KeyColor, KeyItem};
 use redlink_definitions::actors::WeaponType;
+use redlink_definitions::{ActorDefinition, GameDefinitions};
+
+fn static_thing(number: u16) -> Option<&'static ActorDefinition> {
+    GameDefinitions::builtin().static_thing(number)
+}
+
+fn doom_pickup_kind(number: u16) -> Option<DoomPickupKind> {
+    super::doom_pickup_kind(GameDefinitions::builtin(), number)
+}
+
+fn key_kind(number: u16) -> Option<(KeyColor, KeyItem)> {
+    super::key_kind(GameDefinitions::builtin(), number)
+}
 
 #[test]
 fn items_and_decorations_say_what_blocks_and_hangs() {

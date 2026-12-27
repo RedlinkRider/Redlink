@@ -1,8 +1,8 @@
 //! What touching the items of a map gives.
 
 use crate::specials::{KeyColor, KeyItem};
+use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::WeaponType;
-use redlink_definitions::{ActorDefinition, GameDefinitions};
 
 /// A classic pickup with an implemented inventory effect.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -57,33 +57,32 @@ pub enum DoomPickupKind {
     Weapon(WeaponType),
 }
 
-/// The item or decoration that map things of an editor number are. See
-/// [`GameDefinitions::static_thing`].
-pub(crate) fn static_thing(type_id: u16) -> Option<&'static ActorDefinition> {
-    GameDefinitions::builtin().static_thing(type_id)
-}
-
 /// The sprite of the item that an editor number places, by which the original
 /// tells items apart. Source: `P_TouchSpecialThing`.
-fn item_sprite(type_id: u16) -> Option<&'static str> {
-    let game = GameDefinitions::builtin();
-    let item = static_thing(type_id).filter(|thing| thing.flags.special)?;
+fn item_sprite(game: &GameDefinitions, type_id: u16) -> Option<&str> {
+    let item =
+        game.static_thing(type_id).filter(|thing| thing.flags.special)?;
     game.sprite(game.state(item.states.spawn)?.sprite)
 }
 
-/// What touching the item of an editor number gives; `None` for keys and for
+/// What touching the item of an editor number in `game` gives; `None` for keys and for
 /// what is no item.
 ///
 /// ```
+/// use redlink_definitions::GameDefinitions;
 /// use redlink_engine::{DoomPickupKind, doom_pickup_kind};
 ///
-/// assert_eq!(doom_pickup_kind(2011), Some(DoomPickupKind::Stimpack));
+/// let game = GameDefinitions::builtin();
+/// assert_eq!(doom_pickup_kind(game, 2011), Some(DoomPickupKind::Stimpack));
 /// // An imp.
-/// assert_eq!(doom_pickup_kind(3001), None);
+/// assert_eq!(doom_pickup_kind(game, 3001), None);
 /// ```
 #[must_use]
-pub fn doom_pickup_kind(type_id: u16) -> Option<DoomPickupKind> {
-    Some(match item_sprite(type_id)? {
+pub fn doom_pickup_kind(
+    game: &GameDefinitions,
+    type_id: u16,
+) -> Option<DoomPickupKind> {
+    Some(match item_sprite(game, type_id)? {
         "ARM1" => DoomPickupKind::GreenArmor,
         "ARM2" => DoomPickupKind::BlueArmor,
         "BON1" => DoomPickupKind::HealthBonus,
@@ -119,8 +118,11 @@ pub fn doom_pickup_kind(type_id: u16) -> Option<DoomPickupKind> {
 }
 
 /// The key that an editor number places. Source: `P_TouchSpecialThing`.
-pub(crate) fn key_kind(type_id: u16) -> Option<(KeyColor, KeyItem)> {
-    Some(match item_sprite(type_id)? {
+pub(crate) fn key_kind(
+    game: &GameDefinitions,
+    type_id: u16,
+) -> Option<(KeyColor, KeyItem)> {
+    Some(match item_sprite(game, type_id)? {
         "BKEY" => (KeyColor::Blue, KeyItem::Card),
         "YKEY" => (KeyColor::Yellow, KeyItem::Card),
         "RKEY" => (KeyColor::Red, KeyItem::Card),

@@ -7,7 +7,6 @@ use crate::random::GameplayRandom;
 use crate::specials::{
     KeyColor, KeyItem, LineSpecial, SectorSpecial, decode_line_special,
 };
-use crate::things::static_thing;
 use redlink_definitions::actors::{ActorClass, BossDeathSpecial, WeaponType};
 use redlink_definitions::{GameMission, LumpName, MapFormat, MapNodeChild};
 use serde::{Deserialize, Serialize};
@@ -921,7 +920,9 @@ impl RuntimeLevel {
         self.things()
             .filter(|thing| {
                 self.thing_spawned(thing.id)
-                    && static_thing(thing.type_id)
+                    && self
+                        .definitions()
+                        .static_thing(thing.type_id)
                         .is_some_and(|definition| definition.flags.special)
             })
             .fold((0, 0), |(collected, total), thing| {
@@ -986,15 +987,15 @@ impl RuntimeLevel {
             .copied()
             .collect();
         for thing in placements {
-            let spawned = match GameDefinitions::builtin()
-                .map_actor(thing.type_id)
-            {
+            let spawned = match self.definitions().map_actor(thing.type_id) {
                 Some(definition) => self.spawn_map_monster(&thing, definition),
                 None if doll_starts.contains(&thing.id) => {
                     self.spawn_voodoo_doll(&thing)
                 }
                 None if self.thing_is_loose(thing.id) => {
-                    let Some(definition) = static_thing(thing.type_id) else {
+                    let Some(definition) =
+                        self.definitions().static_thing(thing.type_id)
+                    else {
                         continue;
                     };
                     self.spawn_loose_thing(&thing, definition)
@@ -1016,7 +1017,8 @@ impl RuntimeLevel {
     /// without them, only barrels.
     fn monster_allowed(&self, type_id: u16) -> bool {
         self.monsters_enabled
-            || GameDefinitions::builtin()
+            || self
+                .definitions()
                 .map_actor(type_id)
                 .is_some_and(|actor| actor.class == ActorClass::ExplosiveBarrel)
     }
@@ -1059,21 +1061,23 @@ impl RuntimeLevel {
             return BTreeSet::new();
         }
         let stands_there = |thing: &&RuntimeThing| {
-            static_thing(thing.type_id).is_some_and(|definition| {
-                let body = PositionQueryInput {
-                    position: thing.position,
-                    feet_z: thing.height,
-                    radius: definition.radius,
-                    height: definition.height,
-                    ignore_actor: None,
-                    missile: false,
-                };
-                !definition.flags.spawn_ceiling
-                    && self
-                        .sectors_reached(body)
-                        .iter()
-                        .any(|sector| carrying.contains(sector))
-            })
+            self.definitions().static_thing(thing.type_id).is_some_and(
+                |definition| {
+                    let body = PositionQueryInput {
+                        position: thing.position,
+                        feet_z: thing.height,
+                        radius: definition.radius,
+                        height: definition.height,
+                        ignore_actor: None,
+                        missile: false,
+                    };
+                    !definition.flags.spawn_ceiling
+                        && self
+                            .sectors_reached(body)
+                            .iter()
+                            .any(|sector| carrying.contains(sector))
+                },
+            )
         };
         self.things.iter().filter(stands_there).map(|thing| thing.id).collect()
     }

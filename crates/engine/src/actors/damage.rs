@@ -212,7 +212,7 @@ impl RuntimeLevel {
     /// Leaves `item` on the floor beneath the killed actor `id`, marked as
     /// dropped. Items the player cannot pick up yet are not dropped.
     fn spawn_drop_item(&mut self, id: ActorId, item: u16) {
-        if doom_pickup_kind(item).is_none() {
+        if doom_pickup_kind(self.definitions(), item).is_none() {
             return;
         }
         let Some(position) = self.actor(id).map(|actor| actor.position())

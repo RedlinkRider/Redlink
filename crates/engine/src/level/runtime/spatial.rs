@@ -101,7 +101,7 @@ impl RuntimeLevel {
                 .things
                 .iter()
                 .filter(|thing| {
-                    is_interactive_thing(thing.type_id)
+                    is_interactive_thing(self.definitions(), thing.type_id)
                         && self.thing_spawned(thing.id)
                         && !self.thing_is_loose(thing.id)
                 })

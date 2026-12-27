@@ -59,12 +59,12 @@ pub(super) fn numbers() -> String {
         let action = decode_line_special(raw, MapFormat::Doom, boom);
         let _ = writeln!(text, "{raw:#x} {action:?}");
     }
+    let game = GameDefinitions::builtin();
     for type_id in 0..=4000 {
-        if let Some(kind) = doom_pickup_kind(type_id) {
+        if let Some(kind) = doom_pickup_kind(game, type_id) {
             let _ = writeln!(text, "pickup {type_id} {kind:?}");
         }
     }
-    let game = GameDefinitions::builtin();
     for type_id in 0..=4000 {
         let Some(thing) = game.map_thing(type_id) else { continue };
         let flags = thing.flags;
