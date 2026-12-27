@@ -106,7 +106,7 @@ impl RuntimeLevel {
         let frames = (target.position.y - eye.y) / actor.momentum[1];
         let tics = (frames.trunc() / SHOT_FRAME_TICS).trunc();
         actor.target = Some(ActorTarget::Actor(target_id));
-        actor.reaction_time = tics.clamp(0.0, f64::from(u8::MAX)) as u8;
+        actor.reaction_time = tics.max(0.0) as i32;
     }
 
     /// `SpawnFly`: when the countdown ends, remove the shot before
@@ -114,7 +114,7 @@ impl RuntimeLevel {
     /// target.
     pub(super) fn spawn_fly(&mut self, id: ActorId, player: Option<SightBody>) {
         let Some(shot) = self.actor_mut(id) else { return };
-        shot.reaction_time = shot.reaction_time.saturating_sub(1);
+        shot.reaction_time = (shot.reaction_time - 1).max(0);
         if shot.reaction_time != 0 {
             return;
         }
@@ -160,7 +160,7 @@ impl RuntimeLevel {
             .map(|state| state.with_fast_monsters(self.fast_monsters()));
         if let Some(actor) = self.actor_mut(id) {
             actor.state = state;
-            actor.reaction_time = definition.reaction_time;
+            actor.reaction_time = i32::from(definition.reaction_time);
         }
         if self.look_for_player(id, player, true) {
             self.enter_label(id, StateLabel::See, player);

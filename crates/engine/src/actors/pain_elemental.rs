@@ -144,7 +144,7 @@ impl RuntimeLevel {
             actor.state = ActorState::enter(soul.class, StateLabel::Spawn)
                 .map(|state| state.with_fast_monsters(fast));
             actor.reaction_time =
-                if nightmare { 0 } else { soul.reaction_time };
+                if nightmare { 0 } else { i32::from(soul.reaction_time) };
             actor.target = target;
         }
     }

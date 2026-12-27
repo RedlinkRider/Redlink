@@ -14,7 +14,7 @@ const RESPAWN_CHECK_TICS: u32 = 32;
 /// A corpse rises when the random byte is at most this, 5 in 256.
 const RESPAWN_CHANCE: u8 = 4;
 /// Reaction time of a monster that rose again. Source: `P_NightmareRespawn`.
-const RESPAWN_REACTION_TICS: u8 = 18;
+const RESPAWN_REACTION_TICS: i32 = 18;
 
 impl RuntimeLevel {
     /// Classic Nightmare respawn in `P_MobjThinker`, for an actor whose

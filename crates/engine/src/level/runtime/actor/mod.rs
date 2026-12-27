@@ -87,7 +87,7 @@ pub struct RuntimeActorSpawn {
     /// Actor collision height in map units.
     pub height: f64,
     /// Hit points. Zero-health actors spawn dead and do not block movement.
-    pub health: u16,
+    pub health: i32,
     /// Whether this actor blocks other occupants.
     pub solid: bool,
 }
@@ -106,7 +106,7 @@ impl RuntimeActorSpawn {
             feet_z,
             radius: f64::from(definition.radius),
             height: f64::from(definition.height),
-            health: definition.health,
+            health: i32::from(definition.health),
             solid,
         }
     }
@@ -156,7 +156,7 @@ pub struct RuntimeActor {
     pub(crate) previous_pose: (MapPoint, f64),
     radius: f64,
     pub(crate) height: f64,
-    pub(crate) health: u16,
+    pub(crate) health: i32,
     pub(crate) solid: bool,
     pub(crate) grounded: bool,
     pub(crate) map_thing: Option<RuntimeThingId>,
@@ -169,7 +169,7 @@ pub struct RuntimeActor {
     /// Steps left before `Chase` picks a new direction.
     pub(crate) move_count: i16,
     /// Tics left before a woken monster may fire a missile attack.
-    pub(crate) reaction_time: u8,
+    pub(crate) reaction_time: i32,
     /// Set by a missile attack so the next `Chase` moves instead.
     pub(crate) just_attacked: bool,
     /// Set by pain so the next missile range check attacks at once.
@@ -300,7 +300,7 @@ impl RuntimeActor {
     /// Current hit points; zero means this actor is dead.
     /// See the [example](Self).
     #[must_use]
-    pub const fn health(&self) -> u16 {
+    pub const fn health(&self) -> i32 {
         self.health
     }
 
@@ -500,7 +500,7 @@ impl RuntimeLevel {
             feet_z,
             radius: f64::from(definition.radius),
             height: f64::from(definition.height),
-            health: definition.health,
+            health: i32::from(definition.health),
             solid: actor.is_none_or(|actor| !actor.flags.no_blockmap),
         };
         if !spawn.feet_z.is_finite() {
@@ -519,7 +519,7 @@ impl RuntimeLevel {
         let state = actor.and_then(|actor| self.map_monster_state(actor));
         let reaction_time = match (self.skill, state) {
             (SkillLevel::Nightmare, _) | (_, None) => 0,
-            (_, Some(state)) => state.definition().reaction_time,
+            (_, Some(state)) => i32::from(state.definition().reaction_time),
         };
         if let Some(actor) = self.actors.get_mut(id) {
             actor.state = state;

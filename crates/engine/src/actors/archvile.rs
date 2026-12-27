@@ -115,7 +115,7 @@ impl RuntimeLevel {
             return;
         };
         let Some(actor) = self.actor_mut(corpse) else { return };
-        actor.health = state.definition().health;
+        actor.health = i32::from(state.definition().health);
         actor.solid = true;
         actor.target = None;
         self.resize_actor(corpse, radius, height);

@@ -110,12 +110,12 @@ impl RuntimeLevel {
         }
         let actor = self.actor_mut(id)?;
         let previous = actor.health;
-        actor.health = previous.saturating_sub(amount);
-        let lost = previous - actor.health;
+        let lost = u16::try_from(previous).unwrap_or(u16::MAX).min(amount);
+        actor.health -= i32::from(lost);
         if actor.health == 0 {
             let overkill = actor.state.is_some_and(|state| {
-                u32::from(amount)
-                    > u32::from(previous) + u32::from(state.definition().health)
+                i32::from(amount) - previous
+                    > i32::from(state.definition().health)
             });
             self.kill_actor(id, overkill, player);
             return Some(lost);
@@ -148,6 +148,18 @@ impl RuntimeLevel {
             }
         }
         Some(lost)
+    }
+
+    /// What missile or charging lost soul `id` deals to the body it hits: 1
+    /// to 8 times its damage.
+    pub(super) fn impact_damage(&mut self, id: ActorId) -> u16 {
+        let multiplier = self
+            .actor(id)
+            .and_then(|actor| actor.state)
+            .map_or(0, |state| i32::from(state.definition().damage));
+        let damage = i32::from(self.random_mut().one_to_eight())
+            .saturating_mul(multiplier);
+        u16::try_from(damage.max(0)).unwrap_or(u16::MAX)
     }
 
     /// Whether `target` is an arch-vile, which nothing retargets toward.

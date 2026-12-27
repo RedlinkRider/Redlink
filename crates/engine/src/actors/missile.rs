@@ -252,14 +252,11 @@ impl RuntimeLevel {
     /// damage.
     fn missile_hits_player(&mut self, id: ActorId, player: SightBody) {
         let Some(missile) = self.actor(id) else { return };
-        let multiplier = missile
-            .state
-            .map_or(0, |state| u16::from(state.definition().damage));
         let inflictor = missile.sight_body();
         let attacker = self
             .shooter_position(missile.shooter, Some(player))
             .unwrap_or(missile.position());
-        let damage = self.random_mut().one_to_eight() * multiplier;
+        let damage = self.impact_damage(id);
         self.queue_player_hit(damage, None, inflictor, attacker);
     }
 
@@ -289,11 +286,8 @@ impl RuntimeLevel {
         {
             return;
         }
-        let multiplier = missile
-            .state
-            .map_or(0, |state| u16::from(state.definition().damage));
         let inflictor = missile.sight_body();
-        let damage = self.random_mut().one_to_eight() * multiplier;
+        let damage = self.impact_damage(id);
         let source = shooter.map(|attacker| DamageSource {
             attacker: Some(attacker),
             inflictor,

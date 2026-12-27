@@ -50,7 +50,7 @@ impl RuntimeLevel {
             feet_z: floor + thing.height,
             radius: f64::from(definition.radius),
             height: f64::from(definition.height),
-            health: definition.health,
+            health: i32::from(definition.health),
             solid: true,
         })?;
         if let Some(doll) = self.actor_mut(id) {

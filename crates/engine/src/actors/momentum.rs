@@ -62,6 +62,7 @@ impl RuntimeLevel {
         player: SightBody,
         health: u16,
     ) -> [f64; 2] {
+        let health = i32::from(health);
         self.thrust(player, health, PLAYER_MASS, hit.damage, hit.inflictor)
     }
 
@@ -72,7 +73,7 @@ impl RuntimeLevel {
     fn thrust(
         &mut self,
         target: SightBody,
-        health: u16,
+        health: i32,
         mass: u16,
         amount: u16,
         inflictor: SightBody,
@@ -81,7 +82,7 @@ impl RuntimeLevel {
         let mut thrust =
             f64::from(amount) * THRUST_PER_DAMAGE / f64::from(mass.max(1));
         let falls_forward = amount < 40
-            && amount > health
+            && i32::from(amount) > health
             && target.feet_z - inflictor.feet_z > FALL_FORWARD_HEIGHT;
         if falls_forward && self.random_mut().byte() & 1 != 0 {
             angle += 180.0;

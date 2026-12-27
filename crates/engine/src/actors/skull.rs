@@ -118,11 +118,7 @@ impl RuntimeLevel {
         victim: Option<ActorId>,
         player: Option<SightBody>,
     ) {
-        let multiplier = self
-            .actor(id)
-            .and_then(|actor| actor.state)
-            .map_or(0, |state| u16::from(state.definition().damage));
-        let damage = self.random_mut().one_to_eight() * multiplier;
+        let damage = self.impact_damage(id);
         match victim {
             Some(victim) => self.damage_by_actor(victim, damage, id, player),
             None => self.hit_player(id, damage),

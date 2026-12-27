@@ -35,7 +35,7 @@ impl RuntimeLevel {
         let fast = self.fast_monsters();
         let target = self.target_body(id, player);
         let Some(actor) = self.actor_mut(id) else { return };
-        actor.reaction_time = actor.reaction_time.saturating_sub(1);
+        actor.reaction_time = (actor.reaction_time - 1).max(0);
         actor.threshold = match target {
             Some(_) => actor.threshold.saturating_sub(1),
             None => 0,

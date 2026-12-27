@@ -31,7 +31,7 @@ fn player() -> SightBody {
     SightBody { position: point(0., 0.), feet_z: 0., height: 56. }
 }
 
-fn health_lost(level: &RuntimeLevel, id: ActorId) -> u16 {
+fn health_lost(level: &RuntimeLevel, id: ActorId) -> i32 {
     20 - level.actor(id).unwrap().health()
 }
 
@@ -192,7 +192,7 @@ fn the_chainsaw_cuts_only_within_65_units_and_pulls_toward_its_victim() {
     let (mut level, id) = room(point(60., 2.), false);
     let facing = level.player_saw(player(), 0.);
     let lost = health_lost(&level, id);
-    assert!((2..=20).contains(&lost) && lost.is_multiple_of(2), "{lost}");
+    assert!((2..=20).contains(&lost) && lost % 2 == 0, "{lost}");
     assert_eq!(facing, Some(4.5));
     let (mut level, id) = room(point(100., 0.), false);
     assert_eq!(level.player_saw(player(), 0.), None);
@@ -223,7 +223,7 @@ fn a_punch_reaches_64_units_and_turns_the_player_to_face_its_victim() {
     let (mut level, id) = room(point(60., 10.), false);
     let facing = level.player_punch(player(), 0., false);
     let lost = health_lost(&level, id);
-    assert!((2..=20).contains(&lost) && lost.is_multiple_of(2), "{lost}");
+    assert!((2..=20).contains(&lost) && lost % 2 == 0, "{lost}");
     assert_eq!(facing, Some(10_f64.atan2(60.).to_degrees()));
     let (mut level, id) = room(point(100., 0.), false);
     assert_eq!(level.player_punch(player(), 0., false), None);
