@@ -14,7 +14,7 @@ fn hexadecimal(md5: Md5) -> String {
     md5.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// A mounted WAD's file name and checksum, to recognize the file later.
+/// A mounted WAD's or patch's file name and checksum, to recognize the file later.
 /// See the [example](crate::ResourceStore::mounted_wads).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct WadIdentity<'a> {

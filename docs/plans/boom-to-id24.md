@@ -20,7 +20,8 @@ In Plan 3, most of UMAPINFO can start at any time, while `ID24HACKED` needs Plan
 Three parts of about ten commits each. The owner reviews after each part. Correct the later steps as the earlier ones
 teach something.
 
-**Today:** things, weapons, states and sounds are numbered tables that nothing changes yet. `--deh` is a reserved option.
+**Today:** things, weapons, states and sounds are numbered tables. `DEHACKED` lumps and the files of `--deh` change the
+things, states and pointers in them.
 
 **Terms:** DeHackEd's "frame" is Redlink's *state*; see the [glossary](../glossary.md).
 
@@ -40,7 +41,7 @@ teach something.
 ### Part B: classic patches and BEX
 
 - [x] **1. Read classic patches**, reporting problems with their line.
-- [ ] **2. Find and apply them:** `DEHACKED` lumps in load order, then the files of `--deh`. Things, frames and
+- [x] **2. Find and apply them:** `DEHACKED` lumps in load order, then the files of `--deh`. Things, frames and
   pointers.
 - [ ] **3. Patched things in play.** A decoration or pickup becomes an actor only when its definition acts, moves or can
   be shot, or when its states end: the original's dead lost soul vanishes after a few tics.

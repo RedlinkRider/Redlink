@@ -42,6 +42,7 @@ mod map;
 mod map_titles;
 mod midi;
 mod music;
+mod patches;
 mod png;
 mod store;
 

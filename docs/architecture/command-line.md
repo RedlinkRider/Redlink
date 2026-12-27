@@ -43,7 +43,7 @@ The initial parser reserves these launch concepts:
 * configuration and save locations with `--config` and `--save-dir`;
 * audio controls with `--no-sound`, `--no-sfx` and `--no-music`;
 * diagnostic verbosity with `--verbose`;
-* DeHackEd input with `--deh`;
+* DeHackEd patches with `--deh`;
 * response files with `--response`;
 * demo recording and playback with `--record` and `--play-demo`;
 * save loading with `--load-game`;
@@ -98,8 +98,10 @@ episode and map numbers. With `--skill` alone, Redlink prefers `E1M1` when prese
 shareware IWAD refuses `--file`, as the original does. `--no-sound` suppresses audio device output, `--no-sfx`
 suppresses sound effects, and `--no-music` suppresses music. The Doom spellings `-nosound`, `-nosfx` and `-nomusic` are
 accepted. `--load-game FILE` goes on from a [saved game](saved-games.md) on the map it names, before `--warp` and
-`--skill`. The original's `-loadgame` takes a slot number instead. The other options (`--deh`, `--response`, `--record`
-and `--play-demo`) are placeholders that only log a warning. Supplying one must produce an explicit diagnostic rather
+`--skill`. The original's `-loadgame` takes a slot number instead. `--deh` applies one or more DeHackEd patches in the
+order given, after the `DEHACKED` lumps of the WADs; the original's `-deh` is accepted. A patch file that cannot be read
+ends the launch, as with `--file`, while a mistake in a patch is logged with its line and left out. The other options
+(`--response`, `--record` and `--play-demo`) are placeholders that only log a warning. Supplying one must produce an explicit diagnostic rather
 than silently pretending that its behavior exists. Each option should be activated only with the subsystem
 implementation and tests that establish its semantics.
 

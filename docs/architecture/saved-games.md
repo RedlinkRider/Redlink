@@ -59,7 +59,7 @@ Sectors, lines and actors are saved by number, so a save only fits the map it wa
 * the MD5 checksum of the map's things, lines, sides, sectors and the vertices its lines use, from
   `DecodedMap::checksum`. The node lumps and the vertices node builders add are left out: building the nodes again does
   not change what the numbers mean.
-* the name and MD5 checksum of each mounted WAD.
+* the name and MD5 checksum of each mounted WAD and each `--deh` file.
 
 If the map differs, Redlink lists the expected WADs and asks "Are you sure?". If the map matches but the WADs differ, as
 with an added music WAD, the save loads with a notice.

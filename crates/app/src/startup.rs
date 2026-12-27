@@ -112,7 +112,7 @@ fn load_title(
     let pictures = screen::DecodedPictures::load(
         &resources,
         &screen_picture_names(
-            GameDefinitions::builtin(),
+            resources.game_definitions(),
             &resources,
             iwad_profile,
         )?,
@@ -298,7 +298,12 @@ fn mount_request_resources(
     request: &LaunchRequest,
 ) -> Result<(ResourceStore, IwadProfile), AppError> {
     let iwad = request.iwad.as_deref().ok_or(AppError::MissingIwad)?;
-    Ok(ResourceStore::mount_game(iwad, &request.files)?)
+    let (mut resources, profile) =
+        ResourceStore::mount_game(iwad, &request.files)?;
+    for patch in &request.deh {
+        resources.mount_patch_path(patch)?;
+    }
+    Ok((resources, profile))
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -509,7 +514,7 @@ fn prepare_scene_inputs(
     let level = RuntimeLevel::start(
         &data,
         profile,
-        GameDefinitions::builtin(),
+        resources.game_definitions(),
         &|name| textures.side_height(name),
         &switch_pairs,
         options,

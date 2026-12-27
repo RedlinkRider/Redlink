@@ -115,8 +115,10 @@ numbers but two, which Boom and MBF ignore, too: 282 in `hg.wad`, Doom Legacy's 
   carried by its current.
 * The flags that keep things out of deathmatch and cooperative play do nothing, as there is no multiplayer yet.
 
-**Missing:** Boom's extended DeHackEd patches, and MBF's actors, friendly monsters, monster behavior and `OPTIONS`. The
-[working plan](../plans/boom-to-id24.md) has the steps.
+**Partial:** DeHackEd patches change things, frames and pointers, from `DEHACKED` lumps and `--deh`.
+
+**Missing:** The rest of DeHackEd, Boom's extension of it, and MBF's actors, friendly monsters, monster behavior and
+`OPTIONS`. The [working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary
 

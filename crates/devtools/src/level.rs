@@ -3,7 +3,6 @@
 use std::io::Write;
 use std::sync::Arc;
 
-use redlink_definitions::GameDefinitions;
 use redlink_engine::{LevelOptions, RuntimeLevel};
 use redlink_render::mesh::MapScene;
 use redlink_resources::{
@@ -36,7 +35,7 @@ pub fn start_level(
     let level = RuntimeLevel::start(
         &data,
         profile,
-        GameDefinitions::builtin(),
+        resources.game_definitions(),
         &|name| textures.side_height(name),
         &switch_pairs,
         options,

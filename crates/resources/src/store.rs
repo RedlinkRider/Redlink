@@ -6,12 +6,14 @@ use std::sync::OnceLock;
 
 use crustywad::Wad;
 use crustywad::map::MapGroup;
+use redlink_definitions::GameDefinitions;
 use thiserror::Error;
 use tracing::{debug, info};
 
 use crate::checksum::{WadIdentity, checksum};
 use crate::graphics::{SpriteRotation, SpriteRotations};
 use crate::iwad::{self, IwadProfile};
+use crate::patches::PatchFile;
 use crate::{LumpName, LumpNameError};
 
 /// A marker-derived namespace within a classic WAD.
@@ -98,10 +100,10 @@ pub struct ResourceInfo {
 /// An error while mounting or accessing a resource.
 #[derive(Debug, Error)]
 pub enum ResourceError {
-    /// The WAD file could not be read.
-    #[error("could not read WAD `{source_label}`: {error}")]
+    /// A WAD or patch file could not be read.
+    #[error("could not read `{source_label}`: {error}")]
     Read {
-        /// Path used to open the WAD.
+        /// Path used to open the file.
         source_label: String,
         /// File I/O failure.
         #[source]
@@ -268,6 +270,10 @@ pub struct ResourceStore {
     maps: HashMap<LumpName, ResourceId>,
     /// Built on first use after the last mount.
     sprite_rotations: OnceLock<SpriteRotations>,
+    /// Patches from files of their own, in the order given.
+    pub(crate) patches: Vec<PatchFile>,
+    /// Built on first use after the last mount.
+    pub(crate) game_definitions: OnceLock<&'static GameDefinitions>,
 }
 
 impl std::fmt::Debug for ResourceStore {
@@ -405,6 +411,7 @@ impl ResourceStore {
         };
 
         self.sprite_rotations = OnceLock::new();
+        self.game_definitions = OnceLock::new();
         for (entry, item) in entries.iter().enumerate() {
             if !item.is_marker {
                 self.resolved.insert(
@@ -697,7 +704,7 @@ impl ResourceStore {
 }
 
 /// The file name at the end of a source label.
-fn file_name(source_label: &str) -> &str {
+pub(crate) fn file_name(source_label: &str) -> &str {
     Path::new(source_label)
         .file_name()
         .and_then(|name| name.to_str())

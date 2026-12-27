@@ -43,7 +43,7 @@ pub(crate) struct SavedGame {
     pub(crate) play: SavedPlay,
 }
 
-/// The map a game was saved on and the WADs mounted then.
+/// The map a game was saved on and the WADs and patches mounted then.
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct SavedMap {
     pub(crate) name: LumpName,
@@ -109,6 +109,7 @@ impl SavedMap {
             resources.find_map(name).ok_or(ResourceError::MissingMap(name))?;
         let wads = resources
             .mounted_wads()
+            .chain(resources.mounted_patches())
             .map(|wad| SavedWad {
                 file_name: wad.file_name.to_owned(),
                 md5: wad.md5.to_owned(),

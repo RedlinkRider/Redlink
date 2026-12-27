@@ -233,7 +233,6 @@ impl LaunchRequest {
     }
 
     pub(super) fn report_placeholders(&self) {
-        report_count(self.deh.len(), "--deh");
         report_option(self.response.is_some(), "--response");
         report_option(self.record.is_some(), "--record");
         report_option(self.play_demo.is_some(), "--play-demo");
@@ -243,12 +242,6 @@ impl LaunchRequest {
 fn report_option(requested: bool, option: &'static str) {
     if requested {
         warn!(option, "launch option is not implemented yet");
-    }
-}
-
-pub(super) fn report_count(count: usize, option: &'static str) {
-    if count > 0 {
-        warn!(option, count, "launch option is not implemented yet");
     }
 }
 
