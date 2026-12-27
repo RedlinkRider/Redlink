@@ -261,6 +261,59 @@ fn raised_monsters_play_their_death_backward_then_chase() {
     }
 }
 
+/// The demon and the spectre share the original's `S_SARG` states, so a patch
+/// to one of them changes both.
+#[test]
+fn the_demon_and_the_spectre_go_through_the_same_states() {
+    use ActionFunction::{
+        Chase, FaceTarget, Fall, Look, Pain, SargAttack, Scream,
+    };
+
+    let expected = [
+        (StateLabel::Spawn, "AB", vec![(10, Some(Look)); 2]),
+        (StateLabel::See, "AABBCCDD", vec![(2, Some(Chase)); 8]),
+        (
+            StateLabel::Melee,
+            "EFG",
+            vec![
+                (8, Some(FaceTarget)),
+                (8, Some(FaceTarget)),
+                (8, Some(SargAttack)),
+            ],
+        ),
+        (StateLabel::Pain, "HH", vec![(2, None), (2, Some(Pain))]),
+        (
+            StateLabel::Death,
+            "IJKLMN",
+            vec![
+                (8, None),
+                (8, Some(Scream)),
+                (4, None),
+                (4, Some(Fall)),
+                (4, None),
+                (-1, None),
+            ],
+        ),
+        (StateLabel::Raise, "NMLKJI", vec![(5, None); 6]),
+    ];
+    for class in [ActorClass::Demon, ActorClass::Spectre] {
+        let found: Vec<_> = labeled(class)
+            .into_iter()
+            .map(|(label, sequence)| {
+                let states = sequence.states.iter();
+                let frames: String = states.clone().map(|s| s.frames).collect();
+                let steps: Vec<_> = states
+                    .flat_map(|s| s.frames.chars().map(|_| (s.tics, s.action)))
+                    .collect();
+                (label, frames, steps)
+            })
+            .collect();
+        let expected = expected.clone();
+        let expected = expected.map(|(l, f, steps)| (l, f.to_owned(), steps));
+        assert_eq!(found, expected, "{class:?}");
+    }
+}
+
 #[test]
 fn the_chaingunner_s_refire_state_is_not_bright() {
     let missile = ActorClass::ChaingunGuy.definition().states.missile;

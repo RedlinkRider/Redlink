@@ -3,7 +3,7 @@
 //! the player is read by name, never as the `Debug` text of a whole struct, so a
 //! new field leaves every digest the same until it changes play.
 
-use std::fmt::Debug;
+use std::fmt::{self, Debug, Write as _};
 
 use redlink_engine::{
     ActorState, ActorTarget, AmmoType, MapPoint, PlayerBody, RuntimeLevel,
@@ -81,7 +81,9 @@ impl Digest {
 
     /// The `Debug` text of a small value, such as an engine call's answer.
     pub(super) fn debug(&mut self, value: &dyn Debug) {
-        self.text(&format!("{value:?}"));
+        // Writing to a digest never fails.
+        let _ = write!(self, "{value:?}");
+        self.number(0xff);
     }
 
     pub(super) fn player(&mut self, body: &PlayerBody) {
@@ -123,11 +125,10 @@ impl Digest {
         self.flag(powers.computer_map());
         if let Some(weapon) = body.weapon() {
             self.state(&weapon.state());
-            self.debug(
-                &weapon
-                    .flash()
-                    .map(|flash| (flash.label(), flash.index(), flash.tics())),
-            );
+            self.flag(weapon.flash().is_some());
+            if let Some(flash) = weapon.flash() {
+                self.state(&flash);
+            }
             self.real(weapon.offset_y());
             self.signed(i64::from(weapon.extra_light()));
         }
@@ -139,10 +140,13 @@ impl Digest {
         self.real(eye_z);
     }
 
+    /// What the state shows and does. How the definitions store it may change
+    /// without changing play, so its place in them is left out.
     pub(super) fn state(&mut self, state: &ActorState) {
-        self.count(state.definition().class as usize);
-        self.count(state.label() as usize);
-        self.number(u64::from(state.index()));
+        self.debug(&state.definition().class);
+        self.debug(&state.sprite_frame());
+        self.flag(state.is_bright());
+        self.debug(&state.action());
         self.signed(i64::from(state.tics()));
     }
 
@@ -247,5 +251,12 @@ impl Digest {
         self.debug(&outcome.use_outcome);
         self.debug(&outcome.exit_request);
         self.debug(&outcome.messages);
+    }
+}
+
+impl fmt::Write for Digest {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        text.bytes().for_each(|byte| self.byte(byte));
+        Ok(())
     }
 }

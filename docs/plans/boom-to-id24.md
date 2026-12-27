@@ -17,25 +17,51 @@ In Plan 3, most of UMAPINFO can start at any time, while `ID24HACKED` needs Plan
 
 ## Plan 2: patchable actors and DeHackEd
 
-About 12 commits and 3,500 lines. The steps are coarse until the first one is done.
+Three parts of about ten commits each. The owner reviews after each part. Correct the later steps as the earlier ones
+teach something.
 
 **Today:** actor definitions are static data chosen by a fixed `ActorClass` list. States belong to the class that plays
 them, without numbers. `--deh` is a reserved option.
 
-- [ ] **1. Decide where the tables live.** The frame design and the source are decided; see below.
-- [ ] **2. Definitions built at load.** Replace the static lookup with a table the level is given. Play must not change;
-  compare with the probe. Two or three commits.
-- [ ] **3. Numbered frames.** Saved games keep an actor's state as its class, label and position, which a patched jump
-  can leave, so they need the frame number and a new format number.
-- [ ] **4. Classic patches.** Things, frames, weapons, ammunition, sounds, cheats and texts, from `--deh` files and
-  `DEHACKED` lumps, including Freedoom's own strings. Two or three commits.
-- [ ] **5. BEX.** Named action functions, strings, par times and flag names.
-- [ ] **6. MBF.** Its action functions, the actors it adds, and the rules it changes: see [what MBF
-  changes](#what-mbf-changes). Friendly monsters, monster behavior and falling off ledges are likely a commit each.
-- [ ] **7. MBF21.** Action functions with arguments, the new thing, frame and weapon properties, and its line and sector
-  additions. Actors need [their own flags](../architecture/actors.md#fuzz-and-other-flags-on-a-single-actor), since
-  MBF21 can change them on one actor. MBF and MBF21 WADs then get their own rules instead of Boom's.
-- [ ] **8. More slots.** DEHEXTRA's additional slots and DSDHacked's extensible tables.
+**Terms:** DeHackEd's "frame" is Redlink's *state*; see the [glossary](../glossary.md).
+
+### Part A: numbered tables, with play unchanged
+
+- [x] **1. The probe compares what states show and do**, not where the definitions keep them. Its commit is the base for
+  comparing the rest of this part.
+- [ ] **2. Import the tables** of states, things, sprites and sounds into `redlink-definitions`, with their origin.
+- [ ] **3. Read them** into one set of definitions, and check today's definitions against them state by state.
+- [ ] **4. Run actors and weapons by state number.** Saved games keep the class and the number, in a new format.
+- [ ] **5. Properties and sounds** from the table, in the ranges patches need.
+- [ ] **6. Decorations and pickups** from the table.
+- [ ] **7. Give the level its definitions**, and the sprite loader, the weapon sprites and the cast call.
+- [ ] **8. Remove the old definitions.**
+
+### Part B: classic patches and BEX
+
+- [ ] **1. Read classic patches**, reporting problems with their line.
+- [ ] **2. Find and apply them:** `DEHACKED` lumps in load order, then the files of `--deh`. Things, frames and
+  pointers.
+- [ ] **3. Patched things in play.** A decoration or pickup becomes an actor only when its definition acts, moves or can
+  be shot.
+- [ ] **4. Weapons, ammunition and `Misc`.**
+- [ ] **5. Texts from a value that patches can change**, with play unchanged.
+- [ ] **6. `Text`, `Sound`, `Sprite` and `Cheat`**, including Freedoom's own strings.
+- [ ] **7. BEX:** named action functions, strings, par times, flag names and includes.
+- [ ] **8. BEX names** of sprites, sounds and music.
+
+### Part C: MBF, MBF21 and more slots
+
+- [ ] **1. Flags on [each actor](../architecture/actors.md#fuzz-and-other-flags-on-a-single-actor).**
+- [ ] **2. Own rules for MBF and MBF21** instead of Boom's, and the `OPTIONS` lump.
+- [ ] **3. MBF's action functions and actors**, and `BOUNCES` and `TOUCHY`. See [what MBF changes](#what-mbf-changes).
+- [ ] **4. Friendly monsters.**
+- [ ] **5. Monster behavior.**
+- [ ] **6. Objects tip over ledges.**
+- [ ] **7. MBF21's properties** of things, states and weapons.
+- [ ] **8. MBF21's action functions**, which take arguments.
+- [ ] **9. MBF21's line flags and sector types.**
+- [ ] **10. More slots:** DEHEXTRA's additional slots and DSDHacked's extensible tables.
 
 ### What MBF changes
 
@@ -65,18 +91,22 @@ Before the change, record the expected states of such a pair of actors.
 
 **Decided by the owner on 2026-12-26: tables may come from published sources.** The [reference source
 rules](../engineering-standards.md#reference-sources) now allow the original's tables of actor data, with their
-origin recorded. Neither tool below is run, shipped or needed by Redlink:
+origin recorded. The sources:
 
-* [DoomTools](https://github.com/MTrop/DoomTools) (MIT): its DECOHack patch compiler numbers frames, things, sprites and
-  sounds. The first choice.
-* [WhackEd4](https://github.com/GitExl/WhackEd4) (BSD-2-Clause): a DeHackEd editor with complete tables, to compare the
-  finished table with. Its Doom 1.9 tables hold addresses in the original program, so they look extracted from it.
+* The original's things, frames, sprites and sounds: `info.c` and `info.h` of id Software's linuxdoom-1.10.
+* What Boom and MBF add, such as the dogs: [Helion](https://github.com/Helion-Engine/Helion) (GPL-3.0), which numbers
+  their frames too.
+* MBF21 and the additional slots: their published specifications, compared with Helion.
+* [DoomTools](https://github.com/MTrop/DoomTools) (MIT), whose DECOHack patch compiler has the same tables, is only
+  compared with. Nothing is copied from it, and Redlink doesn't run, ship or need it.
 
-**Open decision: where the tables live.** Ask the owner before step 2: one data file in `redlink-definitions`
-(recommended), the same file behind an optional feature, or a crate of its own that builds can leave out.
+**Decided by the owner on 2026-12-26: the tables live in `redlink-definitions`**, as text files that every build holds.
+Unpatched play needs them too, so a build without them would have no actors. An optional feature would need every check
+twice, and a crate of its own can still be made later by moving the files.
 
-**Test inputs.** A small hand-written patch, DECOHack-generated patches, the `DEHACKED` lumps of `freedoom1.wad`,
-`freedoom2.wad` and `REKKR.wad`, and *Eviternity II* for MBF21.
+**Test inputs.** Small hand-written patches and the `DEHACKED` lumps of `freedoom1.wad`, `freedoom2.wad` and
+`REKKR.wad`. *KDiKDiZD* brings the same patch as a lump and as a file for `--deh`. *Eviternity II* and `InAbsentia.wad`
+are for MBF21.
 
 **Done when** those patches load and play as intended, unpatched play is unchanged by the probe, and malformed patches
 are reported with their line.
