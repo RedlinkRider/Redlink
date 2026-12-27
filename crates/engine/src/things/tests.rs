@@ -72,7 +72,10 @@ fn weapon_pickups_give_their_weapon() {
 
 #[test]
 fn every_item_gives_something() {
-    let items = (0..=5000).filter(|&number| {
+    // MBF's sceptre and bible give something in its beta emulation alone.
+    const NO_USE: [u16; 2] = [2016, 2017];
+    let items = (0..=5000).filter(|number| !NO_USE.contains(number));
+    let items = items.filter(|&number| {
         static_thing(number).is_some_and(|thing| thing.flags.special)
     });
     for number in items {

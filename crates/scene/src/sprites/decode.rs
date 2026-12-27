@@ -274,11 +274,14 @@ impl<'a> SpriteDecoder<'a> {
             return None;
         }
         let Some(id) = self.resources.find(Namespace::Sprites, name) else {
-            warn!(
-                ?thing_type,
-                sprite = name.as_str(),
-                "map-thing spawn sprite is missing"
-            );
+            // Boom brings an empty picture for it, which no IWAD has.
+            if !name.as_str().starts_with(INVISIBLE_SPRITE) {
+                warn!(
+                    ?thing_type,
+                    sprite = name.as_str(),
+                    "map-thing spawn sprite is missing"
+                );
+            }
             self.missing.insert(name);
             return None;
         };
@@ -317,6 +320,9 @@ impl<'a> SpriteDecoder<'a> {
         Some(index)
     }
 }
+
+/// The sprite of states that show nothing. Source: `SPR_TNT1` of Boom.
+const INVISIBLE_SPRITE: &str = "TNT1";
 
 /// The actors whose sprites the level can show: those on it, what they fire,
 /// spawn and drop, and what the player's weapons spawn.

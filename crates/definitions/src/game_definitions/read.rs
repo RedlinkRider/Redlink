@@ -27,9 +27,6 @@ pub(super) const THINGS: &str = include_str!("../../data/things.txt");
 pub(super) const AMMUNITION: &str = include_str!("../../data/ammunition.txt");
 pub(super) const WEAPONS: &str = include_str!("../../data/weapons.txt");
 
-/// The last thing of the original. Source: `NUMMOBJTYPES`.
-const LAST_THING_OF_DOOM: u16 = 137;
-
 pub(super) fn builtin() -> GameDefinitions {
     let sprites: Vec<_> = rows(SPRITES).filter_map(sprite).collect();
     let things = things();
@@ -166,9 +163,8 @@ pub(super) fn others(things: &[ActorDefinition]) -> Vec<ActorDefinition> {
 /// The thing number of each editor number. The first thing with an editor
 /// number has it, as in `P_SpawnMapThing`.
 pub(super) fn map_things(things: &[ActorDefinition]) -> HashMap<u16, u16> {
-    // TODO: Boom's and MBF's own things wait for the rules that need them.
     let mut numbers = HashMap::new();
-    for (number, thing) in (1..=LAST_THING_OF_DOOM).zip(things) {
+    for (number, thing) in (1..).zip(things) {
         if let Some(editor_number) = thing.editor_number {
             numbers.entry(editor_number).or_insert(number);
         }

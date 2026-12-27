@@ -160,8 +160,8 @@ fn only_actors_answer_to_a_map_things_number() {
     let found: Vec<_> =
         (0..=5000).filter(|&it| game.map_actor(it).is_some()).collect();
     let expected = [
-        7, 9, 16, 23, 58, 64, 65, 66, 67, 68, 69, 71, 72, 84, 87, 88, 89, 2035,
-        3001, 3002, 3003, 3004, 3005, 3006,
+        7, 9, 16, 23, 58, 64, 65, 66, 67, 68, 69, 71, 72, 84, 87, 88, 89, 888,
+        2035, 3001, 3002, 3003, 3004, 3005, 3006,
     ];
     assert_eq!(found, expected);
 }
@@ -179,14 +179,4 @@ fn every_named_class_has_the_number_of_its_thing() {
     {
         assert_eq!(game.actor(class).class, class);
     }
-}
-
-#[test]
-fn no_map_holds_the_things_boom_and_mbf_add_yet() {
-    let game = GameDefinitions::builtin();
-    let found: Vec<_> = [888, 2016, 2017, 5001, 5002]
-        .into_iter()
-        .filter(|&number| game.map_thing(number).is_some())
-        .collect();
-    assert!(found.is_empty(), "{found:?}");
 }

@@ -61,3 +61,15 @@ fn each_game_ends_with_the_last_rows_of_its_own() {
     assert!(boom.thing(139).is_some() && boom.thing(140).is_none());
     assert!(doom.thing(137).is_some() && doom.thing(138).is_none());
 }
+
+#[test]
+fn maps_hold_only_the_things_of_their_game() {
+    let newer = |game: &GameDefinitions| {
+        [888, 2016, 2017, 5001, 5002].map(|it| game.map_thing(it).is_some())
+    };
+    let doom = GameDefinitions::builtin_for(Vanilla);
+    assert_eq!(newer(&doom), [false; 5]);
+    let boom = GameDefinitions::builtin_for(Boom);
+    assert_eq!(newer(&boom), [false, false, false, true, true]);
+    assert_eq!(newer(GameDefinitions::builtin()), [true; 5]);
+}

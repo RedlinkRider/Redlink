@@ -15,7 +15,7 @@ const PLACE_MARKERS: &[u16] = &[1, 2, 3, 4, 11, 14];
 /// Boom. Source: `MT_PUSH` and `MT_PULL`.
 pub(crate) const PUSH_POINT: u16 = 5001;
 pub(crate) const PULL_POINT: u16 = 5002;
-/// The place markers that Boom adds.
+/// The points that do nothing without the lines of Boom.
 const BOOM_POINTS: &[u16] = &[PUSH_POINT, PULL_POINT];
 
 /// Numbers that have no effect, with how often the map has each.
@@ -80,11 +80,9 @@ impl RuntimeLevel {
         }
         for thing in self.things() {
             let number = thing.type_id;
-            let marks_point = knows_boom && BOOM_POINTS.contains(&number);
-            if !PLACE_MARKERS.contains(&number)
-                && !marks_point
-                && self.definitions().map_thing(number).is_none()
-            {
+            let known = PLACE_MARKERS.contains(&number)
+                || self.definitions().map_thing(number).is_some();
+            if !known || BOOM_POINTS.contains(&number) && !knows_boom {
                 *found.things.entry(number).or_default() += 1;
             }
         }

@@ -132,7 +132,10 @@ MBF's action functions `Detonate`, `Spawn`, `Turn`, `Face`, `Scratch`, `PlaySoun
 `Mushroom` and `LineEffect` work in any patch, and so do its flags `BOUNCES` and `TOUCHY`. Only a WAD
 whose `COMPLVL` asks for Doom's or Boom's rules gets [nothing newer](../architecture/game-content.md#keeping-feature-sets-apart).
 
-**Missing:** MBF's actors, friendly monsters and monster behavior, with their entries
+Maps can hold MBF's dogs (888) and the sceptre and bible of its beta emulation (2016 and 2017). Redlink brings no
+pictures or sounds for them, so a WAD must have its own; without them they cannot be seen or heard.
+
+**Missing:** MBF's friendly monsters and monster behavior, with their entries
 in `OPTIONS`, and MBF21's patches with their additional slots. The [working plan](../plans/boom-to-id24.md) has the
 steps.
 

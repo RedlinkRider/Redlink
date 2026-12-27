@@ -57,7 +57,7 @@ and the texts and cheats, as far as classic patches and Boom's extension go.
 - [x] **1. Flags on [each actor](../architecture/actors.md#flags).**
 - [x] **2. Own rules for MBF and MBF21** instead of Boom's, and the `OPTIONS` lump. The later steps add the entries
   for what they bring.
-- [ ] **3. MBF's action functions and actors**, and `BOUNCES` and `TOUCHY`. See [what MBF changes](#what-mbf-changes).
+- [x] **3. MBF's action functions and actors**, and `BOUNCES` and `TOUCHY`. See [what MBF changes](#what-mbf-changes).
 - [x] **3a. Keep the feature sets apart**, by [four rules](../architecture/game-content.md#keeping-feature-sets-apart):
   - [x] content has an origin, and one gate lets it in;
   - [x] nothing outside `CompatibilityProfile` can compare levels;
@@ -87,7 +87,7 @@ decides, and that belongs to this plan.
 | Monsters | Doom's, less stuck at door tracks | Return to an earlier enemy, avoid crushers, stay on a lift with their target, recover at ledges; optionally back away from melee and climb steep stairs; friends help the player |
 | Objects on ledges | Stay | Tip over and fall in an arc |
 | Actor flags | None new | `FRIEND`, `BOUNCES`, `TOUCHY` |
-| Actors | 5001 and 5002 | Also dogs (888) |
+| Actors, done | 5001 and 5002 | Also dogs (888) |
 | Action functions | Doom's, named in BEX | Adds `Detonate`, `Mushroom`, `Spawn`, `Turn`, `Face`, `Scratch`, `PlaySound`, `RandomJump`, `LineEffect`, `Die` |
 | Thing flags | 32 and 64 | Also 128 for friends; 256 set clears every flag newer than Doom |
 | Rules set by a WAD, done | None; Redlink reads it here too | The `OPTIONS` lump |
