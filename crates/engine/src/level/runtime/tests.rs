@@ -297,21 +297,16 @@ fn runtime_rejects_maps_without_action_game_parameters() {
 #[test]
 fn runtime_rejects_unconfigured_compatibility_standards() {
     let (map, textures) = decode_e1m1(one_sector_map_wad());
-    for level in [
-        crate::compat::CompatLevel::Mbf,
-        crate::compat::CompatLevel::Mbf21,
-        crate::compat::CompatLevel::Id24,
-    ] {
-        let profile =
-            CompatibilityProfile::new(crate::compat::GameFamily::Doom, level);
-        assert_eq!(
-            build(&map, profile, &textures).unwrap_err(),
-            RuntimeMapError::UnsupportedCompatibilityStandard {
-                map: "E1M1".to_owned(),
-                standard: level.standard(),
-            }
-        );
-    }
+    let level = crate::compat::CompatLevel::Id24;
+    let profile =
+        CompatibilityProfile::new(crate::compat::GameFamily::Doom, level);
+    assert_eq!(
+        build(&map, profile, &textures).unwrap_err(),
+        RuntimeMapError::UnsupportedCompatibilityStandard {
+            map: "E1M1".to_owned(),
+            standard: level.standard(),
+        }
+    );
 }
 
 #[test]

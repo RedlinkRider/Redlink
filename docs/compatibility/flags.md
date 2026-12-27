@@ -137,7 +137,8 @@ Both menus share the ghost monster state.
 - **Redlink:** the map is MAP30 when its lump is named `MAP30`.
 - **Off:** monsters never telefrag.
 - **Default:** on, as in the original.
-- **Boom:** `comp_telefrag`.
+- **Boom:** as in vanilla. **MBF and MBF21:** monsters out of boss cubes telefrag on every map, and no others do
+  (`comp_telefrag` off).
 
 ## `slide_traces_whole_lines`
 

@@ -32,8 +32,7 @@ impl ResourceStore {
     /// The level belongs to the whole WAD, so its maps never differ:
     ///
     /// 1. The base IWAD is Doom 1.9.
-    /// 2. The WAD's own `COMPLVL` lump names the level. MBF and MBF21 give
-    ///    Boom, the closest level with configured rules.
+    /// 2. The WAD's own `COMPLVL` lump names the level.
     /// 3. Any line or sector special in its maps that exists only from Boom
     ///    on gives Boom.
     /// 4. Everything else is Doom 1.9.
@@ -89,13 +88,8 @@ impl ResourceStore {
         let level = match name.as_str() {
             "vanilla" => CompatLevel::Doom19,
             "boom" => CompatLevel::Boom,
-            "mbf" | "mbf21" => {
-                warn!(
-                    wad,
-                    name, "level is not supported yet; using Boom rules"
-                );
-                CompatLevel::Boom
-            }
+            "mbf" => CompatLevel::Mbf,
+            "mbf21" => CompatLevel::Mbf21,
             _ => {
                 warn!(wad, name, "ignoring an unknown COMPLVL level");
                 return None;

@@ -377,7 +377,7 @@ for a classic or community concept.
   Source: `EV_SilentTeleport`, `EV_SilentLineTeleport`; community: silent
   teleporter, silent line teleporter.
 * **Telefrag.** The kill of whatever stands where a body teleports: the
-  player always telefrags, monsters only on MAP30. Source: `PIT_StompThing`;
+  player always telefrags, monsters only on MAP30 or, from MBF on, only out of boss cubes. Source: `PIT_StompThing`;
   community: telefrag.
 * **Voodoo doll.** The body left at each start of a player but the last,
   which crosses lines and takes damage for the player. Boom maps push them

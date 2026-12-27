@@ -1,3 +1,4 @@
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{
     ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody, SkillLevel,
     SoundOrigin,
@@ -252,10 +253,19 @@ fn a_spawned_monster_adds_a_kill_beyond_the_map_total() {
 }
 
 #[test]
-fn a_spawned_monster_telefrags_only_on_map30() {
+fn a_spawned_monster_telefrags_on_map30_or_everywhere_from_mbf_on() {
     const ZOMBIEMAN: u16 = 3004;
-    for map30 in [false, true] {
+    for (rules, map30, telefrags) in [
+        (CompatLevel::Boom, false, false),
+        (CompatLevel::Boom, true, true),
+        (CompatLevel::Mbf, false, true),
+        (CompatLevel::Mbf21, false, true),
+    ] {
         let (mut level, _) = room();
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
         if map30 {
             level.set_test_map30();
         }
@@ -273,10 +283,10 @@ fn a_spawned_monster_telefrags_only_on_map30() {
         );
         let survived =
             level.actor(standing).is_some_and(|actor| actor.is_alive());
-        assert_eq!(survived, !map30);
+        assert_eq!(survived, !telefrags, "{rules:?}");
         assert_eq!(
             level.take_player_damage(),
-            if map30 { vec![10_000] } else { vec![] }
+            if telefrags { vec![10_000] } else { vec![] }
         );
     }
 }

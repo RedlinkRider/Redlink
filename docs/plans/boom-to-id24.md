@@ -77,8 +77,8 @@ decides, and that belongs to this plan.
 | Fixed defects, done | Friction on players only, wind on some actors, door light that jumps, view bob from conveyors, sprite defects in deep water | Corrected; Redlink uses these forms for both |
 | Sky per sector, done | One sky per map | Lines 271 and 272 |
 | Tag 0, stairs, god mode, endless cheats | Boom's own rules | Options that restore Doom's |
-| Telefrags | Doom's | Any monster on MAP30; boss cubes only there |
-| Dead players leaving a level | Stay "zombies" | Fixed |
+| Telefrags, done | Doom's: any monster, on MAP30 only | Only monsters out of boss cubes, on every map |
+| Dead players carried over an exit, done | Leave the level | Stay; MBF21 lets them leave again |
 | Monsters | Doom's, less stuck at door tracks | Return to an earlier enemy, avoid crushers, stay on a lift with their target, recover at ledges; optionally back away from melee and climb steep stairs; friends help the player |
 | Objects on ledges | Stay | Tip over and fall in an arc |
 | Actor flags | None new | `FRIEND`, `BOUNCES`, `TOUCHY` |

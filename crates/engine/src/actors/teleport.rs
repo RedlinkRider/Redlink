@@ -183,7 +183,7 @@ impl RuntimeLevel {
         let Some(radius) = self.actor(id).map(RuntimeActor::radius) else {
             return false;
         };
-        self.stomps(id, position, radius, player)
+        self.stomps(id, position, radius, player, false)
             || !(self.actors().any(|other| {
                 other.id() != id
                     && other.is_shootable()
@@ -199,18 +199,26 @@ impl RuntimeLevel {
 
     /// Classic `PIT_StompThing` for actor `id` landing at `position`: a
     /// voodoo doll anywhere, but a monster only on MAP30, kills every
-    /// shootable actor and the player within reach. Returns whether it did.
+    /// shootable actor and the player within reach. From MBF on, a monster
+    /// does so only when it comes `from_cube`, on any map. Returns whether it
+    /// did.
     pub(super) fn stomps(
         &mut self,
         id: ActorId,
         position: MapPoint,
         radius: f64,
         player: Option<SightBody>,
+        from_cube: bool,
     ) -> bool {
         // QUIRK: monsters telefrag only on MAP30, as in `PIT_StompThing`.
         // Switched by `monsters_telefrag_on_map30`.
-        let monsters_stomp =
-            self.is_map30() && self.profile().flags.monsters_telefrag_on_map30;
+        let profile = self.profile();
+        let monsters_stomp = profile.flags.monsters_telefrag_on_map30
+            && if profile.only_cube_monsters_telefrag() {
+                from_cube
+            } else {
+                self.is_map30()
+            };
         let doll = self.actor(id).is_some_and(RuntimeActor::is_voodoo_doll);
         if !monsters_stomp && !doll {
             return false;

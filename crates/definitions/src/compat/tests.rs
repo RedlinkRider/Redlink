@@ -25,11 +25,10 @@ fn later_feature_standards_remain_distinct() {
 }
 
 #[test]
-fn unconfigured_standards_have_no_runtime_parameters() {
-    for level in [CompatLevel::Mbf, CompatLevel::Mbf21, CompatLevel::Id24] {
-        let profile = CompatibilityProfile::new(GameFamily::Doom, level);
-        assert!(!profile.level.has_parameters());
-    }
+fn only_id24_has_no_runtime_parameters_yet() {
+    assert!(CompatLevel::Mbf.has_parameters());
+    assert!(CompatLevel::Mbf21.has_parameters());
+    assert!(!CompatLevel::Id24.has_parameters());
 }
 
 #[test]

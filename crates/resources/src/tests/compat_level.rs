@@ -58,8 +58,8 @@ fn a_declared_level_wins_over_the_maps() {
     for (text, expected) in [
         ("vanilla", CompatLevel::Doom19),
         (" Boom\r\n", CompatLevel::Boom),
-        ("mbf", CompatLevel::Boom),
-        ("MBF21", CompatLevel::Boom),
+        ("mbf", CompatLevel::Mbf),
+        ("MBF21", CompatLevel::Mbf21),
     ] {
         for line in [1, 242] {
             let mut lumps = map("MAP01", line, 0);

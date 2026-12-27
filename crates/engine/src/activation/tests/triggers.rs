@@ -115,6 +115,31 @@ fn locked_walk_over_doors_ask_for_their_key() {
 }
 
 #[test]
+fn a_dead_player_crosses_an_exit_unless_the_rules_are_mbfs() {
+    /// Exits when crossed.
+    const WALK_EXIT: i32 = 52;
+    for (rules, dead, exits) in [
+        (CompatLevel::Doom19, true, true),
+        (CompatLevel::Boom, true, true),
+        (CompatLevel::Mbf, true, false),
+        (CompatLevel::Mbf, false, true),
+        (CompatLevel::Mbf21, true, true),
+    ] {
+        let (mut level, mut movers) = boom_corridor(WALK_EXIT);
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
+        let mut body = PlayerBody::spawn(&level).unwrap();
+        if dead {
+            body.apply_damage(10_000);
+        }
+        movers.cross_line_by(&mut level, CROSSING, Some(&body));
+        assert_eq!(movers.is_exit_requested(), exits, "{rules:?} {dead}");
+    }
+}
+
+#[test]
 fn monsters_cross_generalized_doors_that_admit_them_unless_secret() {
     for (special, flags, opens) in [
         (WALK_ONCE_DOOR, 0, false),

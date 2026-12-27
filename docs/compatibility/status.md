@@ -62,8 +62,8 @@ profile, and hand the player their damage and the items they touch. The
 
 ## Boom and MBF features
 
-**Partial.** Add-on WADs made for Boom, MBF or MBF21 run under Boom rules. What works, with its evidence in the records
-of [line specials](../architecture/line-specials.md#compatibility-status) and
+**Partial.** Add-on WADs run under the rules of Boom, MBF or MBF21 that they name. What works, with its
+evidence in the records of [line specials](../architecture/line-specials.md#compatibility-status) and
 [sector movers](../architecture/sector-movers.md#compatibility-status):
 
 * choosing the rules from `COMPLVL` or the specials the maps use;
@@ -90,6 +90,8 @@ of [line specials](../architecture/line-specials.md#compatibility-status) and
   differs from Boom's;
 * arch-viles raise crushed corpses whole, pain elementals spit without a limit but not past walls, monsters free
   themselves from door tracks as in MBF, walls below a sky stop shots, and god mode stops all damage;
+* under MBF's and MBF21's rules, a monster out of a boss cube kills what it lands on, on every map, and no other monster
+  does; under MBF's, a dead player carried over an exit stays in the level;
 * each sector looks only at others for the heights and light around it, where Doom's may see itself, and small rules of
   doors, platforms and stairs that Boom changed;
 * icy and muddy floors for every body, as in MBF, where Boom's work on players alone;

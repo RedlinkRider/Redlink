@@ -238,6 +238,12 @@ impl SectorMovers {
         else {
             return;
         };
+        if matches!(special.action, LineAction::Exit(_))
+            && walker.is_some_and(|body| !body.is_alive())
+            && !level.profile().dead_players_exit()
+        {
+            return;
+        }
         let outcome = self.run_action(level, line, special);
         // Classic one-shot walking lines clear even when no mover can start.
         if !trigger.repeatable

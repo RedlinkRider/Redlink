@@ -31,7 +31,7 @@ pub enum GameFamily {
 /// let level = CompatLevel::FinalDoom;
 /// assert_eq!(level.standard(), CompatibilityStandard::Vanilla);
 /// assert!(level.has_parameters());
-/// assert!(!CompatLevel::Mbf21.has_parameters());
+/// assert!(!CompatLevel::Id24.has_parameters());
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CompatLevel {
@@ -91,11 +91,11 @@ impl CompatLevel {
 
     /// Whether Redlink has any parameter set for the selected standard. This is
     /// deliberately separate from partial action coverage within a configured
-    /// standard. MBF, MBF21, and ID24 remain named standards but cannot yet
-    /// configure a runtime map. See the [example](Self).
+    /// standard. ID24 remains a named standard but cannot yet configure a
+    /// runtime map. See the [example](Self).
     #[must_use]
     pub const fn has_parameters(self) -> bool {
-        !matches!(self, Self::Mbf | Self::Mbf21 | Self::Id24)
+        !matches!(self, Self::Id24)
     }
 }
 
@@ -132,7 +132,8 @@ pub struct CompatibilityFlags {
     pub positive_moves_split_only: bool,
     /// On MAP30 alone, a monster that teleports or a boss cube brings kills
     /// whatever stands where it lands, the player too, as the original
-    /// does. Off, monsters never telefrag.
+    /// does. From MBF on, those of boss cubes do so on every map, and no
+    /// others. Off, monsters never telefrag.
     pub monsters_telefrag_on_map30: bool,
     /// A slide trace of 16 units or less along each axis meets any wall in
     /// the blockmap blocks it crosses whose line, extended without end,
@@ -248,6 +249,12 @@ impl Default for CompatibilityFlags {
 ///
 /// // Boom's pass-through flag lets one use work several lines.
 /// assert!(boom.has_pass_use_flag());
+///
+/// // In MBF only a monster out of a boss cube kills what it lands on, and
+/// // a dead player who slides over an exit no longer leaves the level.
+/// let mbf = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Mbf);
+/// assert!(mbf.only_cube_monsters_telefrag() && !mbf.dead_players_exit());
+/// assert!(!boom.only_cube_monsters_telefrag() && boom.dead_players_exit());
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CompatibilityProfile {
@@ -478,6 +485,28 @@ impl CompatibilityProfile {
     #[must_use]
     pub fn fast_stairs_crush(self) -> bool {
         self.level.standard() != CompatibilityStandard::Vanilla
+    }
+
+    /// Whether a monster from a boss cube, and no other, kills what stands
+    /// where it lands, on every map. Classic engines and Boom allow it to all
+    /// monsters, but on MAP30 alone. Source: `comp_telefrag`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn only_cube_monsters_telefrag(self) -> bool {
+        matches!(
+            self.level.standard(),
+            CompatibilityStandard::Mbf
+                | CompatibilityStandard::Mbf21
+                | CompatibilityStandard::Id24
+        )
+    }
+
+    /// Whether a dead player, or a voodoo doll of one, leaves the level when
+    /// carried over an exit line. MBF stops that, and MBF21 allows it again.
+    /// Source: `comp_zombie`. See the [example](Self).
+    #[must_use]
+    pub fn dead_players_exit(self) -> bool {
+        self.level.standard() != CompatibilityStandard::Mbf
     }
 
     /// Whether a line flag passes the player's use on to the lines behind it.

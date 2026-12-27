@@ -105,21 +105,21 @@ at the call site. Implemented predicates are:
 * `ignores_missing_textures`: a side without a texture does not count for the shortest texture a floor moves by. Classic
   engines count it as the first texture.
 * `doors_light_tagged_sectors`: a door opened through its own line lights the sectors its tag selects.
+* `only_cube_monsters_telefrag`: from MBF on, a monster out of a boss cube kills what it lands on, and no other does.
+* `dead_players_exit`: a dead player carried over an exit leaves the level, except under MBF's rules.
 * `has_pass_use_flag`: Boom's line flag 512 passes a use on to the lines behind it.
 * `has_texture_definition_lumps`: Boom's `ANIMATED` and `SWITCHES` lumps replace the built-in animated ranges and switch
   pairs; see [Classic scene rendering](classic-rendering.md).
 
 The default is Doom 1.9 in the Vanilla standard. This controls action behavior only: Redlink does not impose original
 vanilla map-size limits. The engine's `compatibility_for_map` switches the profile's family to Strife when the decoded
-map identifies Strife data. Runtime conversion rejects unsupported encodings, including Hexen binary and UDMF. MBF,
-MBF21 and ID24 remain named standards without configured action parameters, so runtime conversion rejects those
-profiles.
+map identifies Strife data. Runtime conversion rejects unsupported encodings, including Hexen binary and UDMF. ID24
+remains a named standard without configured action parameters, so runtime conversion rejects that profile.
 
 `ResourceStore::compat_level` chooses the level, once for the whole WAD that holds the map. The base IWAD is Doom 1.9.
-For an add-on, its own `COMPLVL` lump decides (`vanilla`, `boom`, `mbf` or `mbf21`; the last two run under Boom rules
-with a warning). Without one, any line or sector special that exists only from Boom on, in any of the WAD's maps, gives
-Boom, and the log names the first one found. Everything else is Doom 1.9. The player cannot override the choice yet, and
-UMAPINFO is not read.
+For an add-on, its own `COMPLVL` lump decides (`vanilla`, `boom`, `mbf` or `mbf21`). Without one, any line or sector
+special that exists only from Boom on, in any of the WAD's maps, gives Boom, and the log names the first one found.
+Everything else is Doom 1.9. The player cannot override the choice yet, and UMAPINFO is not read.
 
 ## Use action
 
