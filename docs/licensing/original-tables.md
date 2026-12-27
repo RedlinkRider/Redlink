@@ -1,0 +1,46 @@
+# Original tables
+
+The files in `crates/definitions/data/` hold the original game's numbered tables, which DeHackEd patches address. They
+hold facts and numbers only: no engine code, and none of the original's tables of random numbers or angles.
+
+| File | Holds | Rows of Doom | Rows of Boom and MBF |
+|---|---|---|---|
+| `states.txt` | sprite, frame, tics, action function and next state | 0 to 966, `states` in `info.c` | 967 to 1075 |
+| `things.txt` | properties, first states, sounds and flags | 1 to 137, `mobjinfo` in `info.c` | 138 to 144 |
+| `sprites.txt` | sprite names | 0 to 137, `sprnames` in `info.c` | 138 to 143 |
+| `sounds.txt` | sound names | 1 to 108, `S_sfx` in `sounds.c` | 109 to 113 |
+| `weapons.txt` | ammunition and first states | 0 to 8, `weaponinfo` in `d_items.c` | none |
+| `ammunition.txt` | the most to carry and what a clip gives | 0 to 3, `maxammo` and `clipammo` in `p_inter.c` | none |
+
+- **Source of the rows of Doom:** id Software's `linuxdoom-1.10`, from the [released Doom
+  source](https://github.com/id-Software/DOOM). Its README says "Licensed under the GNU General Public License 2.0". Its
+  file headers still carry the older DOOM Source Code License notice. The rows rest on the same reading as "GPL 2 or
+  later", and the same open point, as the [original strings](original-strings.md).
+- **Source of the rows of Boom and MBF:** `prboom2/src/info.c` and `sounds.c` of
+  [PrBoom+](https://github.com/coelckers/prboom-plus), as of 2026-12-27, whose headers grant the GPL version 2 or any
+  later version. It carries on Boom's and MBF's own tables. Its copyright holders are id Software, Chi Hoang, Lee
+  Killough, Jim Flynn, Rand Phares and Ty Halderman; Jess Haas, Nicolas Kalkhof, Colin Phipps and Florian Schulze; and
+  Neil Stevens and Andrey Budko.
+- **Extraction:** a script read the tables and wrote them in Redlink's own format on 2026-12-27. C names became numbers,
+  and frame numbers became letters with a mark for full brightness.
+- **From code instead of tables:** the `fast` mark is on the states `G_InitNew` halves on Nightmare. The ammunition per
+  shot comes from `P_CheckAmmo`, `A_FireShotgun2` and `BFGCELLS`.
+- **Class names** are those Redlink already had, and for the other things the ones the Doom community uses, in the order
+  [Helion](https://github.com/Helion-Engine/Helion) lists them.
+- **Left out:** the two unused numbers of a state, which are 0 in every row, the volume priorities and links of sounds,
+  and Boom's `TRANSLUCENT` flag on 17 things.
+
+## Comparison
+
+On 2026-12-27 a script compared every row with two other projects:
+
+- **PrBoom+** has the same 967 states, 137 things, 138 sprites and 108 sounds as id's source, but for `TRANSLUCENT`.
+- **[DoomTools](https://github.com/MTrop/DoomTools)** (MIT) has the same 1,076 states and 144 things, but for the rows
+  below. Its marks for MBF21's `SKILL5FAST` are on the same 13 states as `fast`. Nothing was copied from it.
+
+| Row | Here, as in PrBoom+ | DoomTools |
+|---|---|---|
+| State 967, `TNT1` | next state 967 | next state 0 |
+| State 968, `GRENADE` | frame A, next state 968 | frame B, next state 965 |
+| Things 138 and 139, `PUSH` and `PULL` | radius and height 8, less than a map unit | 0 |
+| Thing 140, `DOGS` | radius 12, as in Helion | 11 |

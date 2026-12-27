@@ -1,0 +1,10 @@
+# The ammunition of Doom, numbered as in DeHackEd.
+# Origin: docs/licensing/original-tables.md
+#
+# Columns: number, name, the most the player can carry, and what a clip or
+# its like gives.
+
+0 Bullets 200 10
+1 Shells  50  4
+2 Cells   300 20
+3 Rockets 50  1

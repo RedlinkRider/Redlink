@@ -1,7 +1,8 @@
 # Original game strings
 
 Redlink's language data (`crates/definitions/language/`) holds the original game's text strings verbatim under their
-source names. Nothing else from the source is included: no engine code and no tables.
+source names. No engine code is included. The original's
+numbered tables of states and things have [a record of their own](original-tables.md).
 
 - **Source:** id Software's `linuxdoom-1.10/d_englsh.h`, from the released Doom source
   (https://github.com/id-Software/DOOM).

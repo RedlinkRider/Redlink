@@ -29,7 +29,7 @@ them, without numbers. `--deh` is a reserved option.
 
 - [x] **1. The probe compares what states show and do**, not where the definitions keep them. Its commit is the base for
   comparing the rest of this part.
-- [ ] **2. Import the tables** of states, things, sprites and sounds into `redlink-definitions`, with their origin.
+- [x] **2. Import the tables** of states, things, sprites and sounds into `redlink-definitions`, with their origin.
 - [ ] **3. Read them** into one set of definitions, and check today's definitions against them state by state.
 - [ ] **4. Run actors and weapons by state number.** Saved games keep the class and the number, in a new format.
 - [ ] **5. Properties and sounds** from the table, in the ranges patches need.
@@ -94,11 +94,14 @@ rules](../engineering-standards.md#reference-sources) now allow the original's t
 origin recorded. The sources:
 
 * The original's things, frames, sprites and sounds: `info.c` and `info.h` of id Software's linuxdoom-1.10.
-* What Boom and MBF add, such as the dogs: [Helion](https://github.com/Helion-Engine/Helion) (GPL-3.0), which numbers
-  their frames too.
+* What Boom and MBF add, such as the dogs: [PrBoom+](https://github.com/coelckers/prboom-plus) (GPL-2.0 or later), which
+  carries on MBF's own tables. [Helion](https://github.com/Helion-Engine/Helion) (GPL-3.0) numbers them too, but its rows
+  are rewritten for DECORATE.
 * MBF21 and the additional slots: their published specifications, compared with Helion.
 * [DoomTools](https://github.com/MTrop/DoomTools) (MIT), whose DECOHack patch compiler has the same tables, is only
   compared with. Nothing is copied from it, and Redlink doesn't run, ship or need it.
+
+The [origin record](../licensing/original-tables.md) has the details and what the comparison found.
 
 **Decided by the owner on 2026-12-26: the tables live in `redlink-definitions`**, as text files that every build holds.
 Unpatched play needs them too, so a build without them would have no actors. An optional feature would need every check

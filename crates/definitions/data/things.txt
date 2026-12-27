@@ -1,0 +1,606 @@
+# The things of Doom, from 1 to 137, of Boom, 138 and 139, and of MBF, from
+# 140, numbered as in DeHackEd: one more than the original's mobjtype_t.
+# Origin: docs/licensing/original-tables.md
+#
+# "thing" starts a thing with its number, original name and class. A missing
+# value is 0. Numbers with a point are in map units; the others are as the
+# original has them. States and sounds are numbers in the tables beside this.
+
+thing 1 PLAYER DoomPlayer
+  health=100 radius=16.0 height=56.0 mass=100 pain_chance=255
+  spawn=149 see=150 pain=156 missile=154 death=158 xdeath=165
+  pain_sound=25 death_sound=57
+  flags=SOLID,SHOOTABLE,DROPOFF,PICKUP,NOTDMATCH
+thing 2 POSSESSED ZombieMan
+  editor=3004 health=20 speed=8 radius=20.0 height=56.0 mass=100 reaction=8 pain_chance=200
+  spawn=174 see=176 pain=187 missile=184 death=189 xdeath=194 raise=203
+  see_sound=36 attack_sound=1 pain_sound=27 death_sound=59 active_sound=75
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 3 SHOTGUY ShotgunGuy
+  editor=9 health=30 speed=8 radius=20.0 height=56.0 mass=100 reaction=8 pain_chance=170
+  spawn=207 see=209 pain=220 missile=217 death=222 xdeath=227 raise=236
+  see_sound=37 pain_sound=27 death_sound=60 active_sound=75
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 4 VILE Archvile
+  editor=64 health=700 speed=15 radius=20.0 height=56.0 mass=500 reaction=8 pain_chance=10
+  spawn=241 see=243 pain=269 missile=255 death=271
+  see_sound=48 pain_sound=28 death_sound=71 active_sound=80
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 5 FIRE ArchvileFire
+  health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=281
+  flags=NOBLOCKMAP,NOGRAVITY
+thing 6 UNDEAD Revenant
+  editor=66 health=300 speed=10 radius=20.0 height=56.0 mass=500 reaction=8 pain_chance=100
+  spawn=321 see=323 pain=343 melee=335 missile=339 death=345 raise=351
+  see_sound=106 pain_sound=27 death_sound=74 active_sound=105
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 7 TRACER RevenantTracer
+  health=1000 speed=10.0 radius=11.0 height=8.0 mass=100 damage=10 reaction=8
+  spawn=316 death=318
+  see_sound=107 death_sound=82
+  flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY
+thing 8 SMOKE RevenantTracerSmoke
+  health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=311
+  flags=NOBLOCKMAP,NOGRAVITY
+thing 9 FATSO Fatso
+  editor=67 health=600 speed=8 radius=48.0 height=64.0 mass=1000 reaction=8 pain_chance=80
+  spawn=362 see=364 pain=386 missile=376 death=388 raise=398
+  see_sound=49 pain_sound=29 death_sound=100 active_sound=75
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 10 FATSHOT FatShot
+  health=1000 speed=20.0 radius=6.0 height=8.0 mass=100 damage=8 reaction=8
+  spawn=357 death=359
+  see_sound=16 death_sound=17
+  flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY
+thing 11 CHAINGUY ChaingunGuy
+  editor=65 health=70 speed=8 radius=20.0 height=56.0 mass=100 reaction=8 pain_chance=170
+  spawn=406 see=408 pain=420 missile=416 death=422 xdeath=429 raise=435
+  see_sound=37 pain_sound=27 death_sound=60 active_sound=75
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 12 TROOP DoomImp
+  editor=3001 health=60 speed=8 radius=20.0 height=56.0 mass=100 reaction=8 pain_chance=200
+  spawn=442 see=444 pain=455 melee=452 missile=452 death=457 xdeath=462 raise=470
+  see_sound=39 pain_sound=27 death_sound=62 active_sound=76
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 13 SERGEANT Demon
+  editor=3002 health=150 speed=10 radius=30.0 height=56.0 mass=400 reaction=8 pain_chance=180
+  spawn=475 see=477 pain=488 melee=485 death=490 raise=496
+  see_sound=41 attack_sound=52 pain_sound=26 death_sound=64 active_sound=77
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 14 SHADOWS Spectre
+  editor=58 health=150 speed=10 radius=30.0 height=56.0 mass=400 reaction=8 pain_chance=180
+  spawn=475 see=477 pain=488 melee=485 death=490 raise=496
+  see_sound=41 attack_sound=52 pain_sound=26 death_sound=64 active_sound=77
+  flags=SOLID,SHOOTABLE,SHADOW,COUNTKILL
+thing 15 HEAD Cacodemon
+  editor=3005 health=400 speed=8 radius=31.0 height=56.0 mass=400 reaction=8 pain_chance=128
+  spawn=502 see=503 pain=507 missile=504 death=510 raise=516
+  see_sound=42 pain_sound=26 death_sound=65 active_sound=77
+  flags=SOLID,SHOOTABLE,FLOAT,NOGRAVITY,COUNTKILL
+thing 16 BRUISER BaronOfHell
+  editor=3003 health=1000 speed=8 radius=24.0 height=64.0 mass=1000 reaction=8 pain_chance=50
+  spawn=527 see=529 pain=540 melee=537 missile=537 death=542 raise=549
+  see_sound=43 pain_sound=26 death_sound=67 active_sound=77
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 17 BRUISERSHOT BaronBall
+  health=1000 speed=15.0 radius=6.0 height=8.0 mass=100 damage=8 reaction=8
+  spawn=522 death=524
+  see_sound=16 death_sound=17
+  flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY
+thing 18 KNIGHT HellKnight
+  editor=69 health=500 speed=8 radius=24.0 height=64.0 mass=1000 reaction=8 pain_chance=50
+  spawn=556 see=558 pain=569 melee=566 missile=566 death=571 raise=578
+  see_sound=47 pain_sound=26 death_sound=72 active_sound=77
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 19 SKULL LostSoul
+  editor=3006 health=100 speed=8 radius=16.0 height=56.0 mass=50 damage=3 reaction=8 pain_chance=256
+  spawn=585 see=587 pain=593 missile=589 death=595
+  attack_sound=51 pain_sound=26 death_sound=17 active_sound=77
+  flags=SOLID,SHOOTABLE,FLOAT,NOGRAVITY
+thing 20 SPIDER SpiderMastermind
+  editor=7 health=3000 speed=12 radius=128.0 height=100.0 mass=1000 reaction=8 pain_chance=40
+  spawn=601 see=603 pain=619 missile=615 death=621
+  see_sound=45 attack_sound=2 pain_sound=26 death_sound=69 active_sound=77
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 21 BABY Arachnotron
+  editor=68 health=500 speed=12 radius=64.0 height=64.0 mass=600 reaction=8 pain_chance=128
+  spawn=632 see=634 pain=651 missile=647 death=653 raise=660
+  see_sound=46 pain_sound=26 death_sound=70 active_sound=78
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 22 CYBORG Cyberdemon
+  editor=16 health=4000 speed=16 radius=40.0 height=110.0 mass=1000 reaction=8 pain_chance=20
+  spawn=674 see=676 pain=690 missile=684 death=691
+  see_sound=44 pain_sound=26 death_sound=68 active_sound=77
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 23 PAIN PainElemental
+  editor=71 health=400 speed=8 radius=31.0 height=56.0 mass=400 reaction=8 pain_chance=128
+  spawn=701 see=702 pain=712 missile=708 death=714 raise=720
+  see_sound=50 pain_sound=30 death_sound=73 active_sound=77
+  flags=SOLID,SHOOTABLE,FLOAT,NOGRAVITY,COUNTKILL
+thing 24 WOLFSS WolfensteinSS
+  editor=84 health=50 speed=8 radius=20.0 height=56.0 mass=100 reaction=8 pain_chance=170
+  spawn=726 see=728 pain=742 missile=736 death=744 xdeath=749 raise=758
+  see_sound=101 pain_sound=27 death_sound=102 active_sound=75
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 25 KEEN CommanderKeen
+  editor=72 health=100 radius=16.0 height=72.0 mass=10000000 reaction=8 pain_chance=256
+  spawn=763 pain=776 death=764
+  pain_sound=103 death_sound=104
+  flags=SOLID,SPAWNCEILING,NOGRAVITY,SHOOTABLE,COUNTKILL
+thing 26 BOSSBRAIN BossBrain
+  editor=88 health=250 radius=16.0 height=16.0 mass=10000000 reaction=8 pain_chance=255
+  spawn=778 pain=779 death=780
+  pain_sound=97 death_sound=98
+  flags=SOLID,SHOOTABLE
+thing 27 BOSSSPIT BossSpit
+  editor=89 health=1000 radius=20.0 height=32.0 mass=100 reaction=8
+  spawn=784 see=785
+  flags=NOBLOCKMAP,NOSECTOR
+thing 28 BOSSTARGET BossTarget
+  editor=87 health=1000 radius=20.0 height=32.0 mass=100 reaction=8
+  flags=NOBLOCKMAP,NOSECTOR
+thing 29 SPAWNSHOT SpawnShot
+  health=1000 speed=10.0 radius=6.0 height=32.0 mass=100 damage=3 reaction=8
+  spawn=787
+  see_sound=94 death_sound=17
+  flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY,NOCLIP
+thing 30 SPAWNFIRE SpawnFire
+  health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=791
+  flags=NOBLOCKMAP,NOGRAVITY
+thing 31 BARREL ExplosiveBarrel
+  editor=2035 health=20 radius=10.0 height=42.0 mass=100 reaction=8
+  spawn=806 death=808
+  death_sound=82
+  flags=SOLID,SHOOTABLE,NOBLOOD
+thing 32 TROOPSHOT DoomImpBall
+  health=1000 speed=10.0 radius=6.0 height=8.0 mass=100 damage=3 reaction=8
+  spawn=97 death=99
+  see_sound=16 death_sound=17
+  flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY
+thing 33 HEADSHOT CacodemonBall
+  health=1000 speed=10.0 radius=6.0 height=8.0 mass=100 damage=5 reaction=8
+  spawn=102 death=104
+  see_sound=16 death_sound=17
+  flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY
+thing 34 ROCKET Rocket
+  health=1000 speed=20.0 radius=11.0 height=8.0 mass=100 damage=20 reaction=8
+  spawn=114 death=127
+  see_sound=14 death_sound=82
+  flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY
+thing 35 PLASMA PlasmaBall
+  health=1000 speed=25.0 radius=13.0 height=8.0 mass=100 damage=5 reaction=8
+  spawn=107 death=109
+  see_sound=8 death_sound=17
+  flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY
+thing 36 BFG BfgBall
+  health=1000 speed=25.0 radius=13.0 height=8.0 mass=100 damage=100 reaction=8
+  spawn=115 death=117
+  death_sound=15
+  flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY
+thing 37 ARACHPLAZ ArachnotronPlasma
+  health=1000 speed=25.0 radius=13.0 height=8.0 mass=100 damage=5 reaction=8
+  spawn=667 death=669
+  see_sound=8 death_sound=17
+  flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY
+thing 38 PUFF BulletPuff
+  health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=93
+  flags=NOBLOCKMAP,NOGRAVITY
+thing 39 BLOOD Blood
+  health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=90
+  flags=NOBLOCKMAP
+thing 40 TFOG TeleportFog
+  health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=130
+  flags=NOBLOCKMAP,NOGRAVITY
+thing 41 IFOG ItemFog
+  health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=142
+  flags=NOBLOCKMAP,NOGRAVITY
+thing 42 TELEPORTMAN TeleportDest
+  editor=14 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  flags=NOBLOCKMAP,NOSECTOR
+thing 43 EXTRABFG BfgExtra
+  health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=123
+  flags=NOBLOCKMAP,NOGRAVITY
+thing 44 MISC0 GreenArmor
+  editor=2018 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=802
+  flags=SPECIAL
+thing 45 MISC1 BlueArmor
+  editor=2019 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=804
+  flags=SPECIAL
+thing 46 MISC2 HealthBonus
+  editor=2014 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=816
+  flags=SPECIAL,COUNTITEM
+thing 47 MISC3 ArmorBonus
+  editor=2015 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=822
+  flags=SPECIAL,COUNTITEM
+thing 48 MISC4 BlueCard
+  editor=5 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=828
+  flags=SPECIAL,NOTDMATCH
+thing 49 MISC5 RedCard
+  editor=13 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=830
+  flags=SPECIAL,NOTDMATCH
+thing 50 MISC6 YellowCard
+  editor=6 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=832
+  flags=SPECIAL,NOTDMATCH
+thing 51 MISC7 YellowSkull
+  editor=39 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=838
+  flags=SPECIAL,NOTDMATCH
+thing 52 MISC8 RedSkull
+  editor=38 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=836
+  flags=SPECIAL,NOTDMATCH
+thing 53 MISC9 BlueSkull
+  editor=40 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=834
+  flags=SPECIAL,NOTDMATCH
+thing 54 MISC10 Stimpack
+  editor=2011 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=840
+  flags=SPECIAL
+thing 55 MISC11 Medikit
+  editor=2012 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=841
+  flags=SPECIAL
+thing 56 MISC12 Soulsphere
+  editor=2013 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=842
+  flags=SPECIAL,COUNTITEM
+thing 57 INV InvulnerabilitySphere
+  editor=2022 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=848
+  flags=SPECIAL,COUNTITEM
+thing 58 MISC13 Berserk
+  editor=2023 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=852
+  flags=SPECIAL,COUNTITEM
+thing 59 INS BlurSphere
+  editor=2024 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=853
+  flags=SPECIAL,COUNTITEM
+thing 60 MISC14 RadSuit
+  editor=2025 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=861
+  flags=SPECIAL
+thing 61 MISC15 Allmap
+  editor=2026 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=862
+  flags=SPECIAL,COUNTITEM
+thing 62 MISC16 Infrared
+  editor=2045 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=868
+  flags=SPECIAL,COUNTITEM
+thing 63 MEGA Megasphere
+  editor=83 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=857
+  flags=SPECIAL,COUNTITEM
+thing 64 CLIP Clip
+  editor=2007 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=870
+  flags=SPECIAL
+thing 65 MISC17 ClipBox
+  editor=2048 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=871
+  flags=SPECIAL
+thing 66 MISC18 RocketAmmo
+  editor=2010 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=872
+  flags=SPECIAL
+thing 67 MISC19 RocketBox
+  editor=2046 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=873
+  flags=SPECIAL
+thing 68 MISC20 Cell
+  editor=2047 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=874
+  flags=SPECIAL
+thing 69 MISC21 CellPack
+  editor=17 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=875
+  flags=SPECIAL
+thing 70 MISC22 Shell
+  editor=2008 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=876
+  flags=SPECIAL
+thing 71 MISC23 ShellBox
+  editor=2049 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=877
+  flags=SPECIAL
+thing 72 MISC24 Backpack
+  editor=8 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=878
+  flags=SPECIAL
+thing 73 MISC25 Bfg9000
+  editor=2006 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=879
+  flags=SPECIAL
+thing 74 CHAINGUN Chaingun
+  editor=2002 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=880
+  flags=SPECIAL
+thing 75 MISC26 Chainsaw
+  editor=2005 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=881
+  flags=SPECIAL
+thing 76 MISC27 RocketLauncher
+  editor=2003 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=882
+  flags=SPECIAL
+thing 77 MISC28 PlasmaRifle
+  editor=2004 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=883
+  flags=SPECIAL
+thing 78 SHOTGUN Shotgun
+  editor=2001 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=884
+  flags=SPECIAL
+thing 79 SUPERSHOTGUN SuperShotgun
+  editor=82 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=885
+  flags=SPECIAL
+thing 80 MISC29 TechLamp
+  editor=85 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=959
+  flags=SOLID
+thing 81 MISC30 TechLamp2
+  editor=86 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=963
+  flags=SOLID
+thing 82 MISC31 Column
+  editor=2028 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=886
+  flags=SOLID
+thing 83 MISC32 TallGreenColumn
+  editor=30 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=907
+  flags=SOLID
+thing 84 MISC33 ShortGreenColumn
+  editor=31 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=908
+  flags=SOLID
+thing 85 MISC34 TallRedColumn
+  editor=32 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=909
+  flags=SOLID
+thing 86 MISC35 ShortRedColumn
+  editor=33 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=910
+  flags=SOLID
+thing 87 MISC36 SkullColumn
+  editor=37 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=913
+  flags=SOLID
+thing 88 MISC37 HeartColumn
+  editor=36 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=924
+  flags=SOLID
+thing 89 MISC38 EvilEye
+  editor=41 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=917
+  flags=SOLID
+thing 90 MISC39 FloatingSkull
+  editor=42 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=921
+  flags=SOLID
+thing 91 MISC40 TorchTree
+  editor=43 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=914
+  flags=SOLID
+thing 92 MISC41 BlueTorch
+  editor=44 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=926
+  flags=SOLID
+thing 93 MISC42 GreenTorch
+  editor=45 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=930
+  flags=SOLID
+thing 94 MISC43 RedTorch
+  editor=46 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=934
+  flags=SOLID
+thing 95 MISC44 ShortBlueTorch
+  editor=55 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=938
+  flags=SOLID
+thing 96 MISC45 ShortGreenTorch
+  editor=56 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=942
+  flags=SOLID
+thing 97 MISC46 ShortRedTorch
+  editor=57 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=946
+  flags=SOLID
+thing 98 MISC47 Stalagtite
+  editor=47 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=906
+  flags=SOLID
+thing 99 MISC48 TechPillar
+  editor=48 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=916
+  flags=SOLID
+thing 100 MISC49 Candlestick
+  editor=34 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=911
+thing 101 MISC50 Candelabra
+  editor=35 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=912
+  flags=SOLID
+thing 102 MISC51 BloodyTwitch
+  editor=49 health=1000 radius=16.0 height=68.0 mass=100 reaction=8
+  spawn=888
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing 103 MISC52 Meat2
+  editor=50 health=1000 radius=16.0 height=84.0 mass=100 reaction=8
+  spawn=902
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing 104 MISC53 Meat3
+  editor=51 health=1000 radius=16.0 height=84.0 mass=100 reaction=8
+  spawn=903
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing 105 MISC54 Meat4
+  editor=52 health=1000 radius=16.0 height=68.0 mass=100 reaction=8
+  spawn=904
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing 106 MISC55 Meat5
+  editor=53 health=1000 radius=16.0 height=52.0 mass=100 reaction=8
+  spawn=905
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing 107 MISC56 NonsolidMeat2
+  editor=59 health=1000 radius=20.0 height=84.0 mass=100 reaction=8
+  spawn=902
+  flags=SPAWNCEILING,NOGRAVITY
+thing 108 MISC57 NonsolidMeat4
+  editor=60 health=1000 radius=20.0 height=68.0 mass=100 reaction=8
+  spawn=904
+  flags=SPAWNCEILING,NOGRAVITY
+thing 109 MISC58 NonsolidMeat3
+  editor=61 health=1000 radius=20.0 height=52.0 mass=100 reaction=8
+  spawn=903
+  flags=SPAWNCEILING,NOGRAVITY
+thing 110 MISC59 NonsolidMeat5
+  editor=62 health=1000 radius=20.0 height=52.0 mass=100 reaction=8
+  spawn=905
+  flags=SPAWNCEILING,NOGRAVITY
+thing 111 MISC60 NonsolidTwitch
+  editor=63 health=1000 radius=20.0 height=68.0 mass=100 reaction=8
+  spawn=888
+  flags=SPAWNCEILING,NOGRAVITY
+thing 112 MISC61 DeadCacodemon
+  editor=22 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=515
+thing 113 MISC62 DeadMarine
+  editor=15 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=164
+thing 114 MISC63 DeadZombieMan
+  editor=18 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=193
+thing 115 MISC64 DeadDemon
+  editor=21 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=495
+thing 116 MISC65 DeadLostSoul
+  editor=23 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=600
+thing 117 MISC66 DeadDoomImp
+  editor=20 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=461
+thing 118 MISC67 DeadShotgunGuy
+  editor=19 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=226
+thing 119 MISC68 GibbedCorpse
+  editor=10 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=173
+thing 120 MISC69 GibbedMarineExtra
+  editor=12 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=173
+thing 121 MISC70 HeadsOnAStick
+  editor=28 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=894
+  flags=SOLID
+thing 122 MISC71 Gibs
+  editor=24 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=895
+thing 123 MISC72 HeadOnAStick
+  editor=27 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=896
+  flags=SOLID
+thing 124 MISC73 HeadCandles
+  editor=29 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=897
+  flags=SOLID
+thing 125 MISC74 DeadStick
+  editor=25 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=899
+  flags=SOLID
+thing 126 MISC75 LiveStick
+  editor=26 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=900
+  flags=SOLID
+thing 127 MISC76 BigTree
+  editor=54 health=1000 radius=32.0 height=16.0 mass=100 reaction=8
+  spawn=915
+  flags=SOLID
+thing 128 MISC77 BurningBarrel
+  editor=70 health=1000 radius=16.0 height=16.0 mass=100 reaction=8
+  spawn=813
+  flags=SOLID
+thing 129 MISC78 HangNoGuts
+  editor=73 health=1000 radius=16.0 height=88.0 mass=100 reaction=8
+  spawn=950
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing 130 MISC79 HangBNoBrain
+  editor=74 health=1000 radius=16.0 height=88.0 mass=100 reaction=8
+  spawn=951
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing 131 MISC80 HangTLookingDown
+  editor=75 health=1000 radius=16.0 height=64.0 mass=100 reaction=8
+  spawn=952
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing 132 MISC81 HangTSkull
+  editor=76 health=1000 radius=16.0 height=64.0 mass=100 reaction=8
+  spawn=953
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing 133 MISC82 HangTLookingUp
+  editor=77 health=1000 radius=16.0 height=64.0 mass=100 reaction=8
+  spawn=954
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing 134 MISC83 HangTNoBrain
+  editor=78 health=1000 radius=16.0 height=64.0 mass=100 reaction=8
+  spawn=955
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing 135 MISC84 ColonGibs
+  editor=79 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=956
+  flags=NOBLOCKMAP
+thing 136 MISC85 SmallBloodPool
+  editor=80 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=957
+  flags=NOBLOCKMAP
+thing 137 MISC86 BrainStem
+  editor=81 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=958
+  flags=NOBLOCKMAP
+thing 138 PUSH PointPusher
+  editor=5001 health=1000 radius=8 height=8 mass=10 reaction=8
+  spawn=967
+  flags=NOBLOCKMAP
+thing 139 PULL PointPuller
+  editor=5002 health=1000 radius=8 height=8 mass=10 reaction=8
+  spawn=967
+  flags=NOBLOCKMAP
+thing 140 DOGS MbfHelperDog
+  editor=888 health=500 speed=10 radius=12.0 height=28.0 mass=100 reaction=8 pain_chance=180
+  spawn=972 see=974 pain=985 melee=982 death=987 raise=993
+  see_sound=109 attack_sound=110 pain_sound=113 death_sound=112 active_sound=111
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing 141 PLASMA1 PlasmaBall1
+  health=1000 speed=25.0 radius=13.0 height=8.0 mass=100 damage=4 reaction=8
+  spawn=1042 death=1044
+  see_sound=8 death_sound=17
+  flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY,BOUNCES
+thing 142 PLASMA2 PlasmaBall2
+  health=1000 speed=25.0 radius=6.0 height=8.0 mass=100 damage=4 reaction=8
+  spawn=1049 death=1051
+  see_sound=8 death_sound=17
+  flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY,BOUNCES
+thing 143 SCEPTRE EvilSceptre
+  editor=2016 health=1000 radius=10.0 height=16.0 mass=100 reaction=8
+  spawn=1054
+  flags=SPECIAL,COUNTITEM
+thing 144 BIBLE UnholyBible
+  editor=2017 health=1000 radius=20.0 height=10.0 mass=100 reaction=8
+  spawn=1055
+  flags=SPECIAL,COUNTITEM
