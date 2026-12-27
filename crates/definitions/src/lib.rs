@@ -47,9 +47,9 @@ pub use sound::{SoundEffect, SoundPriority};
 
 pub use cast_call::{CAST_CALL, CastMember, cast_sound};
 pub use compat::{
-    CompatLevel, CompatibilityFlags, CompatibilityProfile,
-    CompatibilityStandard, GENERALIZED_LINE_SPECIALS, GameFamily,
-    is_boom_line_special, is_boom_sector_special,
+    CompatLevel, CompatOption, CompatOptions, CompatibilityFlags,
+    CompatibilityProfile, CompatibilityStandard, GENERALIZED_LINE_SPECIALS,
+    GameFamily, is_boom_line_special, is_boom_sector_special,
 };
 pub use finales::{FinaleText, finale_text};
 pub use game_definitions::{

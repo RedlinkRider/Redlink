@@ -55,7 +55,8 @@ and the texts and cheats, as far as classic patches and Boom's extension go.
 ### Part C: MBF, MBF21 and more slots
 
 - [x] **1. Flags on [each actor](../architecture/actors.md#flags).**
-- [ ] **2. Own rules for MBF and MBF21** instead of Boom's, and the `OPTIONS` lump.
+- [x] **2. Own rules for MBF and MBF21** instead of Boom's, and the `OPTIONS` lump. The later steps add the entries
+  for what they bring.
 - [ ] **3. MBF's action functions and actors**, and `BOUNCES` and `TOUCHY`. See [what MBF changes](#what-mbf-changes).
 - [ ] **4. Friendly monsters.**
 - [ ] **5. Monster behavior.**
@@ -76,7 +77,7 @@ decides, and that belongs to this plan.
 |---|---|---|
 | Fixed defects, done | Friction on players only, wind on some actors, door light that jumps, view bob from conveyors, sprite defects in deep water | Corrected; Redlink uses these forms for both |
 | Sky per sector, done | One sky per map | Lines 271 and 272 |
-| Tag 0, stairs, god mode, endless cheats | Boom's own rules | Options that restore Doom's |
+| Tag 0, stairs, god mode, done | Boom's own rules | Options that restore Doom's |
 | Telefrags, done | Doom's: any monster, on MAP30 only | Only monsters out of boss cubes, on every map |
 | Dead players carried over an exit, done | Leave the level | Stay; MBF21 lets them leave again |
 | Monsters | Doom's, less stuck at door tracks | Return to an earlier enemy, avoid crushers, stay on a lift with their target, recover at ledges; optionally back away from melee and climb steep stairs; friends help the player |
@@ -85,7 +86,7 @@ decides, and that belongs to this plan.
 | Actors | 5001 and 5002 | Also dogs (888) |
 | Action functions | Doom's, named in BEX | Adds `Detonate`, `Mushroom`, `Spawn`, `Turn`, `Face`, `Scratch`, `PlaySound`, `RandomJump`, `LineEffect`, `Die` |
 | Thing flags | 32 and 64 | Also 128 for friends; 256 set clears every flag newer than Doom |
-| Rules set by a WAD | None | The `OPTIONS` lump |
+| Rules set by a WAD, done | None; Redlink reads it here too | The `OPTIONS` lump |
 
 **Decided by the owner on 2026-12-26: one numbered frame table.** All states move into one table with the original's
 numbers, and the classes point into it. Two actors sharing a frame then both see a patch to it, as in the original.

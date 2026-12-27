@@ -31,6 +31,8 @@
 - WADs whose `COMPLVL` lump says `mbf` or `mbf21` get rules of their own instead of Boom's. Only
   monsters out of boss cubes kill what they land on, on every map, and in MBF a dead player no
   longer leaves the level by sliding over an exit.
+- Follow the `comp_*` entries of a WAD's `OPTIONS` lump, as for ghosts, stairs or stuck monsters,
+  from Boom's rules on.
 
 ### Fixed bugs
 

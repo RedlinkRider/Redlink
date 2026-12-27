@@ -1,6 +1,7 @@
 use super::{
-    CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
-    is_boom_line_special, is_boom_sector_special,
+    CompatLevel, CompatOption, CompatOptions, CompatibilityProfile,
+    CompatibilityStandard, GameFamily, is_boom_line_special,
+    is_boom_sector_special,
 };
 
 #[test]
@@ -78,4 +79,29 @@ fn boom_specials_leave_out_every_classic_number() {
         assert_eq!(is_boom_sector_special(raw), boom, "{raw}");
     }
     assert!(!is_boom_sector_special(1024));
+}
+
+#[test]
+fn options_restore_and_remove_doom_rules_from_boom_on() {
+    let on = CompatOptions::default().with(CompatOption::Floors, true);
+    let off = CompatOptions::default().with(CompatOption::Telefrag, false);
+    for (level, classic, telefrag) in [
+        (CompatLevel::Doom19, true, true),
+        (CompatLevel::Boom, false, true),
+        (CompatLevel::Mbf, false, false),
+        (CompatLevel::Mbf21, false, false),
+    ] {
+        let profile = CompatibilityProfile::new(GameFamily::Doom, level);
+        assert_eq!(profile.planes_hold_at_obstacles(), !classic, "{level:?}");
+        assert_eq!(profile.only_cube_monsters_telefrag(), !telefrag);
+        let restored = profile.with_options(on);
+        assert!(!restored.planes_hold_at_obstacles(), "{level:?}");
+        assert!(restored.changing_platforms_retry(), "{level:?}");
+        // Doom's own rules ignore the lump.
+        assert_eq!(
+            profile.with_options(off).only_cube_monsters_telefrag(),
+            !classic,
+            "{level:?}"
+        );
+    }
 }

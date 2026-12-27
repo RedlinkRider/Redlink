@@ -121,6 +121,11 @@ For an add-on, its own `COMPLVL` lump decides (`vanilla`, `boom`, `mbf` or `mbf2
 special that exists only from Boom on, in any of the WAD's maps, gives Boom, and the log names the first one found.
 Everything else is Doom 1.9. The player cannot override the choice yet, and UMAPINFO is not read.
 
+`ResourceStore::compat_options` reads the WAD's own `OPTIONS` lump. Each of its `comp_*` entries turns a behavior of the
+original on or off, whatever the level says, and the predicates take it into account. `CompatOption` lists those that
+Redlink has a rule for; the others are left out. As in Helion, they count from Boom's level on, where MBF itself reads
+the lump only under its own rules, and Doom's levels ignore it.
+
 ## Use action
 
 `SectorMovers::use_line` traces 64 map units from the body's centre along its yaw. Lines are visited nearest first, with

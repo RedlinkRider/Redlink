@@ -1,8 +1,11 @@
 //! Choosing the compatibility level a WAD's maps were made for.
 
+use std::borrow::Cow;
+
 use crustywad::Wad;
 use redlink_definitions::{
-    CompatLevel, is_boom_line_special, is_boom_sector_special,
+    CompatLevel, CompatOption, CompatOptions, is_boom_line_special,
+    is_boom_sector_special,
 };
 use tracing::{info, warn};
 
@@ -73,16 +76,58 @@ impl ResourceStore {
         CompatLevel::Boom
     }
 
-    /// The level named by the WAD's own `COMPLVL` lump, if it is a known one.
-    fn declared_level(&self, mount: MountId) -> Option<CompatLevel> {
+    /// What the `OPTIONS` lump says in the WAD of the map at marker `map`.
+    ///
+    /// Each line holds a name and a value, 0 or 1. Lines that start with
+    /// neither a letter nor a digit are comments. Entries that Redlink has no
+    /// rule for, such as the colors of the automap, are left out.
+    /// Source: MBF's `M_LoadOptions`.
+    ///
+    /// ```
+    /// use redlink_definitions::{CompatLevel, CompatibilityProfile, GameFamily};
+    /// use redlink_resources::{ResourceId, ResourceStore};
+    ///
+    /// fn profile(store: &ResourceStore, map: ResourceId) -> CompatibilityProfile {
+    ///     CompatibilityProfile::new(GameFamily::Doom, store.compat_level(map))
+    ///         .with_options(store.compat_options(map))
+    /// }
+    /// ```
+    #[must_use]
+    pub fn compat_options(&self, map: ResourceId) -> CompatOptions {
+        let mount = map.mount();
+        let Some(text) = self.own_text(mount, "OPTIONS") else {
+            return CompatOptions::default();
+        };
+        let mut names = Vec::new();
+        let mut options = CompatOptions::default();
+        for (name, option, on) in text.lines().filter_map(parse_option) {
+            options = options.with(option, on);
+            names.push(format!("{name}={}", u8::from(on)));
+        }
+        if !names.is_empty() {
+            info!(
+                wad = self.mount_source(mount),
+                options = names.join(" "),
+                "rules set by OPTIONS, which count from Boom's level on"
+            );
+        }
+        options
+    }
+
+    /// The text of the last lump called `name` in one WAD.
+    fn own_text(&self, mount: MountId, name: &str) -> Option<Cow<'_, str>> {
         let lump = self
             .mount_entries(mount)?
             .filter(|&id| {
-                self.info(id)
-                    .is_some_and(|info| info.name.as_str() == "COMPLVL")
+                self.info(id).is_some_and(|info| info.name.as_str() == name)
             })
             .last()?;
-        let text = String::from_utf8_lossy(self.bytes(lump).ok()?);
+        Some(String::from_utf8_lossy(self.bytes(lump).ok()?))
+    }
+
+    /// The level named by the WAD's own `COMPLVL` lump, if it is a known one.
+    fn declared_level(&self, mount: MountId) -> Option<CompatLevel> {
+        let text = self.own_text(mount, "COMPLVL")?;
         let wad = self.mount_source(mount);
         let name = text.trim().to_ascii_lowercase();
         let level = match name.as_str() {
@@ -98,6 +143,18 @@ impl ResourceStore {
         info!(wad, ?level, "compatibility level set by COMPLVL");
         Some(level)
     }
+}
+
+/// The option that a line of an `OPTIONS` lump sets, with its name.
+fn parse_option(line: &str) -> Option<(&str, CompatOption, bool)> {
+    let mut words = line.split_whitespace();
+    let name = words.next()?;
+    let on = match words.next()? {
+        "0" => false,
+        "1" => true,
+        _ => return None,
+    };
+    Some((name, CompatOption::from_name(name)?, on))
 }
 
 /// Searches the WAD's classic-format maps in directory order.

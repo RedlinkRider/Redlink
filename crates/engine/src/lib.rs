@@ -11,8 +11,9 @@
 //! fn start(loaded: &LoadedMap, resources: &ResourceStore)
 //!     -> Result<World, Box<dyn std::error::Error>>
 //! {
-//!     let LoadedMap { data, textures, compat_level, .. } = loaded;
-//!     let profile = RuntimeLevel::start_profile(data, *compat_level);
+//!     let LoadedMap { data, textures, compat_level, compat_options, .. } = loaded;
+//!     let profile = RuntimeLevel::start_profile(data, *compat_level)
+//!         .with_options(*compat_options);
 //!     let level = RuntimeLevel::start(
 //!         data,
 //!         profile,

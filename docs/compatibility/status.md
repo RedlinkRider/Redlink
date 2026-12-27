@@ -66,7 +66,8 @@ profile, and hand the player their damage and the items they touch. The
 evidence in the records of [line specials](../architecture/line-specials.md#compatibility-status) and
 [sector movers](../architecture/sector-movers.md#compatibility-status):
 
-* choosing the rules from `COMPLVL` or the specials the maps use;
+* choosing the rules from `COMPLVL` or the specials the maps use, and single rules by a WAD's `OPTIONS` lump: those
+  about telefrags, dead players, arch-viles, pain elementals, doors, floors, stairs, tag 0 and god mode;
 * `ANIMATED` and `SWITCHES` lumps;
 * generalized doors, locked ones included, when used, crossed or shot;
 * generalized floors and ceilings: every target, speed, crushing, and changes of flat and sector type by both models;
@@ -125,8 +126,8 @@ Boom's extension applies: `[CODEPTR]`, `[STRINGS]`, `[PARS]` and the names of fl
 `[MUSIC]` of later ports. Strings that other ports added, such as obituaries, are left out and listed in the log. So are
 numbers past the tables of the original and MBF. A patch file may include others; a patch in a WAD may not, as in Boom.
 
-**Missing:** MBF's actors, friendly monsters, monster behavior and `OPTIONS`, and MBF21's patches with their additional
-slots. The [working plan](../plans/boom-to-id24.md) has the steps.
+**Missing:** MBF's actors, friendly monsters and monster behavior, with their entries in `OPTIONS`, and MBF21's patches
+with their additional slots. The [working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary
 

@@ -34,7 +34,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let loaded = resources.load_map(LumpName::parse(&map_name)?, &palette)?;
     // Choose the rules the map was made for, such as Doom 1.9 or Boom.
     let profile =
-        RuntimeLevel::start_profile(&loaded.data, loaded.compat_level);
+        RuntimeLevel::start_profile(&loaded.data, loaded.compat_level)
+            .with_options(loaded.compat_options);
     // Read this game's switch textures: pressing a line that shows one exchanges it.
     let switches = resources.decode_switch_pairs(profile, &loaded.textures)?;
     // Start the map as a new game at the default skill without monsters.

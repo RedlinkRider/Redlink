@@ -1,4 +1,4 @@
-use redlink_definitions::CompatLevel;
+use redlink_definitions::{CompatLevel, CompatOption, CompatOptions};
 
 use super::*;
 
@@ -94,4 +94,26 @@ fn each_wad_keeps_its_own_level_and_the_base_iwad_stays_doom_19() {
     assert_eq!(level_in(&store, "MAP01"), CompatLevel::Doom19);
     assert_eq!(level_in(&store, "MAP02"), CompatLevel::Boom);
     assert_eq!(level_in(&store, "MAP03"), CompatLevel::Doom19);
+}
+
+#[test]
+fn an_options_lump_sets_the_known_rules_of_its_own_wad() {
+    const TEXT: &str = "; comment\r\n[0-1(1)] comp_vile 1\r\n# comp_pain 1\r
+comp_stairs      1\r\nComp_Zombie 0 trailing words\r\nmapcolor_back 1\r
+comp_floors 7\r\ncomp_god\r\n\r\ncomp_telefrag 1\r\ncomp_telefrag 0";
+    let mut lumps = map("MAP01", 1, 0);
+    lumps.push(lump("OPTIONS", TEXT));
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("options.wad", build(&lumps)).unwrap();
+    store.mount_wad_bytes("plain.wad", build(&map("MAP02", 1, 0))).unwrap();
+    let options = |name| {
+        let map = store.find_map(LumpName::parse(name).unwrap()).unwrap();
+        store.compat_options(map)
+    };
+    let expected = CompatOptions::default()
+        .with(CompatOption::Stairs, true)
+        .with(CompatOption::Zombie, false)
+        .with(CompatOption::Telefrag, false);
+    assert_eq!(options("MAP01"), expected);
+    assert_eq!(options("MAP02"), CompatOptions::default());
 }

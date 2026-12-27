@@ -6,6 +6,10 @@
 //! Behavior that differs between generations should ask the profile through
 //! a named predicate rather than comparing levels at the call site.
 
+mod options;
+
+pub use options::{CompatOption, CompatOptions};
+
 /// Game whose rules a map was made for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GameFamily {
@@ -262,6 +266,9 @@ pub struct CompatibilityProfile {
     pub game: GameFamily,
     /// Engine generation or named feature standard used for this map.
     pub level: CompatLevel,
+    /// What the map's WAD says in its `OPTIONS` lump, which counts from Boom's
+    /// rules on.
+    pub options: CompatOptions,
     /// Independent switches that select individual compatibility behaviors.
     pub flags: CompatibilityFlags,
 }
@@ -272,6 +279,7 @@ impl CompatibilityProfile {
     pub const DEFAULT: Self = Self {
         game: GameFamily::Doom,
         level: CompatLevel::Doom19,
+        options: CompatOptions::NONE,
         flags: CompatibilityFlags::DEFAULT,
     };
 
@@ -279,7 +287,31 @@ impl CompatibilityProfile {
     /// Creates a profile with the specified game family and compatibility
     /// level, using default compatibility flags. See the [example](Self).
     pub const fn new(game: GameFamily, level: CompatLevel) -> Self {
-        Self { game, level, flags: CompatibilityFlags::DEFAULT }
+        Self {
+            game,
+            level,
+            options: CompatOptions::NONE,
+            flags: CompatibilityFlags::DEFAULT,
+        }
+    }
+
+    /// This profile with what the map's WAD says in its `OPTIONS` lump.
+    /// See the [example](CompatOptions).
+    #[must_use]
+    pub const fn with_options(self, options: CompatOptions) -> Self {
+        Self { options, ..self }
+    }
+
+    /// Whether the behavior of the original that `option` stands for is in
+    /// use: as the WAD says, or else as its level has it. Doom's own rules
+    /// know no `OPTIONS` lump.
+    fn restores(self, option: CompatOption) -> bool {
+        let standard = self.level.standard();
+        let default = option.default_under(standard);
+        if standard == CompatibilityStandard::Vanilla {
+            return default;
+        }
+        self.options.get(option).unwrap_or(default)
     }
 
     /// Whether classic line specials 99–141 exist. See the [example](Self).
@@ -303,14 +335,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn zero_tag_selects_untagged_sectors(self) -> bool {
-        matches!(
-            self.level,
-            CompatLevel::Doom12
-                | CompatLevel::Doom1666
-                | CompatLevel::Doom19
-                | CompatLevel::UltimateDoom
-                | CompatLevel::FinalDoom
-        )
+        self.restores(CompatOption::ZeroTags)
     }
 
     /// Classic sectors share one owner slot across floor and ceiling movers.
@@ -344,7 +369,7 @@ impl CompatibilityProfile {
     /// that is stuck. Source: `comp_floors`. See the [example](Self).
     #[must_use]
     pub fn planes_hold_at_obstacles(self) -> bool {
-        self.level.standard() != CompatibilityStandard::Vanilla
+        !self.restores(CompatOption::Floors)
     }
 
     /// Whether only sides with a texture count for the shortest texture that
@@ -353,7 +378,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn ignores_missing_textures(self) -> bool {
-        self.level.standard() != CompatibilityStandard::Vanilla
+        !self.restores(CompatOption::Model)
     }
 
     /// Whether the tag of a door that is opened through its own line selects
@@ -361,7 +386,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn doors_light_tagged_sectors(self) -> bool {
-        self.level.standard() != CompatibilityStandard::Vanilla
+        !self.restores(CompatOption::DoorLight)
     }
 
     /// Whether stairs grow by a step at each busy sector they pass over, and
@@ -369,7 +394,7 @@ impl CompatibilityProfile {
     /// neither. Source: `comp_stairs`. See the [example](Self).
     #[must_use]
     pub fn counts_busy_stairs(self) -> bool {
-        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+        self.restores(CompatOption::Stairs)
     }
 
     /// Whether momentum carries any actor over a ledge, as a conveyor does at
@@ -403,7 +428,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn crushed_corpses_rise_as_ghosts(self) -> bool {
-        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+        self.restores(CompatOption::Vile)
     }
 
     /// Whether pain elementals stop spitting lost souls while there are many:
@@ -411,8 +436,7 @@ impl CompatibilityProfile {
     /// off. Source: `comp_pain`. See the [example](Self).
     #[must_use]
     pub fn limits_lost_souls(self) -> bool {
-        self.flags.lost_soul_limit
-            && matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+        self.flags.lost_soul_limit && self.restores(CompatOption::Pain)
     }
 
     /// Whether a pain elemental can spit a lost soul past a line that stops
@@ -420,7 +444,7 @@ impl CompatibilityProfile {
     /// second dies. Source: `comp_skull`. See the [example](Self).
     #[must_use]
     pub fn lost_souls_appear_behind_walls(self) -> bool {
-        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+        self.restores(CompatOption::Skull)
     }
 
     /// Whether a blocked monster always stops at the door it opens, even if
@@ -428,7 +452,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn monsters_stick_in_door_tracks(self) -> bool {
-        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+        self.restores(CompatOption::DoorStuck)
     }
 
     /// Whether a wall below a sky behind it swallows shots and missiles, as
@@ -445,7 +469,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn god_mode_has_limits(self) -> bool {
-        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+        self.restores(CompatOption::God)
     }
 
     /// Whether a sector counts as its own neighbor across a line that has it on
@@ -453,7 +477,7 @@ impl CompatibilityProfile {
     /// `getNextSector`, with Boom's `comp_model`. See the [example](Self).
     #[must_use]
     pub fn sectors_neighbor_themselves(self) -> bool {
-        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+        self.restores(CompatOption::Model)
     }
 
     /// Whether the brightest light around the first sector of a tag goes to
@@ -461,14 +485,14 @@ impl CompatibilityProfile {
     /// `EV_LightTurnOn`, with Boom's `comp_model`. See the [example](Self).
     #[must_use]
     pub fn first_brightest_light_goes_to_all(self) -> bool {
-        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+        self.restores(CompatOption::Model)
     }
 
     /// Whether a blazing door sounds again when it has shut. Source:
     /// `comp_blazing`. See the [example](Self).
     #[must_use]
     pub fn blazing_doors_sound_twice(self) -> bool {
-        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+        self.restores(CompatOption::Blazing)
     }
 
     /// Whether a rising floor that takes on another flat tries again after a
@@ -476,7 +500,7 @@ impl CompatibilityProfile {
     /// with Boom's `comp_floors`. See the [example](Self).
     #[must_use]
     pub fn changing_platforms_retry(self) -> bool {
-        matches!(self.level.standard(), CompatibilityStandard::Vanilla)
+        self.restores(CompatOption::Floors)
     }
 
     /// Whether fast stairs of 16 units a step crush what they lift against the
@@ -493,12 +517,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn only_cube_monsters_telefrag(self) -> bool {
-        matches!(
-            self.level.standard(),
-            CompatibilityStandard::Mbf
-                | CompatibilityStandard::Mbf21
-                | CompatibilityStandard::Id24
-        )
+        !self.restores(CompatOption::Telefrag)
     }
 
     /// Whether a dead player, or a voodoo doll of one, leaves the level when
@@ -506,7 +525,7 @@ impl CompatibilityProfile {
     /// Source: `comp_zombie`. See the [example](Self).
     #[must_use]
     pub fn dead_players_exit(self) -> bool {
-        self.level.standard() != CompatibilityStandard::Mbf
+        self.restores(CompatOption::Zombie)
     }
 
     /// Whether a line flag passes the player's use on to the lines behind it.
