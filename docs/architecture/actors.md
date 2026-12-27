@@ -42,6 +42,10 @@ for reports, tests and the weapon a dead player lowers. Rules that name one stat
 punch, use the constants of `StateId`, as the original does. The pictures to load are found by following every state a
 class can reach.
 
+A level is started with its definitions, and every rule, actor and weapon looks things up in those, never in the
+built-in ones. They are `&'static`: a patched set is built once at startup and stays until the program ends, so a state
+can hand out names and sounds without copying them or counting references.
+
 Action functions are the original ones, named as DEHACKED/BEX codepointers (`Look`, `Chase`, `PosAttack`, `TroopAttack`,
 …). The engine implements them on shared routines (bullet attack, melee strike, missile launch), so their classic damage
 and behavior stay exact. Parameterized MBF21 action functions can later be added on the same routines.

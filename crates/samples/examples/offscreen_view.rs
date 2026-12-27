@@ -13,8 +13,8 @@ use redlink_engine::{
 };
 // The renderer draws the prepared scene from a camera, here into an image instead of a window.
 use redlink_render::{CameraPose, Renderer, RendererSelection, SurfaceSize};
-// ResourceStore opens and indexes WADs. LumpName represents a name in a WAD directory.
-use redlink_resources::{LumpName, ResourceStore};
+// GameDefinitions describes the monsters, items and weapons. ResourceStore opens and indexes WADs. LumpName represents a name in a WAD directory.
+use redlink_resources::{GameDefinitions, LumpName, ResourceStore};
 // These two steps turn a loaded level into what the renderer draws: its geometry and its artwork.
 use redlink_scene::{build_level_mesh, decode_level_assets, water_view};
 
@@ -38,6 +38,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Read this game's switch textures: pressing a line that shows one exchanges it.
     let switches = resources.decode_switch_pairs(profile, &loaded.textures)?;
     // Start the map as a new game at the default skill without monsters.
+    // The built-in definitions are those of the original game.
     // The engine reads wall texture heights through the callback; the IWAD profile is not needed here.
     let options = LevelOptions {
         skill: SkillLevel::default(),
@@ -47,6 +48,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let level = RuntimeLevel::start(
         &loaded.data,
         profile,
+        GameDefinitions::builtin(),
         &|name| loaded.textures.side_height(name),
         &switches,
         options,

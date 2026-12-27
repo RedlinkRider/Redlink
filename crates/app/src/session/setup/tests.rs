@@ -1,7 +1,7 @@
 use super::*;
 use redlink_definitions::{
-    MapData, MapFormat, MapLinedef, MapSector, MapSeg, MapSidedef,
-    MapSubsector, MapThing, MapVertex,
+    GameDefinitions, MapData, MapFormat, MapLinedef, MapSector, MapSeg,
+    MapSidedef, MapSubsector, MapThing, MapVertex,
 };
 use redlink_engine::{
     CompatibilityProfile, LevelOptions, PlayerBody, RuntimeLevel, World,
@@ -80,6 +80,7 @@ fn automap_closes_on_death_and_can_reopen_until_level_restart() {
         let level = RuntimeLevel::start(
             &square_map(),
             CompatibilityProfile::DEFAULT,
+            GameDefinitions::builtin(),
             &|_| None,
             &[],
             LevelOptions::default(),
@@ -138,6 +139,7 @@ fn either_alt_key_strafes_with_the_mouse_without_turning() {
         let level = RuntimeLevel::start(
             &square_map(),
             CompatibilityProfile::DEFAULT,
+            GameDefinitions::builtin(),
             &|_| None,
             &[],
             LevelOptions::default(),
@@ -168,6 +170,7 @@ fn a_session_goes_on_where_it_was_saved() {
     let level = RuntimeLevel::start(
         &square_map(),
         CompatibilityProfile::DEFAULT,
+        GameDefinitions::builtin(),
         &|_| None,
         &[],
         LevelOptions::default(),

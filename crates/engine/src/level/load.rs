@@ -26,7 +26,7 @@ use crate::compat::{
 /// let skill = SkillLevel::from_number(4);
 /// assert_eq!((skill, skill.number()), (SkillLevel::Hard, 4));
 /// let options = LevelOptions { skill, no_monsters: true, ..Default::default() };
-/// let mut level = RuntimeLevel::start(&map, profile, &|_| None, &[], options, None)?;
+/// let mut level = RuntimeLevel::start(&map, profile, game, &|_| None, &[], options, None)?;
 /// assert_eq!((level.options(), level.skill()), (options, skill));
 /// assert!(!level.monsters_enabled());
 /// // Found or killed so far, and how many there are.
@@ -66,7 +66,8 @@ pub struct LevelOptions {
 
 impl RuntimeLevel {
     /// Builds the level from `map` under `profile`, usually the one from
-    /// [`Self::start_profile`], and starts it as a new game. `texture_height`
+    /// [`Self::start_profile`], to play with `definitions`, and starts it as a new
+    /// game. `texture_height`
     /// gives a wall texture's height by name and `switch_pairs` the switch
     /// textures, as for [`Self::from_map_data`]; `iwad` names the weapons and
     /// things the base game lacks. See the [example](Self).
@@ -77,6 +78,7 @@ impl RuntimeLevel {
     pub fn start(
         map: &MapData,
         profile: CompatibilityProfile,
+        definitions: &'static GameDefinitions,
         texture_height: &dyn Fn(Option<LumpName>) -> Option<u16>,
         switch_pairs: &[[LumpName; 2]],
         options: LevelOptions,
@@ -85,7 +87,7 @@ impl RuntimeLevel {
         let mut level = Self::from_map_data(
             map,
             profile,
-            GameDefinitions::builtin(),
+            definitions,
             texture_height,
             switch_pairs,
         )?;

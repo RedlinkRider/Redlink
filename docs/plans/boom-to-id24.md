@@ -34,7 +34,7 @@ teach something.
 - [x] **4. Run actors and weapons by state number.** Saved games keep the class and the number, in a new format.
 - [x] **5. Properties and sounds** from the table, in the ranges patches need.
 - [x] **6. Decorations and pickups** from the table.
-- [ ] **7. Give the level its definitions**, and the sprite loader, the weapon sprites and the cast call.
+- [x] **7. Give the level its definitions**, and the sprite loader, the weapon sprites and the cast call.
 - [x] **8. Remove the old definitions.** Done before step 6, as nothing read them any more.
 
 ### Part B: classic patches and BEX

@@ -509,6 +509,7 @@ fn prepare_scene_inputs(
     let level = RuntimeLevel::start(
         &data,
         profile,
+        GameDefinitions::builtin(),
         &|name| textures.side_height(name),
         &switch_pairs,
         options,

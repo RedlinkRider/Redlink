@@ -1,8 +1,8 @@
 //! What both HUDs draw, compared with `src/testdata/hud.txt`.
 
 use redlink_definitions::{
-    MapData, MapFormat, MapLinedef, MapSector, MapSeg, MapSidedef,
-    MapSubsector, MapThing, MapVertex,
+    GameDefinitions, MapData, MapFormat, MapLinedef, MapSector, MapSeg,
+    MapSidedef, MapSubsector, MapThing, MapVertex,
 };
 use redlink_engine::{
     CompatibilityProfile, LevelOptions, PlayerBody, RuntimeLevel,
@@ -94,6 +94,7 @@ fn player() -> PlayerBody {
     let level = RuntimeLevel::start(
         &room(),
         CompatibilityProfile::DEFAULT,
+        GameDefinitions::builtin(),
         &|_| None,
         &[],
         LevelOptions::default(),

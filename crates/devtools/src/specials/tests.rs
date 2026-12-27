@@ -1,3 +1,4 @@
+use redlink_definitions::GameDefinitions;
 use redlink_engine::CompatLevel;
 
 use super::*;
@@ -16,6 +17,7 @@ fn tagged_room() -> (RuntimeLevel, Vec<MapSidedef>) {
     let level = RuntimeLevel::start(
         &map,
         profile,
+        GameDefinitions::builtin(),
         &|_| None,
         &[],
         LevelOptions::default(),

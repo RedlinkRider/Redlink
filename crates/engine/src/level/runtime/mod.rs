@@ -414,11 +414,13 @@ struct RuntimeNode {
 ///
 /// ```
 /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_definitions::GameDefinitions;
 /// use redlink_engine::{CompatLevel, DoomPlayerNumber, RuntimeLevel};
 ///
 /// let map = room::map();
 /// let profile = RuntimeLevel::start_profile(&map, CompatLevel::Doom19);
-/// let level = RuntimeLevel::start(&map, profile, &|_| None, &[], Default::default(), None)?;
+/// let game = GameDefinitions::builtin();
+/// let level = RuntimeLevel::start(&map, profile, game, &|_| None, &[], Default::default(), None)?;
 /// assert_eq!((level.profile(), level.map_format()), (profile, Some(map.format)));
 ///
 /// let start = level.player_start(DoomPlayerNumber::One).ok_or("no start")?;

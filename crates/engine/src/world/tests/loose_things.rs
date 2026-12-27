@@ -3,7 +3,7 @@ use serde_json::{from_value, to_value};
 use super::*;
 use crate::specials::{KeyColor, KeyItem, KeyLock};
 use crate::{CompatLevel, RuntimeActor};
-use redlink_definitions::{MapData, MapThing};
+use redlink_definitions::{GameDefinitions, MapData, MapThing};
 
 #[expect(dead_code, reason = "these tests start the level themselves")]
 mod room {
@@ -41,6 +41,7 @@ fn start(map: &MapData, rules: CompatLevel) -> World {
     let level = RuntimeLevel::start(
         map,
         profile,
+        GameDefinitions::builtin(),
         &|_| None,
         &[],
         Default::default(),

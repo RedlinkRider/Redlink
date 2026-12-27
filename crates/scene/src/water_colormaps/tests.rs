@@ -1,4 +1,6 @@
-use redlink_definitions::{CompatLevel, CompatibilityProfile, GameFamily};
+use redlink_definitions::{
+    CompatLevel, CompatibilityProfile, GameDefinitions, GameFamily,
+};
 use redlink_engine::LevelOptions;
 
 use super::*;
@@ -72,6 +74,7 @@ fn the_view_takes_the_colormap_that_the_control_line_names_for_it() {
         let level = RuntimeLevel::start(
             &loaded.data,
             CompatibilityProfile::new(GameFamily::Doom, compat),
+            GameDefinitions::builtin(),
             &|_| None,
             &[],
             LevelOptions::default(),

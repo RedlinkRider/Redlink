@@ -2,8 +2,9 @@
 // the module `room`, since it is no part of the library.
 
 use redlink_definitions::{
-    CompatLevel, MapData, MapFormat, MapLinedef, MapNode, MapNodeChild,
-    MapSector, MapSeg, MapSidedef, MapSubsector, MapThing, MapVertex,
+    CompatLevel, GameDefinitions, MapData, MapFormat, MapLinedef, MapNode,
+    MapNodeChild, MapSector, MapSeg, MapSidedef, MapSubsector, MapThing,
+    MapVertex,
 };
 use redlink_engine::{PlayerBody, RuntimeLevel, RuntimeMapError, World};
 
@@ -126,7 +127,15 @@ pub fn map() -> MapData {
 pub fn level() -> Result<RuntimeLevel, RuntimeMapError> {
     let map = map();
     let profile = RuntimeLevel::start_profile(&map, CompatLevel::Doom19);
-    RuntimeLevel::start(&map, profile, &|_| None, &[], Default::default(), None)
+    RuntimeLevel::start(
+        &map,
+        profile,
+        GameDefinitions::builtin(),
+        &|_| None,
+        &[],
+        Default::default(),
+        None,
+    )
 }
 
 /// The same level with its player.

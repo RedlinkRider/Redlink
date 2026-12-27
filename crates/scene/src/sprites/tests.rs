@@ -337,9 +337,16 @@ fn a_loose_thing_is_drawn_where_its_actor_is() {
     map.things.retain(|thing| thing.type_id != 3001);
     let profile = RuntimeLevel::start_profile(&map, CompatLevel::Boom);
     let options = Default::default();
-    let level =
-        RuntimeLevel::start(&map, profile, &|_| None, &[], options, None)
-            .unwrap();
+    let level = RuntimeLevel::start(
+        &map,
+        profile,
+        GameDefinitions::builtin(),
+        &|_| None,
+        &[],
+        options,
+        None,
+    )
+    .unwrap();
     let mut sprites = stimpack_sprites(&level);
     assert_eq!((sprites.placements.len(), sprites.loose.len()), (0, 1));
     sprites.upload(&mut renderer, &lit(32)).unwrap();
@@ -378,9 +385,16 @@ fn a_thing_is_lit_by_the_planes_of_its_sector() {
     map.linedefs[1].tag = 7;
     let profile = RuntimeLevel::start_profile(&map, CompatLevel::Boom);
     let options = Default::default();
-    let level =
-        RuntimeLevel::start(&map, profile, &|_| None, &[], options, None)
-            .unwrap();
+    let level = RuntimeLevel::start(
+        &map,
+        profile,
+        GameDefinitions::builtin(),
+        &|_| None,
+        &[],
+        options,
+        None,
+    )
+    .unwrap();
     let frame = ThingFrame {
         camera: CameraPose { position: [0.0; 3], forward: [0.0, 0.0, -1.0] },
         view_tangents: VIEW_TANGENTS_320_200,

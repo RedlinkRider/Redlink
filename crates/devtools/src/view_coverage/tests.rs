@@ -1,6 +1,8 @@
 use std::collections::HashSet;
 
-use redlink_definitions::{CompatLevel, MapLinedef, MapVertex};
+use redlink_definitions::{
+    CompatLevel, GameDefinitions, MapLinedef, MapVertex,
+};
 
 use super::*;
 use crate::tests::room;
@@ -49,6 +51,7 @@ fn a_line_with_one_sector_on_both_sides_bounds_nothing() {
     let level = RuntimeLevel::start(
         &map,
         profile,
+        GameDefinitions::builtin(),
         &|_| None,
         &[],
         LevelOptions::default(),
