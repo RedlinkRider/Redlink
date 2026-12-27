@@ -90,7 +90,8 @@ The render crate owns:
 * frame acquisition, command encoding, submission and presentation;
 * the conversion of decoded resources and the CPU scene into its upload format (`SceneAssets`,
   `Renderer::upload_map_scene`);
-* screenshots: `Renderer::screenshot` draws the next frame into a texture of its own and reads it back as RGBA8; and
+* screenshots: `Renderer::screenshot` draws the next frame into a texture of its own and reads it back as RGBA8.
+  `Renderer::screenshot_with_wipe` includes the active melt for headless frame checks; and
 * recovery from documented surface errors without changing gameplay state.
 
 A renderer made with `Renderer::new_headless` has no surface and no window. It draws only screenshots, into an sRGB

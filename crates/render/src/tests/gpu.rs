@@ -610,3 +610,40 @@ fn a_headless_renderer_takes_a_screenshot_of_its_frame() {
         Ok(crate::FrameStatus::Unavailable)
     ));
 }
+
+#[test]
+fn headless_capture_shows_the_start_and_replacement_during_a_melt() {
+    for size in [SurfaceSize::new(320, 240), SurfaceSize::new(426, 240)] {
+        let mut renderer = match crate::Renderer::new_headless(
+            size,
+            crate::RendererSelection::Auto,
+        ) {
+            Ok(renderer) => renderer,
+            Err(error) => {
+                eprintln!("SKIPPED: no headless renderer: {error}");
+                return;
+            }
+        };
+        let start = renderer.screenshot().unwrap();
+        renderer.capture_wipe_start();
+        renderer.set_transparent_background(true);
+        let replacement = renderer.screenshot().unwrap();
+        assert_ne!(start.rgba, replacement.rgba);
+        renderer.set_wipe(Some(&[0.0]));
+        assert_eq!(renderer.screenshot_with_wipe().unwrap().rgba, start.rgba);
+
+        renderer.set_wipe(Some(&[100.0]));
+        let middle = renderer.screenshot_with_wipe().unwrap();
+        assert_eq!(
+            middle.rgba.first_chunk::<4>(),
+            replacement.rgba.first_chunk::<4>()
+        );
+        assert_eq!(middle.rgba.last_chunk::<4>(), start.rgba.last_chunk::<4>());
+
+        renderer.set_wipe(None);
+        assert_eq!(
+            renderer.screenshot_with_wipe().unwrap().rgba,
+            replacement.rgba
+        );
+    }
+}

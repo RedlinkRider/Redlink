@@ -87,6 +87,34 @@ impl Renderer<'_> {
     /// Returns [`RenderError::NothingToCapture`] for an unconfigured target
     /// or [`RenderError::ScreenshotReadback`] if reading the pixels fails.
     pub fn screenshot(&mut self) -> Result<Screenshot, RenderError> {
+        self.read_frame(false)
+    }
+
+    /// Reads the next frame as RGBA pixels, including any active screen melt.
+    ///
+    /// Works on a headless target without acquiring or presenting a surface.
+    /// Like [`Self::screenshot`], this waits for GPU readback.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as [`Self::screenshot`].
+    ///
+    /// ```no_run
+    /// # fn inspect(renderer: &mut redlink_render::Renderer<'_>)
+    /// # -> Result<(), redlink_render::RenderError> {
+    /// let frame = renderer.screenshot_with_wipe()?;
+    /// assert_eq!(frame.rgba.len(), (frame.width * frame.height * 4) as usize);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn screenshot_with_wipe(&mut self) -> Result<Screenshot, RenderError> {
+        self.read_frame(true)
+    }
+
+    fn read_frame(
+        &mut self,
+        include_wipe: bool,
+    ) -> Result<Screenshot, RenderError> {
         if !self.configured {
             return Err(RenderError::NothingToCapture);
         }
@@ -116,6 +144,9 @@ impl Renderer<'_> {
             },
         );
         self.record_frame(&mut encoder, &texture, &view, false);
+        if include_wipe {
+            self.wipe.record(&mut encoder, &view);
+        }
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &texture,
