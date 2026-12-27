@@ -557,6 +557,9 @@ pub struct RuntimeLevel {
     /// The actors a tic steps, kept between tics so stepping allocates
     /// nothing.
     step_ids: Vec<ActorId>,
+    /// Whether an actor had MBF's `TOUCHY` flag when the tic began, so moves
+    /// look for touched ones only then.
+    pub(crate) any_touchy: bool,
     brain: BossBrain,
 }
 

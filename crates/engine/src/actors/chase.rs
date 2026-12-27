@@ -235,6 +235,8 @@ impl RuntimeLevel {
             x: actor.position().x + speed * step_x,
             y: actor.position().y + speed * step_y,
         };
+        self.touch_by_actor(id, destination, player);
+        let Some(actor) = self.actor(id) else { return false };
         let from = actor.position();
         match self.try_move(actor, destination, flags, player) {
             Ok(_) if friction.is_ice() => {

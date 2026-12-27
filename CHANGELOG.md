@@ -35,7 +35,8 @@
   from Boom's rules on.
 - Patches can use MBF's action functions `Detonate`, `Spawn`, `Turn`, `Face`, `Scratch`,
   `PlaySound`, `RandomJump`, `Die`, `Mushroom` and `LineEffect`.
-- Things that a patch gives MBF's `BOUNCES` flag bounce off floors, ceilings and walls.
+- Things that a patch gives MBF's `BOUNCES` flag bounce off floors, ceilings and walls, and those
+  with `TOUCHY`, such as mines, die when something touches them.
 
 ### Fixed bugs
 

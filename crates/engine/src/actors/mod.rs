@@ -25,6 +25,7 @@ mod skull;
 mod splash;
 mod state_arguments;
 mod teleport;
+mod touch;
 mod voodoo;
 
 pub(crate) use momentum::CORPSE_SLIDE_SPEED;
@@ -61,6 +62,7 @@ impl RuntimeLevel {
     fn move_for_tic(&mut self, id: ActorId, player: Option<SightBody>) -> bool {
         let Some(actor) = self.actor(id) else { return false };
         let missile = actor.flags().missile;
+        let touchy = actor.flags().touchy;
         let falls = !actor.flags().no_gravity && !actor.grounded;
         if actor.skull_fly {
             self.fly_skull(id, player);
@@ -79,6 +81,9 @@ impl RuntimeLevel {
             if falls {
                 self.move_vertically(id, player);
             }
+        }
+        if touchy {
+            self.arm_at_rest(id);
         }
         true
     }

@@ -69,6 +69,7 @@ impl PlayerBody {
         ) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
         self.tic_move(level, command, &mut |level, body, from| {
+            body.touch_things_at(level, body.position);
             messages.extend(body.collect_touching_items(level));
             messages.extend(body.collect_at_blocked_moves(level));
             for crossing in crossings(level, from, body.position) {
@@ -101,9 +102,17 @@ impl PlayerBody {
         let blocked = std::mem::take(&mut self.blocked_moves);
         let mut messages = Vec::new();
         for &position in blocked.iter() {
+            self.touch_things_at(level, position);
             messages.extend(self.collect_items_at(level, position));
         }
         messages
+    }
+
+    /// Kills the touchy things the living body touches at `position`.
+    fn touch_things_at(&self, level: &mut RuntimeLevel, position: MapPoint) {
+        if self.is_alive() {
+            level.touch_by_player(position, self.sight_body());
+        }
     }
 
     fn collect_items_at(

@@ -266,6 +266,7 @@ fn read_flag(flags: &mut ActorFlags, name: &str) {
         "NOBLOOD" => &mut flags.no_blood,
         "SPECIAL" => &mut flags.special,
         "BOUNCES" => &mut flags.bounces,
+        "TOUCHY" => &mut flags.touchy,
         _ => return,
     };
     *flag = true;

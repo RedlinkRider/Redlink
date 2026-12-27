@@ -86,6 +86,8 @@ impl RuntimeLevel {
         let Some(actor) = self.actor(id) else { return Contact::Wall };
         let destination =
             MapPoint { x: actor.position().x + dx, y: actor.position().y + dy };
+        self.touch_by_actor(id, destination, player);
+        let Some(actor) = self.actor(id) else { return Contact::Wall };
         let blocking_actor = query_position(self, actor.body_at(destination))
             .and_then(|query| query.blocking_actor);
         if let Some(victim) = blocking_actor {

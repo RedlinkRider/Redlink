@@ -10,8 +10,10 @@ use redlink_definitions::actors::StateLabel;
 impl RuntimeLevel {
     /// Classic `PIT_ChangeSector` for bodies that are not alive, after a
     /// plane of `sector` moved: a corpse that no longer fits turns into gibs
-    /// with no size, and an item a monster dropped vanishes.
+    /// with no size, and an item a monster dropped vanishes. Touchy things
+    /// die first.
     pub(crate) fn crush_corpses(&mut self, sector: RuntimeSectorId) {
+        self.crush_touchy(sector);
         let crushed: Vec<_> = self
             .squeezed_actors(sector, |actor| {
                 (!actor.is_alive() || actor.dropped)

@@ -115,6 +115,7 @@ impl RuntimeLevel {
             missing_things: &[],
             boss_deaths: &[],
             step_ids: Vec::new(),
+            any_touchy: true,
             events: TicEvents::default(),
             brain: BossBrain::default(),
         }

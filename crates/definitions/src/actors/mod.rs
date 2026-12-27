@@ -280,6 +280,8 @@ pub struct ActorFlags {
     /// Bounces off floors and ceilings and, unless a missile, off walls.
     /// Source: MBF's `MF_BOUNCES`.
     pub bounces: bool,
+    /// Dies when something solid touches it. Source: MBF's `MF_TOUCHY`.
+    pub touchy: bool,
 }
 
 /// The names patches give the flags, by bit.
@@ -348,6 +350,7 @@ impl ActorFlags {
             shadow: bits & 0x4_0000 != 0,
             no_blood: bits & 0x8_0000 != 0,
             count_kill: bits & 0x40_0000 != 0,
+            touchy: bits & 0x1000_0000 != 0,
             bounces: bits & 0x2000_0000 != 0,
             // A rule of the original's code, not a flag of its own.
             missile_more: self.missile_more,
@@ -394,6 +397,7 @@ impl From<ActorFlags> for u64 {
             (flags.shadow, 0x4_0000),
             (flags.no_blood, 0x8_0000),
             (flags.count_kill, 0x40_0000),
+            (flags.touchy, 0x1000_0000),
             (flags.bounces, 0x2000_0000),
             (flags.missile_more, MISSILE_MORE_BIT),
         ]

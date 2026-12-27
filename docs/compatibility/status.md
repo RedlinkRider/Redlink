@@ -129,7 +129,7 @@ Boom's extension applies: `[CODEPTR]`, `[STRINGS]`, `[PARS]` and the names of fl
 numbers past the tables of the original and MBF. A patch file may include others; a patch in a WAD may not, as in Boom.
 
 MBF's action functions `Detonate`, `Spawn`, `Turn`, `Face`, `Scratch`, `PlaySound`, `RandomJump`, `Die`,
-`Mushroom` and `LineEffect` work in any patch, and so does its flag `BOUNCES`.
+`Mushroom` and `LineEffect` work in any patch, and so do its flags `BOUNCES` and `TOUCHY`.
 
 **Missing:** MBF's actors, friendly monsters and monster behavior, with their entries
 in `OPTIONS`, and MBF21's patches with their additional slots. The [working plan](../plans/boom-to-id24.md) has the

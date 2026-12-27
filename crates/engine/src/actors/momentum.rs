@@ -177,6 +177,8 @@ impl RuntimeLevel {
                 x: actor.position().x + step_x,
                 y: actor.position().y + step_y,
             };
+            self.touch_by_actor(id, destination, player);
+            let actor = self.actor(id)?;
             let (from, feet_z) = (actor.position(), actor.feet_z);
             let doll = actor.is_voodoo_doll();
             let mut accepted = self
@@ -383,6 +385,9 @@ impl RuntimeLevel {
         if let Some(actor) = self.actor_mut(id) {
             actor.momentum[2] = rise;
             actor.grounded |= feet_z == floor && rise == 0.0;
+        }
+        if flags.touchy && feet_z == floor && before < 0.0 {
+            self.burst_on_floor(id, player);
         }
     }
 

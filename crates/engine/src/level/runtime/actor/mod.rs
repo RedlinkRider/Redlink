@@ -199,6 +199,15 @@ pub struct RuntimeActor {
     /// The sector the shot that left this puff came through, whose floor
     /// and ceiling hold it.
     pub(crate) shot_sector: Option<RuntimeSectorId>,
+    /// Whether this touchy thing has come to rest, so that a touch kills it.
+    /// Source: MBF's `MIF_ARMED`.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub(crate) armed: bool,
+}
+
+/// Whether a field holds its default, which a saved game leaves out.
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 impl RuntimeActor {
@@ -690,6 +699,7 @@ impl RuntimeLevel {
     pub(crate) fn start_actor_tic(&mut self) -> Vec<ActorId> {
         let mut ids = std::mem::take(&mut self.step_ids);
         ids.clear();
+        self.any_touchy = self.actors.iter().any(|actor| actor.flags.touchy);
         ids.extend(self.actors.iter().map(|actor| actor.id));
         for &id in &ids {
             if let Some(actor) = self.actors.get_mut(id) {

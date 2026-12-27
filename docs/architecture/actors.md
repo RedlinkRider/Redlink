@@ -352,6 +352,12 @@ Things with MBF's `BOUNCES` flag turn around at floors and ceilings (`P_ZMovemen
 heavier they are and keep less than half of their speed at the floor, floaters more, until they come to rest. Walls turn
 them around too, except missiles, which explode there. The flag works under every compatibility level, as in Helion.
 
+Things with MBF's `TOUCHY` flag, such as mines, die when a solid thing of another kind moves into them
+(`PIT_CheckThing`), and when a moving floor or ceiling squeezes them. One with a `See` state is always ready; any other
+arms itself when it first comes to rest, and from then on also dies when it falls to the floor. The player is another
+kind to everything; a pain elemental and its lost souls are one kind. Moves look for touched things only while the
+level holds one with the flag.
+
 ## Special attacks and behavior
 
 Each follows the action function of the same name, with its classic numbers:
