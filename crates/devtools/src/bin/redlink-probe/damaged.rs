@@ -3,6 +3,7 @@
 
 use std::fmt::Write as _;
 
+use redlink_definitions::GameDefinitions;
 use redlink_engine::{
     CompatibilityProfile, PlayerBody, RuntimeLevel, SkillLevel,
 };
@@ -125,6 +126,7 @@ fn build(store: &ResourceStore, map: LumpName) -> String {
     match RuntimeLevel::from_map_data(
         &decoded.map_data(),
         profile,
+        GameDefinitions::builtin(),
         &|name| textures.side_height(name),
         &switch_pairs,
     ) {

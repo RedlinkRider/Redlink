@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use redlink_definitions::GameMission;
+use redlink_definitions::{GameDefinitions, GameMission};
 
 use super::super::deep_water::water_controls;
 use super::super::friction::sector_friction;
@@ -11,9 +11,9 @@ use super::super::light_transfer::borrowed_lights;
 use super::grid::{build_line_grid, build_thing_grid};
 use super::spatial::sector_boxes;
 use super::{
-    ActorArena, BossBrain, DoomPlayerNumber, KeyPickup, MapPoint, PlayerStart,
-    RuntimeLevel, RuntimeLine, RuntimeNode, RuntimeSector, RuntimeSectorId,
-    RuntimeThing, SkillLevel, TeleportDestination, TicEvents,
+    ActorArena, BossBrain, Definitions, DoomPlayerNumber, KeyPickup, MapPoint,
+    PlayerStart, RuntimeLevel, RuntimeLine, RuntimeNode, RuntimeSector,
+    RuntimeSectorId, RuntimeThing, SkillLevel, TeleportDestination, TicEvents,
 };
 use crate::compat::CompatibilityProfile;
 use crate::random::GameplayRandom;
@@ -32,6 +32,7 @@ pub(super) struct LevelParts {
     /// Blocks along x and y.
     pub(super) blockmap_size: (i64, i64),
     pub(super) profile: CompatibilityProfile,
+    pub(super) definitions: &'static GameDefinitions,
 }
 
 #[derive(Default)]
@@ -55,6 +56,7 @@ impl RuntimeLevel {
             blockmap_origin,
             blockmap_size,
             profile,
+            definitions,
         } = parts;
         let (line_grid, overflow_lines) = build_line_grid(&lines);
         let (thing_grid, overflow_blocking_things) = build_thing_grid(&things);
@@ -96,6 +98,7 @@ impl RuntimeLevel {
             initial_keys: keys.clone(),
             keys,
             profile,
+            definitions: Definitions(definitions),
             random: GameplayRandom::new_game(),
             reject: Vec::new(),
             kills: 0,

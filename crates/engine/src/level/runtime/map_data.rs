@@ -2,8 +2,8 @@
 
 use redlink_definitions::actors::boss_death_specials;
 use redlink_definitions::{
-    LumpName, MapData, MapFormat, MapSidedef, resolve_base_subsector_sector,
-    switch_pair,
+    GameDefinitions, LumpName, MapData, MapFormat, MapSidedef,
+    resolve_base_subsector_sector, switch_pair,
 };
 use std::collections::BTreeSet;
 
@@ -18,7 +18,8 @@ use crate::compat::{CompatibilityProfile, GameFamily};
 use crate::specials::{decode_line_special, decode_sector_special};
 
 impl RuntimeLevel {
-    /// Builds the level from `map`, interpreting specials under `profile`.
+    /// Builds the level from `map`, interpreting specials under `profile`
+    /// and playing with `definitions`.
     /// `texture_height` gives a wall texture's height by name; no name means
     /// the first texture, the original's texture 0. `switch_pairs` are the
     /// switch textures; list only pairs whose two textures exist, since a press
@@ -32,6 +33,7 @@ impl RuntimeLevel {
     pub fn from_map_data(
         map: &MapData,
         profile: CompatibilityProfile,
+        definitions: &'static GameDefinitions,
         texture_height: &dyn Fn(Option<LumpName>) -> Option<u16>,
         switch_pairs: &[[LumpName; 2]],
     ) -> Result<Self, RuntimeMapError> {
@@ -63,6 +65,7 @@ impl RuntimeLevel {
             blockmap_origin,
             blockmap_size: block_extent(blockmap_origin, map),
             profile,
+            definitions,
         });
         level.reject.clone_from(&map.reject);
         level.map30 = map.name.eq_ignore_ascii_case("MAP30");

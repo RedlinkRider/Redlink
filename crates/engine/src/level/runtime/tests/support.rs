@@ -60,6 +60,7 @@ impl RuntimeLevel {
             blockmap_origin,
             blockmap_size: (8, 8),
             profile: CompatibilityProfile::DEFAULT,
+            definitions: GameDefinitions::builtin(),
         });
         level.player_starts[0] = Some(PlayerStart {
             position: start,

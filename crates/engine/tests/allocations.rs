@@ -4,6 +4,7 @@
 
 use std::alloc::System;
 
+use redlink_definitions::GameDefinitions;
 use redlink_engine::{
     CompatibilityProfile, PlayerBody, PlayerCommand, RuntimeLevel,
     SimulationRate, SkillLevel, World,
@@ -110,6 +111,7 @@ fn world() -> Result<World, Box<dyn std::error::Error>> {
     let mut level = RuntimeLevel::from_map_data(
         &map,
         CompatibilityProfile::DEFAULT,
+        GameDefinitions::builtin(),
         &|name| textures.side_height(name),
         &[],
     )?;

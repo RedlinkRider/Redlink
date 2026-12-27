@@ -61,9 +61,9 @@ pub use midi::{
     MidiFramesPerSecond, MidiScore, MidiTiming,
 };
 pub use redlink_definitions::{
-    LumpName, LumpNameError, MapData, MapFormat, MapLinedef, MapNode,
-    MapNodeChild, MapSector, MapSeg, MapSidedef, MapSubsector, MapThing,
-    MapVertex, classic_switch_pairs, resolve_base_subsector_sector,
+    GameDefinitions, LumpName, LumpNameError, MapData, MapFormat, MapLinedef,
+    MapNode, MapNodeChild, MapSector, MapSeg, MapSidedef, MapSubsector,
+    MapThing, MapVertex, classic_switch_pairs, resolve_base_subsector_sector,
     switch_pair,
 };
 pub use store::{

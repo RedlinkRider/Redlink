@@ -1,6 +1,6 @@
 //! Starting a level built from map data as a new game.
 
-use redlink_definitions::{IwadProfile, LumpName, MapData};
+use redlink_definitions::{GameDefinitions, IwadProfile, LumpName, MapData};
 use serde::{Deserialize, Serialize};
 
 use super::{RuntimeLevel, RuntimeMapError, SkillLevel};
@@ -12,13 +12,16 @@ use crate::compat::{
 ///
 /// ```
 /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_definitions::GameDefinitions;
 /// use redlink_engine::{CompatLevel, LevelOptions, RuntimeLevel, SkillLevel, WeaponType};
 ///
 /// let map = room::map();
 /// let profile = RuntimeLevel::start_profile(&map, CompatLevel::Doom19);
 /// // Built but not started, a level has no monsters yet.
-/// let built = RuntimeLevel::from_map_data(&map, profile, &|_| None, &[])?;
+/// let game = GameDefinitions::builtin();
+/// let built = RuntimeLevel::from_map_data(&map, profile, game, &|_| None, &[])?;
 /// assert_eq!(built.actors().count(), 0);
+/// assert!(std::ptr::eq(built.definitions(), game));
 ///
 /// let skill = SkillLevel::from_number(4);
 /// assert_eq!((skill, skill.number()), (SkillLevel::Hard, 4));
@@ -79,8 +82,13 @@ impl RuntimeLevel {
         options: LevelOptions,
         iwad: Option<&IwadProfile>,
     ) -> Result<Self, RuntimeMapError> {
-        let mut level =
-            Self::from_map_data(map, profile, texture_height, switch_pairs)?;
+        let mut level = Self::from_map_data(
+            map,
+            profile,
+            GameDefinitions::builtin(),
+            texture_height,
+            switch_pairs,
+        )?;
         level.set_monsters_enabled(!options.no_monsters);
         level.fast = options.fast;
         level.respawn = options.respawn;

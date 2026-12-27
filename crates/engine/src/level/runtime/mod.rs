@@ -500,6 +500,7 @@ pub struct RuntimeLevel {
     pub(crate) keys: Vec<KeyPickup>,
     initial_keys: Vec<KeyPickup>,
     profile: CompatibilityProfile,
+    definitions: Definitions,
     random: GameplayRandom,
     /// Original REJECT bits: whether one sector can never see another.
     reject: Vec<u8>,
@@ -537,6 +538,31 @@ pub struct RuntimeLevel {
     /// nothing.
     step_ids: Vec<ActorId>,
     brain: BossBrain,
+}
+
+/// The [definitions](GameDefinitions) something is played with. They take one
+/// word in debug output, and only the same ones are equal.
+#[derive(Clone, Copy)]
+struct Definitions(&'static GameDefinitions);
+
+impl Default for Definitions {
+    fn default() -> Self {
+        Self(GameDefinitions::builtin())
+    }
+}
+
+impl PartialEq for Definitions {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.0, other.0)
+    }
+}
+
+impl Eq for Definitions {}
+
+impl std::fmt::Debug for Definitions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("GameDefinitions")
+    }
 }
 
 /// The boss brain's spit cycle.
@@ -765,6 +791,13 @@ impl RuntimeLevel {
     /// See the [example](crate::LevelOptions).
     pub const fn set_ghost_monsters(&mut self, enabled: bool) {
         self.ghost_monsters = enabled;
+    }
+
+    /// The actors, states, weapons and items this level is played with.
+    /// See the [example](crate::LevelOptions).
+    #[must_use]
+    pub const fn definitions(&self) -> &'static GameDefinitions {
+        self.definitions.0
     }
 
     /// Weapons the game lacks, which the player never selects.

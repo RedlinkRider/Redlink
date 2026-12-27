@@ -104,6 +104,7 @@ fn level() -> RuntimeLevel {
         blockmap_origin: MapPoint { x: 0.0, y: 0.0 },
         blockmap_size: (8, 8),
         profile: CompatibilityProfile::DEFAULT,
+        definitions: GameDefinitions::builtin(),
     });
     level.player_starts[0] = Some(PlayerStart {
         position: MapPoint { x: 1.0, y: 0.0 },
@@ -142,6 +143,7 @@ fn build(
     RuntimeLevel::from_map_data(
         map,
         profile,
+        GameDefinitions::builtin(),
         &|name| textures.side_height(name),
         &[],
     )
@@ -684,6 +686,7 @@ fn only_a_switch_texture_on_the_front_side_marks_a_line() {
         RuntimeLevel::from_map_data(
             map,
             CompatibilityProfile::DEFAULT,
+            GameDefinitions::builtin(),
             &|_| None,
             &pairs,
         )
@@ -889,6 +892,7 @@ fn only_classic_rules_count_a_missing_lower_texture_as_the_first() {
             let level = RuntimeLevel::from_map_data(
                 &map,
                 CompatibilityProfile::new(GameFamily::Doom, rules),
+                GameDefinitions::builtin(),
                 &|texture| match texture.as_ref().map(LumpName::as_str) {
                     Some("STEP24") => Some(24),
                     Some("TALL128") => Some(128),
