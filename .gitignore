@@ -13,3 +13,5 @@ __pycache__/
 # Doom specific
 *.wad
 *.WAD
+*.deh
+
