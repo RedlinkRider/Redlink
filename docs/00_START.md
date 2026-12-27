@@ -43,6 +43,21 @@ Subsystem work must also follow the relevant architecture documents:
 * [Versioning](versioning/README.md) for the version history register,
   changelog and milestone policy.
 
+## Long-term vision
+
+Redlink aims to play classic Doom faithfully and support extensive modding, up to running
+*Brutal Doom* and the original *Total Chaos* Doom II mod. Follow the
+[compatibility plan](compatibility/status.md#long-term-target) and track each
+[mod](compatibility/wad-checklist.md#gzdoom--udmf) against a specific release.
+
+* **Consistent performance.** Keep frame times steady on modest hardware and demanding maps.
+  Publish reproducible benchmarks that show slow frames as well as typical ones.
+* **Ease of use.** Make it easy to load, configure and play community content. When something
+  goes wrong, help the player identify the file, load order or missing feature involved.
+* **Accessible tools and reusable libraries.** Let mappers inspect and test their work without
+  learning Rust. Let developers use the same simulation and rendering code in other applications.
+  Judge reuse by what a caller can do, such as previewing a map inside an editor.
+
 ## Core principles
 
 * **Rust first.** Build a Rust-native engine rather than engineering practices known from C++ expressed in Rust syntax.

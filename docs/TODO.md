@@ -50,8 +50,14 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 
 ## Dev features
 
-- [ ] Use `redlink-scene` in a map editor or WAD browser to preview maps with
-  Redlink's textures and sprite placement.
+- [ ] Embed a playable preview in a map editor so a mapper can test a change
+  without leaving the editor.
+- [ ] Generate live map previews in a WAD launcher or browser with
+  `redlink-scene`, using the player's selected files and load order.
+- [ ] Automate headless compatibility checks across thousands of community maps.
+  Record the inputs and expected behavior so a failure can be rerun on one map.
+- [ ] Help mappers diagnose a linedef that didn't trigger. Show the activation
+  attempted, the rule that blocked it and which sectors its tag selected.
 - [ ] Run batches of fixed views across a map corpus and compare their
   snapshots against reference PNGs with `dev snapshot --against`.
 - [ ] Inspect or export the triangle mesh Redlink draws to help diagnose
@@ -134,6 +140,13 @@ Expand these into smaller tasks only as their prerequisites become active.
 The [long-term target](compatibility/status.md#long-term-target) gives the intended order.
 The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMAPINFO and ID24; do not repeat them here.
 
+- [ ] Work toward playing the original [GZDoom mods](compatibility/wad-checklist.md#gzdoom--udmf)
+  unmodified. Pin the mod and reference port versions, isolate missing behaviors
+  in small tests, then compare play and performance in the full mod.
+  - [ ] *Brutal Doom* — test weapon switching during reloads, enemy reactions
+    and effects in a crowded fight.
+  - [ ] *Total Chaos* — test the Doom II mod's 3D models, inventory, progression
+    between maps and resuming a saved game.
 - [ ] Compare Boom's actions in play with another port: Team TNT's `BOOMEDIT.WAD`, which shows most of them, and the voodoo
   doll conveyors and timers of *Going Down* and *Ancient Aliens*. So far only tests and pictures cover them.
 - [ ] Exercise DECORATE inheritance, property overrides and state-label resolution with one
@@ -222,6 +235,8 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMA
 
 ## Later: crates
 
+- [ ] Try the engine as a simulation library for research. Run the same map
+  and inputs headlessly, vary one rule and compare outcomes tic by tic.
 - [ ] Should BSP handling be a fully separated crate?
 - [ ] Check the conversion from [`ScenePlane`](../crates/render/src/scene/mesh/mod.rs)
   to a plane-height index. Reject an unrepresentable sector index before arithmetic
@@ -256,6 +271,21 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMA
 
 ## Later: performance
 
+- [ ] Measure frame-time consistency on modest hardware and very large maps.
+  Publish repeatable runs with median, 99th and 99.9th percentile frame times
+  and the cost of a world tic during heavy fights.
+- [ ] Track peak and steady memory use as map size and actor count grow.
+  Reduce allocations during play, measuring frame preparation alongside the
+  existing [world tic allocation test](../crates/engine/tests/allocations.rs).
+- [ ] Profile where work can overlap. Compare each change with the same inputs
+  and preserve world tic order and results.
+  - [ ] Prepare independent parts of a map in parallel to reduce load time.
+  - [ ] Decode resources asynchronously while preserving override order.
+  - [ ] Compare multithreaded visibility calculations with GPU culling.
+  - [ ] Prepare scenes concurrently from a consistent view of the world.
+  - [ ] Measure independent audio processing under load for missed deadlines.
+  - [ ] Evaluate background asset streaming for large mods. Check for stalls
+    and missing artwork on the first frame after a screen or level change.
 - [ ] Build a repeatable renderer performance suite around a balanced set of
   ordinary IWAD scenes and generated stress scenes. Replay fixed camera paths
   with input disabled; cover sparse and dense geometry, masked materials,
@@ -406,7 +436,8 @@ concrete need and its prerequisites justify design work.
 - [ ] Integration of outer software via modding and engine APIs.
   - [ ] Reading data of other games like Qud-in-Doom
   - [ ] Spotify?
-- [ ] Be the base for actual game development
+- [ ] Build a standalone game with its own frontend using Redlink's libraries
+  independently of the Redlink app.
 - [ ] A save file format setting: plain JSON as now, or a compact format yet to be chosen.
 - [ ] If possible and makes any sense, have first-order support for Jimmy's Jukebox.
 
