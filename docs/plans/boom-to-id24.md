@@ -39,7 +39,7 @@ teach something.
 
 ### Part B: classic patches and BEX
 
-- [ ] **1. Read classic patches**, reporting problems with their line.
+- [x] **1. Read classic patches**, reporting problems with their line.
 - [ ] **2. Find and apply them:** `DEHACKED` lumps in load order, then the files of `--deh`. Things, frames and
   pointers.
 - [ ] **3. Patched things in play.** A decoration or pickup becomes an actor only when its definition acts, moves or can

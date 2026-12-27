@@ -1,0 +1,171 @@
+//! Reads DeHackEd patches into blocks.
+//!
+//! This is only about the text: which blocks a patch has, what each says and
+//! on which line. What a property means depends on the tables it changes.
+
+use std::fmt;
+
+mod read;
+#[cfg(test)]
+mod tests;
+
+/// What a DeHackEd patch says, in its own order.
+///
+/// Reading never fails. What cannot be understood is left out and listed in
+/// [`problems`](Self::problems), so a mistake costs no more than its line.
+///
+/// ```
+/// use redlink_resources::dehacked::{BlockKind, Patch};
+///
+/// let patch = Patch::read(
+///     b"Patch File for DeHackEd v3.0\n\
+///       Patch format = 6\n\
+///       \n\
+///       Thing 2 (Trooper)\n\
+///       Hit points = 30\n\
+///       Hit pionts\n",
+/// );
+/// let block = patch.blocks.first().ok_or("no block")?;
+/// assert_eq!((block.line, &block.kind), (4, &BlockKind::Thing(2)));
+/// let health = block.properties.first().ok_or("no property")?;
+/// assert_eq!(health.name, "Hit points");
+/// assert_eq!(health.number(), Some(30));
+///
+/// let problem = patch.problems.first().ok_or("no problem")?;
+/// assert_eq!(problem.to_string(), "line 6: unknown text `Hit pionts`");
+/// # Ok::<(), &'static str>(())
+/// ```
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Patch {
+    /// The blocks that could be read.
+    pub blocks: Vec<Block>,
+    /// What was left out, and why.
+    pub problems: Vec<Problem>,
+}
+
+/// One block: a heading, and the properties below it. See the
+/// [example](Patch).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Block {
+    /// The line of the heading; the first of a patch is 1.
+    pub line: usize,
+    /// What the block changes.
+    pub kind: BlockKind,
+    /// What it changes there; empty for [`BlockKind::Text`].
+    pub properties: Vec<Property>,
+}
+
+/// What a block changes, from its heading. See the [example](Patch).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum BlockKind {
+    /// A thing by number; the first is 1.
+    Thing(u32),
+    /// A state by number, which DeHackEd calls a frame.
+    Frame(u32),
+    /// The action function of a state.
+    Pointer {
+        /// The state whose action changes: the number in parentheses. The one
+        /// before it counts the states that have an action.
+        frame: u32,
+    },
+    /// A weapon by number, from 0.
+    Weapon(u32),
+    /// A kind of ammunition by number, from 0.
+    Ammo(u32),
+    /// Starting health, armor limits and the like.
+    Misc,
+    /// A sound by number.
+    Sound(u32),
+    /// Where a sprite's name is in the original program.
+    Sprite(u32),
+    /// The letters of the cheats.
+    Cheat,
+    /// A text of the original, and what replaces it.
+    Text {
+        /// The original's text.
+        old: String,
+        /// The text that replaces it.
+        new: String,
+    },
+}
+
+/// One line of a block, such as `Hit points = 30`. See the
+/// [example](Patch).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Property {
+    /// The line it is on; the first of a patch is 1.
+    pub line: usize,
+    /// What stands before the `=`.
+    pub name: String,
+    /// What stands after it.
+    pub value: String,
+}
+
+impl Property {
+    /// The number the value starts with; `None` if it starts with none, or
+    /// with one that 32 bits cannot hold.
+    ///
+    /// Text after the number is ignored, as by the original's `sscanf`. A
+    /// number may be hexadecimal (`0x1F`) or octal (`017`). Flags above
+    /// `i32::MAX` keep their bits.
+    ///
+    /// ```
+    /// use redlink_resources::dehacked::Property;
+    ///
+    /// let bits = |value: &str| {
+    ///     Property { line: 1, name: "Bits".into(), value: value.into() }
+    ///         .number()
+    /// };
+    /// assert_eq!(bits("-1"), Some(-1));
+    /// assert_eq!(bits("0x10 solid"), Some(16));
+    /// assert_eq!(bits("2147483648"), Some(i32::MIN));
+    /// assert_eq!(bits("SOLID"), None);
+    /// ```
+    #[must_use]
+    pub fn number(&self) -> Option<i32> {
+        read::number(&self.value)
+    }
+}
+
+/// Something in a patch that was left out. Displays with its line. See the
+/// [example](Patch).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Problem {
+    /// The line it is on; the first of a patch is 1.
+    pub line: usize,
+    /// What is wrong.
+    pub kind: ProblemKind,
+}
+
+impl fmt::Display for Problem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "line {}: {}", self.line, self.kind)
+    }
+}
+
+/// Why something in a patch was left out. See the [example](Patch).
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+#[non_exhaustive]
+pub enum ProblemKind {
+    /// The line is neither a heading nor a property.
+    #[error("unknown text `{0}`")]
+    UnknownText(String),
+    /// A property stands before the first heading, or after a `Text` block.
+    #[error("`{0}` belongs to no block")]
+    OutsideBlock(String),
+    /// The section or directive is one Redlink does not read yet.
+    #[error("`{0}` is not supported yet")]
+    Unsupported(String),
+    /// A `Pointer` heading does not say which state it is for.
+    #[error("the pointer names no frame, as in `Pointer 1 (Frame 2)`")]
+    PointerWithoutFrame,
+    /// The patch ends before a `Text` block has all its letters.
+    #[error("the text is {missing} bytes shorter than its heading says")]
+    TextTooShort {
+        /// How many bytes are missing.
+        missing: usize,
+    },
+    /// The patch is in a format other than 6, the only one with this syntax.
+    #[error("patch format {0} is not supported; reading it as format 6")]
+    PatchFormat(String),
+}

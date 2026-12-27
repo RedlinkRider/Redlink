@@ -1,0 +1,178 @@
+use super::{BlockKind, Patch, Property};
+
+fn problems(patch: &Patch) -> Vec<String> {
+    patch.problems.iter().map(ToString::to_string).collect()
+}
+
+fn kinds(patch: &Patch) -> Vec<(usize, BlockKind)> {
+    patch.blocks.iter().map(|it| (it.line, it.kind.clone())).collect()
+}
+
+fn text(old: &str, new: &str) -> BlockKind {
+    BlockKind::Text { old: old.into(), new: new.into() }
+}
+
+#[test]
+fn every_kind_of_block_is_read_with_its_line() {
+    let patch = Patch::read(
+        b"Patch File for DeHackEd v3.0\n\
+          # A comment\n\
+          Doom version = 19\n\
+          Patch format = 6\n\
+          Thing 2 (Trooper)\n\
+          Frame 185\n\
+          Pointer 7 (Frame 52)\n\
+          weapon 3 (Chaingun)\n\
+          Ammo 0 (Bullets)\n\
+          Misc 0\n\
+          Sound 9\n\
+          Sprite 4\n\
+          Cheat 0\n\
+          Text 4 4\n\
+          TROOIMPS\n\
+          Thing 3\n",
+    );
+    let expected = [
+        (5, BlockKind::Thing(2)),
+        (6, BlockKind::Frame(185)),
+        (7, BlockKind::Pointer { frame: 52 }),
+        (8, BlockKind::Weapon(3)),
+        (9, BlockKind::Ammo(0)),
+        (10, BlockKind::Misc),
+        (11, BlockKind::Sound(9)),
+        (12, BlockKind::Sprite(4)),
+        (13, BlockKind::Cheat),
+        (14, text("TROO", "IMPS")),
+        (16, BlockKind::Thing(3)),
+    ];
+    assert_eq!(kinds(&patch), expected);
+    assert_eq!(problems(&patch), [""; 0]);
+}
+
+#[test]
+fn blank_lines_and_comments_do_not_end_a_block() {
+    let patch = Patch::read(
+        b"Frame 1\r\nSprite number = 5\r\n\r\n# Next\r\n  Next frame=6 = x\r\n",
+    );
+    let property = |line, name: &str, value: &str| Property {
+        line,
+        name: name.into(),
+        value: value.into(),
+    };
+    let expected =
+        [property(2, "Sprite number", "5"), property(5, "Next frame", "6 = x")];
+    assert_eq!(patch.blocks[0].properties, expected);
+    assert_eq!(problems(&patch), [""; 0]);
+}
+
+#[test]
+fn texts_are_cut_by_length_and_may_hold_anything() {
+    // The line ends within the texts count as one byte, whatever the file has.
+    let patch = Patch::read(
+        b"Text 5 14\r\na\r\nb\r\n#\r\nThing 1\r\n = \r\n\r\nText 0 2\r\nxy\r\nFrame 3",
+    );
+    let expected = [
+        (1, text("a\nb\n#", "\nThing 1\n = \n\n")),
+        (8, text("", "xy")),
+        (10, BlockKind::Frame(3)),
+    ];
+    assert_eq!(kinds(&patch), expected);
+}
+
+#[test]
+fn text_with_wrong_lengths_is_reported_and_the_rest_read() {
+    let patch = Patch::read(b"Text 4 3\nTROOIMPS\nText 90 90\nabc\nThing 1\n");
+    assert_eq!(
+        kinds(&patch),
+        [(1, text("TROO", "IMP")), (5, BlockKind::Thing(1))]
+    );
+    let expected = [
+        "line 2: unknown text `S`",
+        "line 3: the text is 168 bytes shorter than its heading says",
+    ];
+    assert_eq!(problems(&patch), expected);
+}
+
+#[test]
+fn damaged_lines_are_reported_with_their_number() {
+    let patch = Patch::read(
+        b"Patch format = 5\n\
+          Speed = 3\n\
+          Thing two\n\
+          Pointer 7\n\
+          Codep Frame = 5\n\
+          Text 4\n\
+          Thing 1\n\
+          Hit points\n",
+    );
+    let expected = [
+        "line 1: patch format 5 is not supported; reading it as format 6",
+        "line 2: `Speed = 3` belongs to no block",
+        "line 3: unknown text `Thing two`",
+        "line 4: the pointer names no frame, as in `Pointer 1 (Frame 2)`",
+        "line 6: unknown text `Text 4`",
+        "line 8: unknown text `Hit points`",
+    ];
+    assert_eq!(problems(&patch), expected);
+    assert_eq!(kinds(&patch), [(7, BlockKind::Thing(1))]);
+}
+
+#[test]
+fn boom_sections_are_left_out_as_a_whole() {
+    let patch = Patch::read(
+        b"INCLUDE other.deh\n\
+          [CODEPTR]\n\
+          Frame 5 = Look\n\
+          [STRINGS]\n\
+          HUSTR_1 = One\n\
+          Frame 6 (Look)\n\
+          Duration = 3\n",
+    );
+    let expected = [
+        "line 1: `INCLUDE other.deh` is not supported yet",
+        "line 2: `[CODEPTR]` is not supported yet",
+        "line 4: `[STRINGS]` is not supported yet",
+    ];
+    assert_eq!(problems(&patch), expected);
+    assert_eq!(kinds(&patch), [(6, BlockKind::Frame(6))]);
+}
+
+#[test]
+fn numbers_read_as_the_original_reads_them() {
+    let numbers = [
+        ("30", Some(30)),
+        (" -1", Some(-1)),
+        ("+5", Some(5)),
+        ("0", Some(0)),
+        ("017", Some(15)),
+        ("08", Some(8)),
+        ("0XfF", Some(255)),
+        ("12abc", Some(12)),
+        ("4294967295", Some(-1)),
+        ("4294967296", None),
+        ("99999999999999999999", None),
+        ("", None),
+        ("-", None),
+        ("0x", None),
+    ];
+    for (value, expected) in numbers {
+        let property =
+            Property { line: 1, name: String::new(), value: value.into() };
+        assert_eq!(property.number(), expected, "{value}");
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn any_bytes_read_without_panic(
+        start in "(Text [0-9]{1,20} [0-9]{1,20}|Pointer 1 \\(|Thing 1|\\[)?",
+        bytes: Vec<u8>,
+    ) {
+        let patch = Patch::read(&[start.as_bytes(), b"\n", &bytes].concat());
+        let last = bytes.iter().filter(|&&it| it == b'\n').count() + 2;
+        let lines = patch.blocks.iter().map(|it| it.line);
+        for line in lines.chain(patch.problems.iter().map(|it| it.line)) {
+            proptest::prop_assert!((1..=last).contains(&line));
+        }
+    }
+}

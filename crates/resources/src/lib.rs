@@ -33,6 +33,7 @@ mod audio;
 mod checksum;
 mod compat_level;
 mod definitions;
+pub mod dehacked;
 mod genmidi;
 mod graphics;
 mod iwad;

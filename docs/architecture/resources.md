@@ -235,6 +235,9 @@ Convenience lookup on a single parsed WAD must not define engine-wide override s
 its own ordered index across all mounted sources. `ResourceStore::mount_entries` exposes every entry in directory order,
 including duplicates and markers, where Doom formats attach meaning to position.
 
+`redlink_resources::dehacked` splits a DeHackEd patch into blocks and properties, and lists what it cannot read with the
+line. Nothing applies the patches yet; the [plan](../plans/boom-to-id24.md) has the next steps.
+
 ### Engine consumers
 
 Engine, renderer and audio code own conversion into runtime objects, including gameplay map state, render geometry, GPU

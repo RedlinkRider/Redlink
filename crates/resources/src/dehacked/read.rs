@@ -1,0 +1,265 @@
+//! The lines of a patch, and what each of them starts or says.
+
+use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property};
+
+/// Lines that say something about the patch itself, or only to other
+/// programs. The last two are WhackEd's.
+const PREAMBLE: [&str; 4] =
+    ["Patch File", "Doom version", "Engine config", "IWAD"];
+
+impl Patch {
+    /// Reads the text of a patch. See the [example](Self).
+    #[must_use]
+    pub fn read(text: &[u8]) -> Self {
+        // The lengths of `Text` blocks count a line's end as one byte.
+        let text: Vec<u8> =
+            text.iter().copied().filter(|&byte| byte != b'\r').collect();
+        let mut reader = Reader {
+            rest: &text,
+            line: 0,
+            place: Place::Outside,
+            patch: Self::default(),
+        };
+        while let Some(line) = reader.next_line() {
+            reader.read_line(&line);
+        }
+        reader.patch
+    }
+}
+
+/// Where the line being read stands.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Place {
+    /// Before the first heading, or after a `Text` block.
+    Outside,
+    /// In the last block of the patch.
+    Block,
+    /// In a section or block that is left out as a whole.
+    LeftOut,
+}
+
+struct Reader<'a> {
+    /// What follows the current line.
+    rest: &'a [u8],
+    /// The number of the current line, from 1.
+    line: usize,
+    place: Place,
+    patch: Patch,
+}
+
+impl Reader<'_> {
+    fn next_line(&mut self) -> Option<String> {
+        if self.rest.is_empty() {
+            return None;
+        }
+        let end = self.rest.iter().position(|&byte| byte == b'\n');
+        let line = self.take(end.unwrap_or(self.rest.len()));
+        self.rest = self.rest.get(1..).unwrap_or_default();
+        self.line += 1;
+        Some(line)
+    }
+
+    /// The next `length` bytes, or what is left.
+    fn take(&mut self, length: usize) -> String {
+        let (taken, rest) =
+            self.rest.split_at_checked(length).unwrap_or((self.rest, &[]));
+        self.rest = rest;
+        String::from_utf8_lossy(taken).into_owned()
+    }
+
+    fn read_line(&mut self, line: &str) {
+        let line = line
+            .trim_matches(|it: char| it == '\0' || it.is_ascii_whitespace());
+        if line.is_empty() || line.starts_with('#') {
+            return;
+        }
+        if let Some(section) = section(line) {
+            self.problem(ProblemKind::Unsupported(section.to_owned()));
+            self.place = Place::LeftOut;
+        } else if let Some(heading) = Heading::read(line) {
+            self.start_block(&heading);
+        } else if self.place != Place::LeftOut {
+            self.read_property(line);
+        }
+    }
+
+    fn start_block(&mut self, heading: &Heading<'_>) {
+        let line = self.line;
+        let number = heading.number;
+        let kind = match heading.word.to_ascii_lowercase().as_str() {
+            "thing" => BlockKind::Thing(number),
+            "frame" => BlockKind::Frame(number),
+            "pointer" => match frame_in_parentheses(heading.rest) {
+                Some(frame) => BlockKind::Pointer { frame },
+                None => {
+                    self.problem(ProblemKind::PointerWithoutFrame);
+                    self.place = Place::LeftOut;
+                    return;
+                }
+            },
+            "weapon" => BlockKind::Weapon(number),
+            "ammo" => BlockKind::Ammo(number),
+            "misc" => BlockKind::Misc,
+            "sound" => BlockKind::Sound(number),
+            "sprite" => BlockKind::Sprite(number),
+            "cheat" => BlockKind::Cheat,
+            _ => match self.read_text(number, heading.rest) {
+                Some(text) => text,
+                None => return,
+            },
+        };
+        self.place = match kind {
+            BlockKind::Text { .. } => Place::Outside,
+            _ => Place::Block,
+        };
+        self.patch.blocks.push(Block { line, kind, properties: Vec::new() });
+    }
+
+    /// The two texts below a `Text` heading, which gives their lengths. They
+    /// follow each other without anything in between.
+    fn read_text(&mut self, old: u32, rest: &str) -> Option<BlockKind> {
+        self.place = Place::Outside;
+        let old = usize::try_from(old).ok()?;
+        let new = rest.split_whitespace().next().and_then(|it| it.parse().ok());
+        let Some(new) = new else {
+            self.problem(ProblemKind::UnknownText(format!("Text {old}")));
+            return None;
+        };
+        let missing = old.saturating_add(new).saturating_sub(self.rest.len());
+        if missing > 0 {
+            self.problem(ProblemKind::TextTooShort { missing });
+            // The numbers may be wrong, so the blocks below are still read.
+            self.place = Place::LeftOut;
+            return None;
+        }
+        let texts = self.rest.get(..old + new).unwrap_or_default();
+        self.line += texts.iter().filter(|&&byte| byte == b'\n').count();
+        let kind = BlockKind::Text { old: self.take(old), new: self.take(new) };
+        // The end of the last line, which has been counted as the heading's.
+        if let Some(rest) = self.rest.strip_prefix(b"\n") {
+            self.rest = rest;
+            self.line += 1;
+        }
+        Some(kind)
+    }
+
+    fn read_property(&mut self, line: &str) {
+        let Some((name, value)) = line.split_once('=') else {
+            if !is_preamble(line) {
+                self.problem(ProblemKind::UnknownText(line.to_owned()));
+            }
+            return;
+        };
+        let (name, value) = (name.trim(), value.trim());
+        let block = match self.place {
+            Place::Block => self.patch.blocks.last_mut(),
+            Place::Outside | Place::LeftOut => None,
+        };
+        if let Some(block) = block {
+            block.properties.push(Property {
+                line: self.line,
+                name: name.to_owned(),
+                value: value.to_owned(),
+            });
+        } else if name.eq_ignore_ascii_case("Patch format") {
+            if value != "6" {
+                self.problem(ProblemKind::PatchFormat(value.to_owned()));
+            }
+        } else if !is_preamble(line) {
+            self.problem(ProblemKind::OutsideBlock(line.to_owned()));
+        }
+    }
+
+    fn problem(&mut self, kind: ProblemKind) {
+        self.patch.problems.push(Problem { line: self.line, kind });
+    }
+}
+
+/// The first line of a block, such as `Thing 2 (Trooper)`.
+struct Heading<'a> {
+    word: &'a str,
+    number: u32,
+    rest: &'a str,
+}
+
+impl<'a> Heading<'a> {
+    /// `None` for any other line, such as `Sprite number = 5`, or `Frame 5 =
+    /// Look` in a `[CODEPTR]` section.
+    fn read(line: &'a str) -> Option<Self> {
+        const WORDS: [&str; 10] = [
+            "Thing", "Frame", "Pointer", "Weapon", "Ammo", "Misc", "Sound",
+            "Sprite", "Cheat", "Text",
+        ];
+        let (word, rest) =
+            line.split_once(|it: char| it.is_ascii_whitespace())?;
+        if !WORDS.iter().any(|it| it.eq_ignore_ascii_case(word)) {
+            return None;
+        }
+        let rest = rest.trim_start();
+        let end =
+            rest.find(|it: char| !it.is_ascii_digit()).unwrap_or(rest.len());
+        let (number, rest) = rest.split_at_checked(end)?;
+        let rest = rest.trim_start();
+        let number = number.parse().ok().filter(|_| !rest.starts_with('='))?;
+        Some(Self { word, number, rest })
+    }
+}
+
+/// The heading of a section Boom added, or its directive to include a file.
+fn section(line: &str) -> Option<&str> {
+    let first = line.split_ascii_whitespace().next()?;
+    let is_section = first.starts_with('[') && first.ends_with(']');
+    if is_section {
+        return Some(first);
+    }
+    first.eq_ignore_ascii_case("INCLUDE").then_some(line)
+}
+
+/// The number in `(Frame 2)`.
+fn frame_in_parentheses(text: &str) -> Option<u32> {
+    let (_, number) = text
+        .strip_prefix('(')?
+        .split_once(|it: char| it.is_ascii_whitespace())?;
+    number.trim_start().split_once(')')?.0.trim_end().parse().ok()
+}
+
+fn is_preamble(line: &str) -> bool {
+    PREAMBLE.iter().any(|start| {
+        line.get(..start.len()).is_some_and(|it| it.eq_ignore_ascii_case(start))
+    })
+}
+
+/// See [`Property::number`].
+pub(super) fn number(text: &str) -> Option<i32> {
+    let text = text.trim_start();
+    let (negative, digits) = match text.strip_prefix('-') {
+        Some(digits) => (true, digits),
+        None => (false, text.strip_prefix('+').unwrap_or(text)),
+    };
+    let hexadecimal =
+        digits.strip_prefix("0x").or_else(|| digits.strip_prefix("0X"));
+    let value = match hexadecimal {
+        Some(digits) => leading(digits, 16)?,
+        // `08` is no octal number, so it is 8.
+        None if digits.starts_with('0')
+            && digit_count(digits, 8) == digit_count(digits, 10) =>
+        {
+            leading(digits, 8)?
+        }
+        None => leading(digits, 10)?,
+    };
+    let value = if negative { -value } else { value };
+    i32::try_from(value)
+        .ok()
+        .or_else(|| u32::try_from(value).ok().map(u32::cast_signed))
+}
+
+fn digit_count(text: &str, radix: u32) -> usize {
+    text.chars().take_while(|it| it.is_digit(radix)).count()
+}
+
+/// The number that the digits at the start of `text` make.
+fn leading(text: &str, radix: u32) -> Option<i64> {
+    let digits = text.get(..digit_count(text, radix))?;
+    i64::from_str_radix(digits, radix).ok()
+}
