@@ -49,8 +49,14 @@ sprite names, and the first state of each thing a class or a weapon can do. It i
 [`crates/definitions/data/`](../../crates/definitions/data/states.txt), whose origin has [a record of its
 own](../licensing/original-tables.md). DeHackEd patches use the same numbers.
 
-Play still runs on the sequences written per class, which a test compares with the numbered states one by one. The
-tables replace them step by step; see [the plan](../plans/boom-to-id24.md#part-a-numbered-tables-with-play-unchanged).
+An actor or weapon is in a numbered state, and the state names the one that follows. Its class only says where each
+label starts. A state does not know its label. `GameDefinitions::label` searches for it, for reports, tests and the
+weapon a dead player lowers.
+Rules that name one state, such as the gibs or the puff of a punch, use the constants of `StateId`, as the original does.
+
+Properties, and the pictures to load, still come from the definitions written per class. A test compares their sequences
+with the numbered states one by one. The tables replace them step by step; see [the
+plan](../plans/boom-to-id24.md#part-a-numbered-tables-with-play-unchanged).
 
 ## Actor identity and removal
 

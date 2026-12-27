@@ -8,6 +8,7 @@ use crate::level::{
     ActorId, ActorTarget, ActorTracePoint, RuntimeActor, RuntimeLevel,
     SightBody, line_trace, segment_box_fractions, segment_diagonal_fraction,
 };
+use redlink_definitions::StateId;
 use redlink_definitions::actors::ActorClass;
 
 /// Reach of the player's autoaim. Source: `16*64*FRACUNIT` in
@@ -29,9 +30,6 @@ const SUPER_SHOTGUN_TILT_STEP: f64 = 1.0 / 2048.0;
 /// Reach of the chainsaw, one past melee range so its puff starts at the
 /// first frame. Source: `MELEERANGE+1` in `A_Saw`.
 const SAW_RANGE: f64 = 65.0;
-/// The bullet puff state a punch's puff starts at, past the bright frames.
-/// Source: `S_PUFF3` in `P_SpawnPuff`.
-const PUNCH_PUFF_INDEX: u8 = 2;
 /// Damage a punch multiplies by with berserk. Source: `A_Punch`.
 const BERSERK_MULTIPLIER: u16 = 10;
 /// How far the chainsaw turns the player toward what it cuts, and how
@@ -66,7 +64,7 @@ impl RuntimeLevel {
                 angle += self.random_mut().difference() * SPREAD_STEP_DEGREES;
             }
             let path = ShotPath::new(start, angle, slope, MISSILE_RANGE);
-            self.player_line_attack(player, path, damage, 0, true);
+            self.player_line_attack(player, path, damage, None, true);
         }
     }
 
@@ -90,7 +88,7 @@ impl RuntimeLevel {
                 slope + tilt,
                 MISSILE_RANGE,
             );
-            self.player_line_attack(player, path, damage, 0, true);
+            self.player_line_attack(player, path, damage, None, true);
         }
     }
 
@@ -114,7 +112,13 @@ impl RuntimeLevel {
         let aim = self.aim_line(start, angle, MELEE_RANGE);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
         let path = ShotPath::new(start, angle, slope, MELEE_RANGE);
-        self.player_line_attack(player, path, damage, PUNCH_PUFF_INDEX, true);
+        self.player_line_attack(
+            player,
+            path,
+            damage,
+            Some(StateId::PUNCH_PUFF),
+            true,
+        );
         let target = self.actor(aim?.0)?.position();
         Some(angle_between(player.position, target))
     }
@@ -134,7 +138,7 @@ impl RuntimeLevel {
         let aim = self.aim_line(start, angle, SAW_RANGE);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
         let path = ShotPath::new(start, angle, slope, SAW_RANGE);
-        self.player_line_attack(player, path, damage, 0, false);
+        self.player_line_attack(player, path, damage, None, false);
         let target = self.actor(aim?.0)?.position();
         let toward = angle_between(player.position, target);
         Some(saw_turn(angle_degrees, toward))
@@ -212,7 +216,7 @@ impl RuntimeLevel {
             let Some(actor) = self.actor(target) else { continue };
             let (position, z) =
                 (actor.position(), actor.feet_z + actor.height / 4.0);
-            self.spawn_rising(ActorClass::BfgExtra, position, z, 0, 0.0, 0);
+            self.spawn_rising(ActorClass::BfgExtra, position, z, None, 0.0, 0);
             let damage = (0..BFG_SPRAY_ROLLS)
                 .map(|_| self.random_mut().one_to_eight())
                 .sum();
@@ -282,15 +286,15 @@ impl RuntimeLevel {
 
     /// Classic `P_LineAttack` from the player: the bullet travels from
     /// `start` to `end` and damages the first shootable actor before a
-    /// wall, leaving blood on an actor that bleeds or a bullet puff from state
-    /// `puff_index` on the wall. Every
-    /// special line it reaches is queued for gun activation.
+    /// wall, leaving blood on an actor that bleeds or a bullet puff in
+    /// `puff_state` on the wall. Every special line it reaches is queued for
+    /// gun activation.
     fn player_line_attack(
         &mut self,
         player: SightBody,
         path: ShotPath,
         damage: u16,
-        puff_index: u8,
+        puff_state: Option<StateId>,
         thrusts: bool,
     ) {
         let wall_hit = self.bullet_wall_hit(path);
@@ -305,7 +309,7 @@ impl RuntimeLevel {
                 path,
                 hit.fraction,
                 damage,
-                puff_index,
+                puff_state,
             );
             if thrusts {
                 self.damage_actor(hit.actor, damage, Some(player));
@@ -313,7 +317,7 @@ impl RuntimeLevel {
                 self.damage_actor_unpushed(hit.actor, damage, player);
             }
         } else if let Some(wall) = wall_hit {
-            self.spawn_wall_puff(path, wall, puff_index);
+            self.spawn_wall_puff(path, wall, puff_state);
         }
     }
 }

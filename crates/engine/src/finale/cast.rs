@@ -3,14 +3,14 @@
 
 use crate::ActorState;
 use redlink_definitions::actors::{ActorClass, StateLabel};
-use redlink_definitions::{CAST_CALL, GameMission, SoundEffect};
+use redlink_definitions::{CAST_CALL, GameMission, cast_sound};
 
 /// State changes a member walks before it attacks, and before it stops
 /// attacking. Source: `castframes`.
 const ATTACK_FRAMES: u32 = 12;
 const STOP_FRAMES: u32 = 24;
 /// How long a state that lasts forever is shown.
-const FOREVER_TICS: i16 = 15;
+const FOREVER_TICS: i32 = 15;
 
 /// Current Doom II cast member, animation state and attack cycle.
 ///
@@ -48,7 +48,7 @@ pub struct CastCall {
     member: usize,
     state: ActorState,
     /// Tics left in the state shown. Source: `casttics`.
-    tics: i16,
+    tics: i32,
     /// State changes since walking on or the last attack.
     frames: u32,
     /// Whether the next attack tries melee first; kept across members.
@@ -104,7 +104,7 @@ impl CastCall {
                 .get(self.member)
                 .and_then(|member| member.class.sight_sound())
         } else if before.1 != self.state {
-            attack_sound(self.state)
+            cast_sound(self.state.id())
         } else {
             None
         };
@@ -188,51 +188,6 @@ impl CastCall {
         self.frames = 0;
         self.dying = false;
     }
-}
-
-// Doom's F_CastTicker sounds mapped to each Redlink attack sequence.
-// Helion also plays the player's sound when entering the attack.
-fn attack_sound(state: ActorState) -> Option<SoundEffect> {
-    use StateLabel::{Melee, Missile};
-
-    let label = state.label()?;
-    let lump = match (state.class(), label, state.index()) {
-        (ActorClass::DoomPlayer, Missile, 0) => {
-            return Some(SoundEffect::SuperShotgun);
-        }
-        (ActorClass::ZombieMan, Missile, 1) => {
-            return Some(SoundEffect::Pistol);
-        }
-        (ActorClass::ShotgunGuy, Missile, 1)
-        | (ActorClass::ChaingunGuy, Missile, 1..=3)
-        | (ActorClass::SpiderMastermind, Missile, 1 | 2) => {
-            return Some(SoundEffect::Shotgun);
-        }
-        (ActorClass::Archvile, Missile, 1) => "DSVILATK",
-        (ActorClass::Revenant, Melee, 1) => "DSSKESWG",
-        (ActorClass::Revenant, Melee, 3) => "DSSKEPCH",
-        (ActorClass::Revenant, Missile, 1) => "DSSKEATK",
-        (ActorClass::Fatso, Missile, 1 | 4 | 7)
-        | (
-            ActorClass::BaronOfHell
-            | ActorClass::HellKnight
-            | ActorClass::Cacodemon,
-            Melee | Missile,
-            1,
-        ) => "DSFIRSHT",
-        (ActorClass::DoomImp, Melee | Missile, 2) => "DSCLAW",
-        (ActorClass::Demon, Melee, 1) => "DSSGTATK",
-        (ActorClass::LostSoul, Missile, 1)
-        | (ActorClass::PainElemental, Missile, 2) => "DSSKLATK",
-        (ActorClass::Arachnotron, Missile, 1) => {
-            return Some(SoundEffect::Plasma);
-        }
-        (ActorClass::Cyberdemon, Missile, 1 | 3 | 5) => {
-            return Some(SoundEffect::Rocket);
-        }
-        _ => return None,
-    };
-    Some(SoundEffect::Monster(lump))
 }
 
 #[cfg(test)]

@@ -1,15 +1,16 @@
-//! Actor state sequences advanced once per tic.
+//! The numbered state an actor is in, advanced once per tic.
 
 use redlink_definitions::actors::{
-    ActionFunction, ActorClass, ActorDefinition, FlowControl, StateLabel,
-    StateSequence, States,
+    ActionFunction, ActorClass, ActorDefinition, StateLabel,
 };
+use redlink_definitions::{GameDefinitions, State, StateId};
 use serde::{Deserialize, Serialize};
 
 /// The state an actor is in and the tics left in it.
 ///
 /// ```
 /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+/// use redlink_definitions::StateId;
 /// use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
 ///
 /// let level = room::level()?;
@@ -17,7 +18,8 @@ use serde::{Deserialize, Serialize};
 /// let state = imp.state().ok_or("no state")?;
 /// assert_eq!(state.class(), ActorClass::DoomImp);
 /// assert_eq!(state.definition().class, state.class());
-/// assert_eq!((state.label(), state.index()), (Some(StateLabel::Spawn), 0));
+/// assert_eq!(state.id(), StateId(442));
+/// assert_eq!(state.label(), Some(StateLabel::Spawn));
 /// assert_eq!(state.sprite_frame(), Some(("TROO", 'A')));
 /// assert_eq!(state.action(), Some(ActionFunction::Look));
 /// assert!(!state.is_bright());
@@ -25,43 +27,33 @@ use serde::{Deserialize, Serialize};
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(into = "SavedState", try_from = "SavedState")]
+#[serde(try_from = "SavedState")]
 pub struct ActorState {
-    definition: &'static ActorDefinition,
-    label: StateLabel,
-    /// State within the label's sequence, one per frame letter.
-    index: u8,
+    class: ActorClass,
+    state: StateId,
     /// Tics left; `-1` lasts forever.
-    tics: i16,
+    tics: i32,
     /// Whether fast states last half as long, as with fast monsters.
     fast: bool,
 }
 
-/// An actor's state in a saved game, which names the class.
-#[derive(Deserialize, Serialize)]
+/// An actor's state in a saved game, before its number is checked.
+#[derive(Deserialize)]
 struct SavedState {
     class: ActorClass,
-    label: StateLabel,
-    index: u8,
-    tics: i16,
+    state: StateId,
+    tics: i32,
     fast: bool,
-}
-
-impl From<ActorState> for SavedState {
-    fn from(state: ActorState) -> Self {
-        let ActorState { definition, label, index, tics, fast } = state;
-        Self { class: definition.class, label, index, tics, fast }
-    }
 }
 
 impl TryFrom<SavedState> for ActorState {
     type Error = String;
 
     fn try_from(saved: SavedState) -> Result<Self, Self::Error> {
-        let SavedState { class, label, index, tics, fast } = saved;
-        Self::enter_at(class, label, index)
+        let SavedState { class, state, tics, fast } = saved;
+        Self::at(class, state)
             .map(|state| Self { tics, fast, ..state })
-            .ok_or_else(|| format!("{class:?} has no state {label:?} {index}"))
+            .ok_or_else(|| format!("{class:?} is in unknown state {}", state.0))
     }
 }
 
@@ -78,30 +70,21 @@ impl ActorState {
     /// The first state of `class` under `label`, freshly entered.
     #[must_use]
     pub(crate) fn enter(class: ActorClass, label: StateLabel) -> Option<Self> {
-        Self::enter_at(class, label, 0)
+        Self::at(class, GameDefinitions::builtin().first_state(class, label)?)
     }
 
-    /// The state of `class` that is `index` states into `label`'s sequence,
-    /// freshly entered.
+    /// The state numbered `state`, freshly entered by an actor of `class`.
     #[must_use]
-    pub(crate) fn enter_at(
-        class: ActorClass,
-        label: StateLabel,
-        index: u8,
-    ) -> Option<Self> {
-        let definition = class.definition();
-        let (state, _) = state_at(sequence(definition, label)?, index)?;
-        Some(Self { definition, label, index, tics: state.tics, fast: false })
+    pub(crate) fn at(class: ActorClass, state: StateId) -> Option<Self> {
+        let tics = GameDefinitions::builtin().state(state)?.tics;
+        Some(Self { class, state, tics, fast: false })
     }
 
     /// Makes fast states last half as long from this one on, as classic
     /// Doom does for monsters on Nightmare. Call on a newly entered state.
     pub(crate) fn with_fast_monsters(mut self, fast: bool) -> Self {
         self.fast = fast;
-        let fast_state = sequence(self.definition, self.label)
-            .and_then(|sequence| state_at(sequence, self.index))
-            .is_some_and(|(state, _)| state.fast);
-        if fast && fast_state && self.tics > 1 {
+        if fast && self.tics > 1 && self.numbered().is_some_and(|it| it.fast) {
             self.tics /= 2;
         }
         self
@@ -109,83 +92,84 @@ impl ActorState {
 
     /// The first state under `label` of the same actor class.
     pub(crate) fn enter_label(&self, label: StateLabel) -> Option<Self> {
-        Self::enter(self.class(), label)
+        Self::enter(self.class, label)
             .map(|state| state.with_fast_monsters(self.fast))
     }
 
     /// Whether the class has a state under `label`.
     pub(crate) fn has(&self, label: StateLabel) -> bool {
-        sequence(self.definition, label).is_some()
+        GameDefinitions::builtin().first_state(self.class, label).is_some()
     }
 
     /// Whether this is the first state under `label`.
     #[must_use]
     pub(crate) fn is_entry(&self, label: StateLabel) -> bool {
-        self.label == label && self.index == 0
+        GameDefinitions::builtin().first_state(self.class, label)
+            == Some(self.state)
+    }
+
+    fn numbered(&self) -> Option<&'static State> {
+        GameDefinitions::builtin().state(self.state)
     }
 
     /// The class of the actor in this state. See the [example](Self).
     #[must_use]
     pub const fn class(&self) -> ActorClass {
-        self.definition.class
+        self.class
     }
 
     #[must_use]
-    /// Actor definition whose state sequences this state follows.
+    /// Definition of the class of the actor in this state.
     /// See the [example](Self).
     pub const fn definition(&self) -> &'static ActorDefinition {
-        self.definition
+        self.class.definition()
     }
 
+    /// The number of this state. See the [example](Self).
     #[must_use]
-    /// State label whose sequence contains the current state.
-    /// See the [example](Self).
-    pub const fn label(&self) -> Option<StateLabel> {
-        Some(self.label)
+    pub const fn id(&self) -> StateId {
+        self.state
     }
 
-    /// Position of this state within its label's sequence.
-    /// See the [example](Self).
+    /// State label this state belongs to, for reports and tests; see
+    /// [`GameDefinitions::label`]. See the [example](Self).
     #[must_use]
-    pub const fn index(&self) -> u8 {
-        self.index
+    pub fn label(&self) -> Option<StateLabel> {
+        GameDefinitions::builtin().label(self.class, self.state)
     }
 
     /// Tics left in this state; `-1` lasts forever. See the [example](Self).
     #[must_use]
-    pub const fn tics(&self) -> i16 {
+    pub const fn tics(&self) -> i32 {
         self.tics
     }
 
     /// Sprite name and frame letter of this state. See the [example](Self).
     #[must_use]
     pub fn sprite_frame(&self) -> Option<(&'static str, char)> {
-        let sequence = sequence(self.definition, self.label)?;
-        state_at(sequence, self.index)
-            .map(|(state, frame)| (state.sprite, frame))
+        let state = self.numbered()?;
+        let sprite = GameDefinitions::builtin().sprite(state.sprite)?;
+        Some((sprite, char::from(b'A'.checked_add(state.frame)?)))
     }
 
     /// Whether this state is drawn at full brightness, ignoring sector light.
     /// See the [example](Self).
     #[must_use]
     pub fn is_bright(&self) -> bool {
-        sequence(self.definition, self.label)
-            .and_then(|sequence| state_at(sequence, self.index))
-            .is_some_and(|(state, _)| state.bright)
+        self.numbered().is_some_and(|state| state.bright)
     }
 
     /// Action function this state runs on entry. See the [example](Self).
     #[must_use]
     pub fn action(&self) -> Option<ActionFunction> {
-        let sequence = sequence(self.definition, self.label)?;
-        state_at(sequence, self.index).and_then(|(state, _)| state.action)
+        self.numbered()?.action
     }
 
     /// Shortens the first state of a map-spawned actor, as classic Doom
     /// does so actors of one kind do not animate in step.
     pub(crate) fn randomize_tics(&mut self, random_byte: u8) {
         if self.tics > 0 {
-            self.tics = 1 + i16::from(random_byte) % self.tics;
+            self.tics = 1 + i32::from(random_byte) % self.tics;
         }
     }
 
@@ -193,7 +177,7 @@ impl ActorState {
     /// missiles do when they spawn or explode.
     pub(crate) fn shorten_tics(&mut self, tics: u8) {
         if self.tics > 0 {
-            self.tics = (self.tics - i16::from(tics)).max(1);
+            self.tics = (self.tics - i32::from(tics)).max(1);
         }
     }
 
@@ -214,86 +198,22 @@ impl ActorState {
         }
     }
 
-    /// The state after this one; `None` when the sequence stops.
+    /// The state after this one; `None` when the actor is gone.
     #[must_use]
     pub(crate) fn following(&self) -> Option<Self> {
-        self.next().and_then(|(label, index)| {
-            Self::enter_at(self.class(), label, index)
-                .map(|next| next.with_fast_monsters(self.fast))
-        })
-    }
-
-    fn next(&self) -> Option<(StateLabel, u8)> {
-        let sequence = sequence(self.definition, self.label)?;
-        let (states, _) = state_at(sequence, self.index)?;
-        let index = self.index.checked_add(1)?;
-        let next = state_at(sequence, index);
-        let line_ends =
-            next.is_none_or(|(next, _)| !std::ptr::eq(next, states));
-        let flow = match states.flow {
-            Some(flow) if line_ends => flow,
-            _ if next.is_some() => return Some((self.label, index)),
-            _ => sequence.flow,
-        };
-        match flow {
-            FlowControl::Loop => Some((self.label, 0)),
-            FlowControl::Goto { label, offset } => Some((label, offset)),
-            FlowControl::Stop => None,
+        let next = self.numbered()?.next;
+        if next == StateId::NULL {
+            return None;
         }
+        Self::at(self.class, next)
+            .map(|state| state.with_fast_monsters(self.fast))
     }
-}
-
-fn sequence(
-    definition: &'static ActorDefinition,
-    label: StateLabel,
-) -> Option<&'static StateSequence> {
-    let states = &definition.states;
-    match label {
-        StateLabel::Spawn => Some(&states.spawn),
-        StateLabel::See => states.see.as_ref(),
-        StateLabel::Melee => states.melee.as_ref(),
-        StateLabel::Missile => states.missile.as_ref(),
-        StateLabel::Pain => states.pain.as_ref(),
-        StateLabel::Death => states.death.as_ref(),
-        StateLabel::XDeath => states.xdeath.as_ref(),
-        StateLabel::Raise => states.raise.as_ref(),
-        StateLabel::Heal => states.heal.as_ref(),
-        StateLabel::Crush => states.crush(),
-        StateLabel::Select
-        | StateLabel::Deselect
-        | StateLabel::Ready
-        | StateLabel::Fire
-        | StateLabel::Flash => {
-            let weapon = &definition.weapon.as_ref()?.states;
-            match label {
-                StateLabel::Select => Some(&weapon.select),
-                StateLabel::Deselect => Some(&weapon.deselect),
-                StateLabel::Ready => Some(&weapon.ready),
-                StateLabel::Fire => Some(&weapon.fire),
-                _ => weapon.flash.as_ref(),
-            }
-        }
-    }
-}
-
-fn state_at(
-    sequence: &'static StateSequence,
-    index: u8,
-) -> Option<(&'static States, char)> {
-    let mut index = usize::from(index);
-    for states in sequence.states {
-        let count = states.frames.len();
-        if index < count {
-            return Some((states, states.frames.chars().nth(index)?));
-        }
-        index -= count;
-    }
-    None
 }
 
 #[cfg(test)]
 mod tests {
     use super::{ActorState, StateTic};
+    use redlink_definitions::StateId;
     use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
 
     fn enter(class: ActorClass, label: StateLabel) -> ActorState {
@@ -391,13 +311,24 @@ mod tests {
     }
 
     #[test]
-    fn a_stop_within_a_sequence_ends_it_after_that_line() {
-        for index in [0, 1] {
-            let plasma = ActorClass::PlasmaRifle;
+    fn a_flash_ends_by_turning_its_light_off() {
+        // The two flashes a plasma rifle picks from.
+        for state in [79, 80].map(StateId) {
             let mut flash =
-                ActorState::enter_at(plasma, StateLabel::Flash, index).unwrap();
+                ActorState::at(ActorClass::PlasmaRifle, state).unwrap();
             assert_eq!(run(&mut flash, 3), StateTic::Continue);
-            assert_eq!(run(&mut flash, 1), StateTic::Remove);
+            assert_eq!(flash.tic(), StateTic::Entered);
+            assert_eq!(flash.id(), StateId::LIGHT_DONE);
+            assert_eq!(flash.action(), Some(ActionFunction::Light0));
+            assert_eq!(flash.following(), None);
         }
+    }
+
+    #[test]
+    fn an_actor_spawned_without_a_state_stays_and_does_nothing() {
+        let mut target = enter(ActorClass::BossTarget, StateLabel::Spawn);
+        assert_eq!(target.id(), StateId::NULL);
+        assert_eq!(run(&mut target, 1_000), StateTic::Continue);
+        assert_eq!(target.action(), None);
     }
 }

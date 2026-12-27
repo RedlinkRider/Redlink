@@ -129,7 +129,7 @@ impl RuntimeLevel {
             ActorClass::SpawnFire,
             position,
             feet_z,
-            0,
+            None,
             0.0,
             0,
         );
@@ -180,7 +180,7 @@ impl RuntimeLevel {
             ActorClass::BrainExplosion,
             position,
             feet_z,
-            0,
+            None,
             rise,
             7,
         );

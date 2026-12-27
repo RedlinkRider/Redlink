@@ -129,9 +129,10 @@ fn damaged_actors_are_refused() {
 }
 
 #[test]
-fn a_state_its_class_lacks_is_refused() {
+fn an_unknown_state_is_refused() {
     let mut bad = saved(&fight());
-    *bad.pointer_mut("/actors/slots/0/actor/state/index").unwrap() = json!(99);
+    *bad.pointer_mut("/actors/slots/0/actor/state/state").unwrap() =
+        json!(99_999);
     let error = from_value::<SavedLevel>(bad).unwrap_err().to_string();
-    assert!(error.contains("DoomImp has no state"), "{error}");
+    assert!(error.contains("DoomImp is in unknown state 99999"), "{error}");
 }

@@ -282,7 +282,7 @@ impl RuntimeLevel {
             ActorClass::TeleportFog,
             position,
             feet_z,
-            0,
+            None,
             0.0,
             0,
         ) {

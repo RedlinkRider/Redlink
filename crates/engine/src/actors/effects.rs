@@ -5,6 +5,7 @@ use crate::level::{
     ActorId, ActorState, MapPoint, RuntimeActor, RuntimeActorSpawn,
     RuntimeLevel,
 };
+use redlink_definitions::StateId;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// How far before the wall a bullet puff appears. Source: `4*FRACUNIT` in
@@ -22,13 +23,13 @@ const SMOKE_RISE: f64 = 1.0;
 
 impl RuntimeLevel {
     /// Classic `P_SpawnPuff` where a bullet from `start` toward `end` stops
-    /// at `wall`, starting at state `index`. A bullet that flies into the
+    /// at `wall`, starting at `state` or else its spawn state. A bullet that flies into the
     /// sky, or hits a wall between two sky ceilings, leaves none.
     pub(super) fn spawn_wall_puff(
         &mut self,
         path: ShotPath,
         wall: WallHit,
-        index: u8,
+        state: Option<StateId>,
     ) {
         let (position, z) = path.point_before(wall.fraction, PUFF_BEFORE_WALL);
         match wall.stop {
@@ -52,14 +53,14 @@ impl RuntimeLevel {
             ShotStop::Floor | ShotStop::Ceiling { sky: false } => {}
         }
         let puff = ActorClass::BulletPuff;
-        let id = self.spawn_effect(puff, position, z, index, PUFF_RISE);
+        let id = self.spawn_effect(puff, position, z, state, PUFF_RISE);
         if let Some(puff) = id.and_then(|id| self.actor_mut(id)) {
             puff.shot_sector = wall.sector;
         }
     }
 
     /// What a bullet of `damage` leaves on the actor it hit at `fraction`:
-    /// blood, or a bullet puff from state `puff_index` on one that does not
+    /// blood, or a bullet puff in `puff_state` on one that does not
     /// bleed. Source: `PTR_ShootTraverse`.
     pub(super) fn spawn_hit_effect(
         &mut self,
@@ -67,7 +68,7 @@ impl RuntimeLevel {
         path: ShotPath,
         fraction: f64,
         damage: u16,
-        puff_index: u8,
+        puff_state: Option<StateId>,
     ) {
         if self.actor(victim).is_none_or(RuntimeActor::bleeds) {
             self.spawn_blood(path, fraction, damage);
@@ -75,7 +76,7 @@ impl RuntimeLevel {
         }
         let (position, z) = path.point_before(fraction, BLOOD_BEFORE_BODY);
         let puff = ActorClass::BulletPuff;
-        self.spawn_effect(puff, position, z, puff_index, PUFF_RISE);
+        self.spawn_effect(puff, position, z, puff_state, PUFF_RISE);
     }
 
     /// Classic `P_SpawnBlood` before the actor a bullet hit at `fraction`.
@@ -88,19 +89,19 @@ impl RuntimeLevel {
         damage: u16,
     ) {
         let (position, z) = path.point_before(fraction, BLOOD_BEFORE_BODY);
-        let index = match damage {
-            9..=12 => 1,
-            0..9 => 2,
-            _ => 0,
+        let state = match damage {
+            9..=12 => Some(StateId::LESS_BLOOD),
+            0..9 => Some(StateId::LEAST_BLOOD),
+            _ => None,
         };
-        self.spawn_effect(ActorClass::Blood, position, z, index, BLOOD_RISE);
+        self.spawn_effect(ActorClass::Blood, position, z, state, BLOOD_RISE);
     }
 
     /// The blood a crusher draws at `position` and `z`, flying off in a
     /// random direction. Source: `PIT_ChangeSector`.
     pub(crate) fn spawn_crush_blood(&mut self, position: MapPoint, z: f64) {
         let blood =
-            self.spawn_rising(ActorClass::Blood, position, z, 0, 0.0, 0);
+            self.spawn_rising(ActorClass::Blood, position, z, None, 0.0, 0);
         let mut speed = || self.random_mut().difference() / 16.0;
         let momentum = [speed(), speed(), 0.0];
         if let Some(blood) = blood.and_then(|id| self.actor_mut(id)) {
@@ -116,11 +117,11 @@ impl RuntimeLevel {
         z: f64,
         step: [f64; 2],
     ) {
-        self.spawn_effect(ActorClass::BulletPuff, position, z, 0, PUFF_RISE);
+        self.spawn_effect(ActorClass::BulletPuff, position, z, None, PUFF_RISE);
         let behind =
             MapPoint { x: position.x - step[0], y: position.y - step[1] };
         let smoke = ActorClass::RevenantTracerSmoke;
-        self.spawn_rising(smoke, behind, z, 0, SMOKE_RISE, 3);
+        self.spawn_rising(smoke, behind, z, None, SMOKE_RISE, 3);
     }
 
     /// Spawns a puff or blood at `z`, offset by up to 4 units either way,
@@ -130,27 +131,30 @@ impl RuntimeLevel {
         class: ActorClass,
         position: MapPoint,
         z: f64,
-        index: u8,
+        state: Option<StateId>,
         rise: f64,
     ) -> Option<ActorId> {
         let feet_z = z + self.random_mut().difference() / 64.0;
-        self.spawn_rising(class, position, feet_z, index, rise, 3)
+        self.spawn_rising(class, position, feet_z, state, rise, 3)
     }
 
-    /// Spawns an effect at `feet_z` from state `index` of its `Spawn`
-    /// sequence, rising at `rise` units per tic, with its first state
+    /// Spawns an effect at `feet_z` in `state`, or else its spawn state,
+    /// rising at `rise` units per tic, with its first state
     /// shortened by a random amount masked by `shorten`.
     pub(super) fn spawn_rising(
         &mut self,
         class: ActorClass,
         position: MapPoint,
         feet_z: f64,
-        index: u8,
+        state: Option<StateId>,
         rise: f64,
         shorten: u8,
     ) -> Option<ActorId> {
         let definition = class.definition();
-        let mut state = ActorState::enter_at(class, StateLabel::Spawn, index)?;
+        let mut state = match state {
+            Some(state) => ActorState::at(class, state)?,
+            None => ActorState::enter(class, StateLabel::Spawn)?,
+        };
         let spawn = RuntimeActorSpawn::of(definition, position, feet_z, false);
         let id = self.add_actor(spawn, false, None, 0).ok()?;
         if shorten != 0 {

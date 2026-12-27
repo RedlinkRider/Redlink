@@ -4,6 +4,7 @@ use crate::level::{
     PositionCheck, PositionQueryInput, RuntimeActor, RuntimeLevel,
     RuntimeSectorId, query_position,
 };
+use redlink_definitions::StateId;
 use redlink_definitions::actors::StateLabel;
 
 impl RuntimeLevel {
@@ -14,9 +15,9 @@ impl RuntimeLevel {
         let crushed: Vec<_> = self
             .squeezed_actors(sector, |actor| {
                 (!actor.is_alive() || actor.dropped)
-                    && actor.state.is_none_or(|state| {
-                        state.label() != Some(StateLabel::Crush)
-                    })
+                    && actor
+                        .state
+                        .is_none_or(|state| state.id() != StateId::GIBS)
             })
             .map(|actor| (actor.id(), actor.dropped))
             .collect();

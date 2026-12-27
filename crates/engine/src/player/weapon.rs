@@ -6,7 +6,7 @@ use redlink_definitions::actors::{
     ActionFunction, ActorClass, ActorDefinition, StateLabel, WeaponType,
 };
 
-use redlink_definitions::SoundEffect;
+use redlink_definitions::{GameDefinitions, SoundEffect, StateId};
 use serde::{Deserialize, Serialize};
 
 use super::inventory::PlayerInventory;
@@ -230,18 +230,11 @@ impl PlayerWeapon {
         if self.weapon.tic() == StateTic::Entered {
             fired = self.run_entered(input);
         }
-        if let Some(flash) = &mut self.flash {
+        if let Some(mut flash) = self.flash {
             match flash.tic() {
-                StateTic::Continue => {}
-                StateTic::Entered => {
-                    if let Some(light) = flash.action().and_then(flash_light) {
-                        self.extra_light = light;
-                    }
-                }
-                StateTic::Remove => {
-                    self.flash = None;
-                    self.extra_light = 0;
-                }
+                StateTic::Continue => self.flash = Some(flash),
+                StateTic::Entered => self.enter_flash(Some(flash)),
+                StateTic::Remove => self.flash = None,
             }
         }
         fired
@@ -331,7 +324,7 @@ impl PlayerWeapon {
                 None
             }
             ActionFunction::FirePlasma => {
-                self.show_flash(input.random.byte() & 1);
+                self.show_flash(i64::from(input.random.byte() & 1));
                 self.fire_missile(input.inventory, action)
             }
             ActionFunction::FireMissile | ActionFunction::FireBfg => {
@@ -445,20 +438,22 @@ impl PlayerWeapon {
             return None;
         }
         let accurate = self.refire == 0;
-        self.fire_gun(inventory, self.weapon.index(), 1, accurate)
+        let state =
+            i64::from(self.weapon.id().0) - i64::from(StateId::CHAINGUN_FIRE.0);
+        self.fire_gun(inventory, state, 1, accurate)
     }
 
-    /// Uses one attack's ammo, shows the flash from its state `flash_index`
-    /// and fires `count` bullets. Source: `A_FirePistol`, `A_FireShotgun`.
+    /// Uses one attack's ammo, shows the flash `flash_offset` states
+    /// after its first and fires `count` bullets. Source: `A_FirePistol`, `A_FireShotgun`.
     fn fire_gun(
         &mut self,
         inventory: &mut PlayerInventory,
-        flash_index: u8,
+        flash_offset: i64,
         count: u8,
         accurate: bool,
     ) -> Option<WeaponAttack> {
         self.use_ammo(inventory);
-        self.show_flash(flash_index);
+        self.show_flash(flash_offset);
         Some(WeaponAttack::GunShots { count, accurate })
     }
 
@@ -481,17 +476,32 @@ impl PlayerWeapon {
         }
     }
 
-    /// Shows the flash from its state `flash_index`. Source: `A_GunFlash`.
-    fn show_flash(&mut self, flash_index: u8) {
-        self.flash = ActorState::enter_at(
-            self.weapon.class(),
-            StateLabel::Flash,
-            flash_index,
-        );
-        if let Some(light) =
-            self.flash.and_then(|flash| flash.action()).and_then(flash_light)
-        {
-            self.extra_light = light;
+    /// Shows the flash `offset` states after its first. The original adds to
+    /// the number of the first state, wherever that state leads. Source:
+    /// `A_GunFlash`, `A_FirePlasma`, `A_FireCGun`.
+    fn show_flash(&mut self, offset: i64) {
+        let class = self.weapon.class();
+        let flash = GameDefinitions::builtin()
+            .first_state(class, StateLabel::Flash)
+            .and_then(|first| u32::try_from(i64::from(first.0) + offset).ok())
+            .and_then(|state| ActorState::at(class, StateId(state)));
+        self.enter_flash(flash);
+    }
+
+    /// Enters a flash state, sets its light and passes through states without
+    /// tics, such as the one that turns the light off. Source:
+    /// `P_SetPsprite`.
+    fn enter_flash(&mut self, flash: Option<ActorState>) {
+        self.flash = flash;
+        for _ in 0..MAX_ZERO_TIC_STATES {
+            let Some(flash) = self.flash else { return };
+            if let Some(light) = flash.action().and_then(flash_light) {
+                self.extra_light = light;
+            }
+            if flash.tics() != 0 {
+                return;
+            }
+            self.flash = flash.following();
         }
     }
 
@@ -525,10 +535,11 @@ impl PlayerWeapon {
     }
 }
 
-/// The view light a flash state's action function adds. Source: `A_Light1`,
-/// `A_Light2`.
+/// The view light a flash state's action function sets. Source: `A_Light0`,
+/// `A_Light1`, `A_Light2`.
 const fn flash_light(action: ActionFunction) -> Option<u8> {
     match action {
+        ActionFunction::Light0 => Some(0),
         ActionFunction::Light1 => Some(1),
         ActionFunction::Light2 => Some(2),
         _ => None,

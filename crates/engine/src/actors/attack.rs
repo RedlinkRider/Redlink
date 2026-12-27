@@ -8,6 +8,7 @@ use crate::level::{
     PLAYER_RADIUS, RuntimeActor, RuntimeLevel, RuntimeSectorId, SightBody,
     approx_distance, hitscan_actors, hitscan_thing_fraction, line_trace,
 };
+use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::{ActorClass, ActorDefinition, StateLabel};
 
 /// Reach of hitscan attacks. Source: `MISSILERANGE`.
@@ -414,7 +415,7 @@ impl RuntimeLevel {
             (Some((body, victim)), player)
                 if player.is_none_or(|player| body < player) =>
             {
-                self.spawn_hit_effect(victim, path, body, damage, 0);
+                self.spawn_hit_effect(victim, path, body, damage, None);
                 self.damage_by_actor(victim, damage, id, player_body);
             }
             (_, Some(player)) => {
@@ -423,7 +424,7 @@ impl RuntimeLevel {
             }
             _ => {
                 if let Some(wall) = wall {
-                    self.spawn_wall_puff(path, wall, 0);
+                    self.spawn_wall_puff(path, wall, None);
                 }
             }
         }
@@ -613,7 +614,10 @@ fn hold_fire_chance(
     distance: f64,
     definition: &ActorDefinition,
 ) -> Option<f64> {
-    let bias = if definition.states.melee.is_some() { 64.0 } else { 192.0 };
+    let has_melee = GameDefinitions::builtin()
+        .first_state(definition.class, StateLabel::Melee)
+        .is_some();
+    let bias = if has_melee { 64.0 } else { 192.0 };
     let mut chance = (distance - bias).floor();
     let threshold = definition.melee_threshold;
     let max_range = definition.max_target_range;

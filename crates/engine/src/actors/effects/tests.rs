@@ -81,8 +81,8 @@ fn player_bullets_bleed_the_monster_they_hit_by_damage() {
 #[test]
 fn puffs_rise_and_blood_falls_to_the_floor() {
     let (mut level, _) = room(point(-300., 0.), false);
-    level.spawn_effect(ActorClass::BulletPuff, point(0., 100.), 40., 0, 1.);
-    level.spawn_effect(ActorClass::Blood, point(0., -100.), 10., 0, 2.);
+    level.spawn_effect(ActorClass::BulletPuff, point(0., 100.), 40., None, 1.);
+    level.spawn_effect(ActorClass::Blood, point(0., -100.), 10., None, 2.);
     let heights = |level: &RuntimeLevel| {
         [ActorClass::BulletPuff, ActorClass::Blood]
             .map(|class| effects(level, class).first().unwrap().feet_z())
@@ -144,7 +144,7 @@ fn a_puff_on_a_step_s_lower_texture_stays_where_it_hit() {
     // The step's higher floor lies within the puff's radius, but not
     // under its centre.
     let mut level = stepped_room();
-    level.spawn_rising(ActorClass::BulletPuff, point(6., 0.), 8., 0, 1., 0);
+    level.spawn_rising(ActorClass::BulletPuff, point(6., 0.), 8., None, 1., 0);
     level.step_actors(None);
     let puffs = effects(&level, ActorClass::BulletPuff);
     assert_eq!(puffs.first().unwrap().feet_z(), 9.);
@@ -171,7 +171,7 @@ fn a_wall_puff_keeps_the_floor_of_the_sector_its_shot_came_through() {
     level.spawn_wall_puff(
         ShotPath { start: shot(0.), end: shot(100.) },
         wall,
-        0,
+        None,
     );
     level.step_actors(None);
     let puffs = effects(&level, ActorClass::BulletPuff);

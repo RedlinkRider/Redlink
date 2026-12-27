@@ -1,6 +1,7 @@
 //! Headless actor simulation report for checking monster behavior.
 
 use crate::{DevToolError, ViewPoint};
+use redlink_definitions::StateId;
 use redlink_definitions::actors::StateLabel;
 use redlink_engine::{
     ActorId, ActorState, MapPoint, PlayerBody, PlayerCommand, RuntimeActor,
@@ -16,7 +17,7 @@ struct ActorRecord {
     first_state: String,
     last_state: String,
     /// What `last_state` was written from, compared instead of the text.
-    last_key: StateKey,
+    last_key: Option<StateId>,
     state_changes: u32,
     /// Melee and missile attacks started.
     attacks: u32,
@@ -53,13 +54,15 @@ impl ActorRecord {
             self.removed_tic.get_or_insert(tic);
             return;
         };
-        let label = actor.state().and_then(ActorState::label);
-        if label == Some(StateLabel::See) {
-            self.woke_tic.get_or_insert(tic);
-        }
         let key = state_key(actor);
         if key != self.last_key {
             self.last_key = key;
+            if self.woke_tic.is_none()
+                && actor.state().and_then(ActorState::label)
+                    == Some(StateLabel::See)
+            {
+                self.woke_tic = Some(tic);
+            }
             let state = state_text(actor);
             let attacking = |text: &str| {
                 text.starts_with("Melee ") || text.starts_with("Missile ")
@@ -79,10 +82,8 @@ impl ActorRecord {
     }
 }
 
-type StateKey = Option<(Option<StateLabel>, Option<(&'static str, char)>)>;
-
-fn state_key(actor: &RuntimeActor) -> StateKey {
-    actor.state().map(|state| (state.label(), state.sprite_frame()))
+fn state_key(actor: &RuntimeActor) -> Option<StateId> {
+    actor.state().map(ActorState::id)
 }
 
 fn state_text(actor: &RuntimeActor) -> String {
