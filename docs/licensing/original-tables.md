@@ -24,7 +24,9 @@ hold facts and numbers only: no engine code, and none of the original's tables o
 - **Extraction:** a script read the tables and wrote them in Redlink's own format on 2026-12-27. C names became numbers,
   and frame numbers became letters with a mark for full brightness.
 - **From code instead of tables:** the `fast` mark is on the states `G_InitNew` halves on Nightmare. The ammunition per
-  shot comes from `P_CheckAmmo`, `A_FireShotgun2` and `BFGCELLS`.
+  shot comes from `P_CheckAmmo`, `A_FireShotgun2` and `BFGCELLS`. What a monster leaves on dying comes from
+  `P_KillMobj`, the fast speed of missiles from `G_InitNew`, and the limits on when a monster fires from
+  `P_CheckMissileRange`.
 - **Class names** are those Redlink already had, and for the other things the ones the Doom community uses, in the order
   [Helion](https://github.com/Helion-Engine/Helion) lists them.
 - **Left out:** the two unused numbers of a state, which are 0 in every row, the volume priorities and links of sounds,

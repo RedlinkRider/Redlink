@@ -275,3 +275,77 @@ fn a_label_is_absent_exactly_where_its_first_state_is_none() {
     }
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
+
+/// What differs between the written properties of `class` and the table's.
+fn property_differences(class: ActorClass) -> Vec<String> {
+    let game = GameDefinitions::builtin();
+    let written = class.definition();
+    let read = game.actor(class);
+    let lump = |id| game.sound_lump(id).map(crate::SoundEffect::Monster);
+    let weapon = WeaponType::ALL.into_iter().find(|it| it.class() == class);
+    let speed = |units: u8| {
+        let scale = if written.flags.missile { 65_536 } else { 1 };
+        i32::from(units) * scale
+    };
+    let mut found = Vec::new();
+    let mut compare = |what: &str, written: String, read: String| {
+        if written != read {
+            found.push(format!("{class:?} {what}: {written}, table {read}"));
+        }
+    };
+    macro_rules! same {
+        ($what:literal, $written:expr, $read:expr) => {
+            compare($what, format!("{:?}", $written), format!("{:?}", $read))
+        };
+    }
+    same!("class", written.class, read.class);
+    if let Some(weapon) = weapon {
+        let read = game.weapon(weapon);
+        let ammo = written.weapon.map(|it| (it.ammo_type, it.ammo_use));
+        same!("ammo", ammo, Some((read.ammo_type, read.ammo_use)));
+        return found;
+    }
+    same!("editor", written.editor_number, read.editor_number);
+    same!("health", written.health, read.health);
+    same!("radius", f64::from(written.radius), read.radius);
+    same!("height", f64::from(written.height), read.height);
+    same!("speed", speed(written.speed), read.speed);
+    same!("fast", written.fast_speed.map(speed), read.fast_speed);
+    same!("mass", written.mass, read.mass);
+    same!("damage", written.damage, read.damage);
+    same!("pain", written.pain_chance, read.pain_chance);
+    same!("reaction", written.reaction_time, read.reaction_time);
+    same!("chance", written.min_missile_chance, read.min_missile_chance);
+    same!("near", written.melee_threshold, read.melee_threshold);
+    same!("far", written.max_target_range, read.max_target_range);
+    same!("flags", written.flags, read.flags);
+    same!("drop", written.drop_item, read.drop_item);
+    same!("see sound", class.sight_sound(), lump(read.sounds.see));
+    same!("attack sound", class.attack_sound(), lump(read.sounds.attack));
+    same!("pain sound", class.pain_sound(), lump(read.sounds.pain));
+    same!("death sound", class.death_sound(), lump(read.sounds.death));
+    same!("active sound", class.active_sound(), lump(read.sounds.active));
+    found
+}
+
+#[test]
+fn the_written_properties_are_those_of_the_table() {
+    let found: Vec<_> = classes().flat_map(property_differences).collect();
+    // The table is right in each. A_Chase plays an attack sound only before
+    // a melee attack, which none of these three has. The brain's own action
+    // functions play its sounds, and its explosion never hits as a missile.
+    let expected = [
+        "DoomPlayer pain sound: None, table Some(Monster(\"DSPLPAIN\"))",
+        "DoomPlayer death sound: None, table Some(Monster(\"DSPLDETH\"))",
+        "ZombieMan attack sound: None, table Some(Monster(\"DSPISTOL\"))",
+        "LostSoul attack sound: None, table Some(Monster(\"DSSKLATK\"))",
+        "SpiderMastermind attack sound: None, table Some(Monster(\"DSSHOTGN\"))",
+        "CommanderKeen mass: 65535, table 10000000",
+        "BossBrain mass: 65535, table 10000000",
+        "BossBrain pain sound: None, table Some(Monster(\"DSBOSPN\"))",
+        "BossBrain death sound: None, table Some(Monster(\"DSBOSDTH\"))",
+        "BrainExplosion speed: 0, table 1310720",
+        "BrainExplosion damage: 0, table 20",
+    ];
+    assert_eq!(found, expected);
+}

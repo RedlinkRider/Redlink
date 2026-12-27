@@ -53,7 +53,8 @@ pub use compat::{
 };
 pub use finales::{FinaleText, finale_text};
 pub use game_definitions::{
-    FirstStates, GameDefinitions, SpriteId, State, StateId, WeaponFirstStates,
+    ActorDefinition, ActorSounds, FirstStates, GameDefinitions, SoundId,
+    SpriteId, State, StateId, WeaponDefinition, WeaponFirstStates,
 };
 pub use game_messages::GameMessage;
 pub use intermission_maps::{

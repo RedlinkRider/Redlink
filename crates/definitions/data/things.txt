@@ -5,6 +5,10 @@
 # "thing" starts a thing with its number, original name and class. A missing
 # value is 0. Numbers with a point are in map units; the others are as the
 # original has them. States and sounds are numbers in the tables beside this.
+#
+# The original keeps these in code: "drop" is the thing left on dying,
+# "fast_speed" replaces the speed of a missile with fast monsters, and the
+# others limit when a monster fires, by the distance to its target.
 
 thing 1 PLAYER DoomPlayer
   health=100 radius=16.0 height=56.0 mass=100 pain_chance=255
@@ -13,16 +17,19 @@ thing 1 PLAYER DoomPlayer
   flags=SOLID,SHOOTABLE,DROPOFF,PICKUP,NOTDMATCH
 thing 2 POSSESSED ZombieMan
   editor=3004 health=20 speed=8 radius=20.0 height=56.0 mass=100 reaction=8 pain_chance=200
+  drop=64
   spawn=174 see=176 pain=187 missile=184 death=189 xdeath=194 raise=203
   see_sound=36 attack_sound=1 pain_sound=27 death_sound=59 active_sound=75
   flags=SOLID,SHOOTABLE,COUNTKILL
 thing 3 SHOTGUY ShotgunGuy
   editor=9 health=30 speed=8 radius=20.0 height=56.0 mass=100 reaction=8 pain_chance=170
+  drop=78
   spawn=207 see=209 pain=220 missile=217 death=222 xdeath=227 raise=236
   see_sound=37 pain_sound=27 death_sound=60 active_sound=75
   flags=SOLID,SHOOTABLE,COUNTKILL
 thing 4 VILE Archvile
   editor=64 health=700 speed=15 radius=20.0 height=56.0 mass=500 reaction=8 pain_chance=10
+  max_target_range=896
   spawn=241 see=243 pain=269 missile=255 death=271
   see_sound=48 pain_sound=28 death_sound=71 active_sound=80
   flags=SOLID,SHOOTABLE,COUNTKILL
@@ -32,6 +39,7 @@ thing 5 FIRE ArchvileFire
   flags=NOBLOCKMAP,NOGRAVITY
 thing 6 UNDEAD Revenant
   editor=66 health=300 speed=10 radius=20.0 height=56.0 mass=500 reaction=8 pain_chance=100
+  melee_threshold=196 range_half=1
   spawn=321 see=323 pain=343 melee=335 missile=339 death=345 raise=351
   see_sound=106 pain_sound=27 death_sound=74 active_sound=105
   flags=SOLID,SHOOTABLE,COUNTKILL
@@ -56,6 +64,7 @@ thing 10 FATSHOT FatShot
   flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY
 thing 11 CHAINGUY ChaingunGuy
   editor=65 health=70 speed=8 radius=20.0 height=56.0 mass=100 reaction=8 pain_chance=170
+  drop=74
   spawn=406 see=408 pain=420 missile=416 death=422 xdeath=429 raise=435
   see_sound=37 pain_sound=27 death_sound=60 active_sound=75
   flags=SOLID,SHOOTABLE,COUNTKILL
@@ -86,6 +95,7 @@ thing 16 BRUISER BaronOfHell
   flags=SOLID,SHOOTABLE,COUNTKILL
 thing 17 BRUISERSHOT BaronBall
   health=1000 speed=15.0 radius=6.0 height=8.0 mass=100 damage=8 reaction=8
+  fast_speed=20.0
   spawn=522 death=524
   see_sound=16 death_sound=17
   flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY
@@ -96,11 +106,13 @@ thing 18 KNIGHT HellKnight
   flags=SOLID,SHOOTABLE,COUNTKILL
 thing 19 SKULL LostSoul
   editor=3006 health=100 speed=8 radius=16.0 height=56.0 mass=50 damage=3 reaction=8 pain_chance=256
+  range_half=1
   spawn=585 see=587 pain=593 missile=589 death=595
   attack_sound=51 pain_sound=26 death_sound=17 active_sound=77
   flags=SOLID,SHOOTABLE,FLOAT,NOGRAVITY
 thing 20 SPIDER SpiderMastermind
   editor=7 health=3000 speed=12 radius=128.0 height=100.0 mass=1000 reaction=8 pain_chance=40
+  range_half=1
   spawn=601 see=603 pain=619 missile=615 death=621
   see_sound=45 attack_sound=2 pain_sound=26 death_sound=69 active_sound=77
   flags=SOLID,SHOOTABLE,COUNTKILL
@@ -111,6 +123,7 @@ thing 21 BABY Arachnotron
   flags=SOLID,SHOOTABLE,COUNTKILL
 thing 22 CYBORG Cyberdemon
   editor=16 health=4000 speed=16 radius=40.0 height=110.0 mass=1000 reaction=8 pain_chance=20
+  range_half=1 min_missile_chance=160
   spawn=674 see=676 pain=690 missile=684 death=691
   see_sound=44 pain_sound=26 death_sound=68 active_sound=77
   flags=SOLID,SHOOTABLE,COUNTKILL
@@ -121,6 +134,7 @@ thing 23 PAIN PainElemental
   flags=SOLID,SHOOTABLE,FLOAT,NOGRAVITY,COUNTKILL
 thing 24 WOLFSS WolfensteinSS
   editor=84 health=50 speed=8 radius=20.0 height=56.0 mass=100 reaction=8 pain_chance=170
+  drop=64
   spawn=726 see=728 pain=742 missile=736 death=744 xdeath=749 raise=758
   see_sound=101 pain_sound=27 death_sound=102 active_sound=75
   flags=SOLID,SHOOTABLE,COUNTKILL
@@ -157,11 +171,13 @@ thing 31 BARREL ExplosiveBarrel
   flags=SOLID,SHOOTABLE,NOBLOOD
 thing 32 TROOPSHOT DoomImpBall
   health=1000 speed=10.0 radius=6.0 height=8.0 mass=100 damage=3 reaction=8
+  fast_speed=20.0
   spawn=97 death=99
   see_sound=16 death_sound=17
   flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY
 thing 33 HEADSHOT CacodemonBall
   health=1000 speed=10.0 radius=6.0 height=8.0 mass=100 damage=5 reaction=8
+  fast_speed=20.0
   spawn=102 death=104
   see_sound=16 death_sound=17
   flags=NOBLOCKMAP,MISSILE,DROPOFF,NOGRAVITY

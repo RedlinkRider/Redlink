@@ -3,18 +3,22 @@
 //! The files are part of the program, so the tests check that every row
 //! reads; a row that does not is left out.
 
+use std::collections::HashMap;
+
 use serde::Deserialize;
 use serde::de::IntoDeserializer;
 use serde::de::value::Error;
 
 use super::{
-    FirstStates, GameDefinitions, SpriteId, State, StateId, WeaponFirstStates,
+    ActorDefinition, ActorSounds, FirstStates, GameDefinitions, SoundId,
+    SpriteId, State, StateId, WeaponDefinition, WeaponFirstStates,
 };
 use crate::LumpName;
-use crate::actors::{ActionFunction, ActorClass};
+use crate::actors::{ActionFunction, ActorClass, ActorFlags, AmmoType};
 
 pub(super) const STATES: &str = include_str!("../../data/states.txt");
 pub(super) const SPRITES: &str = include_str!("../../data/sprites.txt");
+pub(super) const SOUNDS: &str = include_str!("../../data/sounds.txt");
 pub(super) const THINGS: &str = include_str!("../../data/things.txt");
 pub(super) const WEAPONS: &str = include_str!("../../data/weapons.txt");
 
@@ -22,6 +26,10 @@ pub(super) fn builtin() -> GameDefinitions {
     let sprites: Vec<_> = rows(SPRITES).filter_map(sprite).collect();
     GameDefinitions {
         states: rows(STATES).filter_map(|row| state(row, &sprites)).collect(),
+        sounds: [LumpName::default()]
+            .into_iter()
+            .chain(rows(SOUNDS).filter_map(sound))
+            .collect(),
         actors: actors(),
         weapons: rows(WEAPONS).filter_map(weapon).collect(),
         sprites,
@@ -63,52 +71,119 @@ fn state_id(number: &str) -> Option<StateId> {
     number.parse().ok().map(StateId)
 }
 
-fn weapon(row: &str) -> Option<WeaponFirstStates> {
-    let mut states = row.split_whitespace().skip(4).map(state_id);
-    Some(WeaponFirstStates {
-        select: states.next()??,
-        deselect: states.next()??,
-        ready: states.next()??,
-        fire: states.next()??,
-        flash: states.next()??,
+fn sound(row: &str) -> Option<LumpName> {
+    let name = row.split_whitespace().nth(1)?;
+    format!("DS{name}").parse().ok()
+}
+
+fn weapon(row: &str) -> Option<WeaponDefinition> {
+    let mut columns = row.split_whitespace().skip(2);
+    let ammo_type = match columns.next()? {
+        "0" => Some(AmmoType::Bullets),
+        "1" => Some(AmmoType::Shells),
+        "2" => Some(AmmoType::Cells),
+        "3" => Some(AmmoType::Rockets),
+        _ => None,
+    };
+    let ammo_use = columns.next()?.parse().ok()?;
+    let mut states = columns.map(state_id);
+    Some(WeaponDefinition {
+        ammo_type,
+        ammo_use,
+        states: WeaponFirstStates {
+            select: states.next()??,
+            deselect: states.next()??,
+            ready: states.next()??,
+            fire: states.next()??,
+            flash: states.next()??,
+        },
     })
 }
 
-/// The first states of every class, in the order of [`ActorClass`].
-fn actors() -> Vec<FirstStates> {
+/// The properties of every class, in the order of [`ActorClass`].
+fn actors() -> Vec<ActorDefinition> {
     let mut actors = Vec::new();
-    // The boss brain's explosion is no thing of its own: the original spawns
-    // a rocket and puts it in this state.
-    let spawn = StateId::BRAIN_EXPLODE;
-    let explosion = FirstStates { spawn, ..FirstStates::default() };
-    set(&mut actors, ActorClass::BrainExplosion, explosion);
-    let mut class = None;
-    let mut first = FirstStates::default();
+    // These two are only ever held.
+    for class in [ActorClass::Fist, ActorClass::Pistol] {
+        set(&mut actors, ActorDefinition::empty(class));
+    }
+    let numbers = editor_numbers();
+    let mut current = None;
     for row in rows(THINGS) {
         if let Some(heading) = row.strip_prefix("thing ") {
-            if let Some(class) = class {
-                set(&mut actors, class, first);
+            if let Some(actor) = current {
+                set(&mut actors, actor);
             }
-            class = heading.split_whitespace().nth(2).and_then(actor_class);
-            first = FirstStates::default();
-        } else {
-            read_first_states(&mut first, row);
+            current = heading
+                .split_whitespace()
+                .nth(2)
+                .and_then(actor_class)
+                .map(ActorDefinition::empty);
+        } else if let Some(actor) = &mut current {
+            for (key, value) in
+                row.split_whitespace().filter_map(|it| it.split_once('='))
+            {
+                read_property(actor, key, value, &numbers);
+            }
         }
     }
-    if let Some(class) = class {
-        set(&mut actors, class, first);
+    if let Some(actor) = current {
+        set(&mut actors, actor);
+    }
+    let rocket = actors.get(ActorClass::Rocket as usize).copied();
+    if let Some(rocket) = rocket {
+        set(&mut actors, brain_explosion(rocket));
     }
     actors
 }
 
-fn set(actors: &mut Vec<FirstStates>, class: ActorClass, first: FirstStates) {
-    let index = class as usize;
+/// The boss brain's explosion is no thing of its own: the original spawns a
+/// rocket and puts it in the first of these states.
+fn brain_explosion(rocket: ActorDefinition) -> ActorDefinition {
+    ActorDefinition {
+        class: ActorClass::BrainExplosion,
+        states: FirstStates {
+            spawn: StateId::BRAIN_EXPLODE,
+            ..FirstStates::default()
+        },
+        sounds: ActorSounds::default(),
+        flags: ActorFlags { no_blockmap: true, ..ActorFlags::default() },
+        ..rocket
+    }
+}
+
+fn set(actors: &mut Vec<ActorDefinition>, actor: ActorDefinition) {
+    let index = actor.class as usize;
     if index >= actors.len() {
-        actors.resize(index + 1, FirstStates::default());
+        actors.resize(index + 1, ActorDefinition::empty(actor.class));
     }
     if let Some(slot) = actors.get_mut(index) {
-        *slot = first;
+        *slot = actor;
     }
+}
+
+/// The editor number of each thing, by its number.
+fn editor_numbers() -> HashMap<&'static str, u16> {
+    let mut thing = "";
+    let mut numbers = HashMap::new();
+    for word in rows(THINGS).flat_map(|row| {
+        let heading = row.strip_prefix("thing ");
+        let number = heading.and_then(|it| it.split_whitespace().next());
+        number
+            .into_iter()
+            .chain(row.split_whitespace().filter(move |_| heading.is_none()))
+    }) {
+        match word.strip_prefix("editor=") {
+            Some(editor) => {
+                if let Ok(editor) = editor.parse() {
+                    numbers.insert(thing, editor);
+                }
+            }
+            None if !word.contains('=') => thing = word,
+            None => {}
+        }
+    }
+    numbers
 }
 
 /// The class of this name; `None` for a decoration or an item without one.
@@ -118,21 +193,79 @@ pub(super) fn actor_class(name: &str) -> Option<ActorClass> {
     ActorClass::deserialize(name).ok()
 }
 
-fn read_first_states(first: &mut FirstStates, row: &str) {
-    for (key, value) in
-        row.split_whitespace().filter_map(|it| it.split_once('='))
-    {
-        let state = match key {
-            "spawn" => &mut first.spawn,
-            "see" => &mut first.see,
-            "melee" => &mut first.melee,
-            "missile" => &mut first.missile,
-            "pain" => &mut first.pain,
-            "death" => &mut first.death,
-            "xdeath" => &mut first.xdeath,
-            "raise" => &mut first.raise,
-            _ => continue,
-        };
-        *state = state_id(value).unwrap_or_default();
+fn read_property(
+    actor: &mut ActorDefinition,
+    key: &str,
+    value: &str,
+    editor_numbers: &HashMap<&str, u16>,
+) {
+    let number = || value.parse().unwrap_or_default();
+    let state = || state_id(value).unwrap_or_default();
+    let sound = || SoundId(value.parse().unwrap_or_default());
+    match key {
+        "editor" => actor.editor_number = value.parse().ok(),
+        "drop" => actor.drop_item = editor_numbers.get(value).copied(),
+        "health" => actor.health = number(),
+        "radius" => actor.radius = value.parse().unwrap_or_default(),
+        "height" => actor.height = value.parse().unwrap_or_default(),
+        "speed" => actor.speed = speed(value),
+        "fast_speed" => actor.fast_speed = Some(speed(value)),
+        "mass" => actor.mass = number(),
+        "damage" => actor.damage = number(),
+        "pain_chance" => actor.pain_chance = number(),
+        "reaction" => actor.reaction_time = number(),
+        "min_missile_chance" => actor.min_missile_chance = number(),
+        "melee_threshold" => actor.melee_threshold = number(),
+        "max_target_range" => actor.max_target_range = number(),
+        "range_half" => actor.flags.missile_more = true,
+        "flags" => {
+            for flag in value.split(',') {
+                read_flag(&mut actor.flags, flag);
+            }
+        }
+        "spawn" => actor.states.spawn = state(),
+        "see" => actor.states.see = state(),
+        "melee" => actor.states.melee = state(),
+        "missile" => actor.states.missile = state(),
+        "pain" => actor.states.pain = state(),
+        "death" => actor.states.death = state(),
+        "xdeath" => actor.states.xdeath = state(),
+        "raise" => actor.states.raise = state(),
+        "see_sound" => actor.sounds.see = sound(),
+        "attack_sound" => actor.sounds.attack = sound(),
+        "pain_sound" => actor.sounds.pain = sound(),
+        "death_sound" => actor.sounds.death = sound(),
+        "active_sound" => actor.sounds.active = sound(),
+        _ => {}
     }
+}
+
+/// A speed in whole map units, or with a point in 65,536ths of one.
+fn speed(value: &str) -> i32 {
+    match value.split_once('.') {
+        Some((units, _)) => {
+            units.parse::<i32>().unwrap_or_default().saturating_mul(65_536)
+        }
+        None => value.parse().unwrap_or_default(),
+    }
+}
+
+fn read_flag(flags: &mut ActorFlags, name: &str) {
+    let flag = match name {
+        "SOLID" => &mut flags.solid,
+        "SHOOTABLE" => &mut flags.shootable,
+        "COUNTKILL" => &mut flags.count_kill,
+        "FLOAT" => &mut flags.float,
+        "NOGRAVITY" => &mut flags.no_gravity,
+        "SHADOW" => &mut flags.shadow,
+        "MISSILE" => &mut flags.missile,
+        "NOBLOCKMAP" => &mut flags.no_blockmap,
+        "DROPOFF" => &mut flags.dropoff,
+        "SPAWNCEILING" => &mut flags.spawn_ceiling,
+        "NOSECTOR" => &mut flags.no_sector,
+        "NOCLIP" => &mut flags.no_clip,
+        "NOBLOOD" => &mut flags.no_blood,
+        _ => return,
+    };
+    *flag = true;
 }

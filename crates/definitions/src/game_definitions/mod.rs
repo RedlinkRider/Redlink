@@ -5,9 +5,12 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 
+pub use actor::{ActorDefinition, ActorSounds, SoundId, WeaponDefinition};
+
 use crate::LumpName;
 use crate::actors::{ActionFunction, ActorClass, StateLabel, WeaponType};
 
+mod actor;
 mod read;
 #[cfg(test)]
 mod tests;
@@ -153,14 +156,16 @@ pub struct WeaponFirstStates {
 /// assert_eq!(demon, game.first_states(ActorClass::Spectre));
 /// # Ok::<(), &'static str>(())
 /// ```
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameDefinitions {
     states: Vec<State>,
     sprites: Vec<LumpName>,
+    /// The lump of each sound; the first is none.
+    sounds: Vec<LumpName>,
     /// By class, in the order of [`ActorClass`].
-    actors: Vec<FirstStates>,
+    actors: Vec<ActorDefinition>,
     /// By weapon, in the order of [`WeaponType::ALL`].
-    weapons: Vec<WeaponFirstStates>,
+    weapons: Vec<WeaponDefinition>,
 }
 
 static BUILTIN: LazyLock<GameDefinitions> = LazyLock::new(read::builtin);
@@ -186,10 +191,59 @@ impl GameDefinitions {
         self.sprites.get(usize::try_from(id.0).ok()?).map(LumpName::as_str)
     }
 
+    /// The lump of a sound; `None` for no sound. See the
+    /// [example](ActorDefinition).
+    #[must_use]
+    pub fn sound_lump(&self, id: SoundId) -> Option<&str> {
+        let index = usize::try_from(id.0).ok().filter(|&index| index > 0)?;
+        self.sounds.get(index).map(LumpName::as_str)
+    }
+
+    /// The properties of a class. See the [example](ActorDefinition).
+    #[must_use]
+    pub fn actor(&self, class: ActorClass) -> &ActorDefinition {
+        static NONE: LazyLock<ActorDefinition> =
+            LazyLock::new(|| ActorDefinition::empty(ActorClass::ZombieMan));
+        // The reader gives every class its properties.
+        self.actors.get(class as usize).unwrap_or(&NONE)
+    }
+
+    /// The class that map things of `editor_number` spawn.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    /// use redlink_definitions::actors::ActorClass;
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// let imp = game.map_actor(3001).map(|actor| actor.class);
+    /// assert_eq!(imp, Some(ActorClass::DoomImp));
+    /// assert!(game.map_actor(1).is_none());
+    /// ```
+    #[must_use]
+    pub fn map_actor(&self, editor_number: u16) -> Option<&ActorDefinition> {
+        self.actors
+            .iter()
+            .find(|actor| actor.editor_number == Some(editor_number))
+    }
+
     /// Where a class starts in the states. See the [example](Self).
     #[must_use]
     pub fn first_states(&self, class: ActorClass) -> FirstStates {
-        self.actors.get(class as usize).copied().unwrap_or_default()
+        self.actor(class).states
+    }
+
+    /// The ammunition and states of a weapon.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    /// use redlink_definitions::actors::{AmmoType, WeaponType};
+    ///
+    /// let bfg = GameDefinitions::builtin().weapon(WeaponType::Bfg9000);
+    /// assert_eq!((bfg.ammo_type, bfg.ammo_use), (Some(AmmoType::Cells), 40));
+    /// ```
+    #[must_use]
+    pub fn weapon(&self, weapon: WeaponType) -> WeaponDefinition {
+        self.weapons.get(weapon as usize).copied().unwrap_or_default()
     }
 
     /// Where a weapon starts in the states.
@@ -203,7 +257,7 @@ impl GameDefinitions {
     /// ```
     #[must_use]
     pub fn weapon_states(&self, weapon: WeaponType) -> WeaponFirstStates {
-        self.weapons.get(weapon as usize).copied().unwrap_or_default()
+        self.weapon(weapon).states
     }
 
     /// The first state under `label`; `None` where the class has no such
