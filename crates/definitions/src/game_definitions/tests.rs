@@ -370,3 +370,14 @@ fn the_written_properties_are_those_of_the_table() {
     ];
     assert_eq!(found, expected);
 }
+
+#[test]
+fn only_actors_answer_to_a_map_things_number() {
+    for number in 0..=5000 {
+        assert_eq!(
+            GameDefinitions::builtin().map_actor(number).map(|it| it.class),
+            crate::actors::doom_actor(number).map(|it| it.class),
+            "{number}"
+        );
+    }
+}

@@ -447,6 +447,8 @@ pub struct ActorFlags {
     pub no_clip: bool,
     /// Bullets leave a puff on it instead of blood. Source: `MF_NOBLOOD`.
     pub no_blood: bool,
+    /// Touching it picks it up. Source: `MF_SPECIAL`.
+    pub special: bool,
 }
 
 #[cfg(test)]

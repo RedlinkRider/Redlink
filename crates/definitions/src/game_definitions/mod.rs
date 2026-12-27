@@ -223,7 +223,8 @@ impl GameDefinitions {
         self.actors.get(class as usize).unwrap_or(&NONE)
     }
 
-    /// The class that map things of `editor_number` spawn.
+    /// The class of the actor that map things of `editor_number` spawn;
+    /// `None` for an item, which is no actor until something moves it.
     ///
     /// ```
     /// use redlink_definitions::GameDefinitions;
@@ -232,13 +233,16 @@ impl GameDefinitions {
     /// let game = GameDefinitions::builtin();
     /// let imp = game.map_actor(3001).map(|actor| actor.class);
     /// assert_eq!(imp, Some(ActorClass::DoomImp));
+    /// // A player start and a shotgun.
     /// assert!(game.map_actor(1).is_none());
+    /// assert!(game.map_actor(2001).is_none());
     /// ```
     #[must_use]
     pub fn map_actor(&self, editor_number: u16) -> Option<&ActorDefinition> {
         self.actors
             .iter()
             .find(|actor| actor.editor_number == Some(editor_number))
+            .filter(|actor| !actor.flags.special)
     }
 
     /// Where a class starts in the states. See the [example](Self).

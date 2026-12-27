@@ -265,6 +265,7 @@ fn read_flag(flags: &mut ActorFlags, name: &str) {
         "NOSECTOR" => &mut flags.no_sector,
         "NOCLIP" => &mut flags.no_clip,
         "NOBLOOD" => &mut flags.no_blood,
+        "SPECIAL" => &mut flags.special,
         _ => return,
     };
     *flag = true;

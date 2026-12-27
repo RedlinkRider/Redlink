@@ -125,6 +125,7 @@ const NO_FLAGS: ActorFlags = ActorFlags {
     no_sector: false,
     no_clip: false,
     no_blood: false,
+    special: false,
 };
 
 const MONSTER: ActorFlags =
