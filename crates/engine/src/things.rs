@@ -82,7 +82,12 @@ pub fn doom_pickup_kind(
     game: &GameDefinitions,
     type_id: u16,
 ) -> Option<DoomPickupKind> {
-    Some(match item_sprite(game, type_id)? {
+    pickup_of_sprite(item_sprite(game, type_id)?)
+}
+
+/// What touching an item that shows `sprite` gives.
+pub(crate) fn pickup_of_sprite(sprite: &str) -> Option<DoomPickupKind> {
+    Some(match sprite {
         "ARM1" => DoomPickupKind::GreenArmor,
         "ARM2" => DoomPickupKind::BlueArmor,
         "BON1" => DoomPickupKind::HealthBonus,

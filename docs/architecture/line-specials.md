@@ -309,8 +309,9 @@ no player who passes through walls. Scrollers run after the monsters and before 
 sector's move one tic later, as in Boom.
 
 Items and decorations are plain map things that never move, except the [loose things](../glossary.md#redlink-terms):
-those that reach a floor that carries when the level starts. An actor stands for each from then on, so the rules for
-moving, falling, blocking, picking up and saving actors serve them too. Hanging decorations never touch the floor.
+those that reach a floor that carries when the level starts, and [items a patch brings to life](actors.md#definitions).
+An actor stands for each from then on, so the rules for moving, falling, blocking, picking up and saving actors serve
+them too. Hanging decorations never touch the floor.
 
 ## Friction
 

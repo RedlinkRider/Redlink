@@ -242,6 +242,9 @@ impl RuntimeLevel {
         if let Some(actor) = self.actor_mut(drop) {
             actor.dropped = true;
         }
+        if let Some(definition) = self.definitions().static_thing(item) {
+            self.bring_to_life(drop, definition);
+        }
     }
 }
 

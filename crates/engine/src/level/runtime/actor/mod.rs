@@ -7,7 +7,7 @@ use super::{
     SightBody, SkillLevel,
 };
 use crate::level::PositionQueryInput;
-use crate::things::{DoomPickupKind, doom_pickup_kind};
+use crate::things::{DoomPickupKind, doom_pickup_kind, pickup_of_sprite};
 use redlink_definitions::actors::{ActorFlags, StateLabel};
 use redlink_definitions::{ActorDefinition, GameDefinitions};
 use serde::{Deserialize, Serialize};
@@ -300,15 +300,19 @@ impl RuntimeActor {
     }
 
     /// What the player gets by touching this actor, if it is an item, dropped
-    /// or loose.
+    /// or loose. One with states gives what it shows now. Source:
+    /// `P_TouchSpecialThing`.
     pub(crate) fn pickup(
         &self,
         game: &GameDefinitions,
     ) -> Option<DoomPickupKind> {
-        let item = self.dropped || self.state.is_none();
-        self.type_id
-            .filter(|_| item)
-            .and_then(|number| doom_pickup_kind(game, number))
+        let Some(state) = self.state else {
+            return doom_pickup_kind(game, self.type_id?);
+        };
+        let (sprite, _) = state
+            .sprite_frame()
+            .filter(|_| state.definition().flags.special)?;
+        pickup_of_sprite(sprite)
     }
 
     /// The flags of the actor's class; none for an item or a decoration,
@@ -448,20 +452,21 @@ impl RuntimeLevel {
         thing: &RuntimeThing,
         definition: &ActorDefinition,
     ) -> Result<ActorId, ActorSpawnError> {
-        let floor = self
-            .sector(thing.sector)
-            .ok_or(ActorSpawnError::OutsideLevel)?
-            .floor_height;
+        let sector =
+            self.sector(thing.sector).ok_or(ActorSpawnError::OutsideLevel)?;
+        let floor = sector.floor_height;
+        let feet_z =
+            definition.feet_z(floor, sector.ceiling_height, thing.height);
         let id = self.actors.spawn(
             RuntimeActorSpawn {
                 position: thing.position,
-                feet_z: floor + thing.height,
+                feet_z,
                 radius: definition.radius,
                 height: definition.height,
                 health: 0,
                 solid: definition.flags.solid,
             },
-            thing.height == 0.0,
+            feet_z == floor,
             Some(thing.id),
             Some(thing.type_id),
             spawn_angle_degrees(thing.angle_degrees),
@@ -470,7 +475,25 @@ impl RuntimeLevel {
         if let Some(actor) = self.actor_mut(id) {
             actor.solid = definition.flags.solid;
         }
+        self.bring_to_life(id, definition);
         Ok(id)
+    }
+
+    /// Gives an item or a decoration the states and the health of its class if
+    /// it does more than [lie still](GameDefinitions::lies_still).
+    pub(crate) fn bring_to_life(
+        &mut self,
+        id: ActorId,
+        definition: &ActorDefinition,
+    ) {
+        if self.definitions().lies_still(definition) {
+            return;
+        }
+        let state = self.map_monster_state(definition);
+        if let Some(actor) = self.actor_mut(id) {
+            actor.state = state;
+            actor.health = definition.health;
+        }
     }
 
     pub(crate) fn spawn_map_monster(

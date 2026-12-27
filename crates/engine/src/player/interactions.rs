@@ -165,13 +165,15 @@ impl PlayerBody {
             .keys
             .iter()
             .filter(|key| {
-                let place = level.loose_actor(key.id).map_or_else(
-                    || {
-                        let sector = level.sector(key.sector)?;
-                        Some((key.position, sector.floor_height))
-                    },
-                    |actor| Some((actor.position(), actor.feet_z())),
-                );
+                let place = if level.thing_is_loose(key.id) {
+                    level
+                        .loose_actor(key.id)
+                        .map(|actor| (actor.position(), actor.feet_z()))
+                } else {
+                    level
+                        .sector(key.sector)
+                        .map(|sector| (key.position, sector.floor_height))
+                };
                 place.is_some_and(|(at, z)| by.touches(at, z))
                     && level.thing_spawned(key.id)
             })

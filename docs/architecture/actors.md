@@ -151,6 +151,10 @@ function, end, or do not come back to the first (`GameDefinitions::is_static`). 
 the dead lost soul, which vanishes after a few tics; a patch can make any decoration one. Killing an actor that has no
 state to die in removes it, as in `P_KillMobj`.
 
+An item that is shootable or has such states stays an item, but is a loose thing from the start of the level: its actor
+goes through the states and gives what its current picture stands for, as in `P_TouchSpecialThing`. Dropped items do the
+same. An item whose states end is gone.
+
 Hitscan action functions name `BulletPuff` and `Blood` among the classes they spawn, so their pictures load with the
 attacker or weapon. The engine spawns the actors of a map from these definitions.
 

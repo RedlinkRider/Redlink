@@ -3,7 +3,7 @@ use serde_json::{from_value, to_value};
 use super::*;
 use crate::specials::{KeyColor, KeyItem, KeyLock};
 use crate::{CompatLevel, RuntimeActor};
-use redlink_definitions::{GameDefinitions, MapData, MapThing};
+use redlink_definitions::{GameDefinitions, MapData, MapThing, StateId};
 
 #[expect(dead_code, reason = "these tests start the level themselves")]
 mod room {
@@ -37,11 +37,19 @@ fn map(special: i32, things: &[MapThing]) -> MapData {
 }
 
 fn start(map: &MapData, rules: CompatLevel) -> World {
+    start_with(map, rules, GameDefinitions::builtin())
+}
+
+fn start_with(
+    map: &MapData,
+    rules: CompatLevel,
+    game: &'static GameDefinitions,
+) -> World {
     let profile = RuntimeLevel::start_profile(map, rules);
     let level = RuntimeLevel::start(
         map,
         profile,
-        GameDefinitions::builtin(),
+        game,
         &|_| None,
         &[],
         Default::default(),
@@ -169,4 +177,51 @@ fn a_saved_level_keeps_loose_things_where_they_went() {
         let file = to_value(on.save()).unwrap();
         assert_eq!(to_value(restored.save()).unwrap(), file);
     }
+}
+
+/// The built-in definitions, but the first state of these items ends after
+/// `tics`.
+fn short_lived(items: &[u16], tics: i32) -> &'static GameDefinitions {
+    let mut game = GameDefinitions::builtin().clone();
+    for &item in items {
+        let id = game.map_thing(item).unwrap().states.spawn;
+        let mut state = *game.state(id).unwrap();
+        (state.tics, state.next) = (tics, StateId::NULL);
+        game.replace_state(id, state);
+    }
+    Box::leak(Box::new(game))
+}
+
+#[test]
+fn items_whose_states_end_vanish_and_are_no_longer_there_to_take() {
+    let game = short_lived(&[CLIP, BLUE_KEY], 10);
+    // Out of reach first, then under the player.
+    let things = [thing(CLIP, -100., 90.), thing(BLUE_KEY, -100., 90.)];
+    let mut world = start_with(&map(0, &things), CompatLevel::Doom19, game);
+    assert_eq!(loose(&world), [CLIP, BLUE_KEY]);
+    run(&mut world, 12);
+    assert_eq!(world.level().actors().count(), 0);
+    assert!(world.teleport_player(MapPoint { x: -100., y: 90. }, 0));
+    let empty_handed = world.body().inventory();
+    run(&mut world, 3);
+    assert_eq!(world.body().inventory(), empty_handed);
+    let blue = KeyLock::Color { color: KeyColor::Blue, item: KeyItem::Card };
+    assert!(!world.body().has_keys_for(blue));
+}
+
+#[test]
+fn an_item_with_states_can_be_taken_and_saved_while_it_lasts() {
+    let game = short_lived(&[CLIP], 3_000);
+    let map = map(0, &[thing(CLIP, -100., 90.)]);
+    let mut world = start_with(&map, CompatLevel::Doom19, game);
+    run(&mut world, 2);
+    let file = to_value(world.save()).unwrap();
+    let mut restored = start_with(&map, CompatLevel::Doom19, game);
+    restored.restore(from_value(file.clone()).unwrap()).unwrap();
+    assert_eq!(to_value(restored.save()).unwrap(), file);
+    let empty_handed = restored.body().inventory();
+    assert!(restored.teleport_player(MapPoint { x: -100., y: 90. }, 0));
+    run(&mut restored, 2);
+    assert_ne!(restored.body().inventory(), empty_handed);
+    assert_eq!(restored.level().item_totals(), (1, 1));
 }

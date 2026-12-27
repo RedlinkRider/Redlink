@@ -365,13 +365,28 @@ impl GameDefinitions {
     pub fn is_static(&self, thing: &ActorDefinition) -> bool {
         thing.flags.special
             || (matches!(thing.class, ActorClass::Thing(_))
-                && !thing.flags.shootable
-                && self.only_shows(thing.states.spawn))
+                && self.lies_still(thing))
     }
 
-    /// Whether the states from `first` on have no action functions and either
-    /// come back to it or last forever.
-    fn only_shows(&self, first: StateId) -> bool {
+    /// Whether things of this kind do no more than show the same pictures
+    /// over and over: they are not shootable, and the states they spawn in
+    /// have no action functions and come back to the first or last forever.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// let still = |number| game.map_thing(number).map(|it| game.lies_still(it));
+    /// // A stimpack, a dead lost soul and a barrel.
+    /// let found = [2011, 23, 2035].map(still);
+    /// assert_eq!(found, [true, false, false].map(Some));
+    /// ```
+    #[must_use]
+    pub fn lies_still(&self, thing: &ActorDefinition) -> bool {
+        if thing.flags.shootable {
+            return false;
+        }
+        let first = thing.states.spawn;
         let mut id = first;
         // No row of states is longer than all of them.
         for _ in 0..self.states.len() {

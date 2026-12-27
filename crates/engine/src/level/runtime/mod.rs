@@ -976,6 +976,7 @@ impl RuntimeLevel {
             return;
         }
         self.loose_things = self.things_on_carrying_floors();
+        self.loose_things.extend(self.lively_items());
         let doll_starts = self.voodoo_doll_starts();
         let placements: Vec<_> = self
             .things
@@ -1032,9 +1033,10 @@ impl RuntimeLevel {
     }
 
     /// Whether the map thing is loose: an item or a decoration that a floor
-    /// may carry, so that an [actor](Self::actors) with its ID stands for it
-    /// from the start of the level. The rest never move. See the
-    /// [example](Self).
+    /// may carry, or an item that does more than
+    /// [lie still](GameDefinitions::lies_still), so that an
+    /// [actor](Self::actors) with its ID stands for it from the start of the
+    /// level. The rest never move. See the [example](Self).
     #[must_use]
     pub fn thing_is_loose(&self, id: RuntimeThingId) -> bool {
         self.loose_things.contains(&id)
@@ -1048,6 +1050,16 @@ impl RuntimeLevel {
         self.thing_is_loose(id)
             .then(|| self.actors().find(|actor| actor.map_thing == Some(id)))
             .flatten()
+    }
+
+    /// The items a patch gave states that act or end, or made shootable.
+    fn lively_items(&self) -> Vec<RuntimeThingId> {
+        let game = self.definitions();
+        let lively = |thing: &&RuntimeThing| {
+            game.static_thing(thing.type_id)
+                .is_some_and(|definition| !game.lies_still(definition))
+        };
+        self.things.iter().filter(lively).map(|thing| thing.id).collect()
     }
 
     /// The items and decorations on the floors that carry when the level
