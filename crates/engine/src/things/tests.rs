@@ -159,9 +159,15 @@ fn doom_monsters_come_from_their_actor_definitions() {
     assert_eq!((spectre.sprite, spectre.radius), ("SARG", 30));
     for type_id in [3004, 9, 3001, 3002, 58, 3005, 3003, 3006, 7, 16] {
         let monster = doom_monster_definition(type_id).unwrap();
-        let actor = redlink_definitions::actors::doom_actor(type_id).unwrap();
+        let actor = redlink_definitions::GameDefinitions::builtin()
+            .map_actor(type_id)
+            .unwrap();
         assert_eq!(
-            (monster.health, monster.radius, monster.height),
+            (
+                i32::from(monster.health),
+                f64::from(monster.radius),
+                f64::from(monster.height)
+            ),
             (actor.health, actor.radius, actor.height),
             "editor number {type_id}"
         );

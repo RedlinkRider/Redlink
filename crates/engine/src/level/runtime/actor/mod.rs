@@ -9,9 +9,7 @@ use super::{
 use crate::level::PositionQueryInput;
 use crate::things::{DoomPickupKind, DoomThingAppearance, doom_pickup_kind};
 use redlink_definitions::ActorDefinition;
-use redlink_definitions::actors::{
-    ActorClass, ActorFlags, StateLabel, doom_actor,
-};
+use redlink_definitions::actors::{ActorFlags, StateLabel};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -486,24 +484,18 @@ impl RuntimeLevel {
     pub(crate) fn spawn_map_monster(
         &mut self,
         thing: &RuntimeThing,
-        definition: crate::DoomMonsterDefinition,
+        definition: &ActorDefinition,
     ) -> Result<ActorId, ActorSpawnError> {
-        let actor = doom_actor(definition.type_id);
         let sector =
             self.sector(thing.sector).ok_or(ActorSpawnError::OutsideLevel)?;
-        let feet_z = if actor.is_some_and(|actor| actor.flags.spawn_ceiling) {
-            sector.ceiling_height - f64::from(definition.height)
+        let feet_z = if definition.flags.spawn_ceiling {
+            sector.ceiling_height - definition.height
         } else {
             sector.floor_height + thing.height
         };
-        let spawn = RuntimeActorSpawn {
-            position: thing.position,
-            feet_z,
-            radius: f64::from(definition.radius),
-            height: f64::from(definition.height),
-            health: i32::from(definition.health),
-            solid: actor.is_none_or(|actor| !actor.flags.no_blockmap),
-        };
+        let solid = !definition.flags.no_blockmap;
+        let spawn =
+            RuntimeActorSpawn::of(definition, thing.position, feet_z, solid);
         if !spawn.feet_z.is_finite() {
             return Err(ActorSpawnError::InvalidBounds);
         }
@@ -514,13 +506,13 @@ impl RuntimeLevel {
             spawn,
             spawn.feet_z == sector.floor_height,
             Some(thing.id),
-            Some(definition.type_id),
+            definition.editor_number,
             spawn_angle_degrees(thing.angle_degrees),
         )?;
-        let state = actor.and_then(|actor| self.map_monster_state(actor.class));
+        let state = self.map_monster_state(definition);
         let reaction_time = match (self.skill, state) {
             (SkillLevel::Nightmare, _) | (_, None) => 0,
-            (_, Some(state)) => state.definition().reaction_time,
+            (_, Some(_)) => definition.reaction_time,
         };
         if let Some(actor) = self.actors.get_mut(id) {
             actor.state = state;
@@ -532,8 +524,11 @@ impl RuntimeLevel {
 
     /// The spawn state a map monster starts in, a random part of the way
     /// through. Source: `P_SpawnMobj`.
-    fn map_monster_state(&mut self, class: ActorClass) -> Option<ActorState> {
-        let mut state = ActorState::enter(class, StateLabel::Spawn)?
+    fn map_monster_state(
+        &mut self,
+        definition: &ActorDefinition,
+    ) -> Option<ActorState> {
+        let mut state = ActorState::enter(definition.class, StateLabel::Spawn)?
             .with_fast_monsters(self.fast_monsters());
         state.randomize_tics(self.random.byte());
         Some(state)

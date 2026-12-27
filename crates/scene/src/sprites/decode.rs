@@ -190,7 +190,7 @@ impl<'a> SpriteDecoder<'a> {
     fn actor_images(&mut self, key: ActorImagesKey) -> Vec<ActorFrameImages> {
         let (sprite_frames, thing_type) = match key {
             ActorImagesKey::Class(class) => {
-                let definition = class.definition();
+                let definition = GameDefinitions::builtin().actor(class);
                 (actor_sprite_frames(class), definition.editor_number)
             }
             ActorImagesKey::EditorNumber(editor_number) => (

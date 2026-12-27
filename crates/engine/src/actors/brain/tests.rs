@@ -222,7 +222,7 @@ fn a_spawn_shot_brings_one_monster_under(ceiling: f64) {
         .filter(|actor| {
             actor.state().is_some_and(|state| {
                 let class = state.class();
-                class.definition().editor_number.is_some()
+                state.definition().editor_number.is_some()
                     && !matches!(
                         class,
                         ActorClass::BossSpit | ActorClass::BossTarget

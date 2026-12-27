@@ -1,5 +1,6 @@
 use crate::level::approx_distance;
 use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
+use redlink_definitions::GameDefinitions;
 use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::ActionFunction;
 use redlink_definitions::actors::StateLabel;
@@ -36,7 +37,7 @@ fn room_with_zombieman() -> (RuntimeLevel, ActorId) {
     let mut level = open_room();
     let thing = level.add_test_thing(point(0.0, 0.0), 0.0, ZOMBIEMAN, 0);
     let thing = *level.thing(thing).unwrap();
-    let definition = crate::doom_monster_definition(ZOMBIEMAN).unwrap();
+    let definition = GameDefinitions::builtin().map_actor(ZOMBIEMAN).unwrap();
     let id = level.spawn_map_monster(&thing, definition).unwrap();
     (level, id)
 }
@@ -100,7 +101,8 @@ fn map_monsters_face_their_angle_rounded_down_to_45_degrees() {
         );
         let mut thing = *level.thing(thing).unwrap();
         thing.angle_degrees = u16::from_ne_bytes(i16::to_ne_bytes(map_angle));
-        let definition = crate::doom_monster_definition(ZOMBIEMAN).unwrap();
+        let definition =
+            GameDefinitions::builtin().map_actor(ZOMBIEMAN).unwrap();
         let id = level.spawn_map_monster(&thing, definition).unwrap();
         assert_eq!(level.actor(id).unwrap().angle_degrees(), facing);
     }

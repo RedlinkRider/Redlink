@@ -1,7 +1,7 @@
 //! Classic Doom map-thing spawn appearances and blocking classification.
 
-use redlink_definitions::GameDefinitions;
-use redlink_definitions::actors::{ActorDefinition, WeaponType, doom_actor};
+use redlink_definitions::actors::WeaponType;
+use redlink_definitions::{ActorDefinition, GameDefinitions};
 
 /// Whether a static map thing is scenery or an inventory item.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -491,7 +491,9 @@ pub fn doom_thing_appearance(type_id: u16) -> Option<DoomThingAppearance> {
 /// See the [example](doom_thing_appearance).
 #[must_use]
 pub fn doom_monster_definition(type_id: u16) -> Option<DoomMonsterDefinition> {
-    doom_actor(type_id).and_then(|actor| monster_from_actor(type_id, actor))
+    GameDefinitions::builtin()
+        .map_actor(type_id)
+        .and_then(|actor| monster_from_actor(type_id, actor))
 }
 
 fn monster_from_actor(
@@ -504,9 +506,9 @@ fn monster_from_actor(
         type_id,
         sprite: game.sprite(spawn.sprite)?,
         frame: spawn.frame_letter()?,
-        health: actor.health,
-        radius: actor.radius,
-        height: actor.height,
+        health: actor.health as u16,
+        radius: actor.radius as u8,
+        height: actor.height as u8,
     })
 }
 

@@ -13,6 +13,7 @@ use crate::level::deep_water::water_controls;
 use crate::level::friction::sector_friction;
 use crate::level::light_transfer::borrowed_lights;
 use crate::specials::{decode_line_special, decode_sector_special};
+use redlink_definitions::GameDefinitions;
 
 #[cfg(test)]
 type TestLine = (MapPoint, MapPoint, Option<usize>, Option<usize>, u32);
@@ -300,7 +301,7 @@ impl RuntimeLevel {
         let sector = self.point_sector(position).unwrap();
         let thing = self.add_test_thing(position, 0.0, type_id, sector.0);
         let thing = self.things[thing.0];
-        let definition = crate::doom_monster_definition(type_id).unwrap();
+        let definition = GameDefinitions::builtin().map_actor(type_id).unwrap();
         self.spawn_map_monster(&thing, definition).unwrap()
     }
 

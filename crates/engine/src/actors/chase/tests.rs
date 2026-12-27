@@ -2,6 +2,7 @@ use super::{BLOCK_MONSTERS, MoveBlocked, turn_toward};
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::TWO_SIDED;
 use crate::level::{ActorId, MapPoint, MoveDirection, RuntimeLevel, SightBody};
+use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::StateLabel;
 
 const ZOMBIEMAN: u16 = 3004;
@@ -30,7 +31,7 @@ fn room(divider: Option<u32>) -> (RuntimeLevel, ActorId) {
         RuntimeLevel::test_level(&[(0.0, 128.0)], &lines, point(0.0, 0.0));
     let thing = level.add_test_thing(point(0.0, 0.0), 0.0, ZOMBIEMAN, 0);
     let thing = *level.thing(thing).unwrap();
-    let definition = crate::doom_monster_definition(ZOMBIEMAN).unwrap();
+    let definition = GameDefinitions::builtin().map_actor(ZOMBIEMAN).unwrap();
     let id = level.spawn_map_monster(&thing, definition).unwrap();
     (level, id)
 }

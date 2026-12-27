@@ -10,9 +10,7 @@ use crate::specials::{
 use crate::things::{
     DoomThingKind, DoomThingSpawnHeight, doom_thing_appearance,
 };
-use redlink_definitions::actors::{
-    ActorClass, BossDeathSpecial, WeaponType, doom_actor,
-};
+use redlink_definitions::actors::{ActorClass, BossDeathSpecial, WeaponType};
 use redlink_definitions::{GameMission, LumpName, MapFormat, MapNodeChild};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -48,6 +46,7 @@ pub use actor::{
 pub(crate) use actor::{MoveDirection, StateTic, spawn_angle_degrees};
 use events::TicEvents;
 pub(crate) use events::{DollHit, PlayerHit};
+use redlink_definitions::GameDefinitions;
 pub use sight::SightBody;
 
 pub(crate) const TWO_SIDED: u32 = 0x0004;
@@ -971,7 +970,9 @@ impl RuntimeLevel {
             .copied()
             .collect();
         for thing in placements {
-            let spawned = match crate::doom_monster_definition(thing.type_id) {
+            let spawned = match GameDefinitions::builtin()
+                .map_actor(thing.type_id)
+            {
                 Some(definition) => self.spawn_map_monster(&thing, definition),
                 None if doll_starts.contains(&thing.id) => {
                     self.spawn_voodoo_doll(&thing)
@@ -1000,7 +1001,8 @@ impl RuntimeLevel {
     /// without them, only barrels.
     fn monster_allowed(&self, type_id: u16) -> bool {
         self.monsters_enabled
-            || doom_actor(type_id)
+            || GameDefinitions::builtin()
+                .map_actor(type_id)
                 .is_some_and(|actor| actor.class == ActorClass::ExplosiveBarrel)
     }
 
