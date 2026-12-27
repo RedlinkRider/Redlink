@@ -34,9 +34,7 @@ fn player_teleport_uses_the_accepted_crossing_and_cancels_remaining_motion() {
     let fog = redlink_definitions::actors::ActorClass::TeleportFog;
     let fogs: Vec<_> = level
         .actors()
-        .filter(|actor| {
-            actor.state().is_some_and(|state| state.definition().class == fog)
-        })
+        .filter(|actor| actor.state().is_some_and(|state| state.class() == fog))
         .map(|fog| fog.position())
         .collect();
     let [behind, ahead] = fogs[..] else { panic!("{fogs:?}") };

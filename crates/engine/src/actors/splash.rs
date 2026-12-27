@@ -32,7 +32,7 @@ impl RuntimeLevel {
             .actors()
             .filter(|actor| actor.id() != id && actor.is_shootable())
             .filter(|actor| {
-                let class = actor.state.map(|state| state.definition().class);
+                let class = actor.state.map(|state| state.class());
                 !matches!(
                     class,
                     Some(ActorClass::Cyberdemon | ActorClass::SpiderMastermind)

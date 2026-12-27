@@ -41,9 +41,9 @@ fn teleport_fogs(level: &RuntimeLevel) -> Vec<(MapPoint, f64)> {
     level
         .actors()
         .filter(|actor| {
-            actor.state().is_some_and(|state| {
-                state.definition().class == ActorClass::TeleportFog
-            })
+            actor
+                .state()
+                .is_some_and(|state| state.class() == ActorClass::TeleportFog)
         })
         .map(|fog| (fog.position(), fog.feet_z()))
         .collect()

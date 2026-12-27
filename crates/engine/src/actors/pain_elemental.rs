@@ -127,9 +127,9 @@ impl RuntimeLevel {
     fn lost_soul_count(&self) -> usize {
         self.actors()
             .filter(|actor| {
-                actor.state.is_some_and(|state| {
-                    state.definition().class == ActorClass::LostSoul
-                })
+                actor
+                    .state
+                    .is_some_and(|state| state.class() == ActorClass::LostSoul)
             })
             .count()
     }

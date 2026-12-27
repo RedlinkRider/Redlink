@@ -370,9 +370,9 @@ fn a_crusher_draws_blood_from_monsters_and_players_but_not_from_barrels() {
     const BARREL: u16 = 2035;
     let blood = |level: &RuntimeLevel| {
         let is_blood = |actor: &&crate::level::RuntimeActor| {
-            actor.state().is_some_and(|state| {
-                state.definition().class == ActorClass::Blood
-            })
+            actor
+                .state()
+                .is_some_and(|state| state.class() == ActorClass::Blood)
         };
         level.actors().filter(is_blood).map(|actor| actor.feet_z()).next()
     };

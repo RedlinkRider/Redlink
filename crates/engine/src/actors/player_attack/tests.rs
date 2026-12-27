@@ -117,9 +117,7 @@ fn a_close_shotgun_blast_lands_all_seven_pellets() {
 fn first_of(level: &RuntimeLevel, class: ActorClass) -> Option<ActorId> {
     level
         .actors()
-        .find(|actor| {
-            actor.state().map(|state| state.definition().class) == Some(class)
-        })
+        .find(|actor| actor.state().map(|state| state.class()) == Some(class))
         .map(|actor| actor.id())
 }
 

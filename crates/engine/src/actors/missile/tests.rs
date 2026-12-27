@@ -33,9 +33,9 @@ fn missiles(level: &RuntimeLevel) -> Vec<ActorId> {
     level
         .actors()
         .filter(|actor| {
-            actor.state().is_some_and(|state| {
-                state.definition().class == ActorClass::DoomImpBall
-            })
+            actor
+                .state()
+                .is_some_and(|state| state.class() == ActorClass::DoomImpBall)
         })
         .map(|actor| actor.id())
         .collect()

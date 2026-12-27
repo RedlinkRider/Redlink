@@ -273,7 +273,7 @@ impl RuntimeLevel {
     ) {
         let Some(missile) = self.actor(id) else { return };
         let class = |actor: &RuntimeActor| {
-            actor.state.map(|state| state.definition().class.species())
+            actor.state.map(|state| state.class().species())
         };
         let shooter = missile.shooter;
         let shooter_class = match shooter {

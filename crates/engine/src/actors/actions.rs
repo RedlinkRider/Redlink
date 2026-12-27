@@ -226,7 +226,7 @@ impl RuntimeLevel {
         let Some(class) = self
             .actor(id)
             .and_then(|actor| actor.state())
-            .map(|state| state.definition().class)
+            .map(|state| state.class())
         else {
             return;
         };
@@ -255,7 +255,7 @@ impl RuntimeLevel {
     ) {
         let Some(actor) = self.actor(id) else { return };
         let Some(effect) =
-            actor.state().and_then(|state| select(state.definition().class))
+            actor.state().and_then(|state| select(state.class()))
         else {
             return;
         };

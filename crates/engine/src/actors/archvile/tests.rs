@@ -37,9 +37,9 @@ fn fire(level: &RuntimeLevel) -> ActorId {
     let fires: Vec<_> = level
         .actors()
         .filter(|actor| {
-            actor.state().is_some_and(|state| {
-                state.definition().class == ActorClass::ArchvileFire
-            })
+            actor
+                .state()
+                .is_some_and(|state| state.class() == ActorClass::ArchvileFire)
         })
         .map(|actor| actor.id())
         .collect();

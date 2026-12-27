@@ -34,7 +34,7 @@ fn effects(level: &RuntimeLevel, class: ActorClass) -> Vec<&RuntimeActor> {
     level
         .actors()
         .filter(|actor| {
-            actor.state().is_some_and(|state| state.definition().class == class)
+            actor.state().is_some_and(|state| state.class() == class)
         })
         .collect()
 }

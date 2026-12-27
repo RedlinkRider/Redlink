@@ -65,7 +65,7 @@ impl RuntimeLevel {
         let sound = self
             .actor(id)
             .and_then(|actor| actor.state)
-            .and_then(|state| state.definition().class.active_sound());
+            .and_then(|state| state.class().active_sound());
         if sound.is_some()
             && (self.level_tics() as u64)
                 .wrapping_mul(0x9E37_79B9)

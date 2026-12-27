@@ -34,7 +34,7 @@ impl ActorRecord {
             id: actor.id(),
             class: actor.state().map_or_else(
                 || "-".to_owned(),
-                |state| format!("{:?}", state.definition().class),
+                |state| format!("{:?}", state.class()),
             ),
             start: actor.position(),
             first_state: state.clone(),

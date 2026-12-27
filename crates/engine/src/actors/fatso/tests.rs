@@ -31,9 +31,9 @@ fn volley_directions(volley: FatVolley) -> Vec<f64> {
     let mut directions: Vec<_> = level
         .actors()
         .filter(|actor| {
-            actor.state().is_some_and(|state| {
-                state.definition().class == ActorClass::FatShot
-            })
+            actor
+                .state()
+                .is_some_and(|state| state.class() == ActorClass::FatShot)
         })
         .map(|shot| {
             let [x, y, _] = shot.momentum;

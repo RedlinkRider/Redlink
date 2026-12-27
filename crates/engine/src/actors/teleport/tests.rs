@@ -120,9 +120,9 @@ fn a_teleporting_monster_leaves_fog_behind_and_20_units_ahead_of_it() {
     let fogs: Vec<_> = level
         .actors()
         .filter(|actor| {
-            actor.state().is_some_and(|state| {
-                state.definition().class == ActorClass::TeleportFog
-            })
+            actor
+                .state()
+                .is_some_and(|state| state.class() == ActorClass::TeleportFog)
         })
         .map(|fog| fog.position())
         .collect();

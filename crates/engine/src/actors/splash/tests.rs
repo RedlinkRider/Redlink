@@ -32,8 +32,7 @@ fn rocket(level: &RuntimeLevel) -> Option<ActorId> {
     level
         .actors()
         .find(|actor| {
-            actor.state().map(|state| state.definition().class)
-                == Some(ActorClass::Rocket)
+            actor.state().map(|state| state.class()) == Some(ActorClass::Rocket)
         })
         .map(|actor| actor.id())
 }
@@ -91,10 +90,7 @@ fn run_explosions(
 }
 
 fn classes(level: &RuntimeLevel) -> Vec<ActorClass> {
-    level
-        .actors()
-        .filter_map(|actor| Some(actor.state()?.definition().class))
-        .collect()
+    level.actors().filter_map(|actor| Some(actor.state()?.class())).collect()
 }
 
 #[test]

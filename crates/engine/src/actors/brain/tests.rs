@@ -42,7 +42,7 @@ fn explosions(level: &RuntimeLevel) -> usize {
         .actors()
         .filter(|actor| {
             actor.state().is_some_and(|state| {
-                state.definition().class == ActorClass::BrainExplosion
+                state.class() == ActorClass::BrainExplosion
             })
         })
         .count()
@@ -102,7 +102,7 @@ fn an_explosion_starts_the_next_one_beside_it() {
         .actors()
         .filter(|actor| {
             actor.state().is_some_and(|state| {
-                state.definition().class == ActorClass::BrainExplosion
+                state.class() == ActorClass::BrainExplosion
             })
         })
         .map(|actor| actor.position())
@@ -136,9 +136,9 @@ fn shots(level: &RuntimeLevel) -> Vec<ActorId> {
     level
         .actors()
         .filter(|actor| {
-            actor.state().is_some_and(|state| {
-                state.definition().class == ActorClass::SpawnShot
-            })
+            actor
+                .state()
+                .is_some_and(|state| state.class() == ActorClass::SpawnShot)
         })
         .map(|actor| actor.id())
         .collect()
@@ -191,7 +191,7 @@ fn spawn_fly_invalidates_the_shot_before_its_slot_is_reused() {
         .actors()
         .find(|actor| actor.id().index() == shot.index())
         .unwrap();
-    assert_eq!(fog.state().unwrap().definition().class, ActorClass::SpawnFire);
+    assert_eq!(fog.state().unwrap().class(), ActorClass::SpawnFire);
     let fog_id = fog.id();
     assert_ne!(fog_id, shot);
 
@@ -221,7 +221,7 @@ fn a_spawn_shot_brings_one_monster_under(ceiling: f64) {
         .actors()
         .filter(|actor| {
             actor.state().is_some_and(|state| {
-                let class = state.definition().class;
+                let class = state.class();
                 class.definition().editor_number.is_some()
                     && !matches!(
                         class,
@@ -240,9 +240,9 @@ fn a_spawned_monster_adds_a_kill_beyond_the_map_total() {
     let imp = level
         .actors()
         .find(|actor| {
-            actor.state().is_some_and(|state| {
-                state.definition().class == ActorClass::DoomImp
-            })
+            actor
+                .state()
+                .is_some_and(|state| state.class() == ActorClass::DoomImp)
         })
         .map(|actor| actor.id())
         .unwrap();

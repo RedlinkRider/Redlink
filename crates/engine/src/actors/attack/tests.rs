@@ -145,8 +145,7 @@ fn cacodemons_and_barons_strike_in_reach_and_throw_balls_from_afar() {
             level
                 .actors()
                 .filter(|actor| {
-                    actor.state().map(|state| state.definition().class)
-                        == Some(ball)
+                    actor.state().map(|state| state.class()) == Some(ball)
                 })
                 .count()
         };

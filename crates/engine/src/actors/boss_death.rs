@@ -40,7 +40,7 @@ impl RuntimeLevel {
     /// specials, and Commander Keen's door when the map has a Keen.
     pub(crate) fn boss_death_tags(&self) -> Vec<u16> {
         let has_keen = self.actors().any(|actor| {
-            actor.state().map(|state| state.definition().class)
+            actor.state().map(|state| state.class())
                 == Some(ActorClass::CommanderKeen)
         });
         let keen = has_keen.then_some(KEEN_DEATH_EFFECT);
@@ -54,9 +54,8 @@ impl RuntimeLevel {
 
     /// The class of actor `id` when no other actor of its class lives.
     fn last_of_class(&self, id: ActorId) -> Option<ActorClass> {
-        let class = |actor: &RuntimeActor| {
-            actor.state().map(|state| state.definition().class)
-        };
+        let class =
+            |actor: &RuntimeActor| actor.state().map(|state| state.class());
         let boss = self.actor(id).and_then(class)?;
         let others_live = self.actors().any(|actor| {
             actor.id() != id && actor.is_alive() && class(actor) == Some(boss)

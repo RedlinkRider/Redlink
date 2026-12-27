@@ -128,7 +128,7 @@ pub(crate) fn write_report(
             output,
             "actor\t{}\t{:?}\t{:.1}\t{:.1}\t{}",
             actor.id().index(),
-            actor.state().map(|s| s.definition().class),
+            actor.state().map(|s| s.class()),
             actor.position().x,
             actor.position().y,
             state

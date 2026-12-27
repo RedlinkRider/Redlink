@@ -413,7 +413,7 @@ impl WorldThingSprites {
             return Some(WorldSprite { position, floor_height, ..sprite });
         }
         let key = match state {
-            Some(state) => ActorImagesKey::Class(state.definition().class),
+            Some(state) => ActorImagesKey::Class(state.class()),
             None => ActorImagesKey::EditorNumber(actor.type_id()?),
         };
         let frames = self.actor_images.get(&key)?;

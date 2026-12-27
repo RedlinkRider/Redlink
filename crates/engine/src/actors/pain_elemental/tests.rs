@@ -37,9 +37,9 @@ fn lost_souls(level: &RuntimeLevel) -> Vec<(MapPoint, bool, bool)> {
     level
         .actors()
         .filter(|actor| {
-            actor.state().is_some_and(|state| {
-                state.definition().class == ActorClass::LostSoul
-            })
+            actor
+                .state()
+                .is_some_and(|state| state.class() == ActorClass::LostSoul)
         })
         .map(|soul| (soul.position(), soul.skull_fly, soul.is_alive()))
         .collect()
