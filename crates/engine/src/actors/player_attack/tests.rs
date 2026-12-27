@@ -240,3 +240,25 @@ fn berserk_makes_a_punch_ten_times_as_hard() {
     let lost = 1000 - level.actor(id).unwrap().health();
     assert!((20..=200).contains(&lost) && lost % 20 == 0, "{lost}");
 }
+
+#[test]
+fn an_impassable_two_sided_fence_allows_autoaim_and_bullets() {
+    // PTR_AimTraverse and PTR_ShootTraverse use the opening, ignoring
+    // the movement blocking flag and the middle texture.
+    const FENCE: u32 = 0x0001 | 0x0004;
+    for (floor, ceiling, open) in [(0., 128., true), (64., 64., false)] {
+        let lines =
+            [(point(128., -64.), point(128., 64.), Some(0), Some(1), FENCE)];
+        let mut level = RuntimeLevel::test_level(
+            &[(0., 128.), (floor, ceiling)],
+            &lines,
+            point(0., 0.),
+        );
+        let id = level.add_test_monster(point(300., 0.), ZOMBIEMAN);
+        let start =
+            crate::level::ActorTracePoint { position: point(0., 0.), z: 36. };
+        assert_eq!(level.autoaim(start, 0.).is_some(), open);
+        level.fire_player_bullets(player(), (0., 0.), 1, true);
+        assert_eq!(health_lost(&level, id) > 0, open);
+    }
+}
