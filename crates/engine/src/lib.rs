@@ -6,18 +6,19 @@
 //! ```
 //! use redlink_engine::{PlayerBody, PlayerCommand, PositionQueryInput, RuntimeLevel,
 //!                      World, query_position};
-//! use redlink_resources::{GameDefinitions, LoadedMap, ResourceStore};
+//! use redlink_resources::{LoadedMap, ResourceStore};
 //!
 //! fn start(loaded: &LoadedMap, resources: &ResourceStore)
 //!     -> Result<World, Box<dyn std::error::Error>>
 //! {
-//!     let LoadedMap { data, textures, compat_level, compat_options, .. } = loaded;
+//!     let LoadedMap { data, textures, compat_level, compat_options, definitions, .. } =
+//!         loaded;
 //!     let profile = RuntimeLevel::start_profile(data, *compat_level)
 //!         .with_options(*compat_options);
 //!     let level = RuntimeLevel::start(
 //!         data,
 //!         profile,
-//!         GameDefinitions::builtin(),
+//!         definitions,
 //!         &|name| textures.side_height(name),
 //!         &resources.decode_switch_pairs(profile, textures)?,
 //!         Default::default(),

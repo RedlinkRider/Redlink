@@ -49,7 +49,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let level = RuntimeLevel::start(
         &loaded.data,
         profile,
-        resources.game_definitions(),
+        loaded.definitions,
         &|name| loaded.textures.side_height(name),
         &switches,
         options,

@@ -126,7 +126,7 @@ impl ResourceStore {
     }
 
     /// The level named by the WAD's own `COMPLVL` lump, if it is a known one.
-    fn declared_level(&self, mount: MountId) -> Option<CompatLevel> {
+    pub(crate) fn declared_level(&self, mount: MountId) -> Option<CompatLevel> {
         let text = self.own_text(mount, "COMPLVL")?;
         let wad = self.mount_source(mount);
         let name = text.trim().to_ascii_lowercase();

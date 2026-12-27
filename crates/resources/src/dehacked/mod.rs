@@ -210,6 +210,10 @@ pub enum ProblemKind {
     /// The property needs an episode, a map and seconds, or the last two.
     #[error("`{0}` is no par time, as in `par 1 30` or `par 1 1 30`")]
     NotAParTime(String),
+    /// It came after the standard the WAD says it is made for. Source: the
+    /// `COMPLVL` lump.
+    #[error("{0} is newer than the WAD's compatibility level")]
+    TooNew(String),
     /// The game's tables have nothing with this number.
     #[error("there is no {0}")]
     Missing(String),

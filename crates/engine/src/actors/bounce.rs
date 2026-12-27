@@ -1,6 +1,5 @@
-//! Bouncing of things with MBF's `BOUNCES` flag, such as grenades. As in
-//! Helion, it works under every compatibility level. Source: `P_ZMovement`
-//! and `P_XYMovement` in MBF.
+//! Bouncing of things with MBF's `BOUNCES` flag, such as grenades. Source:
+//! `P_ZMovement` and `P_XYMovement` in MBF.
 
 use redlink_definitions::actors::ActorFlags;
 

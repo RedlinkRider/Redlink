@@ -3,13 +3,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use redlink_definitions::GameDefinitions;
+use redlink_definitions::{
+    CompatLevel, CompatibilityStandard, GameDefinitions,
+};
 use tracing::{info, warn};
 
 use crate::checksum::{WadIdentity, checksum};
 use crate::dehacked::{BlockKind, Patch, Problem, ProblemKind};
 use crate::store::file_name;
-use crate::{ResourceError, ResourceStore};
+use crate::{ResourceError, ResourceId, ResourceStore};
 
 /// A patch from a file of its own, not from a WAD.
 pub(crate) struct PatchFile {
@@ -73,7 +75,13 @@ impl ResourceStore {
 
     fn mount_patch(&mut self, patch: PatchFile) {
         self.patches.push(patch);
+        self.forget_definitions();
+    }
+
+    /// Makes the definitions anew when next asked for.
+    pub(crate) fn forget_definitions(&mut self) {
         self.game_definitions = OnceLock::new();
+        self.older_definitions = Default::default();
     }
 
     /// The file name and checksum of every patch from a file of its own, in
@@ -112,20 +120,52 @@ impl ResourceStore {
     #[must_use]
     pub fn game_definitions(&self) -> &'static GameDefinitions {
         self.game_definitions.get_or_init(|| {
-            let lumps = self.patch_lumps();
-            if lumps.is_empty() && self.patches.is_empty() {
+            if self.patch_lumps().is_empty() && self.patches.is_empty() {
                 return GameDefinitions::builtin();
             }
             let mut game = GameDefinitions::builtin().clone();
-            for (source, bytes) in lumps {
-                apply(source, &Patch::read(bytes), &mut game);
-            }
-            for (source, patch) in self.patches.iter().flat_map(|it| &it.parts)
-            {
-                apply(source, patch, &mut game);
-            }
+            self.apply_patches(&mut game, apply);
             Box::leak(Box::new(game))
         })
+    }
+
+    /// The [definitions](Self::game_definitions) for the map at marker `map`.
+    ///
+    /// If its WAD names its level in a `COMPLVL` lump, they hold nothing
+    /// newer: patches cannot use it, and what they ask for in vain is logged.
+    /// Any other WAD gets everything, as many use MBF's additions without
+    /// saying so.
+    #[must_use]
+    pub fn definitions_for(&self, map: ResourceId) -> &'static GameDefinitions {
+        let mount = map.mount();
+        let older = Some(mount)
+            .filter(|&mount| !self.is_base_iwad(mount))
+            .and_then(|mount| self.declared_level(mount))
+            .map(CompatLevel::standard)
+            .filter(|it| !it.includes(CompatibilityStandard::NEWEST));
+        let Some((standard, made)) = older.and_then(|standard| {
+            Some((standard, self.older_definitions.get(standard as usize)?))
+        }) else {
+            return self.game_definitions();
+        };
+        made.get_or_init(|| {
+            let mut game = GameDefinitions::builtin_for(standard);
+            self.apply_patches(&mut game, apply_older);
+            Box::leak(Box::new(game))
+        })
+    }
+
+    fn apply_patches(
+        &self,
+        game: &mut GameDefinitions,
+        apply: fn(&str, &Patch, &mut GameDefinitions),
+    ) {
+        for (source, bytes) in self.patch_lumps() {
+            apply(source, &Patch::read(bytes), game);
+        }
+        for (source, patch) in self.patches.iter().flat_map(|it| &it.parts) {
+            apply(source, patch, game);
+        }
     }
 
     /// Every `DEHACKED` lump with the WAD it is in. A later one adds to the
@@ -206,8 +246,20 @@ impl IncludeReader {
 fn apply(source: &str, patch: &Patch, game: &mut GameDefinitions) {
     let not_applied = patch.apply(game);
     info!(source, blocks = patch.blocks.len(), "applied a DeHackEd patch");
+    log(source, patch.problems.iter().chain(&not_applied));
+}
+
+/// Applies one patch to the definitions of an older standard, and logs only
+/// what is too new for it. The rest is logged with the full definitions.
+fn apply_older(source: &str, patch: &Patch, game: &mut GameDefinitions) {
+    let not_applied = patch.apply(game);
+    let too_new = |it: &&Problem| matches!(it.kind, ProblemKind::TooNew(_));
+    log(source, not_applied.iter().filter(too_new));
+}
+
+fn log<'a>(source: &str, problems: impl Iterator<Item = &'a Problem>) {
     let mut kinds: Vec<(&Problem, usize)> = Vec::new();
-    for problem in patch.problems.iter().chain(&not_applied) {
+    for problem in problems {
         let same = |it: &&mut (&Problem, usize)| it.0.kind == problem.kind;
         match kinds.iter_mut().find(same) {
             Some((_, count)) => *count += 1,

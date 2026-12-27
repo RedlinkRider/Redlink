@@ -37,6 +37,7 @@
   `PlaySound`, `RandomJump`, `Die`, `Mushroom` and `LineEffect`.
 - Things that a patch gives MBF's `BOUNCES` flag bounce off floors, ceilings and walls, and those
   with `TOUCHY`, such as mines, die when something touches them.
+- Patches cannot use what is newer than the level a WAD names in `COMPLVL`; the log lists it.
 
 ### Fixed bugs
 

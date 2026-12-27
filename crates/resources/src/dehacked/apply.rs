@@ -67,10 +67,12 @@ impl Block {
         };
         match &self.kind {
             &BlockKind::Thing(number) => {
-                let missing =
-                    || ProblemKind::Missing(format!("thing {number}"));
-                let number = u16::try_from(number).map_err(|_| missing())?;
-                let mut thing = *game.thing(number).ok_or_else(missing)?;
+                let missing = |known| absent(known, format!("thing {number}"));
+                let number =
+                    u16::try_from(number).map_err(|_| missing(false))?;
+                let known = GameDefinitions::builtin().thing(number).is_some();
+                let mut thing =
+                    *game.thing(number).ok_or_else(|| missing(known))?;
                 each(&mut |property| change_thing(&mut thing, property, game));
                 game.replace_thing(number, thing);
             }
@@ -83,7 +85,7 @@ impl Block {
             &BlockKind::Pointer { frame } => {
                 let id = StateId(frame);
                 let mut state = *existing_state(game, id)?;
-                each(&mut |property| change_action(&mut state, property));
+                each(&mut |property| change_action(&mut state, property, game));
                 game.replace_state(id, state);
             }
             &BlockKind::Weapon(number) => {
@@ -161,7 +163,7 @@ fn change_thing(
         "height" => thing.height = map_units(number()?),
         "mass" => thing.mass = number()?,
         "missile damage" => thing.damage = number()?,
-        "bits" => return change_flags(&mut thing.flags, property),
+        "bits" => return change_flags(&mut thing.flags, property, game),
         "initial frame" => states.spawn = state()?,
         "first moving frame" => states.see = state()?,
         "injury frame" => states.pain = state()?,
@@ -182,10 +184,32 @@ fn change_thing(
 
 /// Boom's patches may name the flags instead of adding up their numbers. A
 /// name nobody knows does not keep the others from counting.
-fn change_flags(flags: &mut ActorFlags, property: &Property) -> Change {
+///
+/// Flags newer than the definitions are left out, however they are given.
+fn change_flags(
+    flags: &mut ActorFlags,
+    property: &Property,
+    game: &GameDefinitions,
+) -> Change {
+    let mut set = |bits| {
+        let mut allowed = bits;
+        let mut newer = Vec::new();
+        for (name, bit) in ActorFlags::newer_than(game.newest_standard(), bits)
+        {
+            allowed &= !bit;
+            newer.push(name);
+        }
+        *flags = flags.with_bits(allowed);
+        newer
+    };
+    let too_new = |newer: Vec<&str>| {
+        if newer.is_empty() {
+            return Ok(());
+        }
+        Err(ProblemKind::TooNew(format!("flag {}", newer.join(", "))))
+    };
     if let Some(bits) = property.number() {
-        *flags = flags.with_bits(bits.cast_unsigned());
-        return Ok(());
+        return too_new(set(bits.cast_unsigned()));
     }
     let mut bits = 0;
     let mut unknown = Vec::new();
@@ -196,9 +220,9 @@ fn change_flags(flags: &mut ActorFlags, property: &Property) -> Change {
             None => unknown.push(name),
         }
     }
-    *flags = flags.with_bits(bits);
+    let newer = set(bits);
     if unknown.is_empty() {
-        return Ok(());
+        return too_new(newer);
     }
     Err(ProblemKind::Missing(format!("flag {}", unknown.join(", "))))
 }
@@ -215,7 +239,10 @@ fn change_state(
             changed.sprite = sprite
                 .ok()
                 .filter(|&sprite| game.sprite(sprite).is_some())
-                .ok_or_else(|| missing(property))?;
+                .ok_or_else(|| {
+                    let known = |it| GameDefinitions::original_sprite(it);
+                    missing_from(sprite.ok().and_then(known), property)
+                })?;
         }
         "sprite subnumber" => {
             let number = number(property)?;
@@ -232,13 +259,17 @@ fn change_state(
     Ok(())
 }
 
-fn change_action(changed: &mut State, property: &Property) -> Change {
+fn change_action(
+    changed: &mut State,
+    property: &Property,
+    game: &GameDefinitions,
+) -> Change {
     if !property.name.eq_ignore_ascii_case("Codep Frame") {
         return Err(unsupported(&property.name));
     }
+    let source = state(property, game)?;
     // The action the state had before any patch, whatever its order.
     let original = GameDefinitions::builtin();
-    let source = state(property, original)?;
     changed.action = existing_state(original, source)?.action;
     Ok(())
 }
@@ -353,7 +384,11 @@ fn name_action(game: &mut GameDefinitions, property: &Property) -> Change {
         None
     } else {
         let action = ActionFunction::from_name(name);
-        Some(action.ok_or_else(|| unsupported(name))?)
+        let action = action.ok_or_else(|| unsupported(name))?;
+        if !game.newest_standard().includes(action.introduced_by()) {
+            return Err(ProblemKind::TooNew(format!("`{name}`")));
+        }
+        Some(action)
     };
     game.replace_state(id, state);
     Ok(())
@@ -442,8 +477,10 @@ fn existing_state(
     game: &GameDefinitions,
     id: StateId,
 ) -> Result<&State, ProblemKind> {
-    game.state(id)
-        .ok_or_else(|| ProblemKind::Missing(format!("frame {}", id.0)))
+    game.state(id).ok_or_else(|| {
+        let known = GameDefinitions::builtin().state(id).is_some();
+        absent(known, format!("frame {}", id.0))
+    })
 }
 
 fn state(
@@ -451,9 +488,10 @@ fn state(
     game: &GameDefinitions,
 ) -> Result<StateId, ProblemKind> {
     let id = u32::try_from(number(property)?).map(StateId);
-    id.ok()
-        .filter(|&id| game.state(id).is_some())
-        .ok_or_else(|| missing(property))
+    id.ok().filter(|&id| game.state(id).is_some()).ok_or_else(|| {
+        let known = |id| GameDefinitions::builtin().state(id);
+        missing_from(id.ok().and_then(known), property)
+    })
 }
 
 fn sound(
@@ -463,7 +501,10 @@ fn sound(
     let id = u32::try_from(number(property)?).map(SoundId);
     id.ok()
         .filter(|&id| id == SoundId(0) || game.sound_lump(id).is_some())
-        .ok_or_else(|| missing(property))
+        .ok_or_else(|| {
+            let known = |id| GameDefinitions::builtin().sound_lump(id);
+            missing_from(id.ok().and_then(known), property)
+        })
 }
 
 fn number(property: &Property) -> Result<i32, ProblemKind> {
@@ -484,8 +525,20 @@ fn map_units(number: i32) -> f64 {
 }
 
 fn missing(property: &Property) -> ProblemKind {
+    missing_from(None::<()>, property)
+}
+
+/// As [`missing`], unless the full tables have it as `known`.
+fn missing_from<T>(known: Option<T>, property: &Property) -> ProblemKind {
     let Property { name, value, .. } = property;
-    ProblemKind::Missing(format!("{} {value}", name.to_ascii_lowercase()))
+    let name = name.to_ascii_lowercase();
+    absent(known.is_some(), format!("{name} {value}"))
+}
+
+/// Why the definitions lack `what`: it is newer than they are if the full
+/// tables know it, and else does not exist.
+fn absent(known: bool, what: String) -> ProblemKind {
+    if known { ProblemKind::TooNew(what) } else { ProblemKind::Missing(what) }
 }
 
 fn unsupported(name: &str) -> ProblemKind {

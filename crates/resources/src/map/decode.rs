@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crustywad::map::{Map, MapAssembleError, MapGroup, MapWarning};
 use crustywad::{ParseOptions, Wad};
-use redlink_definitions::{CompatLevel, CompatOptions};
+use redlink_definitions::{CompatLevel, CompatOptions, GameDefinitions};
 use tracing::warn;
 
 use super::{DecodedMap, RawMapLump};
@@ -28,6 +28,9 @@ pub struct LoadedMap {
     /// What the WAD says in its `OPTIONS` lump, from
     /// [`ResourceStore::compat_options`].
     pub compat_options: CompatOptions,
+    /// The actors, weapons and states the map is played with, from
+    /// [`ResourceStore::definitions_for`].
+    pub definitions: &'static GameDefinitions,
 }
 
 impl ResourceStore {
@@ -102,7 +105,14 @@ impl ResourceStore {
         let textures = self.decode_wall_textures_for_map(&map, palette)?;
         let compat_level = self.compat_level(marker);
         let compat_options = self.compat_options(marker);
-        Ok(LoadedMap { map, data, textures, compat_level, compat_options })
+        Ok(LoadedMap {
+            map,
+            data,
+            textures,
+            compat_level,
+            compat_options,
+            definitions: self.definitions_for(marker),
+        })
     }
 
     /// Strictly assembles one discovered map into renderer-neutral data,

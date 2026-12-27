@@ -506,8 +506,14 @@ fn prepare_scene_inputs(
     on_status: &mut dyn FnMut(&'static str),
 ) -> Result<SceneInputs, AppError> {
     let (palettes, palette) = resources.decode_game_palettes()?;
-    let LoadedMap { map, data, textures, compat_level, compat_options } =
-        resources.load_map_with_status(map_name, &palette, on_status)?;
+    let LoadedMap {
+        map,
+        data,
+        textures,
+        compat_level,
+        compat_options,
+        definitions,
+    } = resources.load_map_with_status(map_name, &palette, on_status)?;
     on_status("Building runtime level");
     let profile = RuntimeLevel::start_profile(&data, compat_level)
         .with_options(compat_options);
@@ -515,7 +521,7 @@ fn prepare_scene_inputs(
     let level = RuntimeLevel::start(
         &data,
         profile,
-        resources.game_definitions(),
+        definitions,
         &|name| textures.side_height(name),
         &switch_pairs,
         options,

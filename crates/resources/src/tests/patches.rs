@@ -1,4 +1,6 @@
-use redlink_definitions::{GameDefinitions, SpriteId, StateId};
+use redlink_definitions::{
+    CompatibilityStandard, GameDefinitions, SpriteId, StateId,
+};
 
 use super::*;
 use crate::dehacked::Patch;
@@ -106,4 +108,78 @@ fn a_patch_in_a_wad_cannot_include_files() {
                     include others";
     assert_eq!(problems, [expected]);
     assert_eq!(game.map_thing(3004).unwrap().health, 3);
+}
+
+/// One change for every kind of content that MBF added.
+const MBF_ADDITIONS: [&str; 19] = [
+    "Thing 2\nBits = 0x10000006",
+    "Thing 2\nBits = SOLID+SHOOTABLE+BOUNCES",
+    "Thing 2\nBits = SOLID+SHOOTABLE+FRIEND",
+    "Thing 2\nInitial frame = 972",
+    "Thing 2\nPain sound = 113",
+    "Thing 140\nHit points = 5",
+    "Frame 174\nSprite number = 139",
+    "Frame 174\nNext frame = 968",
+    "Frame 968\nDuration = 5",
+    "[CODEPTR]\nFrame 174 = Detonate",
+    "[CODEPTR]\nFrame 174 = Spawn",
+    "[CODEPTR]\nFrame 174 = Turn",
+    "[CODEPTR]\nFrame 174 = Face",
+    "[CODEPTR]\nFrame 174 = Scratch",
+    "[CODEPTR]\nFrame 174 = PlaySound",
+    "[CODEPTR]\nFrame 174 = RandomJump",
+    "[CODEPTR]\nFrame 174 = Die",
+    "[CODEPTR]\nFrame 174 = LineEffect",
+    "[CODEPTR]\nFrame 174 = Mushroom",
+];
+
+#[test]
+fn no_addition_of_mbf_gets_into_an_older_game() {
+    use CompatibilityStandard::{Boom, Mbf, Vanilla};
+    for text in MBF_ADDITIONS {
+        // What stands beside the addition still counts.
+        let patch = Patch::read(format!("{text}\n").as_bytes());
+        for standard in [Vanilla, Boom] {
+            let mut game = GameDefinitions::builtin_for(standard);
+            let problems = patch.apply(&mut game);
+            let [problem] = &problems[..] else {
+                panic!("{text}: {problems:?}")
+            };
+            assert!(problem.to_string().contains("is newer than"), "{text}");
+            let mut expected = GameDefinitions::builtin_for(standard);
+            if let Some((_, bits)) = text.split_once("Bits") {
+                let mut zombie = *expected.thing(2).unwrap();
+                zombie.flags = zombie.flags.with_bits(0x6);
+                expected.replace_thing(2, zombie);
+                assert!(!bits.is_empty());
+            }
+            assert_eq!(game, expected, "{text}");
+        }
+        let mut game = GameDefinitions::builtin_for(Mbf);
+        assert!(patch.apply(&mut game).is_empty(), "{text}");
+    }
+}
+
+#[test]
+fn only_wads_that_name_an_older_level_lose_what_is_newer() {
+    let bouncing = |complvl: Option<&str>| {
+        let mut lumps: Vec<(&str, &[u8])> =
+            vec![("DEHACKED", b"Thing 2\nHit points = 9\nBits = 0x20000006\n")];
+        lumps.push(("MAP01", b""));
+        lumps.extend(complvl.map(|text| ("COMPLVL", text.as_bytes())));
+        let mut store = ResourceStore::new();
+        store.mount_wad_bytes("test.wad", wad(&lumps)).unwrap();
+        // The definitions go by the WAD that any of its lumps is in.
+        let lump = store.mount_ids().next().unwrap();
+        let marker = store.mount_entries(lump).unwrap().next().unwrap();
+        let zombie = *store.definitions_for(marker).map_thing(3004).unwrap();
+        assert_eq!(zombie.health, 9);
+        assert!(zombie.flags.solid);
+        zombie.flags.bounces
+    };
+    assert!(bouncing(None));
+    assert!(bouncing(Some("mbf")));
+    assert!(bouncing(Some("mbf21")));
+    assert!(!bouncing(Some("boom")));
+    assert!(!bouncing(Some("vanilla")));
 }

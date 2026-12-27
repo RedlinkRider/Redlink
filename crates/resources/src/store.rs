@@ -274,6 +274,9 @@ pub struct ResourceStore {
     pub(crate) patches: Vec<PatchFile>,
     /// Built on first use after the last mount.
     pub(crate) game_definitions: OnceLock<&'static GameDefinitions>,
+    /// Those for WADs that ask for an older `CompatibilityStandard`, in the
+    /// order of its variants.
+    pub(crate) older_definitions: [OnceLock<&'static GameDefinitions>; 5],
 }
 
 impl std::fmt::Debug for ResourceStore {
@@ -411,7 +414,7 @@ impl ResourceStore {
         };
 
         self.sprite_rotations = OnceLock::new();
-        self.game_definitions = OnceLock::new();
+        self.forget_definitions();
         for (entry, item) in entries.iter().enumerate() {
             if !item.is_marker {
                 self.resolved.insert(

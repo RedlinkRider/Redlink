@@ -17,6 +17,29 @@ formats, or gameplay rules.
 An IWAD profile is not a map encoding. A game edition is not a map encoding. Map encoding is not enough to determine
 what every action means. The action game family, dialect, and compatibility level provide that context.
 
+## Keeping feature sets apart
+
+Doom, Boom, MBF and MBF21 each add to the one before, and sometimes change how older things work. Four rules keep one
+from leaking into another:
+
+1. **Content has an origin.** Every flag, action function, state, thing, sprite and sound belongs to the
+   [`CompatibilityStandard`](../../crates/definitions/src/compat.rs) that introduced it. The table of flags and
+   `ActionFunction::introduced_by` do not compile without it, and `GameDefinitions::builtin_for` cuts the numbered tables
+   where a standard ends.
+2. **One gate lets content in.** `ResourceStore::definitions_for` applies the patches for the level that the map's WAD
+   names in `COMPLVL`. What is newer is left out and logged with its line, so the engine never sees it and needs no check of
+   its own. A WAD that names no level gets everything, because many use MBF's additions without saying so.
+3. **Rules are asked for by name.** Where a level changes how older content works, the engine asks
+   `CompatibilityProfile` a question such as `dead_players_exit`. It never compares levels itself.
+4. **New behavior has a module of its own**, which shared code enters at one place, only for actors that have the new
+   content. The path of all others stays as it was.
+
+Rules 1 and 2 are tested: a patch for an older level that uses an addition of MBF must give the same definitions as one
+without it. They cannot stop a mistake in shared code; comparing play with the commit before
+([`compare-play`](../verification.md)) looks for those.
+
+Helion has no such gate. There, patches can use everything at any level.
+
 ## How they relate
 
 The resource layer decodes a map according to its map encoding. The engine interprets its linedef and sector actions

@@ -350,7 +350,8 @@ falls in flight, and so does its explosion.
 
 Things with MBF's `BOUNCES` flag turn around at floors and ceilings (`P_ZMovement`). Under gravity they fall faster the
 heavier they are and keep less than half of their speed at the floor, floaters more, until they come to rest. Walls turn
-them around too, except missiles, which explode there. The flag works under every compatibility level, as in Helion.
+them around too, except missiles, which explode there.
+[Which WADs can use it](game-content.md#keeping-feature-sets-apart) depends on their level.
 
 Things with MBF's `TOUCHY` flag, such as mines, die when a solid thing of another kind moves into them
 (`PIT_CheckThing`), and when a moving floor or ceiling squeezes them. One with a `See` state is always ready; any other
