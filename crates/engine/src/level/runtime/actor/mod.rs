@@ -485,9 +485,12 @@ impl RuntimeLevel {
         } else {
             sector.floor_height + thing.height
         };
-        let solid = !definition.flags.no_blockmap;
-        let spawn =
-            RuntimeActorSpawn::of(definition, thing.position, feet_z, solid);
+        let spawn = RuntimeActorSpawn::of(
+            definition,
+            thing.position,
+            feet_z,
+            definition.flags.solid,
+        );
         if !spawn.feet_z.is_finite() {
             return Err(ActorSpawnError::InvalidBounds);
         }

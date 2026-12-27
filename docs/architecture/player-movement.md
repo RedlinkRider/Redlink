@@ -141,15 +141,16 @@ actors in clearance checks. Grounded actors standing on a successfully moving fl
 provides ordered hits on actor boxes along a 3D segment for hitscan attacks; weapon behavior remains separate from
 damage application.
 
-For every classic Doom map, items and decorations come from the [numbered tables](actors.md#definitions) through
-`GameDefinitions::static_thing`: their states, size, whether they block and whether they hang from the ceiling. What an
-item gives follows from its sprite, as in `P_TouchSpecialThing`. Static scenery
-and pickups are drawn as world sprites. Solid decorations block the player. Key, health, armor, ammunition, power-up and
-weapon pickups update engine-owned player state and are removed from the world-sprite instances once collected. As in
-`P_CheckPosition`, which touches things before it tests the walls, the body also picks up what it reaches at a position
-a move tried but was refused, such as an item in a niche behind a step too high to climb. Supported static Doom spawn
-cycles advance from level tics. Actor sprites are drawn from the actors' current states and angles, in one of the eight
-Doom rotations. Unknown type IDs stay in the retained map snapshot until a feature-specific definition exists.
+For every classic Doom map, items and decorations that are no [actors](actors.md#definitions) come from the [numbered
+tables](actors.md#definitions) through `GameDefinitions::static_thing`: their states, size, whether they block and
+whether they hang from the ceiling. What an item gives follows from its sprite, as in `P_TouchSpecialThing`. Static
+scenery and pickups are drawn as world sprites. Solid decorations block the player. Key, health, armor, ammunition,
+power-up and weapon pickups update engine-owned player state and are removed from the world-sprite instances once
+collected. As in `P_CheckPosition`, which touches things before it tests the walls, the body also picks up what it
+reaches at a position a move tried but was refused, such as an item in a niche behind a step too high to climb.
+Supported static Doom spawn cycles advance from level tics. Actor sprites are drawn from the actors' current states and
+angles, in one of the eight Doom rotations. Unknown type IDs stay in the retained map snapshot until a feature-specific
+definition exists.
 
 ## Health and sector damage
 

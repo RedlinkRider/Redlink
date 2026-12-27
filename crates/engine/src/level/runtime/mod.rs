@@ -968,9 +968,9 @@ impl RuntimeLevel {
         self.thing_pickup_revision = self.thing_pickup_revision.wrapping_add(1);
     }
 
-    /// Spawns the monsters and barrels the map places at the level's skill,
-    /// or only the barrels when monsters are off, the voodoo dolls, which the
-    /// original spawns at any skill, and the loose things.
+    /// Spawns the actors the map places at the level's skill, without
+    /// [monsters](Self::monster_allowed) when they are off, the voodoo dolls,
+    /// which the original spawns at any skill, and the loose things.
     fn spawn_map_actors(&mut self) {
         if !self.is_classic_doom() {
             return;
@@ -1016,13 +1016,13 @@ impl RuntimeLevel {
     }
 
     /// Whether the player's choice of monsters lets this editor number spawn:
-    /// without them, only barrels.
+    /// without them, no lost souls and nothing that counts as a kill. Source:
+    /// `P_SpawnMapThing`.
     fn monster_allowed(&self, type_id: u16) -> bool {
         self.monsters_enabled
-            || self
-                .definitions()
-                .map_actor(type_id)
-                .is_some_and(|actor| actor.class == ActorClass::ExplosiveBarrel)
+            || !self.definitions().map_actor(type_id).is_some_and(|actor| {
+                actor.class == ActorClass::LostSoul || actor.flags.count_kill
+            })
     }
 
     /// Whether the level comes from a Doom-format map; a level built in a

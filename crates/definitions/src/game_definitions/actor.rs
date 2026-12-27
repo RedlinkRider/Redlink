@@ -155,24 +155,6 @@ impl ActorDefinition {
         }
     }
 
-    /// Whether map things of this class are not [actors] but lie still until
-    /// something moves them: items and decorations.
-    ///
-    /// ```
-    /// use redlink_definitions::GameDefinitions;
-    ///
-    /// let game = GameDefinitions::builtin();
-    /// let is_static = |number| game.map_thing(number).map(|it| it.is_static());
-    /// // A stimpack, a tall blue torch and an imp.
-    /// assert_eq!([2011, 44, 3001].map(is_static), [true, true, false].map(Some));
-    /// ```
-    ///
-    /// [actors]: super::GameDefinitions::map_actor
-    #[must_use]
-    pub const fn is_static(&self) -> bool {
-        self.flags.special || matches!(self.class, ActorClass::Thing(_))
-    }
-
     /// The height of the feet of a map thing placed `offset` above its floor,
     /// or below its ceiling if it hangs. Source: `P_SpawnMapThing`.
     ///

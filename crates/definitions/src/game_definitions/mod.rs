@@ -302,7 +302,7 @@ impl GameDefinitions {
     }
 
     /// The class of the actor that map things of `editor_number` spawn;
-    /// `None` for what [is static](ActorDefinition::is_static).
+    /// `None` for what [is static](Self::is_static).
     ///
     /// ```
     /// use redlink_definitions::GameDefinitions;
@@ -316,7 +316,7 @@ impl GameDefinitions {
     /// ```
     #[must_use]
     pub fn map_actor(&self, editor_number: u16) -> Option<&ActorDefinition> {
-        self.map_thing(editor_number).filter(|thing| !thing.is_static())
+        self.map_thing(editor_number).filter(|thing| !self.is_static(thing))
     }
 
     /// The item or decoration that map things of `editor_number` are; `None`
@@ -334,7 +334,60 @@ impl GameDefinitions {
     #[must_use]
     pub fn static_thing(&self, editor_number: u16) -> Option<&ActorDefinition> {
         self.map_thing(editor_number)
-            .filter(|thing| thing.is_static() && !thing.flags.no_sector)
+            .filter(|thing| self.is_static(thing) && !thing.flags.no_sector)
+    }
+
+    /// Whether map things of this kind are not [actors](Self::map_actor) but
+    /// lie still until something moves them: items, and decorations that
+    /// only show the same pictures over and over.
+    ///
+    /// ```
+    /// use redlink_definitions::{GameDefinitions, State, StateId};
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// let is_static = |game: &GameDefinitions, number| {
+    ///     game.map_thing(number).map(|thing| game.is_static(thing))
+    /// };
+    /// // A stimpack, a tall blue torch and an imp.
+    /// let found = [2011, 44, 3001].map(|number| is_static(&game, number));
+    /// assert_eq!(found, [true, true, false].map(Some));
+    /// // A dead lost soul vanishes after a few tics.
+    /// assert_eq!(is_static(&game, 23), Some(false));
+    ///
+    /// // A patch lets the torch burn down.
+    /// let torch = game.map_thing(44).ok_or("no torch")?.states.spawn;
+    /// let state = *game.state(torch).ok_or("no state")?;
+    /// game.replace_state(torch, State { next: StateId::NULL, ..state });
+    /// assert_eq!(is_static(&game, 44), Some(false));
+    /// # Ok::<(), &'static str>(())
+    /// ```
+    #[must_use]
+    pub fn is_static(&self, thing: &ActorDefinition) -> bool {
+        thing.flags.special
+            || (matches!(thing.class, ActorClass::Thing(_))
+                && !thing.flags.shootable
+                && self.only_shows(thing.states.spawn))
+    }
+
+    /// Whether the states from `first` on have no action functions and either
+    /// come back to it or last forever.
+    fn only_shows(&self, first: StateId) -> bool {
+        let mut id = first;
+        // No row of states is longer than all of them.
+        for _ in 0..self.states.len() {
+            let Some(state) = self.state(id) else { return true };
+            if state.action.is_some() {
+                return false;
+            }
+            if state.tics == -1 || state.next == first {
+                return true;
+            }
+            if state.next == StateId::NULL {
+                return false;
+            }
+            id = state.next;
+        }
+        false
     }
 
     /// Where a class starts in the states. See the [example](Self).

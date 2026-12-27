@@ -12,7 +12,8 @@
   with slot 1 even without berserk. It defaults to off.
 
 - Load DeHackEd patches from `DEHACKED` lumps and with `--deh FILE` (or `-deh`). Things, frames and
-  pointers change so far; the log names what is left out, such as texts, weapons and Boom's sections.
+  pointers change so far, and decorations a patch brings to life act; the log names what is left
+  out, such as texts, weapons and Boom's sections.
 
 - Native loading screens and map loading messages show the current stage. The window title stays
   `Redlink`. Native startup and new games skip the loading screen when ready within 150 ms.
@@ -25,6 +26,10 @@
   Keybindings, and clarify labels and descriptions throughout Options.
 
 ### Fixed bugs
+
+- The dead lost soul that some maps place vanishes after a few tics, as in the original.
+
+- `--no-monsters` leaves out only lost souls and what counts as a kill, as in the original.
 
 - Draw Doom II's pool of brains, map thing 81, which was missing.
 

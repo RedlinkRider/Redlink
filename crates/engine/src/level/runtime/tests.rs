@@ -405,6 +405,52 @@ fn monster_spawn_setting_survives_new_game_restarts() {
     assert_eq!(level.actors().count(), 1);
 }
 
+/// A dead lost soul, whose states end in the original as well.
+const DEAD_LOST_SOUL: u16 = 23;
+const COLUMN: u16 = 30;
+
+#[test]
+fn a_dead_lost_soul_vanishes_with_or_without_monsters() {
+    let mut level =
+        one_sector_level(&[(32, 16, 0, 1, 7), (48, 16, 0, DEAD_LOST_SOUL, 7)]);
+    for monsters in [true, false] {
+        level.set_monsters_enabled(monsters);
+        level.start_new_game(SkillLevel::Medium);
+        assert_eq!(level.actors().count(), 1);
+        assert!(level.actors().all(|actor| !actor.is_solid()));
+        for _ in 0..60 {
+            level.step_actors(None);
+        }
+        assert_eq!(level.actors().count(), 0);
+    }
+}
+
+#[test]
+fn a_decoration_patched_to_be_shot_is_an_actor() {
+    let mut level =
+        one_sector_level(&[(32, 16, 0, 1, 7), (48, 16, 0, COLUMN, 7)]);
+    level.start_new_game(SkillLevel::Medium);
+    assert_eq!(level.actors().count(), 0);
+
+    level.patch_test_definitions(|game| {
+        let number = (1..=137)
+            .find(|&it| game.thing(it).unwrap().editor_number == Some(COLUMN))
+            .unwrap();
+        let mut column = *game.thing(number).unwrap();
+        column.flags.shootable = true;
+        column.health = 20;
+        game.replace_thing(number, column);
+    });
+    level.start_new_game(SkillLevel::Medium);
+    let id = level.actors().next().unwrap().id();
+    assert!(level.actor(id).unwrap().is_solid());
+    level.damage_actor(id, 5, None);
+    assert_eq!(level.actor(id).unwrap().health(), 15);
+    // It has no state to die in.
+    level.damage_actor(id, 15, None);
+    assert!(level.actor(id).is_none());
+}
+
 #[test]
 fn teleport_destinations_follow_the_selected_skill() {
     let mut level = one_sector_level(&[

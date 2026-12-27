@@ -94,7 +94,7 @@ The data cannot say it yet:
 
 * `ActorFlags::shadow` belongs to the actor class, so all actors of a class have it or none. The original copies the
   class's flags to each actor (`mobj->flags`) and changes them there.
-* Decorations and pickups are map things without an actor, and `redlink-scene` always draws them plain.
+* Pickups and most decorations are map things without an actor, and `redlink-scene` always draws them plain.
 
 When scripting or a patch first needs it, give each actor its own flags:
 
@@ -146,8 +146,13 @@ provenance](../engineering-standards.md#source-and-asset-provenance).
 Pickups and decorations stay map things without a state, unless a floor may carry them; the table gives their pictures
 and sizes. An item a monster drops is an actor without states.
 
+A decoration is an actor like any other if its class is shootable, or if the states it spawns in run an action
+function, end, or do not come back to the first (`GameDefinitions::is_static`). In the original's tables that is only
+the dead lost soul, which vanishes after a few tics; a patch can make any decoration one. Killing an actor that has no
+state to die in removes it, as in `P_KillMobj`.
+
 Hitscan action functions name `BulletPuff` and `Blood` among the classes they spawn, so their pictures load with the
-attacker or weapon. The engine spawns the monsters and barrels of a map from these definitions.
+attacker or weapon. The engine spawns the actors of a map from these definitions.
 
 ## Runtime states
 

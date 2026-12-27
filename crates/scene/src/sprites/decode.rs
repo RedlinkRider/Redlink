@@ -148,7 +148,6 @@ impl<'a> SpriteDecoder<'a> {
             .into_iter()
             .filter_map(|id| game.state(id))
             .collect();
-        // TODO: a dead lost soul's states end, so the original removes it.
         let repeats = cycle.last().is_some_and(|last| last.next == spawn);
         let frames = cycle
             .into_iter()

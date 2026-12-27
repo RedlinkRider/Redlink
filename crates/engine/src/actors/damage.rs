@@ -175,7 +175,8 @@ impl RuntimeLevel {
     /// spawned in play, so kills may pass the map's total. The actor shrinks to a
     /// quarter of its height and enters its `XDeath` state on an `overkill` hit, or else its
     /// `Death` state, shortened by up to 3 tics, and leaves its drop item.
-    /// An actor without states stops blocking at once.
+    /// An actor without a state to die in vanishes, and one without any states
+    /// stops blocking at once.
     pub(super) fn kill_actor(
         &mut self,
         id: ActorId,
@@ -206,6 +207,9 @@ impl RuntimeLevel {
         }
         if let Some(item) = state.definition().drop_item {
             self.spawn_drop_item(id, item);
+        }
+        if !state.has(label) {
+            self.remove_actor(id);
         }
     }
 
