@@ -444,6 +444,15 @@ impl RuntimeController {
         self.player.world.movers().level_seconds()
     }
 
+    #[cfg(test)]
+    pub(super) fn place_player_for_test(
+        &mut self,
+        position: redlink_engine::MapPoint,
+        angle_degrees: u16,
+    ) -> bool {
+        self.player.world.teleport_player(position, angle_degrees)
+    }
+
     /// Whether a press has exchanged the switch texture of a linedef.
     pub(super) fn switch_toggled(&self, line: usize) -> bool {
         self.player.world.movers().switch_toggled(line)

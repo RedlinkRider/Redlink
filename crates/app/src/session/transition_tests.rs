@@ -2,9 +2,9 @@ use super::*;
 
 #[test]
 #[cfg(not(target_arch = "wasm32"))]
-fn pending_exit_changes_screen_on_the_next_update() {
-    let Some(path) = std::env::var_os("REDLINK_TEST_IWAD") else {
-        eprintln!("SKIPPED: REDLINK_TEST_IWAD is unset");
+fn exit_switch_is_drawn_before_the_intermission_melt() {
+    let Some(path) = std::env::var_os("REDLINK_TEST_FREEDOOM2") else {
+        eprintln!("SKIPPED: REDLINK_TEST_FREEDOOM2 is unset");
         return;
     };
     for (width, height) in [(640, 480), (640, 360)] {
@@ -50,9 +50,37 @@ fn pending_exit_changes_screen_on_the_next_update() {
             .unwrap();
         assert_eq!(renderer.screenshot().unwrap().rgba, level.rgba);
 
-        // Supply the exit request produced by the preceding level tic.
-        session.pending_exit = Some(redlink_engine::ExitKind::Normal);
+        // Freedoom 0.13.0 Phase 2 MAP01, facing linedef 774 from its front.
+        assert!(session.runtime.as_mut().unwrap().place_player_for_test(
+            redlink_engine::MapPoint { x: 216.0, y: -664.0 },
+            90,
+        ));
+        session
+            .update(
+                &mut input,
+                1.0 / 35.0,
+                true,
+                (width, height),
+                &mut renderer,
+            )
+            .unwrap();
+        let before_switch = renderer.screenshot().unwrap();
+        input.set_action(redlink_input::Action::Use, true);
+        session
+            .update(
+                &mut input,
+                1.0 / 35.0,
+                true,
+                (width, height),
+                &mut renderer,
+            )
+            .unwrap();
+        assert_eq!(
+            session.pending_exit,
+            Some(redlink_engine::ExitKind::Normal)
+        );
         assert_eq!(session.game_screen(), intermission::GameScreen::Level);
+        assert!(session.runtime.as_ref().unwrap().switch_toggled(774));
         let level = renderer.screenshot().unwrap();
         session
             .update(
@@ -67,6 +95,7 @@ fn pending_exit_changes_screen_on_the_next_update() {
             session.game_screen(),
             intermission::GameScreen::Intermission
         );
+        assert_ne!(before_switch.rgba, level.rgba);
         assert!(renderer.has_wipe_start());
         assert!(session.runtime.is_none());
         renderer.set_wipe(Some(&[0.0; 320]));
