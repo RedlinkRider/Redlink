@@ -1,6 +1,6 @@
 //! What the blocks of a patch change in the game's definitions.
 
-use redlink_definitions::actors::{AmmoType, WeaponType};
+use redlink_definitions::actors::{ActorFlags, AmmoType, WeaponType};
 use redlink_definitions::{
     ActorDefinition, AmmoDefinition, GameDefinitions, SoundId, SpriteId, State,
     StateId, WeaponDefinition,
@@ -131,9 +131,7 @@ fn change_thing(
         "height" => thing.height = map_units(number()?),
         "mass" => thing.mass = number()?,
         "missile damage" => thing.damage = number()?,
-        "bits" => {
-            thing.flags = thing.flags.with_bits(number()?.cast_unsigned());
-        }
+        "bits" => return change_flags(&mut thing.flags, property),
         "initial frame" => states.spawn = state()?,
         "first moving frame" => states.see = state()?,
         "injury frame" => states.pain = state()?,
@@ -150,6 +148,29 @@ fn change_thing(
         _ => return Err(unsupported(&property.name)),
     }
     Ok(())
+}
+
+/// Boom's patches may name the flags instead of adding up their numbers. A
+/// name nobody knows does not keep the others from counting.
+fn change_flags(flags: &mut ActorFlags, property: &Property) -> Change {
+    if let Some(bits) = property.number() {
+        *flags = flags.with_bits(bits.cast_unsigned());
+        return Ok(());
+    }
+    let mut bits = 0;
+    let mut unknown = Vec::new();
+    let separators = ['+', '|', ',', ' ', '\t'];
+    for name in property.value.split(separators).filter(|it| !it.is_empty()) {
+        match ActorFlags::bit(name) {
+            Some(bit) => bits |= bit,
+            None => unknown.push(name),
+        }
+    }
+    *flags = flags.with_bits(bits);
+    if unknown.is_empty() {
+        return Ok(());
+    }
+    Err(ProblemKind::Missing(format!("flag {}", unknown.join(", "))))
 }
 
 /// Source: DeHackEd's names for the fields of `state_t`.

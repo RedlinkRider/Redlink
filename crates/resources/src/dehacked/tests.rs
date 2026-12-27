@@ -1,5 +1,5 @@
 use redlink_definitions::actors::{
-    ActionFunction, ActorClass, AmmoType, WeaponType,
+    ActionFunction, ActorClass, ActorFlags, AmmoType, WeaponType,
 };
 use redlink_definitions::{
     ActorDefinition, ActorSounds, FirstStates, GameDefinitions, MiscDefinition,
@@ -253,6 +253,29 @@ fn things_take_every_classic_property() {
     // Its flags are the original imp's: solid, shootable and counted.
     assert_eq!(game.map_thing(7000), Some(&expected));
     assert!(game.map_thing(3001).is_none());
+}
+
+#[test]
+fn flags_may_be_named() {
+    let (game, problems) = applied(
+        b"Thing 116\n\
+          Bits = SOLID+shootable | COUNTKILL,FLOAT NOGRAVITY\n\
+          Thing 2\n\
+          Bits = PCROSS+SOLID+IMPACT\n",
+    );
+    assert_eq!(problems, ["line 4: there is no flag PCROSS, IMPACT"]);
+    let flags = |number| game.thing(number).unwrap().flags;
+    let expected = ActorFlags {
+        solid: true,
+        shootable: true,
+        count_kill: true,
+        float: true,
+        no_gravity: true,
+        ..ActorFlags::default()
+    };
+    assert_eq!(flags(116), expected);
+    let solid = ActorFlags { solid: true, ..ActorFlags::default() };
+    assert_eq!(flags(2), solid);
 }
 
 #[test]

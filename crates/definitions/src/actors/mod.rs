@@ -275,6 +275,43 @@ pub struct ActorFlags {
     pub special: bool,
 }
 
+/// The names patches give the flags, by bit.
+const FLAG_BITS: [(&str, u32); 33] = [
+    ("SPECIAL", 0x1),
+    ("SOLID", 0x2),
+    ("SHOOTABLE", 0x4),
+    ("NOSECTOR", 0x8),
+    ("NOBLOCKMAP", 0x10),
+    ("AMBUSH", 0x20),
+    ("JUSTHIT", 0x40),
+    ("JUSTATTACKED", 0x80),
+    ("SPAWNCEILING", 0x100),
+    ("NOGRAVITY", 0x200),
+    ("DROPOFF", 0x400),
+    ("PICKUP", 0x800),
+    ("NOCLIP", 0x1000),
+    ("SLIDE", 0x2000),
+    ("FLOAT", 0x4000),
+    ("TELEPORT", 0x8000),
+    ("MISSILE", 0x1_0000),
+    ("DROPPED", 0x2_0000),
+    ("SHADOW", 0x4_0000),
+    ("NOBLOOD", 0x8_0000),
+    ("CORPSE", 0x10_0000),
+    ("INFLOAT", 0x20_0000),
+    ("COUNTKILL", 0x40_0000),
+    ("COUNTITEM", 0x80_0000),
+    ("SKULLFLY", 0x100_0000),
+    ("NOTDMATCH", 0x200_0000),
+    ("TRANSLATION", 0x400_0000),
+    ("TRANSLATION1", 0x400_0000),
+    ("TRANSLATION2", 0x800_0000),
+    ("TOUCHY", 0x1000_0000),
+    ("BOUNCES", 0x2000_0000),
+    ("FRIEND", 0x4000_0000),
+    ("TRANSLUCENT", 0x8000_0000),
+];
+
 impl ActorFlags {
     /// These flags with those of the original taken from `bits`, numbered as
     /// in its `mobjflag_t`. Bits for flags without a field have no effect.
@@ -307,6 +344,24 @@ impl ActorFlags {
             // A rule of the original's code, not a flag of its own.
             missile_more: self.missile_more,
         }
+    }
+
+    /// The bit of the flag with this name, for [`Self::with_bits`]. Source:
+    /// the names of Boom's extended DeHackEd patches, with MBF's flags.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::ActorFlags;
+    ///
+    /// assert_eq!(ActorFlags::bit("SOLID"), Some(0x2));
+    /// assert_eq!(ActorFlags::bit("solid"), Some(0x2));
+    /// assert_eq!(ActorFlags::bit("LIQUID"), None);
+    /// ```
+    #[must_use]
+    pub fn bit(name: &str) -> Option<u32> {
+        FLAG_BITS
+            .iter()
+            .find(|(known, _)| known.eq_ignore_ascii_case(name))
+            .map(|&(_, bit)| bit)
     }
 }
 
