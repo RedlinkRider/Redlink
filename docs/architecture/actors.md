@@ -344,7 +344,8 @@ edge; Redlink stops it at the lower wall, as Helion does. Hitting the player or 
 missile's damage, from its shooter; a monster of the shooter's own kind takes none, as in classic `PIT_CheckThing`. A
 stopped missile enters its `Death` state, shortened by up to 3 tics, and is removed when its states end; one blocked
 under a sky ceiling vanishes instead. A no-clip missile, the boss brain's spawn shot, passes through everything and is
-held at the floor or ceiling it reaches, as in classic `P_ZMovement`.
+held at the floor or ceiling it reaches, as in classic `P_ZMovement`. One without `NOGRAVITY`, as a patch can make it,
+falls in flight, and so does its explosion.
 
 ## Special attacks and behavior
 

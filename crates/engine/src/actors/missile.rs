@@ -3,7 +3,7 @@
 use super::actions::class_sound;
 use super::attack::angle_between;
 use super::damage::DamageSource;
-use super::momentum::next_move_step;
+use super::momentum::{after_gravity, next_move_step};
 use super::player_attack::player_shot_start;
 use super::whole_degrees;
 use crate::level::{
@@ -299,9 +299,11 @@ impl RuntimeLevel {
     /// Classic `P_ZMovement` for a missile: it explodes on reaching the
     /// floor or ceiling, and vanishes into a sky ceiling. A no-clip one,
     /// the boss brain's spawn shot, stops rising or falling there instead.
+    /// Gravity pulls at one without `NOGRAVITY`, as patches can make it.
     fn missile_fall(&mut self, id: ActorId, dz: f64) -> Impact {
         let Some(missile) = self.actor(id) else { return Impact::Sky };
         let no_clip = missile.flags().no_clip;
+        let falls = !missile.flags().no_gravity;
         let Some(sector) = self
             .point_sector(missile.position())
             .ok()
@@ -322,6 +324,9 @@ impl RuntimeLevel {
             } else {
                 Impact::Explode
             };
+        }
+        if falls && let Some(missile) = self.actor_mut(id) {
+            missile.momentum[2] = after_gravity(missile.momentum[2]);
         }
         if feet_z + height > ceiling {
             self.set_actor_pose(id, position, (ceiling - height).max(floor));
@@ -369,6 +374,8 @@ impl RuntimeLevel {
         }
         let Some(missile) = self.actor_mut(id) else { return };
         missile.momentum = [0.0; 3];
+        // Its explosion falls on like any other actor.
+        missile.flags.missile &= missile.flags.no_gravity;
         let state = missile.state.and_then(|state| {
             ActorState::enter(state.game(), state.class(), StateLabel::Death)
         });

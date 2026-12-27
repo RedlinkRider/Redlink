@@ -356,7 +356,7 @@ impl RuntimeLevel {
             feet_z = floor;
             rise = rise.max(0.0);
         } else if !flags.no_gravity {
-            rise = if rise == 0.0 { -2.0 * GRAVITY } else { rise - GRAVITY };
+            rise = after_gravity(rise);
         }
         if wrapped_height(feet_z + actor.height) > ceiling {
             rise = rise.min(0.0);
@@ -414,6 +414,12 @@ impl RuntimeLevel {
             0.0
         }
     }
+}
+
+/// The vertical momentum `rise` after a tic of gravity in the air. A fall
+/// starts twice as fast. Source: `P_ZMovement`.
+pub(super) fn after_gravity(rise: f64) -> f64 {
+    if rise == 0.0 { -2.0 * GRAVITY } else { rise - GRAVITY }
 }
 
 /// `height` as the original's `fixed_t` holds it, which goes on at the other

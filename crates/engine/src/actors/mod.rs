@@ -60,10 +60,12 @@ impl RuntimeLevel {
     fn move_for_tic(&mut self, id: ActorId, player: Option<SightBody>) -> bool {
         let Some(actor) = self.actor(id) else { return false };
         let missile = actor.flags().missile;
+        let falls = !actor.flags().no_gravity && !actor.grounded;
         if actor.skull_fly {
             self.fly_skull(id, player);
         } else if missile {
-            if actor.momentum != [0.0; 3] && !self.fly_missile(id, player) {
+            let flies = actor.momentum != [0.0; 3] || falls;
+            if flies && !self.fly_missile(id, player) {
                 return false;
             }
         } else {

@@ -41,6 +41,8 @@
 - Voodoo dolls glide on over a floor at -32768 and keep pushing against an object until it is gone,
   as in the original. KDiKDiZD's hidden machinery stopped without this, such as its first door.
 
+- Missiles that a patch gives gravity fall in flight. They flew straight.
+
 - Dead cacodemons and pain elementals fall to the floor at once, as in the original, and so does
   Commander Keen. They hung in the air until something touched them.
 

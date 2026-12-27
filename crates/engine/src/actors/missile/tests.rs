@@ -321,3 +321,39 @@ fn a_wall_below_the_sky_behind_it_swallows_shots_in_doom_alone() {
         assert_eq!(level.swallows_shots(sector, ceiling), below);
     }
 }
+
+#[test]
+fn a_missile_a_patch_gives_gravity_falls_and_so_does_its_explosion() {
+    let (mut level, shooter) = room(true);
+    level.patch_test_definitions(|game| {
+        let mut ball = *game.actor(ActorClass::DoomImpBall);
+        ball.flags.no_gravity = false;
+        let number = ActorClass::DoomImpBall.thing_number().unwrap();
+        game.replace_thing(number, ball);
+    });
+    let aim = SightBody { feet_z: 400., ..player_at(500.) };
+    let ball = level
+        .spawn_missile(shooter, ActorClass::DoomImpBall, aim, None)
+        .unwrap();
+    let pose = |level: &RuntimeLevel| {
+        let ball = level.actor(ball)?;
+        Some((ball.feet_z, ball.momentum[2], ball.flags().missile))
+    };
+    let (start, rise, _) = pose(&level).unwrap();
+    level.step_actors(None);
+    assert_eq!(pose(&level), Some((start + rise, rise - 1., true)));
+
+    // It meets the wall in the air and explodes there.
+    let burst = loop {
+        level.step_actors(None);
+        let now = pose(&level).unwrap();
+        if !now.2 {
+            break now;
+        }
+    };
+    assert!(burst.0 > 8. && burst.1 == 0.);
+    for _ in 0..3 {
+        level.step_actors(None);
+    }
+    assert!(pose(&level).unwrap().0 < burst.0);
+}
