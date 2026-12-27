@@ -3,8 +3,11 @@
 //! A profile has two independent axes. The game family decides which
 //! special numbering exists at all. The compatibility level names the
 //! behavior profile within a family.
-//! Behavior that differs between generations should ask the profile through
-//! a named predicate rather than comparing levels at the call site.
+//! Behavior that differs between generations asks the profile through a named
+//! predicate. The profile keeps its level to itself, so no other code can
+//! compare levels.
+
+use std::fmt;
 
 mod options;
 
@@ -213,7 +216,9 @@ impl Default for CompatibilityFlags {
 /// Rules used to translate and execute one map's specials.
 ///
 /// ```
-/// use redlink_definitions::{CompatLevel, CompatibilityProfile, GameFamily};
+/// use redlink_definitions::{
+///     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
+/// };
 ///
 /// let classic = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Doom19);
 /// let boom = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Boom);
@@ -279,13 +284,22 @@ impl Default for CompatibilityFlags {
 /// let mbf = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Mbf);
 /// assert!(mbf.only_cube_monsters_telefrag() && !mbf.dead_players_exit());
 /// assert!(!boom.only_cube_monsters_telefrag() && boom.dead_players_exit());
+///
+/// // A map cannot run by ID24's rules yet.
+/// let id24 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Id24);
+/// assert_eq!(id24.unsupported_standard(), Some(CompatibilityStandard::Id24));
+/// assert_eq!(boom.unsupported_standard(), None);
+///
+/// // The log shows the level a map runs at.
+/// assert_eq!(mbf.to_string(), "Mbf");
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CompatibilityProfile {
     /// Game family whose action numbering and rules interpret the map.
     pub game: GameFamily,
-    /// Engine generation or named feature standard used for this map.
-    pub level: CompatLevel,
+    /// Engine generation or named feature standard used for this map. Private,
+    /// so that others must ask for a rule by its name.
+    level: CompatLevel,
     /// What the map's WAD says in its `OPTIONS` lump, which counts from Boom's
     /// rules on.
     pub options: CompatOptions,
@@ -320,6 +334,14 @@ impl CompatibilityProfile {
     #[must_use]
     pub const fn with_options(self, options: CompatOptions) -> Self {
         Self { options, ..self }
+    }
+
+    /// The standard this profile asks for, if Redlink has no
+    /// [parameters](CompatLevel::has_parameters) for it.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn unsupported_standard(self) -> Option<CompatibilityStandard> {
+        (!self.level.has_parameters()).then(|| self.level.standard())
     }
 
     /// Whether the behavior of the original that `option` stands for is in
@@ -595,6 +617,13 @@ pub fn is_boom_line_special(raw: i32) -> bool {
 #[must_use]
 pub const fn is_boom_sector_special(raw: i32) -> bool {
     matches!(raw, 32..=1023)
+}
+
+/// The name of the level, for the log.
+impl fmt::Display for CompatibilityProfile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?}", self.level)
+    }
 }
 
 impl Default for CompatibilityProfile {

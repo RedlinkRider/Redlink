@@ -30,7 +30,8 @@ from leaking into another:
    names in `COMPLVL`. What is newer is left out and logged with its line, so the engine never sees it and needs no check of
    its own. A WAD that names no level gets everything, because many use MBF's additions without saying so.
 3. **Rules are asked for by name.** Where a level changes how older content works, the engine asks
-   `CompatibilityProfile` a question such as `dead_players_exit`. It never compares levels itself.
+   `CompatibilityProfile` a question such as `dead_players_exit`. It cannot compare levels itself: the profile keeps its
+   level private.
 4. **New behavior has a module of its own**, which shared code enters at one place, only for actors that have the new
    content. The path of all others stays as it was.
 

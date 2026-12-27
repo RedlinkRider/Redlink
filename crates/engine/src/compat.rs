@@ -21,12 +21,11 @@ pub use redlink_definitions::{
 /// ```
 #[must_use]
 pub fn compatibility_for_map(
-    profile: CompatibilityProfile,
+    mut profile: CompatibilityProfile,
     map: &MapData,
 ) -> CompatibilityProfile {
     if map.strife {
-        CompatibilityProfile { game: GameFamily::Strife, ..profile }
-    } else {
-        profile
+        profile.game = GameFamily::Strife;
     }
+    profile
 }

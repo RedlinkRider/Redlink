@@ -93,10 +93,10 @@ fn check_supported(
             game: profile.game,
         });
     }
-    if !profile.level.has_parameters() {
+    if let Some(standard) = profile.unsupported_standard() {
         return Err(RuntimeMapError::UnsupportedCompatibilityStandard {
             map: name(),
-            standard: profile.level.standard(),
+            standard,
         });
     }
     Ok(())

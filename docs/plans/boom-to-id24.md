@@ -60,7 +60,7 @@ and the texts and cheats, as far as classic patches and Boom's extension go.
 - [ ] **3. MBF's action functions and actors**, and `BOUNCES` and `TOUCHY`. See [what MBF changes](#what-mbf-changes).
 - [ ] **3a. Keep the feature sets apart**, by [four rules](../architecture/game-content.md#keeping-feature-sets-apart):
   - [x] content has an origin, and one gate lets it in;
-  - [ ] nothing outside `CompatibilityProfile` can compare levels;
+  - [x] nothing outside `CompatibilityProfile` can compare levels;
   - [ ] bouncing enters the shared code at one place.
 - [ ] **4. Friendly monsters.**
 - [ ] **5. Monster behavior.**

@@ -33,7 +33,7 @@ impl RuntimeLevel {
     pub(super) fn log_start(&self, map: &str) {
         info!(
             map,
-            rules = ?self.profile().level,
+            rules = %self.profile(),
             skill = ?self.skill(),
             lines = self.lines().len(),
             sectors = self.sectors().len(),
