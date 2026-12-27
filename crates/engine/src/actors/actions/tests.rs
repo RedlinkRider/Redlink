@@ -1,9 +1,11 @@
 use crate::level::approx_distance;
-use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
-use redlink_definitions::GameDefinitions;
+use crate::level::{
+    ActorId, ActorState, ActorTarget, MapPoint, RuntimeLevel, SightBody,
+};
 use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::ActionFunction;
 use redlink_definitions::actors::StateLabel;
+use redlink_definitions::{GameDefinitions, State, StateId};
 
 const ZOMBIEMAN: u16 = 3004;
 const IMP: u16 = 3001;
@@ -307,4 +309,28 @@ fn the_cyberdemon_wakes_and_dies_at_full_volume() {
         [SoundEffect::Monster("DSCYBSIT"), SoundEffect::Monster("DSCYBDTH")]
     );
     assert!(sounds.iter().all(|event| event.position.is_none()));
+}
+
+#[test]
+fn a_cycle_of_states_without_tics_ends_at_the_last_of_them() {
+    // The zombieman chases through states 176 to 183.
+    let (mut level, id) = room_with_zombieman();
+    level.patch_test_definitions(|game| {
+        for (id, next) in [(176, 177), (177, 176)] {
+            let old = *game.state(StateId(id)).unwrap();
+            let next = StateId(next);
+            let state = State { tics: 0, action: None, next, ..old };
+            game.replace_state(StateId(id), state);
+        }
+    });
+    let state = level.actor(id).unwrap().state().unwrap();
+    let state = state.restored(level.definitions()).unwrap();
+    level.actor_mut(id).unwrap().state = Some(state);
+    level.enter_label(id, StateLabel::See, None);
+    let state =
+        |level: &RuntimeLevel| level.actor(id)?.state().map(ActorState::id);
+    assert_eq!(state(&level), Some(StateId(177)));
+    // As in the original, a state that starts a tic at zero never ends.
+    run(&mut level, None, 5);
+    assert_eq!(state(&level), Some(StateId(177)));
 }

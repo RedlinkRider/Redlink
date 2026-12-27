@@ -195,8 +195,10 @@ impl ActorState {
         if self.tics == -1 {
             return StateTic::Continue;
         }
+        // QUIRK: only reaching zero ends a state, so one that starts with less
+        // never ends. Source: `P_MobjThinker` and `P_MovePsprites`.
         self.tics = self.tics.saturating_sub(1);
-        if self.tics > 0 {
+        if self.tics != 0 {
             return StateTic::Continue;
         }
         match self.following() {

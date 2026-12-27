@@ -169,25 +169,36 @@ impl RuntimeLevel {
         self.run_entered_state(id, state, player);
     }
 
-    /// Runs the action function of `state`, just entered, and passes
-    /// straight through it when it lasts no tics, as classic
-    /// `P_SetMobjState` does.
+    /// Runs the action function of `state`, just entered, and passes straight
+    /// through the states that last no tics. It stops before one it already
+    /// passed, as a patch can make them follow each other forever. Source:
+    /// `P_SetMobjState`, with MBF's end of such a cycle.
     pub(super) fn run_entered_state(
         &mut self,
         id: ActorId,
-        state: ActorState,
+        mut state: ActorState,
         player: Option<SightBody>,
     ) {
-        if let Some(action) = state.action() {
-            self.call_action(id, action, player);
-        }
-        let current = self.actor(id).and_then(|actor| actor.state);
-        if state.tics() != 0 || current != Some(state) {
-            return;
-        }
-        match state.following() {
-            Some(next) => self.enter_state(id, next, player),
-            None => _ = self.remove_actor(id),
+        let mut passed = Vec::new();
+        loop {
+            if let Some(action) = state.action() {
+                self.call_action(id, action, player);
+            }
+            let current = self.actor(id).and_then(|actor| actor.state);
+            if state.tics() != 0 || current != Some(state) {
+                return;
+            }
+            passed.push(state.id());
+            let Some(next) = state.following() else {
+                self.remove_actor(id);
+                return;
+            };
+            if passed.contains(&next.id()) {
+                return;
+            }
+            let Some(actor) = self.actor_mut(id) else { return };
+            actor.state = Some(next);
+            state = next;
         }
     }
 

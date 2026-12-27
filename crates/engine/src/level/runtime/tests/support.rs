@@ -3,9 +3,9 @@ use redlink_resources::MapNodeChild;
 use super::super::grid::build_thing_grid;
 use super::super::parts::{LevelParts, RuntimeSubsectors};
 use super::super::{
-    BossDeathSpecial, CompatibilityProfile, KeyPickup, LineSpecial, MapPoint,
-    PlayerStart, RuntimeLevel, RuntimeLine, RuntimeNode, RuntimeSector,
-    RuntimeSectorId, RuntimeThing, RuntimeThingId, SkillLevel,
+    BossDeathSpecial, CompatibilityProfile, Definitions, KeyPickup,
+    LineSpecial, MapPoint, PlayerStart, RuntimeLevel, RuntimeLine, RuntimeNode,
+    RuntimeSector, RuntimeSectorId, RuntimeThing, RuntimeThingId, SkillLevel,
     TeleportDestination,
 };
 use crate::compat::{CompatLevel, GameFamily};
@@ -69,6 +69,17 @@ impl RuntimeLevel {
             sector: RuntimeSectorId(0),
         });
         level
+    }
+
+    /// Gives the level the built-in definitions with some changes.
+    #[cfg(test)]
+    pub(crate) fn patch_test_definitions(
+        &mut self,
+        change: impl FnOnce(&mut GameDefinitions),
+    ) {
+        let mut game = GameDefinitions::builtin().clone();
+        change(&mut game);
+        self.definitions = Definitions(Box::leak(Box::new(game)));
     }
 
     #[cfg(test)]
