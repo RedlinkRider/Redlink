@@ -158,7 +158,7 @@ fn actor_sprite_frames_cover_every_state_once_in_state_order() {
 }
 
 #[test]
-fn dropped_items_draw_their_map_thing_picture() {
+fn things_without_states_draw_their_map_thing_picture() {
     let game = GameDefinitions::builtin();
     assert_eq!(thing_sprite_frame(game, 2007), Some(("CLIP", 'A')));
     assert_eq!(thing_sprite_frame(game, 2014), Some(("BON1", 'A')));

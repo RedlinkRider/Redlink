@@ -108,7 +108,6 @@ fn weapon(row: &str) -> Option<WeaponDefinition> {
 
 /// The things by number.
 fn things() -> Vec<ActorDefinition> {
-    let numbers = editor_numbers();
     let mut things: Vec<ActorDefinition> = Vec::new();
     for row in rows(THINGS) {
         if let Some(heading) = row.strip_prefix("thing ") {
@@ -125,7 +124,7 @@ fn things() -> Vec<ActorDefinition> {
             for (key, value) in
                 row.split_whitespace().filter_map(|it| it.split_once('='))
             {
-                read_property(thing, key, value, &numbers);
+                read_property(thing, key, value);
             }
         }
     }
@@ -171,30 +170,6 @@ fn brain_explosion(rocket: ActorDefinition) -> ActorDefinition {
     }
 }
 
-/// The editor number of each thing, by its number.
-fn editor_numbers() -> HashMap<&'static str, u16> {
-    let mut thing = "";
-    let mut numbers = HashMap::new();
-    for word in rows(THINGS).flat_map(|row| {
-        let heading = row.strip_prefix("thing ");
-        let number = heading.and_then(|it| it.split_whitespace().next());
-        number
-            .into_iter()
-            .chain(row.split_whitespace().filter(move |_| heading.is_none()))
-    }) {
-        match word.strip_prefix("editor=") {
-            Some(editor) => {
-                if let Ok(editor) = editor.parse() {
-                    numbers.insert(thing, editor);
-                }
-            }
-            None if !word.contains('=') => thing = word,
-            None => {}
-        }
-    }
-    numbers
-}
-
 /// The class of this name; `None` for a decoration or an item without one.
 pub(super) fn actor_class(name: &str) -> Option<ActorClass> {
     let name: serde::de::value::StrDeserializer<'_, Error> =
@@ -202,18 +177,13 @@ pub(super) fn actor_class(name: &str) -> Option<ActorClass> {
     ActorClass::deserialize(name).ok()
 }
 
-fn read_property(
-    actor: &mut ActorDefinition,
-    key: &str,
-    value: &str,
-    editor_numbers: &HashMap<&str, u16>,
-) {
+fn read_property(actor: &mut ActorDefinition, key: &str, value: &str) {
     let number = || value.parse().unwrap_or_default();
     let state = || state_id(value).unwrap_or_default();
     let sound = || SoundId(value.parse().unwrap_or_default());
     match key {
         "editor" => actor.editor_number = value.parse().ok(),
-        "drop" => actor.drop_item = editor_numbers.get(value).copied(),
+        "drop" => actor.drop_item = value.parse().ok(),
         "health" => actor.health = number(),
         "radius" => actor.radius = value.parse().unwrap_or_default(),
         "height" => actor.height = value.parse().unwrap_or_default(),

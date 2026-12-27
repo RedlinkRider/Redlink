@@ -3,7 +3,9 @@ use serde_json::{from_value, to_value};
 use super::*;
 use crate::specials::{KeyColor, KeyItem, KeyLock};
 use crate::{CompatLevel, RuntimeActor};
-use redlink_definitions::{GameDefinitions, MapData, MapThing, StateId};
+use redlink_definitions::{
+    ActorDefinition, GameDefinitions, MapData, MapThing, StateId,
+};
 
 #[expect(dead_code, reason = "these tests start the level themselves")]
 mod room {
@@ -16,6 +18,7 @@ const CLIP: u16 = 2007;
 const COLUMN: u16 = 30;
 /// Drawn from the ceiling.
 const HANGING_BODY: u16 = 53;
+const ZOMBIEMAN: u16 = 3004;
 /// The room's north wall, 256 units long from west to east.
 const LINE: usize = 1;
 const CARRY: i32 = 252;
@@ -224,4 +227,26 @@ fn an_item_with_states_can_be_taken_and_saved_while_it_lasts() {
     run(&mut restored, 2);
     assert_ne!(restored.body().inventory(), empty_handed);
     assert_eq!(restored.level().item_totals(), (1, 1));
+}
+
+#[test]
+fn a_monster_drops_its_item_whatever_editor_number_a_patch_gives_it() {
+    let mut game = short_lived(&[CLIP], 20).clone();
+    let clip = *game.map_thing(CLIP).unwrap();
+    let number = clip.class.thing_number().unwrap();
+    game.replace_thing(
+        number,
+        ActorDefinition { editor_number: Some(9_001), ..clip },
+    );
+    let game = Box::leak(Box::new(game));
+    let things = [thing(ZOMBIEMAN, -100., 90.)];
+    let mut world = start_with(&map(0, &things), CompatLevel::Doom19, game);
+    let zombieman = actor(&world, ZOMBIEMAN).unwrap().id();
+    world.level_mut().damage_actor(zombieman, 20, None);
+    let drop = actor(&world, 9_001).unwrap();
+    assert!(drop.is_dropped());
+    assert_eq!(drop.pickup(game), Some(crate::DoomPickupKind::BulletClip));
+    // It goes through its states like any other item.
+    run(&mut world, 22);
+    assert!(actor(&world, 9_001).is_none());
 }

@@ -86,7 +86,7 @@ impl OverheadView {
 }
 
 /// What an actor's sprite images are resolved for: its class, or the editor
-/// number of a monster without states, which shows one idle frame.
+/// number of an actor without states, which shows its first picture.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 enum ActorImagesKey {
     Class(ActorClass),

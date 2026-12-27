@@ -122,7 +122,8 @@ pub struct ActorDefinition {
     pub max_target_range: i32,
     /// Collision, movement and targeting behavior.
     pub flags: ActorFlags,
-    /// Editor number of the item spawned where it dies.
+    /// [Number](super::GameDefinitions::thing) of the thing it leaves where
+    /// it dies.
     pub drop_item: Option<u16>,
     /// Where each thing it can do starts in the states.
     pub states: FirstStates,

@@ -2,18 +2,14 @@
 
 use super::brain::is_class;
 use crate::level::{
-    ActorId, ActorTarget, RuntimeActorSpawn, RuntimeLevel, SightBody,
+    ActorId, ActorState, ActorTarget, RuntimeActorSpawn, RuntimeLevel,
+    SightBody,
 };
-use crate::things::doom_pickup_kind;
 use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// `Chase` calls a damaged actor keeps its new target. Source:
 /// `BASETHRESHOLD`.
 const BASE_THRESHOLD: u8 = 100;
-/// Collision radius and height of a dropped item. Source: the `MT_CLIP`
-/// size in `mobjinfo`.
-const DROP_ITEM_RADIUS: f64 = 20.0;
-const DROP_ITEM_HEIGHT: f64 = 16.0;
 
 /// Who damaged an actor, and what hit it.
 #[derive(Clone, Copy, Debug)]
@@ -213,12 +209,17 @@ impl RuntimeLevel {
         }
     }
 
-    /// Leaves `item` on the floor beneath the killed actor `id`, marked as
-    /// dropped. Items the player cannot pick up yet are not dropped.
+    /// Leaves the thing numbered `item` on the floor beneath the killed actor
+    /// `id`, marked as dropped. Source: `P_KillMobj`.
     fn spawn_drop_item(&mut self, id: ActorId, item: u16) {
-        if doom_pickup_kind(self.definitions(), item).is_none() {
+        let game = self.definitions();
+        let Some(definition) = game.thing(item) else { return };
+        let Some(state) =
+            ActorState::enter(game, definition.class, StateLabel::Spawn)
+        else {
             return;
-        }
+        };
+        let state = state.with_fast_monsters(self.fast_monsters());
         let Some(position) = self.actor(id).map(|actor| actor.position())
         else {
             return;
@@ -228,22 +229,19 @@ impl RuntimeLevel {
         else {
             return;
         };
-        let spawn = RuntimeActorSpawn {
+        let spawn = RuntimeActorSpawn::of(
+            definition,
             position,
-            feet_z: floor_height,
-            radius: DROP_ITEM_RADIUS,
-            height: DROP_ITEM_HEIGHT,
-            health: 0,
-            solid: false,
-        };
-        let Ok(drop) = self.add_actor(spawn, true, Some(item), 0) else {
+            floor_height,
+            definition.flags.solid,
+        );
+        let Ok(drop) = self.add_actor(spawn, true, definition.editor_number, 0)
+        else {
             return;
         };
         if let Some(actor) = self.actor_mut(drop) {
+            actor.state = Some(state);
             actor.dropped = true;
-        }
-        if let Some(definition) = self.definitions().static_thing(item) {
-            self.bring_to_life(drop, definition);
         }
     }
 }

@@ -144,7 +144,7 @@ provenance](../engineering-standards.md#source-and-asset-provenance).
 | `DoomPlayer` (states for the cast call only) | — | Yes |
 
 Pickups and decorations stay map things without a state, unless a floor may carry them; the table gives their pictures
-and sizes. An item a monster drops is an actor without states.
+and sizes. An item a monster drops is an actor with the states and size of its class.
 
 A decoration is an actor like any other if its class is shootable, or if the states it spawns in run an action
 function, end, or do not come back to the first (`GameDefinitions::is_static`). In the original's tables that is only
@@ -318,7 +318,8 @@ its `Death` state. The state's first tics are shortened by up to 3. The corpse b
 actor without states stops blocking at once. Each death of a monster marked to count adds a kill, whoever caused it, as
 single-player classic Doom does, including monsters spawned in play; the intermission shows kills as a percentage of the
 counted map monsters, which can pass 100%. A monster with a drop item leaves it on the floor beneath it, marked as
-dropped, so a clip or weapon holds half its ammo.
+dropped, so a clip or weapon holds half its ammo. The table names that item by its thing number, so a patch may change
+its editor number.
 
 ## Missiles
 

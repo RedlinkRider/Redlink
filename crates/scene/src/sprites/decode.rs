@@ -337,17 +337,19 @@ fn actor_keys(level: &RuntimeLevel) -> impl Iterator<Item = ActorImagesKey> {
                 .collect();
         };
         let definition = state.definition();
+        let dropped = definition.drop_item.and_then(|it| game.thing(it));
         std::iter::once(definition.class)
-            .chain(game.spawned_classes(definition.class))
+            .chain(dropped.map(|thing| thing.class))
+            .flat_map(|class| {
+                std::iter::once(class).chain(game.spawned_classes(class))
+            })
             .map(ActorImagesKey::Class)
-            .chain(definition.drop_item.map(ActorImagesKey::EditorNumber))
             .collect()
     });
     weapon_effects.chain(actors)
 }
 
-/// The sprite and frame of a map thing's first picture, such as the item a
-/// killed monster drops.
+/// The sprite and frame of a map thing's first picture.
 pub(super) fn thing_sprite_frame(
     game: &'static GameDefinitions,
     editor_number: u16,
