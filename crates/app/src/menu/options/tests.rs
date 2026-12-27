@@ -36,7 +36,7 @@ fn options_opens_general_and_escape_returns_to_the_parent() {
 #[test]
 fn sliders_step_with_the_arrows_and_enter_steps_right() {
     let mut menu = menu();
-    open_category(&mut menu, "HUD Settings");
+    open_category(&mut menu, "HUD");
     assert_eq!(
         menu.key(KeyCode::ArrowLeft),
         Some(MenuAction::ChangeScreenSize { larger: false })
@@ -108,9 +108,9 @@ fn scrolling_keeps_the_pointer_and_hit_test_on_the_same_row() {
 #[test]
 fn settings_appear_once_in_each_of_their_categories() {
     let expected = [
-        ("Sound Volume", Setting::Volume(crate::settings::Volume::Master)),
-        ("Sound Volume", Setting::Volume(crate::settings::Volume::Music)),
-        ("Sound Volume", Setting::Volume(crate::settings::Volume::Effects)),
+        ("Audio", Setting::Volume(crate::settings::Volume::Master)),
+        ("Audio", Setting::Volume(crate::settings::Volume::Music)),
+        ("Audio", Setting::Volume(crate::settings::Volume::Effects)),
         ("General Settings", Setting::Messages),
         ("General Settings", Setting::ConfirmQuicksave),
         ("Mouse Controls", Setting::MouseSensitivity),
@@ -120,19 +120,19 @@ fn settings_appear_once_in_each_of_their_categories() {
         ("Mouse Controls", Setting::InvertMouse),
         ("Gameplay", Setting::AlwaysRun),
         ("Gameplay", Setting::AlwaysAllowFists),
-        ("Display Options", Setting::FieldOfView),
+        ("Display", Setting::FieldOfView),
         #[cfg(not(target_arch = "wasm32"))]
-        ("Display Options", Setting::WindowSize),
-        ("Video Settings", Setting::Gamma),
-        ("Display Options", Setting::ScreenMelt),
-        ("Video Settings", Setting::Vsync),
-        ("Display Options", Setting::StretchSky),
-        ("Display Options", Setting::DynamicSky),
-        ("HUD Settings", Setting::HudSize),
-        ("HUD Settings", Setting::Messages),
-        ("HUD Settings", Setting::ShowText(TextOption::Fps)),
-        ("Automap Display", Setting::ShowText(TextOption::MapStats)),
-        ("Automap Display", Setting::ShowText(TextOption::MapTitle)),
+        ("Display", Setting::WindowSize),
+        ("Display", Setting::Gamma),
+        ("Display", Setting::ScreenMelt),
+        ("Display", Setting::Vsync),
+        ("Display", Setting::StretchSky),
+        ("Display", Setting::DynamicSky),
+        ("HUD", Setting::HudSize),
+        ("HUD", Setting::Messages),
+        ("HUD", Setting::ShowText(TextOption::Fps)),
+        ("Automap", Setting::ShowText(TextOption::MapStats)),
+        ("Automap", Setting::ShowText(TextOption::MapTitle)),
         ("Player Settings", Setting::PlayerName),
     ];
 

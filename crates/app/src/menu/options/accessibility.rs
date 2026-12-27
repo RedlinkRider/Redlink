@@ -14,12 +14,12 @@ pub(super) const ROWS: &[Entry] = &[
     row("Damage Tint", Option::DamageTint),
     row("Pickup Tint", Option::PickupTint),
     row("Flickering Lights", Option::FlickeringLights),
-    row("Weapon Flash Lighting", Option::WeaponFlashLighting),
-    row("Weapon Flash Sprite", Option::WeaponFlashSprite),
+    row("Weapon Flash Lights the Room", Option::WeaponFlashLighting),
+    row("Show Muzzle Flash", Option::WeaponFlashSprite),
     row("Invulnerability Colors", Option::InvulnerabilityColors),
     Entry::Heading(""),
     Entry::Heading("Visibility"),
-    row("Extra Light", Option::ExtraLight),
+    row("Brighten Dark Areas", Option::ExtraLight),
     row("Color Blind Filter", Option::ColorBlindFilter),
 ];
 

@@ -4,7 +4,7 @@
 
 ### Features
 
-- Enable Always Allow Fists under Options > Gameplay to switch from the chainsaw to fists
+- Enable Toggle Fists and Chainsaw under Options > Gameplay to switch from the chainsaw to fists
   with slot 1 even without berserk. It defaults to off.
 
 - Native loading screens and map loading messages show the current stage. The window title stays
@@ -13,6 +13,9 @@
   of the mounted WADs. It gives the reason for each gap and fails on unexplained ones.
 - Check the size and subject of what is staged, or of an existing commit, with
   `cargo xtask commit-size`. It fails above the limits, but never stops Git.
+
+- Group screen and visual effects settings under Display, identify fixed shortcuts in
+  Keybindings, and clarify labels and descriptions throughout Options.
 
 ### Fixed bugs
 

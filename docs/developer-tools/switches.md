@@ -1,6 +1,6 @@
 # Developer switches
 
-Options > Dev Settings has most of these switches too. Free-Flight Camera and Freeze World last
+Options > Developer Tools has most of these switches too. Free-Flight Camera and Freeze World last
 until the next level, which starts as the command line says, and are never saved. Show Position,
 Show Renderer Info, Show World Tics, Hide Weapon and Double Escape Quits are saved in `redlink.cfg`. Builds without
 the `devtools` feature leave the category out and ignore the saved values.

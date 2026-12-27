@@ -66,7 +66,7 @@ with playback commands delivered to its callback through a bounded SPSC queue. A
 window and rendering ownership. `redlink-render` uses `wgpu` for GPU device access, command submission and presentation.
 The application supplies owning native handle providers to the renderer through the raw-window-handle traits.
 
-Options > Display Options > Window Size applies a preset to the open window;
+Options > Display > Window Size applies a preset to the open window;
 the title bar maximizes or restores the ordinary decorated window. The window manager sizes a maximized window to its
 work area, so system taskbars remain visible; Redlink does not enter fullscreen mode. The choice is saved as
 `redlink_window_size`.
@@ -117,7 +117,7 @@ not as the UI boundary.
 
 The scene camera uses the same pixel aspect: world heights are drawn 1.2× taller than widths. A full-surface 4:3 view
 spans 90° horizontally, the original's camera; wider surfaces keep its vertical view and show more to the sides, and
-narrower ones keep 90° horizontally. Options > Display Options sets the horizontal field of view at 4:3 in five steps from 75° to
+narrower ones keep 90° horizontally. Options > Display sets the horizontal field of view at 4:3 in five steps from 75° to
 120°, with 90° as the default. Hor+ on wide displays follows the renderer's existing view policy.
 
 The Doom view-size control uses `=`/numpad `+` and `-`/numpad `-` to select steps 2 through 12. Step 2 is Redlink's
@@ -174,10 +174,10 @@ A successful build does not establish that a layout is readable or free of colli
   page. The page blacks out the frame, border included, and is centred; wider art keeps its width (see [Screen
   aspect](../engineering-standards.md#screen-aspect)). Options (or O) opens Redlink's own menu, a list of categories set
   in the IWAD's font: General Settings, Keybindings, Mouse Controls, Controller Setup, Gameplay,
-  Compatibility, Display Options (how the view looks), Video Settings (how it reaches the screen), Sound Volume,
-  Automap Display, HUD Settings, Accessibility, Player Settings and Dev Settings. Categories without settings yet
+  Compatibility, Display, Audio,
+  Automap, HUD, Accessibility, Player Settings and Developer Tools. Categories without settings yet
   say so. Accessibility settings change only what is drawn: the simulation bobs, tints and lights as ever, and each draw
-  takes out what a setting removes (`Accessibility` in the app). Dev Settings exists only in builds with the `devtools`
+  takes out what a setting removes (`Accessibility` in the app). Developer Tools exists only in builds with the `devtools`
   feature; see [Developer switches](../developer-tools/switches.md). Keybindings lists the keys and mouse controls under
   headings; select a player action and press Enter to bind a key or button, or Escape to cancel. Bindings are saved in
   `redlink.cfg`. The other rows repeat the keys the window, automap and menus handle. It leaves out the free-flight

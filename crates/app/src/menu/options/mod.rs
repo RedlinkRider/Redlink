@@ -194,10 +194,11 @@ const COMPATIBILITY: &[Entry] = &[
 const FIELD_OF_VIEW: Entry =
     Entry::Setting("Field of View", Setting::FieldOfView);
 const ALWAYS_ALLOW_FISTS: Entry =
-    Entry::Setting("Always Allow Fists", Setting::AlwaysAllowFists);
+    Entry::Setting("Toggle Fists and Chainsaw", Setting::AlwaysAllowFists);
 const ALWAYS_RUN: Entry = Entry::Setting("Always Run", Setting::AlwaysRun);
 const SHOW_MESSAGES: Entry = Entry::Setting("Messages", Setting::Messages);
-const SCREEN_MELT: Entry = Entry::Setting("Screen Melt", Setting::ScreenMelt);
+const SCREEN_MELT: Entry =
+    Entry::Setting("Melt Transitions", Setting::ScreenMelt);
 const VSYNC: Entry = Entry::Setting("Vertical Sync", Setting::Vsync);
 const STRETCH_SKY: Entry = Entry::Setting("Stretch Sky", Setting::StretchSky);
 const DYNAMIC_SKY: Entry = Entry::Setting("Dynamic Sky", Setting::DynamicSky);
@@ -209,27 +210,34 @@ const MOUSE_SPEED: Entry =
     Entry::Setting("Mouse Sensitivity", Setting::MouseSensitivity);
 const LOOKSTRAFE: Entry = Entry::Setting("Lookstrafe", Setting::Lookstrafe);
 const DOUBLE_CLICK_USE: Entry =
-    Entry::Setting("Double Click to Use", Setting::DoubleClickUse);
+    Entry::Setting("Double-Click to Use", Setting::DoubleClickUse);
 const CONFIRM_QUICKSAVE: Entry =
     Entry::Setting("Confirm Quicksave", Setting::ConfirmQuicksave);
 const MOUSELOOK: Entry = Entry::Setting("Mouselook", Setting::Mouselook);
 const INVERT_MOUSE: Entry =
-    Entry::Setting("Invert Mouse", Setting::InvertMouse);
-#[cfg(not(target_arch = "wasm32"))]
-const DISPLAY_OPTIONS: &[Entry] =
-    &[FIELD_OF_VIEW, WINDOW_SIZE, SCREEN_MELT, STRETCH_SKY, DYNAMIC_SKY];
-#[cfg(target_arch = "wasm32")]
-const DISPLAY_OPTIONS: &[Entry] =
-    &[FIELD_OF_VIEW, SCREEN_MELT, STRETCH_SKY, DYNAMIC_SKY];
+    Entry::Setting("Invert Vertical Look", Setting::InvertMouse);
+const DISPLAY_OPTIONS: &[Entry] = &[
+    Entry::Heading("Screen"),
+    FIELD_OF_VIEW,
+    #[cfg(not(target_arch = "wasm32"))]
+    WINDOW_SIZE,
+    GAMMA,
+    VSYNC,
+    Entry::Heading(""),
+    Entry::Heading("Effects"),
+    SCREEN_MELT,
+    STRETCH_SKY,
+    DYNAMIC_SKY,
+];
 const SHOW_FPS: Entry =
     Entry::Setting("Show FPS", Setting::ShowText(TextOption::Fps));
 const SHOW_MAP_STATS: Entry =
-    Entry::Setting("Show Stats", Setting::ShowText(TextOption::MapStats));
+    Entry::Setting("Show Map Stats", Setting::ShowText(TextOption::MapStats));
 const SHOW_MAP_TITLE: Entry =
     Entry::Setting("Show Map Title", Setting::ShowText(TextOption::MapTitle));
 const PLAYER_NAME: Entry = Entry::Setting("Player Name", Setting::PlayerName);
 const SOUND_VOLUME: Entry = Entry::Category(
-    "Sound Volume",
+    "Audio",
     &[
         Entry::Setting(
             "Master Volume",
@@ -256,11 +264,10 @@ const CATEGORIES: &[Entry] = &[
     Entry::Category("Controller Setup", &[Entry::ComingSoon]),
     Entry::Category("Gameplay", &[ALWAYS_RUN, ALWAYS_ALLOW_FISTS]),
     Entry::Category(COMPATIBILITY_LABEL, COMPATIBILITY),
-    Entry::Category("Display Options", DISPLAY_OPTIONS),
-    Entry::Category("Video Settings", &[GAMMA, VSYNC]),
+    Entry::Category("Display", DISPLAY_OPTIONS),
     SOUND_VOLUME,
-    Entry::Category("Automap Display", &[SHOW_MAP_STATS, SHOW_MAP_TITLE]),
-    Entry::Category("HUD Settings", &[HUD_SIZE, SHOW_MESSAGES, SHOW_FPS]),
+    Entry::Category("Automap", &[SHOW_MAP_STATS, SHOW_MAP_TITLE]),
+    Entry::Category("HUD", &[HUD_SIZE, SHOW_MESSAGES, SHOW_FPS]),
     Entry::Category(accessibility::LABEL, accessibility::ROWS),
     Entry::Category(PLAYER_LABEL, &[PLAYER_NAME]),
     #[cfg(feature = "devtools")]
@@ -806,12 +813,24 @@ fn on_off(enabled: bool) -> String {
 
 fn description(setting: Setting) -> Option<&'static str> {
     match setting {
+        Setting::AlwaysAllowFists => Some(
+            "Press weapon slot 1 to switch between fists and the chainsaw without berserk.",
+        ),
+        Setting::Lookstrafe => {
+            Some("Moving the mouse left or right strafes instead of turning.")
+        }
+        Setting::DoubleClickUse => Some(
+            "Double-click a mouse button bound to Move Forward or Hold to Strafe to Use.",
+        ),
+        Setting::DynamicSky => Some(
+            "Raises the skyline of tall sky textures. Stretch Sky overrides this.",
+        ),
         #[cfg(not(target_arch = "wasm32"))]
         Setting::WindowSize => Some(
             "Choose a preset size. Use the title bar to maximize or restore.",
         ),
         Setting::ConfirmQuicksave => {
-            Some("Quicksave (F6) and quickload (F9) ask before they act.")
+            Some("Quicksave and quickload ask before they act.")
         }
         Setting::Compatibility(option) => {
             Some(compatibility_description(option))

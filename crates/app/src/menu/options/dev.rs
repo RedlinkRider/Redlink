@@ -1,16 +1,16 @@
-//! The rows of Options > Dev Settings, in builds with developer tools.
+//! The rows of Options > Developer Tools, in builds with developer tools.
 
 use super::{Entry, Setting};
 use crate::settings::DevOption;
 
-pub(super) const LABEL: &str = "Dev Settings";
+pub(super) const LABEL: &str = "Developer Tools";
 
 pub(super) const ROWS: &[Entry] = &[
     Entry::Heading("This Level"),
     row("Free-Flight Camera", DevOption::FreeFlight),
     row("Freeze World", DevOption::Freeze),
     Entry::Heading(""),
-    Entry::Heading("Always"),
+    Entry::Heading("Persistent Settings"),
     row("Show Position", DevOption::ShowPosition),
     row("Show Renderer Info", DevOption::RendererInfo),
     row("Show World Tics", DevOption::ShowWorldTics),
