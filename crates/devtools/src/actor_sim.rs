@@ -2,12 +2,25 @@
 
 use crate::{DevToolError, ViewPoint};
 use redlink_definitions::StateId;
-use redlink_definitions::actors::StateLabel;
+use redlink_definitions::actors::{ActorClass, StateLabel};
 use redlink_engine::{
     ActorId, ActorState, MapPoint, PlayerBody, PlayerCommand, RuntimeActor,
     RuntimeLevel, SimulationRate, World,
 };
+use std::collections::HashMap;
 use std::io::Write;
+
+/// The label of each state met so far. Finding one searches the states, which
+/// would be a good part of the time a run measures.
+#[derive(Default)]
+struct Labels(HashMap<(ActorClass, StateId), Option<StateLabel>>);
+
+impl Labels {
+    fn of(&mut self, state: &ActorState) -> Option<StateLabel> {
+        let key = (state.class(), state.id());
+        *self.0.entry(key).or_insert_with(|| state.label())
+    }
+}
 
 /// Observations of one actor over the simulated tics.
 struct ActorRecord {
@@ -28,8 +41,8 @@ struct ActorRecord {
 }
 
 impl ActorRecord {
-    fn new(actor: &RuntimeActor) -> Self {
-        let state = state_text(actor);
+    fn new(actor: &RuntimeActor, labels: &mut Labels) -> Self {
+        let state = state_text(actor, labels);
         Self {
             id: actor.id(),
             class: actor.state().map_or_else(
@@ -49,7 +62,12 @@ impl ActorRecord {
         }
     }
 
-    fn observe(&mut self, actor: Option<&RuntimeActor>, tic: u32) {
+    fn observe(
+        &mut self,
+        actor: Option<&RuntimeActor>,
+        tic: u32,
+        labels: &mut Labels,
+    ) {
         let Some(actor) = actor else {
             self.removed_tic.get_or_insert(tic);
             return;
@@ -58,12 +76,12 @@ impl ActorRecord {
         if key != self.last_key {
             self.last_key = key;
             if self.woke_tic.is_none()
-                && actor.state().and_then(ActorState::label)
+                && actor.state().and_then(|state| labels.of(state))
                     == Some(StateLabel::See)
             {
                 self.woke_tic = Some(tic);
             }
-            let state = state_text(actor);
+            let state = state_text(actor, labels);
             let attacking = |text: &str| {
                 text.starts_with("Melee ") || text.starts_with("Missile ")
             };
@@ -86,12 +104,12 @@ fn state_key(actor: &RuntimeActor) -> Option<StateId> {
     actor.state().map(ActorState::id)
 }
 
-fn state_text(actor: &RuntimeActor) -> String {
+fn state_text(actor: &RuntimeActor, labels: &mut Labels) -> String {
     actor
         .state()
         .and_then(|state| {
             let (sprite, frame) = state.sprite_frame()?;
-            let label = state.label();
+            let label = labels.of(state);
             let label = label.map_or("-".to_owned(), |it| format!("{it:?}"));
             Some(format!("{label} {sprite}{frame}"))
         })
@@ -113,12 +131,16 @@ pub struct ActorSimRun {
 /// Counts the missiles in flight in `level`.
 #[must_use]
 pub fn missiles_in_flight(level: &RuntimeLevel) -> usize {
+    count_missiles(level, &mut Labels::default())
+}
+
+fn count_missiles(level: &RuntimeLevel, labels: &mut Labels) -> usize {
     level
         .actors()
         .filter(|actor| {
             actor.state().is_some_and(|state| {
                 state.definition().flags.missile
-                    && state.label() == Some(StateLabel::Spawn)
+                    && labels.of(state) == Some(StateLabel::Spawn)
             })
         })
         .count()
@@ -144,8 +166,12 @@ pub(crate) fn write_report(
         }
     }
     let mut world = World::new(level, player);
-    let mut records: Vec<_> =
-        world.level().actors().map(ActorRecord::new).collect();
+    let mut labels = Labels::default();
+    let mut records: Vec<_> = world
+        .level()
+        .actors()
+        .map(|actor| ActorRecord::new(actor, &mut labels))
+        .collect();
     let mut player_death_tic = None;
     let mut missiles_peak = 0;
     let mut missile_tics = 0;
@@ -161,11 +187,11 @@ pub(crate) fn write_report(
         if !player.is_alive() {
             player_death_tic.get_or_insert(tic);
         }
-        let missiles = missiles_in_flight(level);
+        let missiles = count_missiles(level, &mut labels);
         missiles_peak = missiles_peak.max(missiles);
         missile_tics += missiles;
         for record in &mut records {
-            record.observe(level.actor(record.id), tic);
+            record.observe(level.actor(record.id), tic, &mut labels);
         }
     }
     let (level, player) = (world.level(), world.body());
