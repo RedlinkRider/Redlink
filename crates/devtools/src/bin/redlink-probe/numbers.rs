@@ -3,10 +3,10 @@
 
 use std::fmt::Write as _;
 
+use redlink_definitions::GameDefinitions;
 use redlink_engine::{
     CompatLevel, CompatibilityProfile, GameFamily, decode_line_special,
-    decode_sector_special, doom_monster_definition, doom_pickup_kind,
-    doom_thing_appearance,
+    decode_sector_special, doom_pickup_kind,
 };
 use redlink_resources::MapFormat;
 
@@ -64,13 +64,24 @@ pub(super) fn numbers() -> String {
             let _ = writeln!(text, "pickup {type_id} {kind:?}");
         }
     }
+    let game = GameDefinitions::builtin();
     for type_id in 0..=4000 {
-        let appearance = doom_thing_appearance(type_id);
-        let monster = doom_monster_definition(type_id);
-        if appearance.is_some() || monster.is_some() {
-            let _ =
-                writeln!(text, "thing {type_id} {appearance:?} {monster:?}");
-        }
+        let Some(thing) = game.map_thing(type_id) else { continue };
+        let flags = thing.flags;
+        let sprite = game.state(thing.states.spawn).and_then(|state| {
+            game.sprite(state.sprite).zip(state.frame_letter())
+        });
+        let _ = writeln!(
+            text,
+            "thing {type_id} {sprite:?} size {}x{} health {} item {} solid {} \
+             hangs {}",
+            thing.radius,
+            thing.height,
+            thing.health,
+            flags.special,
+            flags.solid,
+            flags.spawn_ceiling
+        );
     }
     text
 }

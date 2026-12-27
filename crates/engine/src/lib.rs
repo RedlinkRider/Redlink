@@ -135,10 +135,6 @@ pub use specials::{
     SurfaceModel, TeleportAction, TimedDoor, Trigger, decode_line_special,
     decode_sector_special,
 };
-pub use things::{
-    DoomMonsterDefinition, DoomPickupKind, DoomThingAppearance, DoomThingFrame,
-    DoomThingKind, DoomThingSpawnHeight, doom_monster_definition,
-    doom_pickup_kind, doom_thing_appearance,
-};
+pub use things::{DoomPickupKind, doom_pickup_kind};
 pub use tic_command::{TicCommand, TicCommandBuilder, TicInput};
 pub use world::{SavedWorld, TicOutcome, World};
