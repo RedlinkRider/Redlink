@@ -43,6 +43,7 @@ pub(super) fn builtin() -> GameDefinitions {
         weapons: rows(WEAPONS).filter_map(weapon).collect(),
         sprites,
         misc: MiscDefinition::default(),
+        strings: HashMap::new(),
     }
 }
 

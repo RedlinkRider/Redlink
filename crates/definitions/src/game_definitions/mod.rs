@@ -14,7 +14,8 @@ pub use actor::{
 use crate::actors::{
     ActionFunction, ActorClass, AmmoType, StateLabel, WeaponType,
 };
-use crate::{LumpName, SoundEffect};
+use crate::language::GameMission;
+use crate::{LumpName, SoundEffect, common_string};
 
 mod actor;
 mod read;
@@ -183,6 +184,8 @@ pub struct GameDefinitions {
     /// By weapon, in the order of [`WeaponType::ALL`].
     weapons: Vec<WeaponDefinition>,
     misc: MiscDefinition,
+    /// The strings that differ from the original's, by source name.
+    strings: HashMap<String, String>,
 }
 
 static BUILTIN: LazyLock<GameDefinitions> = LazyLock::new(read::builtin);
@@ -479,6 +482,40 @@ impl GameDefinitions {
     /// ```
     pub const fn replace_misc(&mut self, misc: MiscDefinition) {
         self.misc = misc;
+    }
+
+    /// The string with this source name that `mission`'s game shows, such as
+    /// `E1TEXT`. See the [example](Self::replace_string).
+    #[must_use]
+    pub fn string(&self, mission: GameMission, name: &str) -> Option<&str> {
+        let replaced = self.strings.get(name).map(String::as_str);
+        replaced.or_else(|| mission.string(name))
+    }
+
+    /// The string with this source name that every game shares, such as
+    /// `GOTARMOR`. See the [example](Self::replace_string).
+    #[must_use]
+    pub fn common_string(&self, name: &str) -> Option<&str> {
+        let replaced = self.strings.get(name).map(String::as_str);
+        replaced.or_else(|| common_string(name))
+    }
+
+    /// Changes the string with this source name, in every game that has it.
+    ///
+    /// ```
+    /// use redlink_definitions::{GameDefinitions, GameMission};
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// let original = GameMission::DoomII.string("HUSTR_1");
+    /// assert_eq!(game.string(GameMission::DoomII, "HUSTR_1"), original);
+    /// game.replace_string("HUSTR_1", "level 1: the cellar");
+    /// let title = game.string(GameMission::DoomII, "HUSTR_1");
+    /// assert_eq!(title, Some("level 1: the cellar"));
+    /// game.replace_string("GOTARMOR", "A coat.");
+    /// assert_eq!(game.common_string("GOTARMOR"), Some("A coat."));
+    /// ```
+    pub fn replace_string(&mut self, name: &str, text: &str) {
+        self.strings.insert(name.to_owned(), text.to_owned());
     }
 
     /// How much there is of a kind of ammunition. See the

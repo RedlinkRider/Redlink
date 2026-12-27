@@ -84,7 +84,7 @@ impl CastCall {
     pub fn name(&self) -> &'static str {
         CAST_CALL
             .get(self.member)
-            .and_then(|member| self.mission.string(member.name))
+            .and_then(|it| self.state.game().string(self.mission, it.name))
             .unwrap_or_default()
     }
 

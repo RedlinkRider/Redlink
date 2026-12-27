@@ -41,7 +41,9 @@ impl ResourceStore {
             .or_else(|| {
                 default_key
                     .as_deref()
-                    .and_then(|key| classic_map_title(game, key))
+                    .and_then(|key| {
+                        classic_map_title(self.game_definitions(), game, key)
+                    })
                     .map(str::to_owned)
             })
     }

@@ -85,7 +85,7 @@ impl Finale {
         };
         Self {
             text: finale_text(map, mission)
-                .and_then(|text| mission.string(&text.text))
+                .and_then(|text| game.string(mission, &text.text))
                 .unwrap_or_default(),
             stage: Stage::Text,
             stage_tics: 0,
