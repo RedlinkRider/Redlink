@@ -1,7 +1,9 @@
-use redlink_definitions::actors::{ActionFunction, ActorClass};
+use redlink_definitions::actors::{
+    ActionFunction, ActorClass, AmmoType, WeaponType,
+};
 use redlink_definitions::{
     ActorDefinition, ActorSounds, FirstStates, GameDefinitions, SoundId,
-    SpriteId, StateId,
+    SpriteId, StateId, WeaponDefinition, WeaponFirstStates,
 };
 
 use super::{BlockKind, Patch, Property};
@@ -290,6 +292,42 @@ fn pointers_copy_the_action_a_state_had_before_any_patch() {
 }
 
 #[test]
+fn weapons_and_ammunition_take_every_classic_property() {
+    let (game, problems) = applied(
+        b"Weapon 2 (Shotgun)\n\
+          Ammo type = 3\n\
+          Deselect frame = 11\n\
+          Select frame = 12\n\
+          Bobbing frame = 13\n\
+          Shooting frame = 14\n\
+          Firing frame = 15\n\
+          Weapon 1 (Pistol)\n\
+          Ammo type = 5\n\
+          Ammo 2 (Cells)\n\
+          Max ammo = 99999\n\
+          Per ammo = -1\n",
+    );
+    assert_eq!(problems, [""; 0]);
+    let old = GameDefinitions::builtin().weapon(WeaponType::Shotgun);
+    let expected = WeaponDefinition {
+        ammo_type: Some(AmmoType::Rockets),
+        states: WeaponFirstStates {
+            // DeHackEd's names of these two are the wrong way around.
+            select: StateId(11),
+            deselect: StateId(12),
+            ready: StateId(13),
+            fire: StateId(14),
+            flash: StateId(15),
+        },
+        ..old
+    };
+    assert_eq!(game.weapon(WeaponType::Shotgun), expected);
+    assert_eq!(game.weapon(WeaponType::Pistol).ammo_type, None);
+    let cells = game.ammo(AmmoType::Cells);
+    assert_eq!((cells.max, cells.per_clip), (u16::MAX, 0));
+}
+
+#[test]
 fn what_cannot_be_applied_is_reported_and_changes_nothing() {
     let (game, problems) = applied(
         b"Thing 0\n\
@@ -305,7 +343,10 @@ fn what_cannot_be_applied_is_reported_and_changes_nothing() {
           Sprite number = 5000\n\
           Sprite subnumber = 1000\n\
           Weapon 1\n\
-          Ammo type = 5\n",
+          Ammo type = 4\n\
+          Weapon 9\n\
+          Ammo 4\n\
+          Misc 0\n",
     );
     let expected = [
         "line 1: there is no thing 0",
@@ -317,7 +358,10 @@ fn what_cannot_be_applied_is_reported_and_changes_nothing() {
         "line 9: `Retro Bits` is not supported yet",
         "line 11: there is no sprite number 5000",
         "line 12: there is no sprite subnumber 1000",
-        "line 13: `Weapon` is not supported yet",
+        "line 14: there is no ammo type 4",
+        "line 15: there is no weapon 9",
+        "line 16: there is no ammo 4",
+        "line 17: `Misc` is not supported yet",
     ];
     assert_eq!(problems, expected);
     assert_eq!(&game, GameDefinitions::builtin());

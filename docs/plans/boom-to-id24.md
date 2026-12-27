@@ -46,7 +46,8 @@ things, states and pointers in them.
 - [x] **3. Patched things in play.** A decoration or pickup becomes an actor only when its definition acts, moves or can
   be shot, or when its states end: the original's dead lost soul vanishes after a few tics. Monsters
   drop things by number, whatever editor number a patch gives those.
-- [ ] **4. Weapons, ammunition and `Misc`.**
+- [ ] **4. Weapons, ammunition and `Misc`.** Weapons and ammunition are done; `Misc` and the weapon offsets of frames
+  remain.
 - [ ] **5. Texts from a value that patches can change**, with play unchanged.
 - [ ] **6. `Text`, `Sound`, `Sprite` and `Cheat`**, including Freedoom's own strings.
 - [ ] **7. BEX:** named action functions, strings, par times, flag names and includes.

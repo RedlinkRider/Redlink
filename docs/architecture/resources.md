@@ -238,7 +238,8 @@ including duplicates and markers, where Doom formats attach meaning to position.
 `redlink_resources::dehacked` reads a DeHackEd patch and applies it to a copy of the game's definitions. It lists what it
 cannot read or apply with the line. `ResourceStore::game_definitions` gives the result: the `DEHACKED` lumps of all WADs
 in mount order, then the files of `--deh`. It logs each kind of problem once per patch, with its first line. Blocks other
-than things, frames and pointers still wait for later steps of the [plan](../plans/boom-to-id24.md).
+than things, frames, pointers, weapons and ammunition still wait for later steps of the
+[plan](../plans/boom-to-id24.md).
 
 ### Engine consumers
 

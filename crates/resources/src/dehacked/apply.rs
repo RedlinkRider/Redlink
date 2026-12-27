@@ -1,7 +1,9 @@
 //! What the blocks of a patch change in the game's definitions.
 
+use redlink_definitions::actors::{AmmoType, WeaponType};
 use redlink_definitions::{
-    ActorDefinition, GameDefinitions, SoundId, SpriteId, State, StateId,
+    ActorDefinition, AmmoDefinition, GameDefinitions, SoundId, SpriteId, State,
+    StateId, WeaponDefinition,
 };
 
 use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property};
@@ -9,6 +11,8 @@ use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property};
 /// Set in a state's `Sprite subnumber` for full brightness. Source:
 /// `FF_FULLBRIGHT`.
 const FULL_BRIGHT: i32 = 0x8000;
+/// The `Ammo type` of a weapon that uses none. Source: `am_noammo`.
+const NO_AMMO: i32 = 5;
 
 type Change = Result<(), ProblemKind>;
 
@@ -76,8 +80,20 @@ impl Block {
                 each(&mut |property| change_action(&mut state, property));
                 game.replace_state(id, state);
             }
-            BlockKind::Weapon(_) => return Err(unsupported("Weapon")),
-            BlockKind::Ammo(_) => return Err(unsupported("Ammo")),
+            BlockKind::Weapon(number) => {
+                let weapon = numbered(&WeaponType::ALL, number, "weapon")?;
+                let mut changed = game.weapon(weapon);
+                each(&mut |property| {
+                    change_weapon(&mut changed, property, game)
+                });
+                game.replace_weapon(weapon, changed);
+            }
+            BlockKind::Ammo(number) => {
+                let kind = numbered(&AmmoType::ALL, number, "ammo")?;
+                let mut ammo = game.ammo(kind);
+                each(&mut |property| change_ammo(&mut ammo, property));
+                game.replace_ammo(kind, ammo);
+            }
             BlockKind::Misc => return Err(unsupported("Misc")),
             BlockKind::Sound(_) => return Err(unsupported("Sound")),
             BlockKind::Sprite(_) => return Err(unsupported("Sprite")),
@@ -168,6 +184,60 @@ fn change_action(changed: &mut State, property: &Property) -> Change {
     Ok(())
 }
 
+/// Source: DeHackEd's names for the fields of `weaponinfo_t`.
+fn change_weapon(
+    weapon: &mut WeaponDefinition,
+    property: &Property,
+    game: &GameDefinitions,
+) -> Change {
+    let state = || state(property, game);
+    let states = &mut weapon.states;
+    match property.name.to_ascii_lowercase().as_str() {
+        "ammo type" => {
+            weapon.ammo_type = match number(property)? {
+                NO_AMMO => None,
+                kind => {
+                    let kind = usize::try_from(kind).ok();
+                    let kind = kind.and_then(|it| AmmoType::ALL.get(it));
+                    Some(*kind.ok_or_else(|| missing(property))?)
+                }
+            };
+        }
+        // DeHackEd has the names of these two the wrong way around: the first
+        // is `upstate`, which raises the weapon.
+        "deselect frame" => states.select = state()?,
+        "select frame" => states.deselect = state()?,
+        "bobbing frame" => states.ready = state()?,
+        "shooting frame" => states.fire = state()?,
+        "firing frame" => states.flash = state()?,
+        _ => return Err(unsupported(&property.name)),
+    }
+    Ok(())
+}
+
+/// Source: DeHackEd's names for `maxammo` and `clipammo`.
+fn change_ammo(ammo: &mut AmmoDefinition, property: &Property) -> Change {
+    let changed = match property.name.to_ascii_lowercase().as_str() {
+        "max ammo" => &mut ammo.max,
+        "per ammo" => &mut ammo.per_clip,
+        _ => return Err(unsupported(&property.name)),
+    };
+    *changed = amount(property)?;
+    Ok(())
+}
+
+/// The one of `all` with this number, which the message calls `what`.
+fn numbered<T: Copy>(
+    all: &[T],
+    number: u32,
+    what: &str,
+) -> Result<T, ProblemKind> {
+    let index = usize::try_from(number).ok();
+    index
+        .and_then(|index| all.get(index).copied())
+        .ok_or_else(|| ProblemKind::Missing(format!("{what} {number}")))
+}
+
 fn existing_state(
     game: &GameDefinitions,
     id: StateId,
@@ -200,6 +270,12 @@ fn number(property: &Property) -> Result<i32, ProblemKind> {
     property
         .number()
         .ok_or_else(|| ProblemKind::NotANumber(property.value.clone()))
+}
+
+/// An amount the player carries, from nothing to as much as there can be.
+fn amount(property: &Property) -> Result<u16, ProblemKind> {
+    let number = number(property)?.max(0);
+    Ok(u16::try_from(number).unwrap_or(u16::MAX))
 }
 
 /// Widths and heights are in 65,536ths of a map unit. Source: `FRACUNIT`.
