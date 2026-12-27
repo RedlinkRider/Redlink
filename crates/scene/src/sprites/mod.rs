@@ -23,7 +23,8 @@ struct SpriteImage {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct SpriteFrame {
-    image: u32,
+    /// Its picture from each of the eight directions.
+    images: [u32; 8],
     duration_tics: u32,
     bright: bool,
 }
@@ -36,7 +37,11 @@ struct ThingPlacement {
     sector: RuntimeSectorId,
     definition: &'static ActorDefinition,
     thing_height: f64,
+    /// Where the thing faces.
+    angle_degrees: u16,
+    /// The first picture, as seen from the front.
     sprite: WorldSprite,
+    images: [u32; 8],
     bright: bool,
     frames: Vec<SpriteFrame>,
     /// Index into [`WorldThingSprites::cells`].
@@ -73,6 +78,13 @@ impl OverheadView {
             forward: [x / level, -z / level],
             tangent: (depth > 0.0).then(|| tangent_x / depth),
         }
+    }
+
+    /// Which of its eight pictures a sprite at `point` that faces
+    /// `angle_degrees` shows. Source: `R_ProjectSprite`.
+    fn direction(&self, point: MapPoint, angle_degrees: u16) -> usize {
+        let (x, y) = (self.eye.x - point.x, self.eye.y - point.y);
+        direction_index(angle_degrees, y.atan2(x).to_degrees())
     }
 
     /// Whether anything within `radius` of `point` may be in view.
@@ -140,17 +152,26 @@ impl ThingFrame<'_> {
 }
 
 impl ThingPlacement {
-    /// The spawn-cycle picture at `level_tics`, in `light_level` unless the
-    /// picture is bright.
-    fn sprite_at(&self, level_tics: u32, light_level: i32) -> WorldSprite {
+    /// The spawn-cycle picture at `level_tics` from `direction`, in
+    /// `light_level` unless the picture is bright.
+    fn sprite_at(
+        &self,
+        level_tics: u32,
+        light_level: i32,
+        direction: usize,
+    ) -> WorldSprite {
         let fallback = SpriteFrame {
-            image: self.sprite.image,
+            images: self.images,
             duration_tics: 0,
             bright: self.bright,
         };
         let frame = frame_for_tick(&self.frames, fallback, level_tics);
         WorldSprite {
-            image: frame.image,
+            image: frame
+                .images
+                .get(direction)
+                .copied()
+                .unwrap_or(self.sprite.image),
             light_level: if frame.bright { FULL_BRIGHT } else { light_level },
             ..self.sprite
         }
@@ -311,7 +332,7 @@ impl WorldThingSprites {
             .placements
             .iter()
             .map(|placement| {
-                placement.sprite_at(0, placement.sprite.light_level)
+                placement.sprite_at(0, placement.sprite.light_level, 0)
             })
             .collect();
         renderer.set_world_sprites(&self.uploaded)
@@ -352,10 +373,12 @@ impl WorldThingSprites {
                 .unwrap_or(placement.sprite.light_level);
             let (position, floor_height) =
                 placement.position_and_floor_at(level, frame.plane_heights);
+            let direction =
+                view.direction(placement.point(), placement.angle_degrees);
             let sprite = WorldSprite {
                 position,
                 floor_height,
-                ..placement.sprite_at(level_tics, light_level)
+                ..placement.sprite_at(level_tics, light_level, direction)
             };
             if self.in_view(&sprite, &frame) {
                 next.push(sprite);
@@ -405,10 +428,12 @@ impl WorldThingSprites {
                 level.sector(sector).map(|sector| sector.floor_height as f32)
             })?;
         let position = world_position(at.x, at.y, feet_z)?;
+        let direction = view.direction(at, actor.angle_degrees());
         if let Some(thing) = actor.map_thing().filter(|_| state.is_none())
             && let Some(placement) = self.loose.get(&thing)
         {
-            let sprite = placement.sprite_at(level_tics, sector_light);
+            let sprite =
+                placement.sprite_at(level_tics, sector_light, direction);
             return Some(WorldSprite { position, floor_height, ..sprite });
         }
         let key = match state {
@@ -424,10 +449,6 @@ impl WorldThingSprites {
                 })
             })
             .or_else(|| frames.first())?;
-        let dx = view.eye.x - at.x;
-        let dy = view.eye.y - at.y;
-        let toward_camera = dy.atan2(dx).to_degrees();
-        let direction = direction_index(actor.angle_degrees(), toward_camera);
         let light_level = if state.is_some_and(|state| state.is_bright()) {
             FULL_BRIGHT
         } else {

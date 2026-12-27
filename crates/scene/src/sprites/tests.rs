@@ -65,7 +65,7 @@ fn mirrored_monster_images_reverse_texels_and_origin_offset() {
 #[test]
 fn spawn_animation_uses_level_tics_and_loops_after_its_frame_durations() {
     let frame = |image, duration_tics, bright| SpriteFrame {
-        image,
+        images: [image; 8],
         duration_tics,
         bright,
     };
@@ -263,8 +263,12 @@ fn stimpack_only() -> (WorldThingSprites, RuntimeLevel) {
 }
 
 fn stimpack_sprites(level: &RuntimeLevel) -> WorldThingSprites {
+    sprites_of(level, &["STIMA0"])
+}
+
+fn sprites_of(level: &RuntimeLevel, names: &[&str]) -> WorldThingSprites {
     let mut resources = ResourceStore::new();
-    resources.mount_wad_bytes("test.wad", sprite_wad(&["STIMA0"])).unwrap();
+    resources.mount_wad_bytes("test.wad", sprite_wad(names)).unwrap();
     let (_, palette) = resources.decode_game_palettes().unwrap();
     WorldThingSprites::decode(&resources, level, &palette)
 }
@@ -326,6 +330,39 @@ fn a_rejected_upload_or_placement_can_be_tried_again() {
     sprites.sync(&level, 0, frame(&raised), &mut renderer).unwrap();
     assert_eq!(sprites.uploaded.len(), 1);
     assert_eq!(sprites.uploaded[0].floor_height, 8.0);
+}
+
+#[test]
+fn a_still_thing_shows_the_side_the_camera_sees() {
+    let Some(mut renderer) = headless_renderer() else { return };
+    let level = room::level().unwrap();
+    let mut sprites =
+        sprites_of(&level, &["STIMA1", "STIMA2A8", "STIMA3A7", "STIMA5"]);
+    assert_eq!(sprites.placements.len(), 1);
+    let images = sprites.placements[0].images;
+    sprites.upload(&mut renderer, &lit(32)).unwrap();
+    // The stimpack lies at (0, -64) and faces east.
+    for (x, y, looking, direction) in [
+        (64.0, -64.0, 180.0_f64, 0),
+        (0.0, 0.0, -90.0, 2),
+        (-64.0, -64.0, 0.0, 4),
+        (0.0, -120.0, 90.0, 6),
+    ] {
+        let angle = looking.to_radians();
+        let frame = ThingFrame {
+            camera: CameraPose::from_map(x, y, 8.0, angle, 0.0).unwrap(),
+            view_tangents: VIEW_TANGENTS_320_200,
+            water_view: WaterView::Between,
+            plane_heights: &[0.0, 128.0, 0.0, 0.0],
+            sector_lights: &[160, 160],
+            interpolation_alpha: 1.0,
+        };
+        sprites.sync(&level, 0, frame, &mut renderer).unwrap();
+        assert_eq!(sprites.uploaded.len(), 1);
+        assert_eq!(sprites.uploaded[0].image, images[direction]);
+    }
+    assert_ne!(images[0], images[4]);
+    assert_ne!(images[2], images[6]);
 }
 
 #[test]

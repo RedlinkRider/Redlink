@@ -142,7 +142,7 @@ impl<'a> SpriteDecoder<'a> {
         let definition = game.static_thing(thing_type)?;
         let spawn = definition.states.spawn;
         let first = game.state(spawn)?;
-        let image = self.state_image(first, thing_type)?;
+        let images = self.state_images(first, thing_type)?;
         let cycle: Vec<_> = game
             .following_states([spawn])
             .into_iter()
@@ -153,7 +153,7 @@ impl<'a> SpriteDecoder<'a> {
             .into_iter()
             .filter(|_| repeats)
             .map(|state| SpriteFrame {
-                image: self.state_image(state, thing_type).unwrap_or(image),
+                images: self.state_images(state, thing_type).unwrap_or(images),
                 duration_tics: u32::try_from(state.tics).unwrap_or(0),
                 bright: state.bright,
             })
@@ -181,13 +181,15 @@ impl<'a> SpriteDecoder<'a> {
             sector: thing.sector,
             definition,
             thing_height: thing.height,
+            angle_degrees: thing.spawn_angle_degrees(),
             sprite: WorldSprite {
-                image,
+                image: images[0],
                 position,
                 floor_height: sector.floor_height as f32,
                 light_level: sector.light_level,
                 fuzz: false,
             },
+            images,
             bright: first.bright,
             frames,
             cell: 0,
@@ -250,17 +252,14 @@ impl<'a> SpriteDecoder<'a> {
         directions.try_into().ok()
     }
 
-    /// The picture of a map thing's state, which has no rotations.
-    fn state_image(&mut self, state: &State, thing_type: u16) -> Option<u32> {
+    /// The pictures of a map thing's state.
+    fn state_images(
+        &mut self,
+        state: &State,
+        thing_type: u16,
+    ) -> Option<[u32; 8]> {
         let sprite = self.game.sprite(state.sprite)?;
-        let letter = state.frame_letter()?;
-        match LumpName::parse(&format!("{sprite}{letter}0")) {
-            Ok(name) => self.image(name, Some(thing_type)),
-            Err(error) => {
-                warn!(thing_type, %error, "invalid map-thing sprite name");
-                None
-            }
-        }
+        self.rotations(sprite, state.frame_letter()?, Some(thing_type))
     }
 
     fn image(

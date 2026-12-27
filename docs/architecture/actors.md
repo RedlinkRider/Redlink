@@ -172,6 +172,7 @@ half of a name such as `SKELA2D8` gives frame D's rotation 8, mirrored. When WAD
 lumps, the newest WAD's lump wins, and a frame that lacks a rotation shows another of its own. Each frame it draws every
 live actor, including those spawned during play, with the frame of its current state. It picks the rotation from the
 actor's current angle and position and lights it by its current sector, or at full brightness when the state is bright.
+Things that lie still and have no actor turn the same way, by the angle their map gives them.
 Positions are interpolated between the previous world tic and the current one, as sector planes are, so actors move
 smoothly at any frame rate. Map pickups and decorations without actor states cycle the pictures of their spawn states in
 the table, each bright as its state is in the original (`FF_FULLBRIGHT`), so lamps, torches, power-ups and the blinking

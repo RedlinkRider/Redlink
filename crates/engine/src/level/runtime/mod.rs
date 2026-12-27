@@ -200,6 +200,23 @@ pub struct RuntimeThing {
     pub sector: RuntimeSectorId,
 }
 
+impl RuntimeThing {
+    /// Where the thing faces when it spawns: its map angle, rounded to one of
+    /// eight directions. Source: `P_SpawnMapThing`.
+    ///
+    /// ```
+    /// use redlink_engine::RuntimeThing;
+    ///
+    /// fn faces_north(thing: &RuntimeThing) -> bool {
+    ///     thing.spawn_angle_degrees() == 90
+    /// }
+    /// ```
+    #[must_use]
+    pub fn spawn_angle_degrees(&self) -> u16 {
+        spawn_angle_degrees(self.angle_degrees)
+    }
+}
+
 /// Mutable state for one sector.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RuntimeSector {

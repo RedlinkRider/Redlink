@@ -30,6 +30,9 @@
 
 ### Fixed bugs
 
+- Items and decorations with a picture for each side, as KDiKDiZD has, are drawn and turn as the
+  player walks around them. They were missing.
+
 - The dead lost soul that some maps place vanishes after a few tics, as in the original.
 
 - Health and armor bonuses and soul spheres are taken at 200% too, as in the original.
