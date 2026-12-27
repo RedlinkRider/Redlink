@@ -3,8 +3,10 @@
 
 use std::sync::LazyLock;
 
+use serde::{Deserialize, Serialize};
+
 use crate::LumpName;
-use crate::actors::{ActionFunction, ActorClass, WeaponType};
+use crate::actors::{ActionFunction, ActorClass, StateLabel, WeaponType};
 
 mod read;
 #[cfg(test)]
@@ -12,7 +14,19 @@ mod tests;
 
 /// The number of a state, as in DeHackEd's `Frame` blocks and the original's
 /// `statenum_t`. See the [example](GameDefinitions).
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    Deserialize,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+    Serialize,
+)]
 pub struct StateId(pub u32);
 
 impl StateId {
@@ -22,6 +36,15 @@ impl StateId {
     /// Turns off the light of a muzzle flash and ends it. Source:
     /// `S_LIGHTDONE`.
     pub const LIGHT_DONE: Self = Self(1);
+    /// The first firing state of the chaingun, whose flash depends on which
+    /// of its states fires. Source: `S_CHAIN1`.
+    pub const CHAINGUN_FIRE: Self = Self(52);
+    /// The blood of a hit of 9 to 12 damage. Source: `S_BLOOD2`.
+    pub const LESS_BLOOD: Self = Self(91);
+    /// The blood of a hit below 9 damage. Source: `S_BLOOD3`.
+    pub const LEAST_BLOOD: Self = Self(92);
+    /// The puff of a punch, past the bright frames. Source: `S_PUFF3`.
+    pub const PUNCH_PUFF: Self = Self(95);
     /// The arch-vile's healing after it raises a corpse. Source:
     /// `S_VILE_HEAL1`.
     pub const VILE_HEAL: Self = Self(266);
@@ -105,14 +128,14 @@ pub struct WeaponFirstStates {
 /// let first = game.first_states(ActorClass::DoomImp);
 /// let state = game.state(first.spawn).ok_or("no state")?;
 /// assert_eq!(first.spawn, StateId(442));
-/// assert_eq!(game.sprite(state.sprite), Some("TROO".parse()?));
+/// assert_eq!(game.sprite(state.sprite), Some("TROO"));
 /// assert_eq!((state.frame, state.tics), (0, 10));
 /// assert_eq!(state.action, Some(ActionFunction::Look));
 ///
 /// // The demon and the spectre go through the same states.
 /// let demon = game.first_states(ActorClass::Demon);
 /// assert_eq!(demon, game.first_states(ActorClass::Spectre));
-/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// # Ok::<(), &'static str>(())
 /// ```
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct GameDefinitions {
@@ -143,8 +166,8 @@ impl GameDefinitions {
     /// The four-letter name of a sprite, if there is one with this number.
     /// See the [example](Self).
     #[must_use]
-    pub fn sprite(&self, id: SpriteId) -> Option<LumpName> {
-        self.sprites.get(usize::try_from(id.0).ok()?).copied()
+    pub fn sprite(&self, id: SpriteId) -> Option<&str> {
+        self.sprites.get(usize::try_from(id.0).ok()?).map(LumpName::as_str)
     }
 
     /// Where a class starts in the states. See the [example](Self).
@@ -165,5 +188,85 @@ impl GameDefinitions {
     #[must_use]
     pub fn weapon_states(&self, weapon: WeaponType) -> WeaponFirstStates {
         self.weapons.get(weapon as usize).copied().unwrap_or_default()
+    }
+
+    /// The first state under `label`; `None` where the class has no such
+    /// behavior. Every class has a `Spawn` state, which may be
+    /// [`StateId::NULL`]: such an actor exists, but shows and does nothing.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::{ActorClass, StateLabel};
+    /// use redlink_definitions::{GameDefinitions, StateId};
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// let see = game.first_state(ActorClass::Demon, StateLabel::See);
+    /// assert_eq!(see, Some(StateId(477)));
+    /// let missile = game.first_state(ActorClass::Demon, StateLabel::Missile);
+    /// assert_eq!(missile, None);
+    ///
+    /// // And back from a state to its label.
+    /// let label = game.label(ActorClass::Demon, StateId(478));
+    /// assert_eq!(label, Some(StateLabel::See));
+    /// ```
+    #[must_use]
+    pub fn first_state(
+        &self,
+        class: ActorClass,
+        label: StateLabel,
+    ) -> Option<StateId> {
+        let actor = self.first_states(class);
+        let weapon = || {
+            WeaponType::ALL
+                .into_iter()
+                .find(|weapon| weapon.class() == class)
+                .map(|weapon| self.weapon_states(weapon))
+                .unwrap_or_default()
+        };
+        let id = match label {
+            StateLabel::Spawn => return Some(actor.spawn),
+            StateLabel::See => actor.see,
+            StateLabel::Melee => actor.melee,
+            StateLabel::Missile => actor.missile,
+            StateLabel::Pain => actor.pain,
+            StateLabel::Death => actor.death,
+            StateLabel::XDeath => actor.xdeath,
+            StateLabel::Raise => actor.raise,
+            StateLabel::Heal => StateId::VILE_HEAL,
+            StateLabel::Crush if actor.death == StateId::NULL => return None,
+            StateLabel::Crush => StateId::GIBS,
+            StateLabel::Select => weapon().select,
+            StateLabel::Deselect => weapon().deselect,
+            StateLabel::Ready => weapon().ready,
+            StateLabel::Fire => weapon().fire,
+            StateLabel::Flash => weapon().flash,
+        };
+        (id != StateId::NULL).then_some(id)
+    }
+
+    /// The label a state of `class` belongs to: the first one, in the order
+    /// of [`StateLabel`], that leads to it before another label's first
+    /// state. States have no labels of their own, so this is for reports and
+    /// tests. See the [example](Self::first_state).
+    #[must_use]
+    pub fn label(&self, class: ActorClass, id: StateId) -> Option<StateLabel> {
+        let first = StateLabel::ALL
+            .map(|label| (label, self.first_state(class, label)));
+        if let Some((label, _)) = first.iter().find(|it| it.1 == Some(id)) {
+            return Some(*label);
+        }
+        first.into_iter().find_map(|(label, start)| {
+            let mut seen = vec![start?];
+            loop {
+                let next = self.state(*seen.last()?)?.next;
+                if next == id {
+                    return Some(label);
+                }
+                let stops = first.iter().any(|it| it.1 == Some(next));
+                if stops || seen.contains(&next) {
+                    return None;
+                }
+                seen.push(next);
+            }
+        })
     }
 }

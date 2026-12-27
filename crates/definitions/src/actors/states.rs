@@ -93,6 +93,27 @@ pub enum StateLabel {
     Crush,
 }
 
+impl StateLabel {
+    /// Every label, those of actors before those of weapons.
+    pub const ALL: [Self; 15] = [
+        Self::Spawn,
+        Self::See,
+        Self::Melee,
+        Self::Missile,
+        Self::Pain,
+        Self::Death,
+        Self::XDeath,
+        Self::Raise,
+        Self::Heal,
+        Self::Select,
+        Self::Deselect,
+        Self::Ready,
+        Self::Fire,
+        Self::Flash,
+        Self::Crush,
+    ];
+}
+
 /// The states under one label and the flow control after the last one.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StateSequence {

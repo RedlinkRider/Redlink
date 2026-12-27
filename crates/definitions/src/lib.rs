@@ -45,7 +45,7 @@ mod switches;
 mod title_pages;
 pub use sound::{SoundEffect, SoundPriority};
 
-pub use cast_call::{CAST_CALL, CastMember};
+pub use cast_call::{CAST_CALL, CastMember, cast_sound};
 pub use compat::{
     CompatLevel, CompatibilityFlags, CompatibilityProfile,
     CompatibilityStandard, GENERALIZED_LINE_SPECIALS, GameFamily,

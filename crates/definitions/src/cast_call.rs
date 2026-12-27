@@ -2,6 +2,7 @@
 //! naming each. Source: `castorder` in `F_StartCast`.
 
 use crate::actors::ActorClass;
+use crate::{SoundEffect, StateId};
 
 /// One actor in the cast call.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -36,6 +37,47 @@ pub const CAST_CALL: &[CastMember] = &[
     member(ActorClass::Cyberdemon, "CC_CYBER"),
     member(ActorClass::DoomPlayer, "CC_HERO"),
 ];
+
+/// The sound the cast plays on entering a state, for the attacks that have
+/// one. Source: the sounds in `F_CastTicker`.
+///
+/// ```
+/// use redlink_definitions::{SoundEffect, StateId, cast_sound};
+///
+/// // S_POSS_ATK2, the zombieman's shot.
+/// assert_eq!(cast_sound(StateId(185)), Some(SoundEffect::Pistol));
+/// assert_eq!(cast_sound(StateId(184)), None);
+/// ```
+#[must_use]
+pub const fn cast_sound(state: StateId) -> Option<SoundEffect> {
+    Some(match state.0 {
+        // S_PLAY_ATK1.
+        154 => SoundEffect::SuperShotgun,
+        // S_POSS_ATK2.
+        185 => SoundEffect::Pistol,
+        // S_SPOS_ATK2, S_CPOS_ATK2 to 4, S_SPID_ATK2 and 3.
+        218 | 417..=419 | 616 | 617 => SoundEffect::Shotgun,
+        // S_VILE_ATK2.
+        256 => SoundEffect::Monster("DSVILATK"),
+        // S_SKEL_FIST2, S_SKEL_FIST4 and S_SKEL_MISS2.
+        336 => SoundEffect::Monster("DSSKESWG"),
+        338 => SoundEffect::Monster("DSSKEPCH"),
+        340 => SoundEffect::Monster("DSSKEATK"),
+        // S_FATT_ATK2, 5 and 8, S_HEAD_ATK2, S_BOSS_ATK2 and S_BOS2_ATK2.
+        377 | 380 | 383 | 505 | 538 | 567 => SoundEffect::Monster("DSFIRSHT"),
+        // S_TROO_ATK3.
+        454 => SoundEffect::Monster("DSCLAW"),
+        // S_SARG_ATK2.
+        486 => SoundEffect::Monster("DSSGTATK"),
+        // S_SKULL_ATK2 and S_PAIN_ATK3.
+        590 | 710 => SoundEffect::Monster("DSSKLATK"),
+        // S_BSPI_ATK2.
+        648 => SoundEffect::Plasma,
+        // S_CYBER_ATK2, 4 and 6.
+        685 | 687 | 689 => SoundEffect::Rocket,
+        _ => return None,
+    })
+}
 
 #[cfg(test)]
 mod tests {

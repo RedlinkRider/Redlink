@@ -54,9 +54,69 @@ fn the_constants_name_the_states_they_say() {
     };
     assert_eq!(name(StateId::NULL), Some("NULL"));
     assert_eq!(name(StateId::LIGHT_DONE), Some("LIGHTDONE"));
+    assert_eq!(name(StateId::CHAINGUN_FIRE), Some("CHAIN1"));
+    assert_eq!(name(StateId::LESS_BLOOD), Some("BLOOD2"));
+    assert_eq!(name(StateId::LEAST_BLOOD), Some("BLOOD3"));
+    assert_eq!(name(StateId::PUNCH_PUFF), Some("PUFF3"));
     assert_eq!(name(StateId::VILE_HEAL), Some("VILE_HEAL1"));
     assert_eq!(name(StateId::BRAIN_EXPLODE), Some("BRAINEXPLODE1"));
     assert_eq!(name(StateId::GIBS), Some("GIBS"));
+}
+
+/// The states `F_CastTicker` names, by the lump each plays.
+#[test]
+fn the_cast_sounds_belong_to_the_states_the_original_names() {
+    let expected = [
+        ("DSDSHTGN", "PLAY_ATK1"),
+        ("DSPISTOL", "POSS_ATK2"),
+        ("DSSHOTGN", "SPOS_ATK2"),
+        ("DSVILATK", "VILE_ATK2"),
+        ("DSSKESWG", "SKEL_FIST2"),
+        ("DSSKEPCH", "SKEL_FIST4"),
+        ("DSSKEATK", "SKEL_MISS2"),
+        ("DSFIRSHT", "FATT_ATK2 FATT_ATK5 FATT_ATK8"),
+        ("DSSHOTGN", "CPOS_ATK2 CPOS_ATK3 CPOS_ATK4"),
+        ("DSCLAW", "TROO_ATK3"),
+        ("DSSGTATK", "SARG_ATK2"),
+        ("DSFIRSHT", "HEAD_ATK2 BOSS_ATK2 BOS2_ATK2"),
+        ("DSSKLATK", "SKULL_ATK2 PAIN_ATK3"),
+        ("DSSHOTGN", "SPID_ATK2 SPID_ATK3"),
+        ("DSPLASMA", "BSPI_ATK2"),
+        ("DSRLAUNC", "CYBER_ATK2 CYBER_ATK4 CYBER_ATK6"),
+    ];
+    let expected: BTreeSet<_> = expected
+        .into_iter()
+        .flat_map(|(lump, names)| {
+            names.split_whitespace().map(move |name| (name, lump))
+        })
+        .collect();
+    let found: BTreeSet<_> = rows(STATES)
+        .filter_map(|row| {
+            let id = u32::try_from(number(row)).ok()?;
+            let sound = crate::cast_sound(StateId(id))?;
+            Some((row.split_whitespace().nth(1)?, sound.digital_lump()))
+        })
+        .collect();
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn a_state_belongs_to_the_label_that_leads_to_it() {
+    let game = GameDefinitions::builtin();
+    let label = |class, id| game.label(class, StateId(id));
+    // The last walking state, and the shot after aiming.
+    let zombie = ActorClass::ZombieMan;
+    assert_eq!(label(zombie, 183), Some(StateLabel::See));
+    assert_eq!(label(zombie, 185), Some(StateLabel::Missile));
+    assert_eq!(label(zombie, 895), Some(StateLabel::Crush));
+    // An imp's state is none of a zombieman's.
+    assert_eq!(label(zombie, 442), None);
+    // The chaingunner fires in a loop that never comes back to aiming.
+    let gunner = ActorClass::ChaingunGuy;
+    assert_eq!(label(gunner, 419), Some(StateLabel::Missile));
+    assert_eq!(label(gunner, 442), None);
+    let rifle = ActorClass::PlasmaRifle;
+    assert_eq!(label(rifle, 1), Some(StateLabel::Flash));
 }
 
 #[test]
@@ -79,26 +139,7 @@ fn only_mbf_s_own_action_functions_are_unknown() {
 /// The number of the first state under `label`.
 fn first(class: ActorClass, label: StateLabel) -> StateId {
     let game = GameDefinitions::builtin();
-    let actor = game.first_states(class);
-    let weapon = WeaponType::ALL.into_iter().find(|it| it.class() == class);
-    let weapon = weapon.map(|it| game.weapon_states(it)).unwrap_or_default();
-    match label {
-        StateLabel::Spawn => actor.spawn,
-        StateLabel::See => actor.see,
-        StateLabel::Melee => actor.melee,
-        StateLabel::Missile => actor.missile,
-        StateLabel::Pain => actor.pain,
-        StateLabel::Death => actor.death,
-        StateLabel::XDeath => actor.xdeath,
-        StateLabel::Raise => actor.raise,
-        StateLabel::Heal => StateId::VILE_HEAL,
-        StateLabel::Crush => StateId::GIBS,
-        StateLabel::Select => weapon.select,
-        StateLabel::Deselect => weapon.deselect,
-        StateLabel::Ready => weapon.ready,
-        StateLabel::Fire => weapon.fire,
-        StateLabel::Flash => weapon.flash,
-    }
+    game.first_state(class, label).unwrap_or_default()
 }
 
 /// The number of the state `flow` leads to.
@@ -121,7 +162,7 @@ fn target(
 
 fn shows(state: &State, states: &States, letter: u8) -> bool {
     let sprite = GameDefinitions::builtin().sprite(state.sprite).unwrap();
-    (sprite.as_str(), state.frame + b'A', state.tics)
+    (sprite, state.frame + b'A', state.tics)
         == (states.sprite, letter, i32::from(states.tics))
         && (state.bright, state.fast, state.action)
             == (states.bright, states.fast, states.action)
