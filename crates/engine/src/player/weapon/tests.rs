@@ -1,5 +1,5 @@
-use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::{ActorClass, StateLabel};
+use redlink_definitions::{GameDefinitions, SoundEffect, State, StateId};
 
 use super::super::inventory::PlayerInventory;
 use super::{
@@ -100,6 +100,45 @@ fn releasing_attack_returns_to_ready_and_the_next_shot_is_accurate() {
     assert_eq!(weapon.state().label().unwrap(), StateLabel::Ready);
     let fired = shots(&mut weapon, &mut inventory, |_| true, 5);
     assert_eq!(fired, [(5, true)]);
+}
+
+/// The pistol, whose first firing state goes on through twelve states without
+/// tics to the one that fires, or back to the first of them.
+fn pistol_with_a_detour(back: bool) -> PlayerWeapon {
+    let mut game = GameDefinitions::builtin().clone();
+    let fire = GameDefinitions::builtin()
+        .first_state(ActorClass::Pistol, StateLabel::Fire)
+        .unwrap();
+    let first = *game.state(fire).unwrap();
+    let detour = 100..112;
+    for id in detour.clone() {
+        let next = match id + 1 {
+            next if detour.contains(&next) => StateId(next),
+            _ if back => StateId(detour.start),
+            _ => first.next,
+        };
+        let state = State { tics: 0, action: None, next, ..first };
+        game.replace_state(StateId(id), state);
+    }
+    let next = StateId(detour.start);
+    game.replace_state(fire, State { next, ..first });
+    let game = Box::leak(Box::new(game));
+    PlayerWeapon::bring_up(game, &mut PlayerInventory::new()).unwrap()
+}
+
+#[test]
+fn a_weapon_passes_all_states_without_tics_in_one_tic() {
+    let mut inventory = PlayerInventory::new();
+    let mut weapon = pistol_with_a_detour(false);
+    shots(&mut weapon, &mut inventory, |_| false, 16);
+    let fired = shots(&mut weapon, &mut inventory, |_| true, 6);
+    assert_eq!(fired, [(5, true)]);
+
+    // States that only lead to each other end nowhere.
+    let mut weapon = pistol_with_a_detour(true);
+    shots(&mut weapon, &mut inventory, |_| false, 16);
+    let fired = shots(&mut weapon, &mut inventory, |_| true, 40);
+    assert_eq!(fired, []);
 }
 
 #[test]

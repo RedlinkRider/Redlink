@@ -26,8 +26,6 @@ const SHOTGUN_PELLETS: u8 = 7;
 /// Level tics per weapon bob cycle. Source: `128` fine angles per tic in
 /// `A_WeaponReady`.
 const WEAPON_BOB_PERIOD_TICS: f64 = 64.0;
-/// Most zero-tic states a weapon passes through in one tic.
-const MAX_ZERO_TIC_STATES: usize = 8;
 
 /// What the player does with the weapon this tic.
 pub(super) struct WeaponInput<'a> {
@@ -269,19 +267,27 @@ impl PlayerWeapon {
     }
 
     /// Runs the entered state's action function and passes through the
-    /// zero-tic states that follow, as classic `P_SetPsprite` does.
+    /// zero-tic states that follow. It stops before one it already passed, as
+    /// a patch can make them follow each other forever. Source:
+    /// `P_SetPsprite`, which has no such end.
     fn run_entered(
         &mut self,
         input: &mut WeaponInput<'_>,
     ) -> Option<WeaponAttack> {
         let mut fired = None;
-        for _ in 0..MAX_ZERO_TIC_STATES {
+        let mut passed = Vec::new();
+        loop {
             let entered = self.weapon;
             fired = self.run_weapon_action(input).or(fired);
             if self.weapon != entered || self.weapon.tics() != 0 {
                 break;
             }
-            let Some(next) = self.weapon.following() else { break };
+            passed.push(entered.id());
+            let next = self.weapon.following();
+            let Some(next) = next.filter(|it| !passed.contains(&it.id()))
+            else {
+                break;
+            };
             self.weapon = next;
         }
         fired
@@ -504,11 +510,12 @@ impl PlayerWeapon {
     }
 
     /// Enters a flash state, sets its light and passes through states without
-    /// tics, such as the one that turns the light off. Source:
+    /// tics, such as the one that turns the light off, each once. Source:
     /// `P_SetPsprite`.
     fn enter_flash(&mut self, flash: Option<ActorState>) {
         self.flash = flash;
-        for _ in 0..MAX_ZERO_TIC_STATES {
+        let mut passed = Vec::new();
+        loop {
             let Some(flash) = self.flash else { return };
             if let Some(light) = flash.action().and_then(flash_light) {
                 self.extra_light = light;
@@ -516,7 +523,12 @@ impl PlayerWeapon {
             if flash.tics() != 0 {
                 return;
             }
-            self.flash = flash.following();
+            passed.push(flash.id());
+            let next = flash.following();
+            if next.is_some_and(|it| passed.contains(&it.id())) {
+                return;
+            }
+            self.flash = next;
         }
     }
 
