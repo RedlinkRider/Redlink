@@ -1,15 +1,14 @@
-//! Saved games name actor classes, state labels, weapons and lumps by their
-//! names, so a definition added later does not change what a save means. A
-//! state has only its number, which never changes.
+//! Saved games name actor classes, weapons and lumps by their names, so a
+//! definition added later does not change what a save means. A state has only
+//! its number, which never changes.
 
-use redlink_definitions::actors::{ActorClass, StateLabel, WeaponType};
+use redlink_definitions::actors::{ActorClass, WeaponType};
 use redlink_definitions::{LumpName, StateId};
 use serde_json::{from_str, to_string};
 
 #[test]
 fn definitions_are_written_by_name() -> Result<(), serde_json::Error> {
     assert_eq!(to_string(&ActorClass::DoomImp)?, "\"DoomImp\"");
-    assert_eq!(to_string(&StateLabel::XDeath)?, "\"XDeath\"");
     assert_eq!(to_string(&StateId(442))?, "442");
     assert_eq!(to_string(&WeaponType::Bfg9000)?, "\"Bfg9000\"");
     Ok(())
@@ -28,7 +27,6 @@ fn every_weapon_and_its_class_read_back() -> Result<(), serde_json::Error> {
 #[test]
 fn unknown_names_are_refused() {
     assert!(from_str::<ActorClass>("\"Cacodaemon\"").is_err());
-    assert!(from_str::<StateLabel>("\"Sleep\"").is_err());
 }
 
 #[test]

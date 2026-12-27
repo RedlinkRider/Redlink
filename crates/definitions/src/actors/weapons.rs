@@ -1,21 +1,8 @@
-//! Weapons, their ammunition and the states they show in the player's view.
+//! Weapons and their ammunition.
 
 use serde::{Deserialize, Serialize};
 
-use super::{ActorClass, StateSequence};
-
-/// Ammunition a weapon uses and the states it shows in the player's view.
-/// DECORATE: `Weapon.AmmoType1`, `Weapon.AmmoUse1` and the weapon state
-/// labels.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct WeaponDefinition {
-    /// `None` for weapons that use no ammunition.
-    pub ammo_type: Option<AmmoType>,
-    /// Ammunition used per attack.
-    pub ammo_use: u8,
-    /// Weapon sequences shown in first-person view.
-    pub states: WeaponStates,
-}
+use super::ActorClass;
 
 /// Classic ammunition types. Source: `ammotype_t`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -34,16 +21,12 @@ pub enum AmmoType {
 /// class names.
 ///
 /// ```
-/// use redlink_definitions::actors::{AmmoType, WeaponType};
+/// use redlink_definitions::actors::{ActorClass, AmmoType, WeaponType};
 ///
 /// let weapon = WeaponType::SuperShotgun;
 /// assert_eq!(weapon.ammo_type(), Some(AmmoType::Shells));
 /// assert_eq!(WeaponType::Fist.ammo_type(), None);
-///
-/// let states = weapon.class().definition().weapon.map(|it| it.states);
-/// let states = states.ok_or("not a weapon")?;
-/// assert_eq!(states.sequences().next(), Some(&states.select));
-/// # Ok::<(), &'static str>(())
+/// assert_eq!(weapon.class(), ActorClass::SuperShotgun);
 /// ```
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 pub enum WeaponType {
@@ -108,37 +91,6 @@ impl WeaponType {
             Self::RocketLauncher => Some(AmmoType::Rockets),
             Self::PlasmaRifle | Self::Bfg9000 => Some(AmmoType::Cells),
         }
-    }
-}
-
-/// State sequences of a weapon in the player's view.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct WeaponStates {
-    /// Raise the newly selected weapon.
-    pub select: StateSequence,
-    /// Lower the outgoing weapon.
-    pub deselect: StateSequence,
-    /// Wait for input between attacks.
-    pub ready: StateSequence,
-    /// Run one attack.
-    pub fire: StateSequence,
-    /// The muzzle flash drawn over the weapon.
-    pub flash: Option<StateSequence>,
-}
-
-impl WeaponStates {
-    /// Every defined sequence, starting with `Select`.
-    /// See the [example](WeaponType).
-    pub fn sequences(&self) -> impl Iterator<Item = &StateSequence> {
-        [
-            Some(&self.select),
-            Some(&self.deselect),
-            Some(&self.ready),
-            Some(&self.fire),
-            self.flash.as_ref(),
-        ]
-        .into_iter()
-        .flatten()
     }
 }
 
