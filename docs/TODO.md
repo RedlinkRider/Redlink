@@ -41,8 +41,6 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] Thing 81, the pool of brains (`BRS1`), is missing: maps that place it show nothing there.
 - [ ] `cchest4.wad` MAP12 does not load: its map uses `TRANSADD`, a lump that is no picture, as a wall texture, and the
   level fails with "picture dimensions exceed composite limits".
-- [ ] OPL music plays one octave too low. `frequency_values` in `crates/audio/src/opl.rs` gives note 69 440 Hz where
-  DMX, as Chocolate Doom's `FrequencyForVoice` reproduces it, gives about 880 Hz.
 - [ ] OPL notes fade less with velocity and volume than in DMX: Chocolate Doom's `SetVoiceVolume` attenuates about
   twice as much in decibels, ignores the carrier's own level, and takes the quieter of the patch and note levels for an
   additive modulator. See `adjust_level`.

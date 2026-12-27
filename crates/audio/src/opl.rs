@@ -688,7 +688,8 @@ fn frequency_values(
     // The full bend range is two semitones each way, as in DMX.
     let bend = (f32::from(bend.min(16383)) - 8192.0) / 8192.0 * 2.0;
     let semitones = f32::from(voice.key) - 69.0 + fine + bend;
-    let hz = 440.0 * 2.0f32.powf(semitones / 12.0);
+    // DMX pitches MIDI notes one octave above concert pitch.
+    let hz = 880.0 * 2.0f32.powf(semitones / 12.0);
     // The lowest block whose 10-bit frequency number reaches the pitch gives
     // the finest steps.
     let mut chosen = (0u8, 0u16);

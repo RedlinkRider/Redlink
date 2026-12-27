@@ -216,3 +216,24 @@ fn all_sound_off_silences_carrier_and_pitch_bend_note_off_preserves_frequency()
     assert_eq!((after.f_number, after.block), (before.f_number, before.block));
     assert!(!after.key_on);
 }
+
+#[test]
+fn dmx_pitch_is_one_octave_above_midi_concert_pitch() {
+    let voice = VoiceState {
+        channel: 0,
+        key: 69,
+        midi_key: 69,
+        velocity: 100,
+        instrument: bank().instruments()[0],
+        voice_index: 0,
+        key_down: true,
+        age: 0,
+    };
+    let (_, low, _, high) = frequency_values(0, voice, 8192, true).unwrap();
+    let fnum = u16::from(low) | (u16::from(high & 3) << 8);
+    let block = (high >> 2) & 7;
+    let hz = f32::from(fnum)
+        * CHIP_SAMPLE_RATE as f32
+        * 2.0f32.powi(i32::from(block) - 20);
+    assert!((hz - 880.0).abs() < 1.0, "{hz}");
+}

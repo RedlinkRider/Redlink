@@ -13,6 +13,8 @@
 
 ### Fixed bugs
 
+- Correct OPL music pitch by raising it one octave to match DMX.
+
 - Ignore mouse input while the quit sound plays so a click cannot reopen the menu.
 
 - Match Doom’s spacing below “Entering” and above “Finished!” on intermission screens.
