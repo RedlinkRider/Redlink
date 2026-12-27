@@ -286,14 +286,16 @@ fn states_change_for_every_actor_that_shares_them() {
           Sprite number = 28\n\
           Sprite subnumber = 32770\n\
           Duration = -1\n\
-          Next frame = 0\n",
+          Next frame = 0\n\
+          Unknown 1 = -4\n\
+          Unknown 2 = 40\n",
     );
     assert_eq!(problems, [""; 0]);
     for class in [ActorClass::Demon, ActorClass::Spectre] {
         let state = game.state(game.first_states(class).see).unwrap();
         assert_eq!((state.sprite, state.frame), (SpriteId(28), 2));
         assert_eq!((state.bright, state.tics), (true, -1));
-        assert_eq!(state.next, StateId::NULL);
+        assert_eq!((state.next, state.misc), (StateId::NULL, [-4, 40]));
     }
 }
 

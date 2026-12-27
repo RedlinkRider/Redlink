@@ -74,6 +74,8 @@ fn state(row: &str, sprites: &[LumpName]) -> Option<State> {
         tics,
         action: ActionFunction::from_name(columns.next()?),
         next: state_id(columns.next()?)?,
+        // The original's are all 0.
+        misc: [0; 2],
     })
 }
 

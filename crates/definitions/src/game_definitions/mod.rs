@@ -87,6 +87,10 @@ pub struct State {
     pub action: Option<ActionFunction>,
     /// The state that follows.
     pub next: StateId,
+    /// Where a weapon entering the state goes, in units of the 320 by 200
+    /// screen from its top left; left where it is if the first is 0. Source:
+    /// `misc1` and `misc2`, DeHackEd's `Unknown 1` and `Unknown 2`.
+    pub misc: [i32; 2],
 }
 
 impl State {

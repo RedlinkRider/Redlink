@@ -566,3 +566,24 @@ fn slot_one_toggles_the_chainsaw_with_berserk_or_the_fists_option() {
     inventory.select_slot(1);
     assert_eq!(inventory.pending_weapon(), Some(WeaponType::Fist));
 }
+
+#[test]
+fn a_state_with_a_place_of_its_own_moves_the_weapon_there_at_once() {
+    let mut game = GameDefinitions::builtin().clone();
+    let fire = game.first_state(ActorClass::Pistol, StateLabel::Fire).unwrap();
+    let state = *game.state(fire).unwrap();
+    game.replace_state(fire, State { misc: [21, 50], ..state });
+    let game = Box::leak(Box::new(game));
+    let mut inventory = PlayerInventory::new(game);
+    let mut weapon = PlayerWeapon::bring_up(game, &mut inventory).unwrap();
+    shots(&mut weapon, &mut inventory, |_| false, 16);
+    assert_eq!(weapon.offset(1.0), [0.0, WEAPON_TOP]);
+    shots(&mut weapon, &mut inventory, |_| true, 1);
+    // From the start of the tic on, and whatever the setting for the bob.
+    for (alpha, bob) in [(0.0, 1.0), (0.5, 1.0), (1.0, 0.0)] {
+        assert_eq!(weapon.offset_with_bob(alpha, bob), [20.0, 50.0]);
+    }
+    // Ready again, it is back at rest.
+    shots(&mut weapon, &mut inventory, |_| false, 30);
+    assert_eq!(weapon.offset(1.0), [0.0, WEAPON_TOP]);
+}

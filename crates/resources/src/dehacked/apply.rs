@@ -195,6 +195,8 @@ fn change_state(
         }
         "duration" => changed.tics = number(property)?,
         "next frame" => changed.next = state(property, game)?,
+        "unknown 1" => changed.misc[0] = number(property)?,
+        "unknown 2" => changed.misc[1] = number(property)?,
         _ => return Err(unsupported(&property.name)),
     }
     Ok(())

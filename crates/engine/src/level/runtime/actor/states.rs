@@ -175,6 +175,11 @@ impl ActorState {
         self.numbered()?.action
     }
 
+    /// The state's [two extra numbers](State::misc).
+    pub(crate) fn misc(&self) -> [i32; 2] {
+        self.numbered().map_or([0; 2], |state| state.misc)
+    }
+
     /// Shortens the first state of a map-spawned actor, as classic Doom
     /// does so actors of one kind do not animate in step.
     pub(crate) fn randomize_tics(&mut self, random_byte: u8) {

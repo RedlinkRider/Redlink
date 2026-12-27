@@ -18,6 +18,9 @@ use crate::random::GameplayRandom;
 pub const WEAPON_TOP: f64 = 32.0;
 /// Weapon height when fully lowered, out of view. Source: `WEAPONBOTTOM`.
 pub const WEAPON_BOTTOM: f64 = 128.0;
+/// How far from the left edge a weapon is at rest. Source: the `FRACUNIT` in
+/// `A_WeaponReady`.
+const RESTING_X: f64 = 1.0;
 /// Height a weapon rises or lowers per tic. Source: `RAISESPEED`,
 /// `LOWERSPEED`.
 const RAISE_SPEED: f64 = 6.0;
@@ -101,17 +104,23 @@ pub enum WeaponAttack {
 pub struct PlayerWeapon {
     weapon: ActorState,
     flash: Option<ActorState>,
-    /// Sideways sway from the bob. Source: `sx` less its `FRACUNIT`.
+    /// How far to the side it is, from the bob or a state's own place.
+    /// Source: `sx` less its `FRACUNIT`.
     offset_x: f64,
     /// Height below the view's top edge, from [`WEAPON_TOP`] raised to
     /// [`WEAPON_BOTTOM`] lowered.
     offset_y: f64,
     /// How far down the bob moved the weapon when it was last ready.
     sway_y: f64,
-    /// Both offsets and the downward sway when the last tic began, to draw
-    /// the weapon between tics.
+    /// How much of `offset_x` is from the bob.
+    #[serde(default)]
+    sway_x: f64,
+    /// Both offsets and sways when the last tic began, to draw the weapon
+    /// between tics.
     previous_offset: [f64; 2],
     previous_sway_y: f64,
+    #[serde(default)]
+    previous_sway_x: f64,
     /// Shots fired in a row by holding attack. Source: `refire`.
     refire: u8,
     /// Whether attack was held when the weapon last fired from ready, so
@@ -162,6 +171,8 @@ impl PlayerWeapon {
             sway_y: 0.0,
             previous_offset: [0.0, WEAPON_BOTTOM],
             previous_sway_y: 0.0,
+            sway_x: 0.0,
+            previous_sway_x: 0.0,
             refire: 0,
             attack_down: false,
             extra_light: 0,
@@ -222,8 +233,10 @@ impl PlayerWeapon {
         let [start_x, start_y] = self.previous_offset;
         let start_y = scale_sway(start_y, self.previous_sway_y, bob);
         let end_y = scale_sway(self.offset_y, self.sway_y, bob);
+        let start_x = start_x - self.previous_sway_x * (1.0 - bob);
+        let end_x = self.offset_x - self.sway_x * (1.0 - bob);
         [
-            (start_x + (self.offset_x - start_x) * alpha) * bob,
+            start_x + (end_x - start_x) * alpha,
             start_y + (end_y - start_y) * alpha,
         ]
     }
@@ -243,6 +256,7 @@ impl PlayerWeapon {
         let mut fired = None;
         self.previous_offset = [self.offset_x, self.offset_y];
         self.previous_sway_y = self.sway_y;
+        self.previous_sway_x = self.sway_x;
         if !input.alive && self.weapon.label() != Some(StateLabel::Deselect) {
             self.refire = 0;
             self.set_state(StateLabel::Deselect, input);
@@ -281,6 +295,7 @@ impl PlayerWeapon {
         let mut passed = Vec::new();
         loop {
             let entered = self.weapon;
+            self.go_to_place(entered);
             fired = self.run_weapon_action(input).or(fired);
             if self.weapon != entered || self.weapon.tics() != 0 {
                 break;
@@ -294,6 +309,20 @@ impl PlayerWeapon {
             self.weapon = next;
         }
         fired
+    }
+
+    /// Puts the weapon where a patch has it in this state, at once rather than
+    /// gliding there between tics. Source: `P_SetPsprite`.
+    fn go_to_place(&mut self, state: ActorState) {
+        let [x, y] = state.misc();
+        if x == 0 {
+            return;
+        }
+        self.offset_x = f64::from(x) - RESTING_X;
+        self.offset_y = f64::from(y);
+        (self.sway_x, self.sway_y) = (0.0, 0.0);
+        self.previous_offset = [self.offset_x, self.offset_y];
+        (self.previous_sway_x, self.previous_sway_y) = (0.0, 0.0);
     }
 
     fn run_weapon_action(
@@ -397,7 +426,8 @@ impl PlayerWeapon {
             self.sound = Some(SoundEffect::SawIdle);
         }
         let angle = f64::from(input.level_tics) / WEAPON_BOB_PERIOD_TICS * TAU;
-        self.offset_x = input.bob * angle.cos();
+        self.sway_x = input.bob * angle.cos();
+        self.offset_x = self.sway_x;
         self.sway_y = input.bob * angle.sin().abs();
         self.offset_y = WEAPON_TOP + self.sway_y;
         None
