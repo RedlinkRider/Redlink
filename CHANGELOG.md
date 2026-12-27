@@ -25,6 +25,10 @@
 
 - Draw Doom II's pool of brains, map thing 81, which was missing.
 
+- Hits and explosions barely move Commander Keen and the boss brain, which now have the original's mass.
+
+- The hero makes their death sound when shot in Doom II's cast call.
+
 - Pictures whose columns share post data now decode correctly, fixing diagnostic checker textures in some WADs.
 
 - Preserve distant sound effects on map 8.
