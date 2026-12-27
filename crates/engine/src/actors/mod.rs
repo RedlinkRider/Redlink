@@ -14,6 +14,7 @@ mod crush;
 mod damage;
 mod effects;
 mod fatso;
+mod friends;
 mod missile;
 mod momentum;
 mod noise;

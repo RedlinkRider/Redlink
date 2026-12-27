@@ -265,6 +265,7 @@ impl ActorArena {
             in_float: false,
             shot_sector: None,
             armed: false,
+            pursuit: 0,
         });
         let links = self.actor_blocks(spawn.position, spawn.radius);
         self.link(slot_index, links);
@@ -391,7 +392,7 @@ impl ActorArena {
 
     pub(in crate::level::runtime) fn iter(
         &self,
-    ) -> impl Iterator<Item = &RuntimeActor> {
+    ) -> impl Iterator<Item = &RuntimeActor> + Clone {
         self.slots.iter().filter_map(|slot| slot.actor.as_ref())
     }
 }

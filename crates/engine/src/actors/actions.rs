@@ -228,10 +228,11 @@ impl RuntimeLevel {
     }
 
     /// `Look`: targets the player heard as [`Self::hears_player`] allows or
-    /// seen as [`Self::look_for_player`] allows, and enters the `See` state.
+    /// someone seen as [`Self::look_for_target`] allows, and enters the `See`
+    /// state. A friend does not listen.
     fn look(&mut self, id: ActorId, player: Option<SightBody>) {
-        if self.hears_player(id, player)
-            || self.look_for_player(id, player, false)
+        if !self.is_friend(id) && self.hears_player(id, player)
+            || self.look_for_target(id, player, false)
         {
             self.effect_sound(id, |sounds| sounds.see, SoundId::sight_variants);
             self.enter_label(id, StateLabel::See, player);
@@ -328,7 +329,11 @@ pub(super) fn class_sound(
 
 /// Whether `target` is in the front half of an actor's view, or within
 /// melee range behind it.
-fn notices(actor: MapPoint, angle_degrees: u16, target: MapPoint) -> bool {
+pub(super) fn notices(
+    actor: MapPoint,
+    angle_degrees: u16,
+    target: MapPoint,
+) -> bool {
     let (dx, dy) = (target.x - actor.x, target.y - actor.y);
     let relative = (dy.atan2(dx).to_degrees() - f64::from(angle_degrees))
         .rem_euclid(360.0);

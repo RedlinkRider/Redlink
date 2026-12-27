@@ -25,13 +25,15 @@ pub(super) struct DamageSource {
 
 impl RuntimeLevel {
     /// Monsters killed and monsters counted for the intermission, as classic
-    /// `killcount` and `totalkills`. See the [example](crate::LevelOptions).
+    /// `killcount` and `totalkills`, without friends.
+    /// See the [example](crate::LevelOptions).
     #[must_use]
     pub fn kill_totals(&self) -> (u32, u32) {
         let total = self
             .actors()
             .filter(|actor| {
-                actor.map_thing.is_some() && actor.flags().count_kill
+                let flags = actor.flags();
+                actor.map_thing.is_some() && flags.count_kill && !flags.friend
             })
             .count();
         (self.kills(), u32::try_from(total).unwrap_or(u32::MAX))
@@ -124,7 +126,8 @@ impl RuntimeLevel {
         let attacker = source
             .and_then(|source| source.attacker)
             .filter(|&attacker| attacker != ActorTarget::Actor(id))
-            .filter(|&attacker| !self.is_archvile_target(attacker));
+            .filter(|&attacker| !self.is_archvile_target(attacker))
+            .filter(|&attacker| !self.are_friends(id, attacker));
         let actor = self.actor_mut(id)?;
         actor.reaction_time = 0;
         if let Some(attacker) = attacker
@@ -186,7 +189,7 @@ impl RuntimeLevel {
         if !is_class(actor, ActorClass::LostSoul) {
             actor.flags.no_gravity = false;
         }
-        let counted = actor.flags.count_kill;
+        let counted = actor.flags.count_kill && !actor.flags.friend;
         let Some(state) = actor.state else {
             actor.flags.solid = false;
             return;

@@ -24,6 +24,7 @@ mod line_effect;
 mod map_data;
 mod parts;
 mod saved;
+mod sides;
 mod sight;
 mod spatial;
 pub(crate) use line_candidates::LineCandidates;
@@ -46,6 +47,7 @@ pub(crate) use actor::{MoveDirection, StateTic, spawn_angle_degrees};
 use events::TicEvents;
 pub(crate) use events::{DollHit, PlayerHit};
 use redlink_definitions::GameDefinitions;
+use sides::Sides;
 pub use sight::SightBody;
 
 pub(crate) const TWO_SIDED: u32 = 0x0004;
@@ -54,6 +56,8 @@ const SOUND_BLOCK: u32 = 0x0040;
 /// Boom's `ML_PASSUSE`.
 const PASS_USE: u32 = 0x0200;
 const DOOM_THING_AMBUSH: u32 = 0x0008;
+/// MBF's flag of a friendly monster. Source: `MTF_FRIEND`.
+const MBF_THING_FRIEND: u32 = 0x0080;
 const DOOM_THING_SKILL_FLAGS: u32 = 0x0007;
 const DOOM_THING_NOT_SINGLE_PLAYER: u32 = 0x0010;
 /// A horizontal position in Doom map coordinates.
@@ -560,6 +564,8 @@ pub struct RuntimeLevel {
     /// Whether an actor had MBF's `TOUCHY` flag when the tic began, so moves
     /// look for touched ones only then.
     pub(crate) any_touchy: bool,
+    /// Who can be on either side of a fight between monsters.
+    pub(crate) sides: Sides,
     brain: BossBrain,
 }
 

@@ -178,6 +178,10 @@ pub struct RuntimeActor {
     /// `Chase` calls left before damage may switch the target. Source:
     /// `threshold`.
     pub(crate) threshold: u8,
+    /// `Chase` calls left before a friend thinks about its target again.
+    /// Source: MBF's `pursuecount`.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub(crate) pursuit: u8,
     /// Map units per tic along x, y and z.
     pub(crate) momentum: [f64; 3],
     /// The player or actor that fired this missile, which it passes
@@ -559,6 +563,7 @@ impl RuntimeLevel {
             }
             actor.reaction_time = reaction_time;
             actor.ambush = thing.flags & super::DOOM_THING_AMBUSH != 0;
+            actor.flags.friend |= thing.flags & super::MBF_THING_FRIEND != 0;
         }
         Ok(id)
     }
@@ -700,6 +705,7 @@ impl RuntimeLevel {
         let mut ids = std::mem::take(&mut self.step_ids);
         ids.clear();
         self.any_touchy = self.actors.iter().any(|actor| actor.flags.touchy);
+        self.sides.refresh(self.actors.iter());
         ids.extend(self.actors.iter().map(|actor| actor.id));
         for &id in &ids {
             if let Some(actor) = self.actors.get_mut(id) {

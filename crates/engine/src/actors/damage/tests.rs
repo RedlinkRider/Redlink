@@ -71,8 +71,8 @@ fn a_hurt_monster_fires_at_its_next_missile_check_despite_reaction_time() {
     let actor = level.actor_mut(id).unwrap();
     actor.just_hit = true;
     actor.reaction_time = 8;
-    assert!(level.decides_missile_attack(id, player()));
-    assert!(!level.decides_missile_attack(id, player()));
+    assert!(level.decides_missile_attack(id, player(), None));
+    assert!(!level.decides_missile_attack(id, player(), None));
 }
 
 #[test]

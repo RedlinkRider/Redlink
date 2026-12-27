@@ -44,7 +44,7 @@ impl RuntimeLevel {
             actor.angle_degrees = turn_toward(actor.angle_degrees, direction);
         }
         let Some(target) = target else {
-            if !self.look_for_player(id, player, true) {
+            if !self.look_for_target(id, player, true) {
                 self.enter_label(id, StateLabel::Spawn, player);
             }
             return;
@@ -55,7 +55,9 @@ impl RuntimeLevel {
             }
             return;
         }
-        if self.chase_attack(id, target, player) {
+        if self.chase_attack(id, target, player)
+            || self.friend_changes_target(id, target, player)
+        {
             return;
         }
         let Some(actor) = self.actor_mut(id) else { return };
@@ -99,11 +101,12 @@ impl RuntimeLevel {
                 class_sound(self.definitions(), |sounds| sounds.attack),
             );
             self.enter_label(id, StateLabel::Melee, player);
+            self.remember_bite(id);
             return true;
         }
         let may_fire = state.has(StateLabel::Missile)
             && (self.fast_monsters() || actor.move_count == 0);
-        if !may_fire || !self.decides_missile_attack(id, target) {
+        if !may_fire || !self.decides_missile_attack(id, target, player) {
             return false;
         }
         self.enter_label(id, StateLabel::Missile, player);
@@ -122,6 +125,7 @@ impl RuntimeLevel {
         target: MapPoint,
         player: Option<SightBody>,
     ) {
+        let target = self.friend_keeps_distance(id, target);
         let Some(actor) = self.actor(id) else { return };
         let old = actor.move_direction;
         let turnaround = old.map(MoveDirection::opposite);
@@ -397,6 +401,7 @@ impl RuntimeLevel {
             actor.is_solid() || !self.profile().nonsolid_actors_pass_bodies();
         let position_blocked = !query.geometry.fits()
             || (!actor.is_voodoo_doll()
+                && !flags.friend
                 && query.contacted_lines.iter().any(monster_line))
             || (stopped_by_bodies && body_in_the_way());
         let fits_opening = !position_blocked && ceiling - floor >= actor.height;

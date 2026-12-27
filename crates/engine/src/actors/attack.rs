@@ -24,14 +24,14 @@ const SPREAD_STEP_DEGREES: f64 = 360.0 / 4096.0;
 const SHADOW_AIM_STEP_DEGREES: f64 = 360.0 / 2048.0;
 
 impl RuntimeActor {
-    const fn shot_z(&self) -> f64 {
+    pub(super) const fn shot_z(&self) -> f64 {
         self.feet_z + self.height / 2.0 + SHOT_ABOVE_MIDDLE
     }
 }
 
 impl RuntimeLevel {
     /// Classic `P_CheckMeleeRange`: whether the target is within melee reach
-    /// and in sight.
+    /// and in sight. A friend's is out of reach.
     pub(super) fn in_melee_range(
         &self,
         actor: &RuntimeActor,
@@ -42,6 +42,7 @@ impl RuntimeLevel {
             target.position.y - actor.position().y,
         );
         distance < MELEE_RANGE - 20.0 + self.target_radius(actor)
+            && !self.follows_friend(actor)
             && self.check_sight(actor.sight_body(), target)
     }
 
@@ -85,18 +86,22 @@ impl RuntimeLevel {
 
     /// Classic `P_CheckMissileRange`: whether the actor fires its missile
     /// attack now. Pain makes it fire at once; otherwise the farther the
-    /// target, the likelier it holds fire.
+    /// target, the likelier it holds fire. Nobody fires at a friend, or past
+    /// one.
     pub(super) fn decides_missile_attack(
         &mut self,
         id: ActorId,
         target: SightBody,
+        player: Option<SightBody>,
     ) -> bool {
         let Some(actor) = self.actor(id) else { return false };
         let Some(definition) = actor.state.map(|state| state.definition())
         else {
             return false;
         };
-        if !self.check_sight(actor.sight_body(), target) {
+        if self.follows_friend(actor)
+            || !self.check_sight(actor.sight_body(), target)
+        {
             return false;
         }
         if actor.just_hit {
@@ -114,6 +119,7 @@ impl RuntimeLevel {
         );
         hold_fire_chance(distance, definition)
             .is_some_and(|hold| f64::from(self.random_mut().byte()) >= hold)
+            && !self.friend_in_the_way(id, target, player)
     }
 
     /// `FaceTarget`: turns the actor toward its target, off by up to 45
@@ -195,7 +201,8 @@ impl RuntimeLevel {
 
     /// `SpidRefire` and `CPosRefire`: keeps firing, except that on all but
     /// `keep_firing` in 256 chances it returns to the `See` state when the
-    /// target is dead or out of sight.
+    /// target is dead or out of sight. A friend stops as soon as another one
+    /// gets in its way.
     pub(super) fn refire(
         &mut self,
         id: ActorId,
@@ -203,6 +210,12 @@ impl RuntimeLevel {
         keep_firing: u8,
     ) {
         let target = self.face_target(id, player);
+        if target.is_some_and(|(target, _)| {
+            self.friend_in_the_way(id, target, player)
+        }) {
+            self.enter_label(id, StateLabel::See, player);
+            return;
+        }
         if self.random_mut().byte() < keep_firing {
             return;
         }
@@ -377,7 +390,7 @@ impl RuntimeLevel {
     /// Classic `P_AimLineAttack` at the target: the middle of the part of
     /// it visible within the steepest aim, as height change per map unit.
     /// Zero when no part is visible.
-    fn aim_slope(&self, id: ActorId, target: SightBody) -> f64 {
+    pub(super) fn aim_slope(&self, id: ActorId, target: SightBody) -> f64 {
         let Some(actor) = self.actor(id) else { return 0.0 };
         let z = actor.shot_z();
         let distance = (target.position.x - actor.position().x)

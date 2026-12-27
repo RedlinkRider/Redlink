@@ -9,6 +9,7 @@ use super::super::deep_water::water_controls;
 use super::super::friction::sector_friction;
 use super::super::light_transfer::borrowed_lights;
 use super::grid::{build_line_grid, build_thing_grid};
+use super::sides::Sides;
 use super::spatial::sector_boxes;
 use super::{
     ActorArena, BossBrain, Definitions, DoomPlayerNumber, KeyPickup, MapPoint,
@@ -116,6 +117,7 @@ impl RuntimeLevel {
             boss_deaths: &[],
             step_ids: Vec::new(),
             any_touchy: true,
+            sides: Sides::default(),
             events: TicEvents::default(),
             brain: BossBrain::default(),
         }

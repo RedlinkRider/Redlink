@@ -359,6 +359,13 @@ arms itself when it first comes to rest, and from then on also dies when it fall
 kind to everything; a pain elemental and its lost souls are one kind. Moves look for touched things only while the
 level holds one with the flag.
 
+Things with MBF's `FRIEND` flag, from a patch or from the map (thing flag 128), fight for the player. In place of the
+player, `look_for_target` finds a friend a monster of the other side: first in the blocks around it, then among some of
+all others (`P_LookForMonsters`). With none in sight it follows the player and keeps 128 units away. It holds its fire
+while a friend is in the way, passes lines that block monsters, and does not count as a kill. Other monsters attack the
+friends they see. Nobody looks for the other side while the level holds no friend. Two rules differ from MBF: as in
+Helion, a friend never turns on the player or on another friend that hits it.
+
 ## Special attacks and behavior
 
 Each follows the action function of the same name, with its classic numbers:
