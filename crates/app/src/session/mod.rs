@@ -20,7 +20,7 @@ pub(crate) use saved::{SavedPlay, SavedSession};
 use glam::Vec3;
 use std::sync::Arc;
 
-use redlink_definitions::{GameMessage, MapNamingScheme};
+use redlink_definitions::{GameDefinitions, GameMessage, MapNamingScheme};
 use redlink_engine::{CheatInput, LevelOptions, PlayerInventory, PlayerWeapon};
 use redlink_input::{Action, InputState};
 use redlink_render::mesh::{MapScene, PlaneKind, WaterView};
@@ -188,6 +188,13 @@ impl Session {
 
     pub(crate) fn resource_store(&self) -> Option<Arc<ResourceStore>> {
         self.resources.as_ref().map(Arc::clone)
+    }
+
+    /// The definitions of the game that is mounted.
+    pub(super) fn definitions(&self) -> &'static GameDefinitions {
+        self.resources
+            .as_ref()
+            .map_or_else(GameDefinitions::builtin, |it| it.game_definitions())
     }
 
     /// Builds the initial session state and uploads its renderer data.

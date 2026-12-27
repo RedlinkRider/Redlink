@@ -138,8 +138,9 @@ impl World {
     ///     if let Some(restart) = outcome.restart {
     ///         restart?;
     ///     }
+    ///     let game = world.level().definitions();
     ///     for message in outcome.messages {
-    ///         println!("{}", message.text());
+    ///         println!("{}", message.text(game));
     ///     }
     ///     Ok(())
     /// }

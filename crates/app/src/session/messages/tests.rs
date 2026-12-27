@@ -1,4 +1,4 @@
-use redlink_definitions::GameMessage;
+use redlink_definitions::{GameDefinitions, GameMessage};
 
 use super::{DURATION_SECONDS, GameMessages, ROWS};
 
@@ -8,7 +8,8 @@ fn shown(messages: &GameMessages) -> Vec<GameMessage> {
 
 #[test]
 fn a_message_too_many_pushes_out_the_oldest() {
-    let mut messages = GameMessages::new(Vec::new());
+    let mut messages =
+        GameMessages::new(GameDefinitions::builtin(), Vec::new());
     messages.push(GameMessage::MarksCleared);
     for level in 0..ROWS {
         messages.push(GameMessage::Gamma(level as u8));
@@ -19,7 +20,8 @@ fn a_message_too_many_pushes_out_the_oldest() {
 
 #[test]
 fn each_message_leaves_when_its_own_time_is_up() {
-    let mut messages = GameMessages::new(Vec::new());
+    let mut messages =
+        GameMessages::new(GameDefinitions::builtin(), Vec::new());
     messages.push(GameMessage::Gamma(0));
     messages.advance(1.0);
     messages.push(GameMessage::Gamma(1));
@@ -29,7 +31,8 @@ fn each_message_leaves_when_its_own_time_is_up() {
 
 #[test]
 fn repeating_a_message_resets_only_its_own_time() {
-    let mut messages = GameMessages::new(Vec::new());
+    let mut messages =
+        GameMessages::new(GameDefinitions::builtin(), Vec::new());
     messages.push(GameMessage::Gamma(1));
     messages.push(GameMessage::MarksCleared);
     messages.advance(DURATION_SECONDS - 1.0);
@@ -46,7 +49,8 @@ fn repeating_a_message_resets_only_its_own_time() {
 
 #[test]
 fn repeating_a_message_in_a_full_queue_keeps_it_newest() {
-    let mut messages = GameMessages::new(Vec::new());
+    let mut messages =
+        GameMessages::new(GameDefinitions::builtin(), Vec::new());
     for level in 0..ROWS {
         messages.push(GameMessage::Gamma(level as u8));
     }
@@ -56,9 +60,10 @@ fn repeating_a_message_in_a_full_queue_keeps_it_newest() {
 
 #[test]
 fn repeated_shotgun_messages_show_the_repeat_count_and_expire() {
-    let mut messages = GameMessages::new(Vec::new());
+    let mut messages =
+        GameMessages::new(GameDefinitions::builtin(), Vec::new());
     let pickup = GameMessage::Shotgun;
-    let original = pickup.text();
+    let original = pickup.text(GameDefinitions::builtin());
     messages.push(pickup);
     assert_eq!(messages.queue.front().unwrap().text, original);
     for count in 2..=3 {
@@ -76,9 +81,20 @@ fn repeated_shotgun_messages_show_the_repeat_count_and_expire() {
 
 #[test]
 fn messages_turned_off_show_only_what_is_pushed_always() {
-    let mut messages = GameMessages::new(Vec::new());
+    let mut messages =
+        GameMessages::new(GameDefinitions::builtin(), Vec::new());
     messages.set_enabled(false);
     messages.push(GameMessage::MarksCleared);
     messages.push_always(GameMessage::MessagesOff);
     assert_eq!(shown(&messages), [GameMessage::MessagesOff]);
+}
+
+#[test]
+fn a_patch_changes_what_a_message_says() {
+    let mut game = GameDefinitions::builtin().clone();
+    game.replace_string("GOTARMOR", "A coat.");
+    let mut messages = GameMessages::new(Box::leak(Box::new(game)), Vec::new());
+    messages.push(GameMessage::GreenArmor);
+    messages.push(GameMessage::GreenArmor);
+    assert_eq!(messages.queue[0].text, "A coat. (x2)");
 }

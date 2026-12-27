@@ -10,7 +10,7 @@ use crate::menu::{
 use crate::screen::ScreenPictures;
 use crate::window::input::WindowInput;
 use glam::Vec3;
-use redlink_definitions::MapNamingScheme;
+use redlink_definitions::{GameDefinitions, MapNamingScheme};
 use redlink_input::{Action, CameraInput, HeldMovement};
 use redlink_resources::ResourceStore;
 use winit::event::MouseButton;
@@ -331,6 +331,7 @@ fn renderer_option_selects_a_supported_native_backend() {
 #[test]
 fn new_game_menu_selects_a_skill_and_escape_returns_to_main_menu() {
     let mut menu = MenuController::new(
+        GameDefinitions::builtin(),
         &ScreenPictures::default(),
         vec![1, 2, 3],
         MapNamingScheme::Episodes,
@@ -357,6 +358,7 @@ fn new_game_menu_selects_a_skill_and_escape_returns_to_main_menu() {
 #[test]
 fn nightmare_requires_confirmation_and_can_be_cancelled() {
     let mut menu = MenuController::new(
+        GameDefinitions::builtin(),
         &ScreenPictures::default(),
         vec![1],
         MapNamingScheme::Episodes,
@@ -382,6 +384,7 @@ fn nightmare_requires_confirmation_and_can_be_cancelled() {
 #[test]
 fn episode_hotkeys_match_doom_and_unavailable_shareware_episodes_are_blocked() {
     let mut menu = MenuController::new(
+        GameDefinitions::builtin(),
         &ScreenPictures::default(),
         vec![1],
         MapNamingScheme::Episodes,
@@ -404,6 +407,7 @@ fn episode_hotkeys_match_doom_and_unavailable_shareware_episodes_are_blocked() {
 #[test]
 fn new_game_and_skill_hotkeys_match_the_original_menu() {
     let mut menu = MenuController::new(
+        GameDefinitions::builtin(),
         &ScreenPictures::default(),
         vec![1],
         MapNamingScheme::Episodes,
@@ -430,6 +434,7 @@ fn the_menu_lists_episode_four_only_when_it_is_there() {
         (vec![1, 2, 3, 4], 4, 1),
     ] {
         let mut menu = MenuController::new(
+            GameDefinitions::builtin(),
             &ScreenPictures::default(),
             available,
             MapNamingScheme::Episodes,
@@ -454,6 +459,7 @@ fn the_menu_lists_episode_four_only_when_it_is_there() {
 #[test]
 fn quit_asks_first_and_ignores_keys_that_do_not_answer() {
     let mut menu = MenuController::new(
+        GameDefinitions::builtin(),
         &ScreenPictures::default(),
         vec![1],
         MapNamingScheme::Numbered,
@@ -470,6 +476,7 @@ fn quit_asks_first_and_ignores_keys_that_do_not_answer() {
 #[test]
 fn f10_asks_to_quit_and_no_returns_to_the_game() {
     let mut menu = MenuController::new(
+        GameDefinitions::builtin(),
         &ScreenPictures::default(),
         vec![1],
         MapNamingScheme::Numbered,
@@ -490,6 +497,7 @@ fn f10_asks_to_quit_and_no_returns_to_the_game() {
 #[test]
 fn options_can_be_exited_back_to_the_main_menu_and_game() {
     let mut menu = MenuController::new(
+        GameDefinitions::builtin(),
         &ScreenPictures::default(),
         vec![1],
         MapNamingScheme::Episodes,
@@ -507,6 +515,7 @@ fn options_can_be_exited_back_to_the_main_menu_and_game() {
 #[test]
 fn f7_asks_to_end_the_game_and_no_returns_to_it() {
     let mut menu = MenuController::new(
+        GameDefinitions::builtin(),
         &ScreenPictures::default(),
         vec![1],
         MapNamingScheme::Episodes,
@@ -525,6 +534,7 @@ fn f7_asks_to_end_the_game_and_no_returns_to_it() {
 #[test]
 fn a_save_question_does_what_y_asks_for_and_otherwise_returns_to_the_game() {
     let mut menu = MenuController::new(
+        GameDefinitions::builtin(),
         &ScreenPictures::default(),
         vec![1],
         MapNamingScheme::Episodes,
@@ -552,6 +562,7 @@ fn a_save_question_does_what_y_asks_for_and_otherwise_returns_to_the_game() {
 #[test]
 fn f5_toggles_the_detail_level() {
     let mut menu = MenuController::new(
+        GameDefinitions::builtin(),
         &ScreenPictures::default(),
         vec![1],
         MapNamingScheme::Numbered,

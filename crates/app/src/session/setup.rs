@@ -4,7 +4,7 @@ use redlink_render::{SceneAssets, ViewPalette};
 use std::io::{self, Write};
 use std::sync::Arc;
 
-use redlink_definitions::MapNamingScheme;
+use redlink_definitions::{GameDefinitions, MapNamingScheme};
 use redlink_input::{CameraInput, HeldMovement};
 use redlink_render::mesh::{MapScene, WaterView};
 use redlink_render::{Renderer, ScreenSprite};
@@ -95,7 +95,11 @@ impl SessionSetup {
         };
         let ui = SessionUiSetup::new(
             art,
-            MenuGame { episodes: title.episodes, scheme },
+            MenuGame {
+                definitions: title.resources.game_definitions(),
+                episodes: title.episodes,
+                scheme,
+            },
             aspect,
             renderer,
         )?;
@@ -140,6 +144,7 @@ impl SessionSetup {
     ) -> Result<Self, AppError> {
         let level_options = startup.world.level().options();
         let resources = startup.resources.clone();
+        let definitions = startup.world.level().definitions();
         let map_name = startup.map_name;
         let edition = startup.iwad_profile.id;
         let map_naming_scheme = startup.iwad_profile.map_naming_scheme;
@@ -167,7 +172,7 @@ impl SessionSetup {
         };
         let ui = SessionUiSetup::new(
             art,
-            MenuGame { episodes, scheme: map_naming_scheme },
+            MenuGame { definitions, episodes, scheme: map_naming_scheme },
             aspect,
             renderer,
         )?;
@@ -303,6 +308,9 @@ impl SessionSetup {
             .iter()
             .flat_map(|scene| scene.batches.iter().map(|batch| batch.material))
             .collect();
+        let definitions = resources
+            .as_ref()
+            .map_or_else(GameDefinitions::builtin, |it| it.game_definitions());
         let mut session = Session {
             plane_heights: FrameValue::new(plane_heights),
             sector_lights: FrameValue::new(sector_lights),
@@ -314,7 +322,7 @@ impl SessionSetup {
             menu,
             loading_message_text,
             presentation_sounds: PresentationSounds::default(),
-            messages: GameMessages::new(message_rows),
+            messages: GameMessages::new(definitions, message_rows),
             accessibility: crate::accessibility::Accessibility::default(),
             dev: crate::settings::DevSettings::default(),
             screen_covered: false,
@@ -382,6 +390,7 @@ impl SessionUiSetup {
         let hud_art = Some(HudArt::new(&pictures));
         let screen_width = (aspect * 240.0) as f32;
         let mut menu = MenuController::new(
+            game.definitions,
             &pictures,
             game.episodes,
             game.scheme,

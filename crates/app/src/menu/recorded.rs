@@ -5,7 +5,7 @@ use super::{
     options,
 };
 use crate::screen::recording::{Fixture, assert_recorded};
-use redlink_definitions::{MapNamingScheme, menu_text};
+use redlink_definitions::{GameDefinitions, MapNamingScheme, menu_text};
 use winit::keyboard::KeyCode;
 
 const NO_KEYS: &[KeyCode] = &[];
@@ -50,6 +50,7 @@ struct Book<'a> {
 impl Book<'_> {
     fn menu(&self, scheme: MapNamingScheme, episodes: &[u8]) -> MenuController {
         let mut menu = MenuController::new(
+            GameDefinitions::builtin(),
             &self.fixture.pictures,
             episodes.to_vec(),
             scheme,

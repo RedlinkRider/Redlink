@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 use std::collections::VecDeque;
 
-use redlink_definitions::GameMessage;
+use redlink_definitions::{GameDefinitions, GameMessage};
 
 use crate::ui::{ScreenUi, ScreenUiId};
 
@@ -20,6 +20,8 @@ struct QueuedMessage {
 }
 
 pub(super) struct GameMessages {
+    /// Has the texts.
+    game: &'static GameDefinitions,
     rows: Vec<ScreenUiId>,
     /// The messages showing and the seconds each has left, oldest first.
     queue: VecDeque<QueuedMessage>,
@@ -39,8 +41,11 @@ impl GameMessages {
             .collect()
     }
 
-    pub(super) const fn new(rows: Vec<ScreenUiId>) -> Self {
-        Self { rows, queue: VecDeque::new(), enabled: true }
+    pub(super) const fn new(
+        game: &'static GameDefinitions,
+        rows: Vec<ScreenUiId>,
+    ) -> Self {
+        Self { game, rows, queue: VecDeque::new(), enabled: true }
     }
 
     pub(super) const fn set_enabled(&mut self, enabled: bool) {
@@ -62,8 +67,11 @@ impl GameMessages {
         {
             queued.count = queued.count.saturating_add(1);
             queued.remaining = DURATION_SECONDS;
-            queued.text =
-                Cow::Owned(format!("{} (x{})", message.text(), queued.count));
+            queued.text = Cow::Owned(format!(
+                "{} (x{})",
+                message.text(self.game),
+                queued.count
+            ));
             self.queue.push_back(queued);
             return;
         }
@@ -74,7 +82,7 @@ impl GameMessages {
             message,
             remaining: DURATION_SECONDS,
             count: 1,
-            text: message.text(),
+            text: message.text(self.game),
         });
     }
 

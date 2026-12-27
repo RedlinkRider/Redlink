@@ -15,7 +15,7 @@ use redlink_definitions::menu_text::{
     quit_sounds, unavailable_episode_message,
 };
 use redlink_definitions::{
-    GameMission, IwadProfile, MapNamingScheme, SoundEffect,
+    GameDefinitions, GameMission, IwadProfile, MapNamingScheme, SoundEffect,
 };
 use redlink_engine::SkillLevel;
 use redlink_input::Action;
@@ -168,6 +168,7 @@ pub(super) enum MenuAction {
 
 /// What the classic menu needs to know about the game.
 pub(super) struct MenuGame {
+    pub(super) definitions: &'static GameDefinitions,
     pub(super) episodes: Vec<u8>,
     pub(super) scheme: MapNamingScheme,
 }
@@ -184,6 +185,7 @@ pub(super) struct MenuController {
 
 impl MenuController {
     pub(super) fn new(
+        game: &GameDefinitions,
         pictures: &ScreenPictures,
         episodes: Vec<u8>,
         scheme: MapNamingScheme,
@@ -193,7 +195,7 @@ impl MenuController {
         Self {
             active: None,
             sounds: PresentationSounds::default(),
-            doom: DoomMenu::new(pictures, font.clone(), episodes, scheme),
+            doom: DoomMenu::new(game, pictures, font.clone(), episodes, scheme),
             debug: DebugMenu::new(font, pictures, screen_width),
             horizontal_offset: 0.0,
         }
@@ -557,6 +559,7 @@ fn main_items(scheme: MapNamingScheme) -> Vec<usize> {
 }
 
 fn main_menu(
+    game: &GameDefinitions,
     pictures: &ScreenPictures,
     font: ScreenFont,
     scheme: MapNamingScheme,
@@ -579,16 +582,17 @@ fn main_menu(
         items,
         top,
         help_pages,
-        nightmare_message: nightmare_message(),
-        end_game_message: end_game_message(),
-        unavailable_message: unavailable_episode_message(),
-        quit_messages: &quit_messages(GameMission::for_scheme(scheme)),
+        nightmare_message: nightmare_message(game),
+        end_game_message: end_game_message(game),
+        unavailable_message: unavailable_episode_message(game),
+        quit_messages: &quit_messages(game, GameMission::for_scheme(scheme)),
     };
     MainMenu::new(pictures, font, &contents)
 }
 
 impl DoomMenu {
     fn new(
+        game: &GameDefinitions,
         pictures: &ScreenPictures,
         font: ScreenFont,
         episodes: Vec<u8>,
@@ -597,11 +601,17 @@ impl DoomMenu {
         let main_items = main_items(scheme);
         let mission = GameMission::for_scheme(scheme);
         Self {
-            main_menu: main_menu(pictures, font.clone(), scheme, &main_items),
+            main_menu: main_menu(
+                game,
+                pictures,
+                font.clone(),
+                scheme,
+                &main_items,
+            ),
             skull: SkullCursor::new(pictures),
             options: OptionsMenu::new(pictures, font),
             quit_sounds: quit_sounds(mission),
-            quit_message_count: quit_messages(mission).len(),
+            quit_message_count: quit_messages(game, mission).len(),
             quit_message: 0,
             quit_clock: 0.0,
             main_items,
@@ -1201,6 +1211,7 @@ mod tests {
     fn main_menu_hover_selects_the_item_under_the_pointer() {
         let pictures = ScreenPictures::default();
         let mut menu = DoomMenu::new(
+            GameDefinitions::builtin(),
             &pictures,
             pictures.font(),
             Vec::new(),
@@ -1214,6 +1225,7 @@ mod tests {
     fn menu_rows_select_wherever_the_pointer_is_across_the_screen() {
         let pictures = ScreenPictures::default();
         let mut menu = DoomMenu::new(
+            GameDefinitions::builtin(),
             &pictures,
             pictures.font(),
             vec![1],
@@ -1236,6 +1248,7 @@ mod tests {
     fn main_menu_click_uses_the_same_hit_test_as_hover() {
         let pictures = ScreenPictures::default();
         let mut menu = DoomMenu::new(
+            GameDefinitions::builtin(),
             &pictures,
             pictures.font(),
             vec![1],
@@ -1250,6 +1263,7 @@ mod tests {
     fn doom_ii_drops_read_this_and_lowers_the_main_menu() {
         let pictures = ScreenPictures::default();
         let mut menu = DoomMenu::new(
+            GameDefinitions::builtin(),
             &pictures,
             pictures.font(),
             vec![1],
@@ -1274,6 +1288,7 @@ mod tests {
             None,
         );
         let mut menu = DoomMenu::new(
+            GameDefinitions::builtin(),
             &pictures,
             pictures.font(),
             vec![1],
@@ -1291,6 +1306,7 @@ mod tests {
     fn controller() -> MenuController {
         let pictures = ScreenPictures::default();
         MenuController::new(
+            GameDefinitions::builtin(),
             &pictures,
             vec![1],
             MapNamingScheme::Episodes,

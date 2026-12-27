@@ -13,6 +13,7 @@ fn on_row(menu: &DoomMenu, row: usize) -> [f32; 2] {
 fn menu() -> DoomMenu {
     let pictures = ScreenPictures::default();
     DoomMenu::new(
+        redlink_definitions::GameDefinitions::builtin(),
         &pictures,
         pictures.font(),
         vec![1],
@@ -245,6 +246,7 @@ fn compatibility_options_return_typed_toggle_actions() {
 fn menu_state_updates_compatibility_and_ghost_switch_actions() {
     let pictures = ScreenPictures::default();
     let mut menu = super::super::MenuController::new(
+        redlink_definitions::GameDefinitions::builtin(),
         &pictures,
         Vec::new(),
         MapNamingScheme::Episodes,
@@ -456,6 +458,7 @@ fn the_longest_player_name_stays_clear_of_its_label() {
         (char::from(code), picture)
     }));
     let mut menu = DoomMenu::new(
+        redlink_definitions::GameDefinitions::builtin(),
         &pictures,
         font.clone(),
         vec![1],
@@ -567,6 +570,7 @@ fn the_rebinding_notice_stays_clear_of_the_keybinding_rows() {
         (char::from(code), picture)
     }));
     let mut menu = DoomMenu::new(
+        redlink_definitions::GameDefinitions::builtin(),
         &ScreenPictures::default(),
         font,
         vec![1],

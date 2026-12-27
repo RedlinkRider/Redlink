@@ -40,7 +40,8 @@ impl WindowSession {
         let folder = self.saves.folder.as_ref();
         let replaced =
             folder.and_then(|folder| folder.replaced_quicksave(slots));
-        let text = menu_text::quicksave_message(replaced.as_deref());
+        let game = self.session.definitions();
+        let text = menu_text::quicksave_message(game, replaced.as_deref());
         self.show_save_message(SaveMessage::Quicksave, &text);
     }
 
@@ -89,7 +90,10 @@ impl WindowSession {
             Some(menu_text::changed_map_message(&game.map.wad_names()))
         } else {
             let asks = self.redlink_settings.confirm_quicksave;
-            asks.then(|| menu_text::quickload_message(&game.description()))
+            let texts = resources.game_definitions();
+            asks.then(|| {
+                menu_text::quickload_message(texts, &game.description())
+            })
         };
         self.saves.asked = Some((game, map_match));
         let Some(text) = text else {

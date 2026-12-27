@@ -1,6 +1,6 @@
 //! The original's messages for pickups, locked doors, cheats and settings.
 
-use crate::language::common_string;
+use crate::GameDefinitions;
 
 /// Doom gameplay feedback shown to the player.
 ///
@@ -9,9 +9,10 @@ use crate::language::common_string;
 ///     GameDefinitions, GameMessage, GameMission, classic_map_title, common_string,
 /// };
 ///
-/// assert_eq!(GameMessage::GreenArmor.text(), common_string("GOTARMOR").ok_or("missing text")?);
+/// let game = GameDefinitions::builtin();
+/// assert_eq!(GameMessage::GreenArmor.text(game), common_string("GOTARMOR").ok_or("missing text")?);
 /// let mission = GameMission::Tnt;
-/// let title = classic_map_title(GameDefinitions::builtin(), mission, "thustr_1");
+/// let title = classic_map_title(game, mission, "thustr_1");
 /// assert_eq!(title, mission.string("THUSTR_1"));
 /// # Ok::<(), &'static str>(())
 /// ```
@@ -273,24 +274,24 @@ impl GameMessage {
     /// The message as shown; a marked spot adds its slot number. Source:
     /// `AM_Responder`. See the [example](Self).
     #[must_use]
-    pub fn text(self) -> std::borrow::Cow<'static, str> {
+    pub fn text(self, game: &GameDefinitions) -> std::borrow::Cow<'_, str> {
         match self {
             Self::MarkedSpot(slot) => {
-                format!("{} {slot}", self.fixed_text()).into()
+                format!("{} {slot}", self.fixed_text(game)).into()
             }
             Self::Position { angle, x, y } => {
                 format!("ang=0x{angle:x};x,y=(0x{x:x},0x{y:x})").into()
             }
-            other => other.fixed_text().into(),
+            other => other.fixed_text(game).into(),
         }
     }
 
-    fn fixed_text(self) -> &'static str {
+    fn fixed_text(self, game: &GameDefinitions) -> &str {
         let name = match self.redlink_text() {
             Ok(text) => return text,
             Err(name) => name,
         };
-        common_string(name).unwrap_or(name)
+        game.common_string(name).unwrap_or(name)
     }
 
     /// The Boom key-lock text, from room4doom (see
@@ -395,17 +396,27 @@ impl GameMessage {
 #[cfg(test)]
 mod tests {
     use super::GameMessage;
+    use crate::GameDefinitions;
 
     #[test]
     fn a_marked_spot_names_its_slot() {
-        assert_eq!(GameMessage::MarkedSpot(3).text(), "Marked Spot 3");
-        assert_eq!(GameMessage::GridOn.text(), "Grid ON");
+        assert_eq!(
+            GameMessage::MarkedSpot(3).text(GameDefinitions::builtin()),
+            "Marked Spot 3"
+        );
+        assert_eq!(
+            GameMessage::GridOn.text(GameDefinitions::builtin()),
+            "Grid ON"
+        );
         let position = GameMessage::Position {
             angle: 0x4000_0000,
             x: -0x10000,
             y: 0x20_0000,
         };
-        assert_eq!(position.text(), "ang=0x40000000;x,y=(0xffff0000,0x200000)");
+        assert_eq!(
+            position.text(GameDefinitions::builtin()),
+            "ang=0x40000000;x,y=(0xffff0000,0x200000)"
+        );
     }
 
     #[test]
@@ -413,7 +424,7 @@ mod tests {
         for message in GameMessage::ALL {
             if let Err(name) = message.redlink_text() {
                 assert!(
-                    super::common_string(name).is_some(),
+                    crate::common_string(name).is_some(),
                     "{message:?} names {name:?}"
                 );
             }
