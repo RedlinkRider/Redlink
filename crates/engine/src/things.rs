@@ -1,5 +1,6 @@
 //! Classic Doom map-thing spawn appearances and blocking classification.
 
+use crate::specials::{KeyColor, KeyItem};
 use redlink_definitions::actors::WeaponType;
 use redlink_definitions::{ActorDefinition, GameDefinitions};
 
@@ -512,42 +513,68 @@ fn monster_from_actor(
     })
 }
 
-/// Returns the implemented inventory effect for an editor number. Power-up
-/// consumers that are not implemented remain TODOs on the retained player power
-/// state and map data. See the [example](doom_thing_appearance).
+/// The item or decoration that map things of an editor number are. See
+/// [`GameDefinitions::static_thing`].
+pub(crate) fn static_thing(type_id: u16) -> Option<&'static ActorDefinition> {
+    GameDefinitions::builtin().static_thing(type_id)
+}
+
+/// The sprite of the item that an editor number places, by which the original
+/// tells items apart. Source: `P_TouchSpecialThing`.
+fn item_sprite(type_id: u16) -> Option<&'static str> {
+    let game = GameDefinitions::builtin();
+    let item = static_thing(type_id).filter(|thing| thing.flags.special)?;
+    game.sprite(game.state(item.states.spawn)?.sprite)
+}
+
+/// What touching the item of an editor number gives; `None` for keys and for
+/// what is no item. See the [example](doom_thing_appearance).
 #[must_use]
 pub fn doom_pickup_kind(type_id: u16) -> Option<DoomPickupKind> {
-    Some(match type_id {
-        8 => DoomPickupKind::Backpack,
-        17 => DoomPickupKind::EnergyCellPack,
-        82 => DoomPickupKind::Weapon(WeaponType::SuperShotgun),
-        83 => DoomPickupKind::MegaSphere,
-        2001 => DoomPickupKind::Weapon(WeaponType::Shotgun),
-        2002 => DoomPickupKind::Weapon(WeaponType::Chaingun),
-        2003 => DoomPickupKind::Weapon(WeaponType::RocketLauncher),
-        2004 => DoomPickupKind::Weapon(WeaponType::PlasmaRifle),
-        2005 => DoomPickupKind::Weapon(WeaponType::Chainsaw),
-        2006 => DoomPickupKind::Weapon(WeaponType::Bfg9000),
-        2007 => DoomPickupKind::BulletClip,
-        2008 => DoomPickupKind::Shells,
-        2010 => DoomPickupKind::Rocket,
-        2011 => DoomPickupKind::Stimpack,
-        2012 => DoomPickupKind::Medikit,
-        2013 => DoomPickupKind::SoulSphere,
-        2014 => DoomPickupKind::HealthBonus,
-        2015 => DoomPickupKind::ArmorBonus,
-        2018 => DoomPickupKind::GreenArmor,
-        2019 => DoomPickupKind::BlueArmor,
-        2022 => DoomPickupKind::Invulnerability,
-        2023 => DoomPickupKind::Berserk,
-        2024 => DoomPickupKind::Invisibility,
-        2025 => DoomPickupKind::RadiationSuit,
-        2026 => DoomPickupKind::ComputerMap,
-        2045 => DoomPickupKind::LightAmplification,
-        2047 => DoomPickupKind::EnergyCell,
-        2046 => DoomPickupKind::RocketBox,
-        2048 => DoomPickupKind::BulletBox,
-        2049 => DoomPickupKind::ShellBox,
+    Some(match item_sprite(type_id)? {
+        "ARM1" => DoomPickupKind::GreenArmor,
+        "ARM2" => DoomPickupKind::BlueArmor,
+        "BON1" => DoomPickupKind::HealthBonus,
+        "BON2" => DoomPickupKind::ArmorBonus,
+        "SOUL" => DoomPickupKind::SoulSphere,
+        "MEGA" => DoomPickupKind::MegaSphere,
+        "STIM" => DoomPickupKind::Stimpack,
+        "MEDI" => DoomPickupKind::Medikit,
+        "PINV" => DoomPickupKind::Invulnerability,
+        "PSTR" => DoomPickupKind::Berserk,
+        "PINS" => DoomPickupKind::Invisibility,
+        "SUIT" => DoomPickupKind::RadiationSuit,
+        "PMAP" => DoomPickupKind::ComputerMap,
+        "PVIS" => DoomPickupKind::LightAmplification,
+        "CLIP" => DoomPickupKind::BulletClip,
+        "AMMO" => DoomPickupKind::BulletBox,
+        "ROCK" => DoomPickupKind::Rocket,
+        "BROK" => DoomPickupKind::RocketBox,
+        "CELL" => DoomPickupKind::EnergyCell,
+        "CELP" => DoomPickupKind::EnergyCellPack,
+        "SHEL" => DoomPickupKind::Shells,
+        "SBOX" => DoomPickupKind::ShellBox,
+        "BPAK" => DoomPickupKind::Backpack,
+        "BFUG" => DoomPickupKind::Weapon(WeaponType::Bfg9000),
+        "MGUN" => DoomPickupKind::Weapon(WeaponType::Chaingun),
+        "CSAW" => DoomPickupKind::Weapon(WeaponType::Chainsaw),
+        "LAUN" => DoomPickupKind::Weapon(WeaponType::RocketLauncher),
+        "PLAS" => DoomPickupKind::Weapon(WeaponType::PlasmaRifle),
+        "SHOT" => DoomPickupKind::Weapon(WeaponType::Shotgun),
+        "SGN2" => DoomPickupKind::Weapon(WeaponType::SuperShotgun),
+        _ => return None,
+    })
+}
+
+/// The key that an editor number places. Source: `P_TouchSpecialThing`.
+pub(crate) fn key_kind(type_id: u16) -> Option<(KeyColor, KeyItem)> {
+    Some(match item_sprite(type_id)? {
+        "BKEY" => (KeyColor::Blue, KeyItem::Card),
+        "YKEY" => (KeyColor::Yellow, KeyItem::Card),
+        "RKEY" => (KeyColor::Red, KeyItem::Card),
+        "BSKU" => (KeyColor::Blue, KeyItem::Skull),
+        "YSKU" => (KeyColor::Yellow, KeyItem::Skull),
+        "RSKU" => (KeyColor::Red, KeyItem::Skull),
         _ => return None,
     })
 }

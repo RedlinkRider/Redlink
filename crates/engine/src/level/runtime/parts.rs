@@ -17,6 +17,7 @@ use super::{
 };
 use crate::compat::CompatibilityProfile;
 use crate::random::GameplayRandom;
+use crate::things::key_kind;
 
 const TELEPORT_DESTINATION: u16 = 14;
 
@@ -138,7 +139,7 @@ fn key_pickups(things: &[RuntimeThing]) -> Vec<KeyPickup> {
     things
         .iter()
         .filter_map(|thing| {
-            let (color, item) = KeyPickup::kind(thing.type_id)?;
+            let (color, item) = key_kind(thing.type_id)?;
             Some(KeyPickup {
                 id: thing.id,
                 position: thing.position,

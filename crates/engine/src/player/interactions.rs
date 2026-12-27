@@ -12,10 +12,7 @@ use crate::level::{
     RuntimeLevel, RuntimeThing, RuntimeThingId,
 };
 use crate::specials::{KeyColor, KeyItem};
-use crate::things::{
-    DoomPickupKind, DoomThingKind, DoomThingSpawnHeight, doom_pickup_kind,
-    doom_thing_appearance,
-};
+use crate::things::{DoomPickupKind, doom_pickup_kind, static_thing};
 
 /// Pickup flash added per item. Source: `BONUSADD`.
 const BONUS_ADD: u8 = 6;
@@ -276,22 +273,14 @@ impl Collector {
             if level.thing_collected(thing.id) {
                 return None;
             }
-            let appearance =
-                doom_thing_appearance(thing.type_id).filter(|appearance| {
-                    appearance.kind == DoomThingKind::Pickup
-                })?;
             let pickup = doom_pickup_kind(thing.type_id)?;
+            let definition = static_thing(thing.type_id)?;
             let sector = level.sector(thing.sector)?;
-            let bottom = match appearance.spawn_height {
-                DoomThingSpawnHeight::Floor => {
-                    sector.floor_height + thing.height
-                }
-                DoomThingSpawnHeight::Ceiling { object_height } => {
-                    sector.ceiling_height
-                        - f64::from(object_height)
-                        - thing.height
-                }
-            };
+            let bottom = definition.feet_z(
+                sector.floor_height,
+                sector.ceiling_height,
+                thing.height,
+            );
             self.touches(thing.position, bottom)
                 .then_some((PickupSource::Thing(thing.id), pickup))
         };

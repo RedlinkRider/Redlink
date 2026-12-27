@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- Raise the format of saved games to 3: Redlink refuses saves made with v0.12.0.
+
 ### Features
 
 - Enable Toggle Fists and Chainsaw under Options > Gameplay to switch from the chainsaw to fists
@@ -18,6 +22,8 @@
   Keybindings, and clarify labels and descriptions throughout Options.
 
 ### Fixed bugs
+
+- Draw Doom II's pool of brains, map thing 81, which was missing.
 
 - Pictures whose columns share post data now decode correctly, fixing diagnostic checker textures in some WADs.
 

@@ -2,11 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::ActorClass;
-use redlink_engine::{
-    DoomThingAppearance, MapPoint, RuntimeLevel, RuntimeThing,
-};
+use redlink_definitions::{GameDefinitions, State};
+use redlink_engine::{MapPoint, RuntimeLevel, RuntimeThing};
 use redlink_render::{MaterialTexels, WorldSprite};
 use redlink_resources::{
     IndexedImage, LumpName, MapFormat, Namespace, Palette, ResourceStore,
@@ -16,7 +14,7 @@ use tracing::warn;
 use super::{
     ActorFrameImages, ActorImagesKey, SpriteFrame, SpriteImage,
     THING_CELL_SIZE, ThingCell, ThingPlacement, WorldThingSprites,
-    object_base_height, world_position,
+    world_position,
 };
 use redlink_definitions::actors::WEAPONS;
 
@@ -136,25 +134,32 @@ impl<'a> SpriteDecoder<'a> {
         thing: &RuntimeThing,
     ) -> Option<ThingPlacement> {
         let thing_type = thing.type_id;
-        let appearance = redlink_engine::doom_thing_appearance(thing_type)?;
-        let image = self.named_image(first_sprite(&appearance), thing_type)?;
-        let frames = appearance
-            .sprite_frames
-            .iter()
-            .map(|frame| SpriteFrame {
-                image: self
-                    .named_image(frame.sprite_lump, thing_type)
-                    .unwrap_or(image),
-                duration_tics: frame.duration_tics,
-                bright: frame.bright,
+        let game = GameDefinitions::builtin();
+        let definition = game.static_thing(thing_type)?;
+        let spawn = definition.states.spawn;
+        let first = game.state(spawn)?;
+        let image = self.state_image(first, thing_type)?;
+        let cycle: Vec<_> = game
+            .following_states([spawn])
+            .into_iter()
+            .filter_map(|id| game.state(id))
+            .collect();
+        // TODO: a dead lost soul's states end, so the original removes it.
+        let repeats = cycle.last().is_some_and(|last| last.next == spawn);
+        let frames = cycle
+            .into_iter()
+            .filter(|_| repeats)
+            .map(|state| SpriteFrame {
+                image: self.state_image(state, thing_type).unwrap_or(image),
+                duration_tics: u32::try_from(state.tics).unwrap_or(0),
+                bright: state.bright,
             })
             .collect();
         let Some(sector) = level.sector(thing.sector) else {
             warn!(thing_type, "map thing has no runtime sector");
             return None;
         };
-        let base_height = object_base_height(
-            appearance.spawn_height,
+        let base_height = definition.feet_z(
             sector.floor_height,
             sector.ceiling_height,
             thing.height,
@@ -171,7 +176,7 @@ impl<'a> SpriteDecoder<'a> {
         Some(ThingPlacement {
             id: thing.id,
             sector: thing.sector,
-            spawn_height: appearance.spawn_height,
+            definition,
             thing_height: thing.height,
             sprite: WorldSprite {
                 image,
@@ -180,7 +185,7 @@ impl<'a> SpriteDecoder<'a> {
                 light_level: sector.light_level,
                 fuzz: false,
             },
-            bright: appearance.bright,
+            bright: first.bright,
             frames,
             cell: 0,
         })
@@ -194,11 +199,7 @@ impl<'a> SpriteDecoder<'a> {
                 (actor_sprite_frames(class), definition.editor_number)
             }
             ActorImagesKey::EditorNumber(editor_number) => (
-                redlink_engine::doom_monster_definition(editor_number)
-                    .map(|definition| (definition.sprite, definition.frame))
-                    .or_else(|| thing_sprite_frame(editor_number))
-                    .into_iter()
-                    .collect(),
+                thing_sprite_frame(editor_number).into_iter().collect(),
                 Some(editor_number),
             ),
         };
@@ -241,8 +242,11 @@ impl<'a> SpriteDecoder<'a> {
         directions.try_into().ok()
     }
 
-    fn named_image(&mut self, name: &str, thing_type: u16) -> Option<u32> {
-        match LumpName::parse(name) {
+    /// The picture of a map thing's state, which has no rotations.
+    fn state_image(&mut self, state: &State, thing_type: u16) -> Option<u32> {
+        let sprite = GameDefinitions::builtin().sprite(state.sprite)?;
+        let letter = state.frame_letter()?;
+        match LumpName::parse(&format!("{sprite}{letter}0")) {
             Ok(name) => self.image(name, Some(thing_type)),
             Err(error) => {
                 warn!(thing_type, %error, "invalid built-in map-thing sprite name");
@@ -334,21 +338,14 @@ fn actor_keys(level: &RuntimeLevel) -> impl Iterator<Item = ActorImagesKey> {
     weapon_effects.chain(actors)
 }
 
-fn first_sprite(appearance: &DoomThingAppearance) -> &'static str {
-    appearance
-        .sprite_frames
-        .first()
-        .map_or(appearance.sprite_lump, |frame| frame.sprite_lump)
-}
-
 /// The sprite and frame of a map thing's first picture, such as the item a
 /// killed monster drops.
 pub(super) fn thing_sprite_frame(
     editor_number: u16,
 ) -> Option<(&'static str, char)> {
-    let appearance = redlink_engine::doom_thing_appearance(editor_number)?;
-    let lump = first_sprite(&appearance);
-    Some((lump.get(..4)?, lump.chars().nth(4)?))
+    let game = GameDefinitions::builtin();
+    let state = game.state(game.map_thing(editor_number)?.states.spawn)?;
+    game.sprite(state.sprite).zip(state.frame_letter())
 }
 
 /// Sprite frames an actor's states show, in state order without repeats.

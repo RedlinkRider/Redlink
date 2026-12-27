@@ -3,12 +3,10 @@ use super::decode::{
 };
 use super::{
     OverheadView, SpriteFrame, SpriteImage, ThingFrame, WorldThingSprites,
-    direction_index, frame_for_tick, object_base_height, sprite_in_view,
-    world_position,
+    direction_index, frame_for_tick, sprite_in_view, world_position,
 };
 use redlink_engine::{
-    CompatLevel, DoomThingSpawnHeight, MapPoint, PlayerBody, PlayerCommand,
-    RuntimeLevel, World, doom_thing_appearance,
+    CompatLevel, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, World,
 };
 use redlink_render::mesh::WaterView;
 use redlink_render::{
@@ -61,33 +59,6 @@ fn mirrored_monster_images_reverse_texels_and_origin_offset() {
         ]
     );
     assert_eq!(mirrored.offset, [2, 7]);
-}
-
-#[test]
-fn ceiling_spawned_objects_use_their_source_height() {
-    let appearance = doom_thing_appearance(73).unwrap();
-    assert_eq!(
-        object_base_height(appearance.spawn_height, 0.0, 128.0, 0.0),
-        40.0
-    );
-}
-
-#[test]
-fn floor_spawned_objects_follow_interpolated_floor_heights() {
-    let spawn_height = DoomThingSpawnHeight::Floor;
-    let original = object_base_height(spawn_height, 0.0, 128.0, 8.0);
-    let raised = object_base_height(spawn_height, 24.0, 128.0, 8.0);
-    assert_eq!(original, 8.0);
-    assert_eq!(raised, 32.0);
-}
-
-#[test]
-fn ceiling_spawned_objects_follow_interpolated_ceiling_heights() {
-    let spawn_height = DoomThingSpawnHeight::Ceiling { object_height: 16 };
-    let original = object_base_height(spawn_height, 0.0, 128.0, 4.0);
-    let lowered = object_base_height(spawn_height, 0.0, 112.0, 4.0);
-    assert_eq!(original, 108.0);
-    assert_eq!(lowered, 92.0);
 }
 
 #[test]

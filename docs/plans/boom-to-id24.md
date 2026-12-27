@@ -20,8 +20,7 @@ In Plan 3, most of UMAPINFO can start at any time, while `ID24HACKED` needs Plan
 Three parts of about ten commits each. The owner reviews after each part. Correct the later steps as the earlier ones
 teach something.
 
-**Today:** actors, weapons, states and sounds are numbered tables that nothing changes yet. Decorations and pickups are
-still a list in the engine. `--deh` is a reserved option.
+**Today:** things, weapons, states and sounds are numbered tables that nothing changes yet. `--deh` is a reserved option.
 
 **Terms:** DeHackEd's "frame" is Redlink's *state*; see the [glossary](../glossary.md).
 
@@ -34,7 +33,7 @@ still a list in the engine. `--deh` is a reserved option.
   corrected three states on MAP30 that nothing shows, so its commit is the base for the steps after it.
 - [x] **4. Run actors and weapons by state number.** Saved games keep the class and the number, in a new format.
 - [x] **5. Properties and sounds** from the table, in the ranges patches need.
-- [ ] **6. Decorations and pickups** from the table.
+- [x] **6. Decorations and pickups** from the table.
 - [ ] **7. Give the level its definitions**, and the sprite loader, the weapon sprites and the cast call.
 - [x] **8. Remove the old definitions.** Done before step 6, as nothing read them any more.
 
@@ -44,7 +43,7 @@ still a list in the engine. `--deh` is a reserved option.
 - [ ] **2. Find and apply them:** `DEHACKED` lumps in load order, then the files of `--deh`. Things, frames and
   pointers.
 - [ ] **3. Patched things in play.** A decoration or pickup becomes an actor only when its definition acts, moves or can
-  be shot.
+  be shot, or when its states end: the original's dead lost soul vanishes after a few tics.
 - [ ] **4. Weapons, ammunition and `Misc`.**
 - [ ] **5. Texts from a value that patches can change**, with play unchanged.
 - [ ] **6. `Text`, `Sound`, `Sprite` and `Cheat`**, including Freedoom's own strings.

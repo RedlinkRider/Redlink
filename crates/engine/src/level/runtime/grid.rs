@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::{MapPoint, RuntimeLine, RuntimeThing};
-use crate::things::{DoomThingKind, doom_thing_appearance};
+use crate::things::static_thing;
 
 pub(super) type LineGrid = CellGrid;
 pub(super) type ThingGrid = CellGrid;
@@ -145,17 +145,12 @@ pub(super) fn build_thing_grid(
     let mut grid = BTreeMap::<(i32, i32), Vec<usize>>::new();
     let mut overflow = Vec::new();
     for (index, thing) in things.iter().enumerate() {
-        let Some(appearance) = doom_thing_appearance(thing.type_id)
+        let Some(definition) = static_thing(thing.type_id)
             .filter(|_| is_interactive_thing(thing.type_id))
         else {
             continue;
         };
-        let radius = if appearance.blocking {
-            f64::from(appearance.blocking_radius)
-        } else {
-            20.0
-        };
-        let (min, max) = thing.position.box_around(radius);
+        let (min, max) = thing.position.box_around(definition.radius);
         let Some(cells) = grid_cells(min, max) else {
             overflow.push(index);
             continue;
@@ -168,9 +163,7 @@ pub(super) fn build_thing_grid(
 }
 
 pub(super) fn is_interactive_thing(type_id: u16) -> bool {
-    doom_thing_appearance(type_id).is_some_and(|appearance| {
-        appearance.blocking || appearance.kind == DoomThingKind::Pickup
-    })
+    static_thing(type_id).is_some_and(|it| it.flags.solid || it.flags.special)
 }
 
 #[cfg(test)]

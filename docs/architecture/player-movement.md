@@ -141,10 +141,9 @@ actors in clearance checks. Grounded actors standing on a successfully moving fl
 provides ordered hits on actor boxes along a 3D segment for hitscan attacks; weapon behavior remains separate from
 damage application.
 
-For every classic Doom map, the app resolves supported static editor numbers through
-`engine::things::doom_thing_appearance`. Each definition keeps its spawn sprite, floor-or-ceiling placement, source
-object height where needed, and whether the object blocks, using the original Doom 1.10 [`info.c` object
-definitions](https://github.com/id-Software/DOOM/blob/master/linuxdoom-1.10/info.c) as reference data. Static scenery
+For every classic Doom map, items and decorations come from the [numbered tables](actors.md#definitions) through
+`GameDefinitions::static_thing`: their states, size, whether they block and whether they hang from the ceiling. What an
+item gives follows from its sprite, as in `P_TouchSpecialThing`. Static scenery
 and pickups are drawn as world sprites. Solid decorations block the player. Key, health, armor, ammunition, power-up and
 weapon pickups update engine-owned player state and are removed from the world-sprite instances once collected. As in
 `P_CheckPosition`, which touches things before it tests the walls, the body also picks up what it reaches at a position

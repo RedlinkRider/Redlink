@@ -24,7 +24,7 @@ redlink-definitions, redlink-input and xtask have no workspace dependencies.
 | [`redlink-definitions`](../../crates/definitions/src/lib.rs) | Defines shared IWAD identity, lump names, the decoded map records, compatibility profiles, the original game strings, map titles and finale texts, par times, intermission maps, the cast call, and the original's numbered actors, weapons, states, sprites and sounds. Depends on no other crate but Serde, which [saved games](saved-games.md) use. |
 | [`redlink-input`](../../crates/input/src/lib.rs) | Owns device-independent actions, held state, one-shot requests, and relative look. Has no dependencies. |
 | [`redlink-resources`](../../crates/resources/src/lib.rs) | Owns WAD mounts, lookup, and decoded content. Keeps parser types behind its public API. |
-| [`redlink-engine`](../../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, Doom thing appearance/blocking definitions, specials, and automap. Builds a level from a map's `MapData`; it does not read WADs. |
+| [`redlink-engine`](../../crates/engine/src/lib.rs) | Owns gameplay rules and state, including the runtime level, what items give, specials, and automap. Builds a level from a map's `MapData`; it does not read WADs. |
 | [`redlink-audio`](../../crates/audio/src/lib.rs) | Owns stereo sound-effect mixing, music synthesis and native device output. See [Audio architecture](audio.md). |
 | [`redlink-render`](../../crates/render/src/lib.rs) | Owns CPU scene construction, GPU resources, drawing, and presentation. Accepts explicit frame data through its own types. |
 | [`redlink-scene`](../../crates/scene/src/lib.rs) | Prepares map meshes, indexed artwork, and sprite placements from engine state and WAD resources. |

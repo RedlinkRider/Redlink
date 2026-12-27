@@ -6,7 +6,7 @@ use tracing::{Level, debug, enabled, info};
 
 use super::RuntimeLevel;
 use crate::specials::LineAction;
-use crate::things::{doom_monster_definition, doom_thing_appearance};
+use redlink_definitions::GameDefinitions;
 
 /// Editor numbers that mark a place and spawn nothing visible: player and
 /// deathmatch starts and teleport destinations.
@@ -84,8 +84,7 @@ impl RuntimeLevel {
             let marks_point = knows_boom && BOOM_POINTS.contains(&number);
             if !PLACE_MARKERS.contains(&number)
                 && !marks_point
-                && doom_thing_appearance(number).is_none()
-                && doom_monster_definition(number).is_none()
+                && GameDefinitions::builtin().map_thing(number).is_none()
             {
                 *found.things.entry(number).or_default() += 1;
             }

@@ -7,7 +7,7 @@ use super::{
     SightBody, SkillLevel,
 };
 use crate::level::PositionQueryInput;
-use crate::things::{DoomPickupKind, DoomThingAppearance, doom_pickup_kind};
+use crate::things::{DoomPickupKind, doom_pickup_kind};
 use redlink_definitions::ActorDefinition;
 use redlink_definitions::actors::{ActorFlags, StateLabel};
 use serde::{Deserialize, Serialize};
@@ -197,18 +197,6 @@ pub struct RuntimeActor {
     /// The sector the shot that left this puff came through, whose floor
     /// and ceiling hold it.
     pub(crate) shot_sector: Option<RuntimeSectorId>,
-}
-
-/// The radius and height the original gives an item or a decoration: 20 and
-/// 16, unless it blocks and says otherwise. Source: `mobjinfo`.
-pub(super) fn loose_thing_size(appearance: DoomThingAppearance) -> (f64, f64) {
-    if appearance.blocking {
-        let size = [appearance.blocking_radius, appearance.blocking_height];
-        let [radius, height] = size.map(f64::from);
-        (radius, height)
-    } else {
-        (20.0, 16.0)
-    }
 }
 
 impl RuntimeActor {
@@ -453,21 +441,20 @@ impl RuntimeLevel {
     pub(crate) fn spawn_loose_thing(
         &mut self,
         thing: &RuntimeThing,
-        appearance: DoomThingAppearance,
+        definition: &ActorDefinition,
     ) -> Result<ActorId, ActorSpawnError> {
         let floor = self
             .sector(thing.sector)
             .ok_or(ActorSpawnError::OutsideLevel)?
             .floor_height;
-        let (radius, height) = loose_thing_size(appearance);
         let id = self.actors.spawn(
             RuntimeActorSpawn {
                 position: thing.position,
                 feet_z: floor + thing.height,
-                radius,
-                height,
+                radius: definition.radius,
+                height: definition.height,
                 health: 0,
-                solid: appearance.blocking,
+                solid: definition.flags.solid,
             },
             thing.height == 0.0,
             Some(thing.id),
@@ -476,7 +463,7 @@ impl RuntimeLevel {
         )?;
         // Without health it would not block.
         if let Some(actor) = self.actor_mut(id) {
-            actor.solid = appearance.blocking;
+            actor.solid = definition.flags.solid;
         }
         Ok(id)
     }

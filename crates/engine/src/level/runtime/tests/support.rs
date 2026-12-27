@@ -363,7 +363,7 @@ impl RuntimeLevel {
     #[cfg(test)]
     pub(crate) fn set_test_key(&mut self, position: MapPoint, type_id: u16) {
         let sector = self.point_sector(position).unwrap();
-        let (color, item) = KeyPickup::kind(type_id).unwrap();
+        let (color, item) = crate::things::key_kind(type_id).unwrap();
         let id = RuntimeThingId(self.things.len());
         self.things.push(RuntimeThing {
             id,

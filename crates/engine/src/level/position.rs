@@ -5,7 +5,7 @@ use super::{
     ActorId, LineCandidates, MapPoint, Opening, RuntimeLevel, RuntimeLine,
     RuntimeSectorId,
 };
-use crate::things::{DoomThingSpawnHeight, doom_thing_appearance};
+use crate::things::static_thing;
 
 /// Radius of the classic player collision cylinder.
 pub const PLAYER_RADIUS: f64 = 16.0;
@@ -387,27 +387,22 @@ pub(crate) fn overlapping_solid_thing(
     let candidates = level.thing_candidates(min, max);
     let top = feet_z + height;
     for thing in candidates {
-        let Some(appearance) =
-            doom_thing_appearance(thing.type_id).filter(|appearance| {
-                appearance.blocking
-                    && appearance.blocking_radius > 0
-                    && appearance.blocking_height > 0
-            })
+        let Some(definition) =
+            static_thing(thing.type_id).filter(|it| it.flags.solid)
         else {
             continue;
         };
         let Some(sector) = level.sector(thing.sector) else { continue };
-        let object_bottom = match appearance.spawn_height {
-            DoomThingSpawnHeight::Floor => sector.floor_height + thing.height,
-            DoomThingSpawnHeight::Ceiling { object_height } => {
-                sector.ceiling_height - f64::from(object_height) - thing.height
-            }
-        };
-        let object_top = object_bottom + f64::from(appearance.blocking_height);
+        let object_bottom = definition.feet_z(
+            sector.floor_height,
+            sector.ceiling_height,
+            thing.height,
+        );
+        let object_top = object_bottom + definition.height;
         if !any_height && (object_bottom > top || object_top < feet_z) {
             continue;
         }
-        let combined_radius = radius + f64::from(appearance.blocking_radius);
+        let combined_radius = radius + definition.radius;
         let reach = combined_radius - CONTACT_TOLERANCE;
         if (position.x - thing.position.x).abs() < reach
             && (position.y - thing.position.y).abs() < reach

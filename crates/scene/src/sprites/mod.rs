@@ -5,10 +5,10 @@ mod decode;
 use std::collections::HashMap;
 
 use glam::Vec3;
+use redlink_definitions::ActorDefinition;
 use redlink_definitions::actors::ActorClass;
 use redlink_engine::{
-    DoomThingSpawnHeight, MapPoint, RuntimeActor, RuntimeLevel,
-    RuntimeSectorId, RuntimeThingId,
+    MapPoint, RuntimeActor, RuntimeLevel, RuntimeSectorId, RuntimeThingId,
 };
 use redlink_render::mesh::WaterView;
 use redlink_render::{CameraPose, MaterialTexels, SceneAssets};
@@ -24,7 +24,7 @@ struct SpriteImage {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct SpriteFrame {
     image: u32,
-    duration_tics: u8,
+    duration_tics: u32,
     bright: bool,
 }
 
@@ -34,7 +34,7 @@ const FULL_BRIGHT: i32 = 255;
 struct ThingPlacement {
     id: RuntimeThingId,
     sector: RuntimeSectorId,
-    spawn_height: DoomThingSpawnHeight,
+    definition: &'static ActorDefinition,
     thing_height: f64,
     sprite: WorldSprite,
     bright: bool,
@@ -185,8 +185,7 @@ impl ThingPlacement {
             (sector.floor_height, sector.ceiling_height),
             |(floor, ceiling)| (f64::from(floor), f64::from(ceiling)),
         );
-        let height = object_base_height(
-            self.spawn_height,
+        let height = self.definition.feet_z(
             floor_height,
             ceiling_height,
             self.thing_height,
@@ -515,17 +514,16 @@ fn frame_for_tick(
     level_tics: u32,
 ) -> SpriteFrame {
     let cycle_tics =
-        frames.iter().map(|frame| u32::from(frame.duration_tics)).sum::<u32>();
+        frames.iter().map(|frame| frame.duration_tics).sum::<u32>();
     if cycle_tics == 0 {
         return fallback;
     }
     let mut tick = level_tics % cycle_tics;
     for frame in frames {
-        let duration = u32::from(frame.duration_tics);
-        if tick < duration {
+        if tick < frame.duration_tics {
             return *frame;
         }
-        tick -= duration;
+        tick -= frame.duration_tics;
     }
     fallback
 }
@@ -543,20 +541,6 @@ fn world_position(x: f64, map_y: f64, height: f64) -> Option<[f32; 3]> {
     let position = [x, height, -map_y];
     let [x, y, z] = position.map(|value| value as f32);
     (x.is_finite() && y.is_finite() && z.is_finite()).then_some([x, y, z])
-}
-
-fn object_base_height(
-    spawn_height: DoomThingSpawnHeight,
-    floor_height: f64,
-    ceiling_height: f64,
-    thing_height: f64,
-) -> f64 {
-    match spawn_height {
-        DoomThingSpawnHeight::Floor => floor_height + thing_height,
-        DoomThingSpawnHeight::Ceiling { object_height } => {
-            ceiling_height - f64::from(object_height) - thing_height
-        }
-    }
 }
 
 #[cfg(test)]

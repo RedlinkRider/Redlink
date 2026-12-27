@@ -7,9 +7,7 @@ use crate::random::GameplayRandom;
 use crate::specials::{
     KeyColor, KeyItem, LineSpecial, SectorSpecial, decode_line_special,
 };
-use crate::things::{
-    DoomThingKind, DoomThingSpawnHeight, doom_thing_appearance,
-};
+use crate::things::static_thing;
 use redlink_definitions::actors::{ActorClass, BossDeathSpecial, WeaponType};
 use redlink_definitions::{GameMission, LumpName, MapFormat, MapNodeChild};
 use serde::{Deserialize, Serialize};
@@ -38,7 +36,7 @@ use grid::{LineGrid, ThingGrid};
 use spatial::SectorBox;
 
 use super::{BorrowedLight, Friction};
-use actor::{ActorArena, loose_thing_size};
+use actor::ActorArena;
 pub use actor::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, RuntimeActor,
     RuntimeActorSpawn,
@@ -398,20 +396,6 @@ pub(crate) struct KeyPickup {
     pub(crate) sector: RuntimeSectorId,
     pub(crate) color: KeyColor,
     pub(crate) item: KeyItem,
-}
-
-impl KeyPickup {
-    fn kind(type_id: u16) -> Option<(KeyColor, KeyItem)> {
-        Some(match type_id {
-            5 => (KeyColor::Blue, KeyItem::Card),
-            6 => (KeyColor::Yellow, KeyItem::Card),
-            13 => (KeyColor::Red, KeyItem::Card),
-            38 => (KeyColor::Red, KeyItem::Skull),
-            39 => (KeyColor::Yellow, KeyItem::Skull),
-            40 => (KeyColor::Blue, KeyItem::Skull),
-            _ => return None,
-        })
-    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -904,9 +888,8 @@ impl RuntimeLevel {
         self.things()
             .filter(|thing| {
                 self.thing_spawned(thing.id)
-                    && doom_thing_appearance(thing.type_id).is_some_and(
-                        |appearance| appearance.kind == DoomThingKind::Pickup,
-                    )
+                    && static_thing(thing.type_id)
+                        .is_some_and(|definition| definition.flags.special)
             })
             .fold((0, 0), |(collected, total), thing| {
                 (
@@ -978,11 +961,10 @@ impl RuntimeLevel {
                     self.spawn_voodoo_doll(&thing)
                 }
                 None if self.thing_is_loose(thing.id) => {
-                    let Some(appearance) = doom_thing_appearance(thing.type_id)
-                    else {
+                    let Some(definition) = static_thing(thing.type_id) else {
                         continue;
                     };
-                    self.spawn_loose_thing(&thing, appearance)
+                    self.spawn_loose_thing(&thing, definition)
                 }
                 None => continue,
             };
@@ -1044,17 +1026,16 @@ impl RuntimeLevel {
             return BTreeSet::new();
         }
         let stands_there = |thing: &&RuntimeThing| {
-            doom_thing_appearance(thing.type_id).is_some_and(|appearance| {
-                let (radius, height) = loose_thing_size(appearance);
+            static_thing(thing.type_id).is_some_and(|definition| {
                 let body = PositionQueryInput {
                     position: thing.position,
                     feet_z: thing.height,
-                    radius,
-                    height,
+                    radius: definition.radius,
+                    height: definition.height,
                     ignore_actor: None,
                     missile: false,
                 };
-                appearance.spawn_height == DoomThingSpawnHeight::Floor
+                !definition.flags.spawn_ceiling
                     && self
                         .sectors_reached(body)
                         .iter()
