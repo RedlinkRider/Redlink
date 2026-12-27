@@ -41,6 +41,11 @@ fn background_origin(background: ScreenPicture) -> [f32; 2] {
     [(320.0 - f32::from(background.width)) * 0.5, 0.0]
 }
 
+/// Both WI_drawLF and WI_drawEL use the level name's height for spacing.
+fn second_title_row(name_height: u16) -> f32 {
+    2.0 + (f32::from(name_height) * 1.25).floor()
+}
+
 /// Draws the first picture that fits the page at a level's spot. Source:
 /// `WI_drawOnLnode`.
 fn add_on_spot(
@@ -83,9 +88,7 @@ impl Session {
         let finish = self.picture("WIF");
         let title_bottom = if let Some(title) = title {
             builder.picture(title, [160.0 - f32::from(title.width) * 0.5, 2.0]);
-            // "Finished!" sits 5/4 of the title's height below its top.
-            // Source: `WI_drawLF`.
-            2.0 + f32::from(title.height) * 1.25
+            second_title_row(title.height)
         } else {
             let title = self
                 .resources
@@ -223,7 +226,10 @@ impl Session {
             {
                 builder.picture(
                     title,
-                    [160.0 - f32::from(title.width) * 0.5, 34.0],
+                    [
+                        160.0 - f32::from(title.width) * 0.5,
+                        second_title_row(title.height),
+                    ],
                 );
             } else {
                 let title = self
@@ -407,7 +413,14 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::flat_tiles;
+    use super::{flat_tiles, second_title_row};
+
+    #[test]
+    fn intermission_titles_use_whole_rows_even_for_replacement_art() {
+        assert_eq!(second_title_row(12), 17.0);
+        assert_eq!(second_title_row(15), 20.0);
+        assert_eq!(second_title_row(16), 22.0);
+    }
 
     #[test]
     fn the_finale_flat_fills_a_wide_screen_from_the_page_corner() {

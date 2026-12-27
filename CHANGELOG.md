@@ -13,6 +13,8 @@
 
 ### Fixed bugs
 
+- Match Doom’s spacing below “Entering” and above “Finished!” on intermission screens.
+
 - Reduce classic sky fade arithmetic in the scene shader.
 
 - Intel Tiger Lake GT1 on Vulkan uses CPU culling to avoid the measured slower GPU path.
