@@ -41,9 +41,6 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] Thing 81, the pool of brains (`BRS1`), is missing: maps that place it show nothing there.
 - [ ] `cchest4.wad` MAP12 does not load: its map uses `TRANSADD`, a lump that is no picture, as a wall texture, and the
   level fails with "picture dimensions exceed composite limits".
-- [ ] OPL notes fade less with velocity and volume than in DMX: Chocolate Doom's `SetVoiceVolume` attenuates about
-  twice as much in decibels, ignores the carrier's own level, and takes the quieter of the patch and note levels for an
-  additive modulator. See `adjust_level`.
 - [ ] Some textures show as magenta checkers, such as `BROWNGR2`, `BIGDOOR8` and `ALLBLACK` in cchest4.wad. `crustywad`
   0.9.6 refuses pictures whose columns share data ("cumulative post data exceeded"); the original has no such limit.
   Can be fixed without changing `crustywad`: decode pictures from the raw lump in `redlink-resources`.

@@ -440,7 +440,7 @@ impl OplSynth {
             &mut self.chip,
             carrier,
             patch.carrier,
-            adjust_level(patch.carrier.level, gain),
+            adjust_level(0, gain),
         );
         // 0x30 enables the left and right outputs, which OPL3 mode needs.
         self.chip
@@ -480,8 +480,7 @@ impl OplSynth {
         }
         self.chip.write(
             0x40 + carrier,
-            (patch.carrier.scale & 0xc0)
-                | adjust_level(patch.carrier.level, gain),
+            (patch.carrier.scale & 0xc0) | adjust_level(0, gain),
         );
     }
 
@@ -724,15 +723,11 @@ fn write_operator(
     chip.write(0xE0 + offset, operator.waveform);
 }
 
-/// Adds `gain` to an operator's level register, in steps of 0.75 dB up to 63.
-///
-/// This departs from DMX, whose volume table falls about twice as fast in
-/// decibels and which ignores the carrier's own level.
+/// Applies DMX-style attenuation, retaining the quieter operator level.
 fn adjust_level(original: u8, gain: f32) -> u8 {
     let attenuation =
-        if gain <= 0.0 { 63.0 } else { (-20.0 * gain.log10() / 0.75).round() };
-    (u16::from(original & 0x3f) + attenuation.clamp(0.0, 63.0) as u16).min(63)
-        as u8
+        if gain <= 0.0 { 63.0 } else { (-40.0 * gain.log10() / 0.75).round() };
+    (original & 0x3f).max(attenuation.clamp(0.0, 63.0) as u8)
 }
 
 #[cfg(test)]

@@ -237,3 +237,11 @@ fn dmx_pitch_is_one_octave_above_midi_concert_pitch() {
         * 2.0f32.powi(i32::from(block) - 20);
     assert!((hz - 880.0).abs() < 1.0, "{hz}");
 }
+
+#[test]
+fn operator_levels_follow_dmx_attenuation() {
+    assert_eq!(adjust_level(0, 1.0), 0);
+    assert_eq!(adjust_level(0, 0.5), 16);
+    assert_eq!(adjust_level(30, 0.5), 30);
+    assert_eq!(adjust_level(0, 0.0), 63);
+}

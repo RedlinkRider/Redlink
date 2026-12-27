@@ -141,7 +141,8 @@ patches use both GENMIDI voices. Fixed-note patches use their fixed note without
 voice base-note offset. The second voice applies the instrument's fractional fine-tuning value.
 
 Pitch and attenuation values are calculated mathematically. Note 69 uses 880 Hz as in DMX.
-Quiet notes still sound too loud (see the [TODO](../TODO.md#bugs)). No external frequency or attenuation
+The carrier follows note gain alone. An additive modulator retains the quieter of its patch
+level and the note level. No external frequency or attenuation
 tables are embedded, and no GENMIDI or sound assets are bundled. These calculations are not yet
 claimed to reproduce the original DMX frequency quantization or voice allocation order. Synthetic
 waveform checks cover note lifecycle and controller behavior. On 2026-12-18, three-second renders
