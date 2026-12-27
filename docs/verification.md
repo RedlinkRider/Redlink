@@ -187,6 +187,12 @@ macOS packages.
 
 ## Screen transition integration test
 
+The default suite generates a small room, switch textures and intermission
+art in memory. It checks at 4:3 and 16:9 that pressing Use changes the
+rendered switch and that the melt starts with that frame. No external IWAD
+is required. The pixel check skips if a headless graphics device is unavailable.
+
+
 With Freedoom Phase 2 version 0.13.0 and a working GPU adapter, run this
 from the workspace root. Adjust the IWAD path as needed.
 
@@ -194,7 +200,7 @@ from the workspace root. Adjust the IWAD path as needed.
 REDLINK_TEST_FREEDOOM2="$PWD/freedoom2.wad" cargo test -p redlink --bin redlink exit_switch_is_drawn_before_the_intermission_melt -- --nocapture
 ```
 
-The test runs at 4:3 and 16:9. It opens and closes the menu over a level,
+The optional compatibility test also runs at 4:3 and 16:9. It opens and closes the menu over a level,
 then places the player by MAP01’s exit switch and presses Use. It checks
 that the level draws the flipped switch before intermission and that the
 melt starts with those pixels. Without `REDLINK_TEST_FREEDOOM2`, the test
