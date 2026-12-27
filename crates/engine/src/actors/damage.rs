@@ -174,15 +174,14 @@ impl RuntimeLevel {
         let Some(actor) = self.actor_mut(id) else { return };
         actor.height /= 4.0;
         actor.skull_fly = false;
-        let Some(definition) = actor.state.map(|state| state.definition())
-        else {
+        let Some(state) = actor.state else {
             actor.solid = false;
             return;
         };
-        if definition.flags.count_kill {
+        if state.definition().flags.count_kill {
             self.count_kill();
         }
-        let label = if overkill && definition.states.xdeath.is_some() {
+        let label = if overkill && state.has(StateLabel::XDeath) {
             StateLabel::XDeath
         } else {
             StateLabel::Death
@@ -194,7 +193,7 @@ impl RuntimeLevel {
         {
             state.shorten_tics(shorten);
         }
-        if let Some(item) = definition.drop_item {
+        if let Some(item) = state.definition().drop_item {
             self.spawn_drop_item(id, item);
         }
     }

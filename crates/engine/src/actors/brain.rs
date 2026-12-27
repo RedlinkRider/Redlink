@@ -156,7 +156,7 @@ impl RuntimeLevel {
         let spawn = RuntimeActorSpawn::of(definition, position, feet_z, true);
         let Ok(id) = self.spawn_actor(spawn) else { return };
         self.stomps(id, position, spawn.radius, player);
-        let state = ActorState::enter(definition, StateLabel::Spawn, 0)
+        let state = ActorState::enter(class, StateLabel::Spawn)
             .map(|state| state.with_fast_monsters(self.fast_monsters()));
         if let Some(actor) = self.actor_mut(id) {
             actor.state = state;

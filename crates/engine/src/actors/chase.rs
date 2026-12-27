@@ -87,16 +87,13 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) -> bool {
         let Some(actor) = self.actor(id) else { return false };
-        let Some(states) = actor.state.map(|state| &state.definition().states)
-        else {
-            return false;
-        };
-        if states.melee.is_some() && self.in_melee_range(actor, target) {
+        let Some(state) = actor.state else { return false };
+        if state.has(StateLabel::Melee) && self.in_melee_range(actor, target) {
             self.actor_sound(id, ActorClass::attack_sound);
             self.enter_label(id, StateLabel::Melee, player);
             return true;
         }
-        let may_fire = states.missile.is_some()
+        let may_fire = state.has(StateLabel::Missile)
             && (self.fast_monsters() || actor.move_count == 0);
         if !may_fire || !self.decides_missile_attack(id, target) {
             return false;

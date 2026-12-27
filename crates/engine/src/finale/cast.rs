@@ -2,7 +2,7 @@
 //! `F_CastTicker`, `F_CastResponder`.
 
 use crate::ActorState;
-use redlink_definitions::actors::{ActorClass, ActorDefinition, StateLabel};
+use redlink_definitions::actors::{ActorClass, StateLabel};
 use redlink_definitions::{CAST_CALL, GameMission, SoundEffect};
 
 /// State changes a member walks before it attacks, and before it stops
@@ -61,7 +61,8 @@ pub struct CastCall {
 
 impl CastCall {
     pub(crate) fn new(mission: GameMission) -> Option<Self> {
-        let state = see_state(CAST_CALL.first()?.class.definition())?;
+        let state =
+            ActorState::enter(CAST_CALL.first()?.class, StateLabel::See)?;
         Some(Self {
             member: 0,
             state,
@@ -99,9 +100,9 @@ impl CastCall {
             self.change_state();
         }
         let sound = if self.member != member {
-            CAST_CALL.get(self.member).and_then(|member| {
-                member.class.definition().class.sight_sound()
-            })
+            CAST_CALL
+                .get(self.member)
+                .and_then(|member| member.class.sight_sound())
         } else if before.1 != self.state {
             attack_sound(self.state)
         } else {
@@ -115,22 +116,20 @@ impl CastCall {
         if self.dying {
             return None;
         }
-        let definition = self.state.definition();
-        let death = ActorState::enter(definition, StateLabel::Death, 0)?;
+        let death = self.state.enter_label(StateLabel::Death)?;
         self.dying = true;
         self.state = death;
         self.tics = death.tics();
         self.frames = 0;
         self.attacking = false;
-        definition.class.death_sound()
+        self.state.class().death_sound()
     }
 
     fn change_state(&mut self) {
-        let definition = self.state.definition();
         let following =
             (self.state.tics() != -1).then(|| self.state.following()).flatten();
         // The player's attack ends after its first state.
-        let player_attack = definition.class == ActorClass::DoomPlayer
+        let player_attack = self.state.class() == ActorClass::DoomPlayer
             && self.state.is_entry(StateLabel::Missile);
         let mut stop = false;
         match following {
@@ -141,15 +140,14 @@ impl CastCall {
                 self.frames += 1;
             }
         }
-        let definition = self.state.definition();
         if !stop && self.frames == ATTACK_FRAMES {
-            self.start_attack(definition);
+            self.start_attack();
         }
         let walking = self.state.is_entry(StateLabel::See);
         if stop || (self.attacking && (self.frames == STOP_FRAMES || walking)) {
             self.attacking = false;
             self.frames = 0;
-            if let Some(see) = see_state(definition) {
+            if let Some(see) = self.state.enter_label(StateLabel::See) {
                 self.state = see;
             }
         }
@@ -161,7 +159,7 @@ impl CastCall {
 
     /// Shows an attack, melee and missile in turn, or whichever the actor
     /// has.
-    fn start_attack(&mut self, definition: &'static ActorDefinition) {
+    fn start_attack(&mut self) {
         self.attacking = true;
         let [first, other] = if self.on_melee {
             [StateLabel::Melee, StateLabel::Missile]
@@ -169,8 +167,10 @@ impl CastCall {
             [StateLabel::Missile, StateLabel::Melee]
         };
         self.on_melee = !self.on_melee;
-        if let Some(attack) = ActorState::enter(definition, first, 0)
-            .or_else(|| ActorState::enter(definition, other, 0))
+        if let Some(attack) = self
+            .state
+            .enter_label(first)
+            .or_else(|| self.state.enter_label(other))
         {
             self.state = attack;
         }
@@ -178,10 +178,9 @@ impl CastCall {
 
     fn walk_on_next(&mut self) {
         let member = (self.member + 1) % CAST_CALL.len();
-        let Some(state) = CAST_CALL
-            .get(member)
-            .and_then(|member| see_state(member.class.definition()))
-        else {
+        let Some(state) = CAST_CALL.get(member).and_then(|member| {
+            ActorState::enter(member.class, StateLabel::See)
+        }) else {
             return;
         };
         self.member = member;
@@ -197,7 +196,7 @@ fn attack_sound(state: ActorState) -> Option<SoundEffect> {
     use StateLabel::{Melee, Missile};
 
     let label = state.label()?;
-    let lump = match (state.definition().class, label, state.index()) {
+    let lump = match (state.class(), label, state.index()) {
         (ActorClass::DoomPlayer, Missile, 0) => {
             return Some(SoundEffect::SuperShotgun);
         }
@@ -234,10 +233,6 @@ fn attack_sound(state: ActorState) -> Option<SoundEffect> {
         _ => return None,
     };
     Some(SoundEffect::Monster(lump))
-}
-
-fn see_state(definition: &'static ActorDefinition) -> Option<ActorState> {
-    ActorState::enter(definition, StateLabel::See, 0)
 }
 
 #[cfg(test)]

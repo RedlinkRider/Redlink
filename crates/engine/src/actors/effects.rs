@@ -150,8 +150,7 @@ impl RuntimeLevel {
         shorten: u8,
     ) -> Option<ActorId> {
         let definition = class.definition();
-        let mut state =
-            ActorState::enter(definition, StateLabel::Spawn, index)?;
+        let mut state = ActorState::enter_at(class, StateLabel::Spawn, index)?;
         let spawn = RuntimeActorSpawn::of(definition, position, feet_z, false);
         let id = self.add_actor(spawn, false, None, 0).ok()?;
         if shorten != 0 {

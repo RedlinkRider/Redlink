@@ -143,7 +143,7 @@ impl Digest {
     /// What the state shows and does. How the definitions store it may change
     /// without changing play, so its place in them is left out.
     pub(super) fn state(&mut self, state: &ActorState) {
-        self.debug(&state.definition().class);
+        self.debug(&state.class());
         self.debug(&state.sprite_frame());
         self.flag(state.is_bright());
         self.debug(&state.action());

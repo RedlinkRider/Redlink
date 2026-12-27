@@ -50,9 +50,8 @@ fn pain_follows_some_hits_by_the_pain_chance_and_marks_the_monster() {
     let mut pains = 0;
     for _ in 0..19 {
         level.actor_mut(id).unwrap().state = crate::level::ActorState::enter(
-            level.actor(id).unwrap().state().unwrap().definition(),
+            level.actor(id).unwrap().state().unwrap().class(),
             StateLabel::See,
-            0,
         );
         level.damage_actor(id, 1, None);
         if label(&level, id) == StateLabel::Pain {

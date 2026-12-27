@@ -149,8 +149,7 @@ impl PlayerWeapon {
     /// raising. Source: `P_BringUpWeapon`.
     pub(super) fn bring_up(inventory: &mut PlayerInventory) -> Option<Self> {
         let class = inventory.bring_up_weapon().class();
-        let weapon =
-            ActorState::enter(class.definition(), StateLabel::Select, 0)?;
+        let weapon = ActorState::enter(class, StateLabel::Select)?;
         Some(Self {
             weapon,
             flash: None,
@@ -348,7 +347,7 @@ impl PlayerWeapon {
         label: StateLabel,
         input: &mut WeaponInput<'_>,
     ) -> Option<WeaponAttack> {
-        self.weapon = ActorState::enter(self.definition(), label, 0)?;
+        self.weapon = ActorState::enter(self.weapon.class(), label)?;
         self.run_entered(input)
     }
 
@@ -484,8 +483,8 @@ impl PlayerWeapon {
 
     /// Shows the flash from its state `flash_index`. Source: `A_GunFlash`.
     fn show_flash(&mut self, flash_index: u8) {
-        self.flash = ActorState::enter(
-            self.definition(),
+        self.flash = ActorState::enter_at(
+            self.weapon.class(),
             StateLabel::Flash,
             flash_index,
         );
@@ -518,8 +517,7 @@ impl PlayerWeapon {
             return None;
         }
         let class = input.inventory.bring_up_weapon().class();
-        self.weapon =
-            ActorState::enter(class.definition(), StateLabel::Select, 0)?;
+        self.weapon = ActorState::enter(class, StateLabel::Select)?;
         if class == ActorClass::Chainsaw {
             self.sound = Some(SoundEffect::SawRaise);
         }

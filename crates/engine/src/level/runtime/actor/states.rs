@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 /// let level = room::level()?;
 /// let imp = level.actors().next().ok_or("no imp")?;
 /// let state = imp.state().ok_or("no state")?;
-/// assert_eq!(state.definition().class, ActorClass::DoomImp);
+/// assert_eq!(state.class(), ActorClass::DoomImp);
+/// assert_eq!(state.definition().class, state.class());
 /// assert_eq!((state.label(), state.index()), (Some(StateLabel::Spawn), 0));
 /// assert_eq!(state.sprite_frame(), Some(("TROO", 'A')));
 /// assert_eq!(state.action(), Some(ActionFunction::Look));
@@ -58,7 +59,7 @@ impl TryFrom<SavedState> for ActorState {
 
     fn try_from(saved: SavedState) -> Result<Self, Self::Error> {
         let SavedState { class, label, index, tics, fast } = saved;
-        Self::enter(class.definition(), label, index)
+        Self::enter_at(class, label, index)
             .map(|state| Self { tics, fast, ..state })
             .ok_or_else(|| format!("{class:?} has no state {label:?} {index}"))
     }
@@ -74,13 +75,21 @@ pub(crate) enum StateTic {
 }
 
 impl ActorState {
-    /// The state `index` states into `label`'s sequence, freshly entered.
+    /// The first state of `class` under `label`, freshly entered.
     #[must_use]
-    pub(crate) fn enter(
-        definition: &'static ActorDefinition,
+    pub(crate) fn enter(class: ActorClass, label: StateLabel) -> Option<Self> {
+        Self::enter_at(class, label, 0)
+    }
+
+    /// The state of `class` that is `index` states into `label`'s sequence,
+    /// freshly entered.
+    #[must_use]
+    pub(crate) fn enter_at(
+        class: ActorClass,
         label: StateLabel,
         index: u8,
     ) -> Option<Self> {
+        let definition = class.definition();
         let (state, _) = state_at(sequence(definition, label)?, index)?;
         Some(Self { definition, label, index, tics: state.tics, fast: false })
     }
@@ -100,14 +109,25 @@ impl ActorState {
 
     /// The first state under `label` of the same actor class.
     pub(crate) fn enter_label(&self, label: StateLabel) -> Option<Self> {
-        Self::enter(self.definition, label, 0)
+        Self::enter(self.class(), label)
             .map(|state| state.with_fast_monsters(self.fast))
+    }
+
+    /// Whether the class has a state under `label`.
+    pub(crate) fn has(&self, label: StateLabel) -> bool {
+        sequence(self.definition, label).is_some()
     }
 
     /// Whether this is the first state under `label`.
     #[must_use]
     pub(crate) fn is_entry(&self, label: StateLabel) -> bool {
         self.label == label && self.index == 0
+    }
+
+    /// The class of the actor in this state. See the [example](Self).
+    #[must_use]
+    pub const fn class(&self) -> ActorClass {
+        self.definition.class
     }
 
     #[must_use]
@@ -198,7 +218,7 @@ impl ActorState {
     #[must_use]
     pub(crate) fn following(&self) -> Option<Self> {
         self.next().and_then(|(label, index)| {
-            Self::enter(self.definition, label, index)
+            Self::enter_at(self.class(), label, index)
                 .map(|next| next.with_fast_monsters(self.fast))
         })
     }
@@ -277,7 +297,7 @@ mod tests {
     use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
 
     fn enter(class: ActorClass, label: StateLabel) -> ActorState {
-        ActorState::enter(class.definition(), label, 0).unwrap()
+        ActorState::enter(class, label).unwrap()
     }
 
     fn run(state: &mut ActorState, tics: u32) -> StateTic {
@@ -373,9 +393,9 @@ mod tests {
     #[test]
     fn a_stop_within_a_sequence_ends_it_after_that_line() {
         for index in [0, 1] {
-            let plasma = ActorClass::PlasmaRifle.definition();
+            let plasma = ActorClass::PlasmaRifle;
             let mut flash =
-                ActorState::enter(plasma, StateLabel::Flash, index).unwrap();
+                ActorState::enter_at(plasma, StateLabel::Flash, index).unwrap();
             assert_eq!(run(&mut flash, 3), StateTic::Continue);
             assert_eq!(run(&mut flash, 1), StateTic::Remove);
         }

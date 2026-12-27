@@ -69,7 +69,7 @@ impl RuntimeLevel {
         let Some(state) = corpse.state else { return false };
         let definition = state.definition();
         let reach = f64::from(definition.radius) + vile_radius;
-        definition.states.raise.is_some()
+        state.has(StateLabel::Raise)
             && !corpse.is_alive()
             && state.tics() == -1
             && (front.x - corpse.position().x).abs() <= reach
@@ -133,7 +133,8 @@ impl RuntimeLevel {
         let Some((target, _)) = self.face_target(id, player) else { return };
         let victim = self.actor(id).and_then(|vile| vile.target);
         let definition = ActorClass::ArchvileFire.definition();
-        let Some(state) = ActorState::enter(definition, StateLabel::Spawn, 0)
+        let Some(state) =
+            ActorState::enter(definition.class, StateLabel::Spawn)
         else {
             return;
         };

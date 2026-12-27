@@ -141,7 +141,7 @@ impl RuntimeLevel {
         let nightmare = self.skill() == SkillLevel::Nightmare;
         let fast = self.fast_monsters();
         if let Some(actor) = self.actor_mut(id) {
-            actor.state = ActorState::enter(soul, StateLabel::Spawn, 0)
+            actor.state = ActorState::enter(soul.class, StateLabel::Spawn)
                 .map(|state| state.with_fast_monsters(fast));
             actor.reaction_time =
                 if nightmare { 0 } else { soul.reaction_time };

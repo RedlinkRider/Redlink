@@ -117,7 +117,7 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) -> Option<ActorId> {
         let definition = class.definition();
-        let mut state = ActorState::enter(definition, StateLabel::Spawn, 0)?;
+        let mut state = ActorState::enter(class, StateLabel::Spawn)?;
         let momentum = launch.momentum;
         // The half move is taken whether or not it fits, so a missile
         // blocked at once explodes ahead of its shooter, not inside it.
@@ -374,7 +374,7 @@ impl RuntimeLevel {
         let Some(missile) = self.actor_mut(id) else { return };
         missile.momentum = [0.0; 3];
         let state = missile.state.and_then(|state| {
-            ActorState::enter(state.definition(), StateLabel::Death, 0)
+            ActorState::enter(state.class(), StateLabel::Death)
         });
         let Some(mut state) = state else {
             self.remove_actor(id);
