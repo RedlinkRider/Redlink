@@ -168,11 +168,17 @@ pub(crate) fn player_bounce(
 }
 
 /// What a wall that runs `along` leaves of the momentum of any other body on
-/// ice: all that runs along it, and half of the rest, turned away. Source:
+/// ice and of a thing that bounces: all that runs along it, and half of the rest, turned away. Source:
 /// `P_XYMovement` in MBF.
 pub(crate) fn body_bounce(momentum: [f64; 2], along: [f64; 2]) -> [f64; 2] {
     let ([kept_x, kept_y], [into_x, into_y]) = split_at_wall(momentum, along);
     [kept_x - into_x / 2.0, kept_y - into_y / 2.0]
+}
+
+/// The momentum of a body that a wall running `along` turns away in full.
+pub(crate) fn full_bounce(momentum: [f64; 2], along: [f64; 2]) -> [f64; 2] {
+    let ([kept_x, kept_y], [into_x, into_y]) = split_at_wall(momentum, along);
+    [kept_x - into_x, kept_y - into_y]
 }
 
 /// The parts of `momentum` along a wall and into it.

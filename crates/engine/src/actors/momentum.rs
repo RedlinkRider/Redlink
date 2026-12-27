@@ -2,11 +2,12 @@
 //! sliding with friction, and gravity.
 
 use super::attack::angle_between;
+use super::bounce::{bouncer_gravity, floor_bounce};
 use super::chase::FLOAT_SPEED;
 use crate::level::{
     ActorId, Friction, MAX_STEP_HEIGHT, MapPoint, PlayerHit,
     PositionBlockReason, RuntimeActor, RuntimeLevel, SightBody, SoundOrigin,
-    approx_distance, body_bounce, player_bounce, query_position,
+    approx_distance, body_bounce, full_bounce, player_bounce, query_position,
 };
 use redlink_definitions::SoundEffect;
 use redlink_definitions::actors::ActorFlags;
@@ -124,8 +125,9 @@ impl RuntimeLevel {
         };
         let [x, y, _] = actor.momentum;
         // QUIRK: a corpse half off a step slides on without friction, as in
-        // `P_XYMovement`. Switched by `corpses_slide_off_steps`.
-        let sliding_off_step = corpse
+        // `P_XYMovement`, and so does what bounces. Switched by
+        // `corpses_slide_off_steps`.
+        let sliding_off_step = (corpse || flags.bounces)
             && self.profile().flags.corpses_slide_off_steps
             && (x.abs() > CORPSE_SLIDE_SPEED || y.abs() > CORPSE_SLIDE_SPEED)
             && self
@@ -157,7 +159,7 @@ impl RuntimeLevel {
     /// Moves actor `id` by its horizontal momentum in the original's steps.
     /// Returns the floor at the end, or `None` when a step was blocked, which
     /// stops the actor, or when there was no move. A teleport ends the move,
-    /// and so does a bounce off a wall on ice.
+    /// and so does a bounce off a wall.
     fn step_by_momentum(
         &mut self,
         id: ActorId,
@@ -182,7 +184,7 @@ impl RuntimeLevel {
                 .map(|floor_z| (destination, floor_z))
                 .ok();
             if accepted.is_none()
-                && let Some([x, y]) = self.bounce_on_ice(actor, destination)
+                && let Some([x, y]) = self.bounce_off_wall(actor, destination)
             {
                 if doll {
                     let origin = SoundOrigin::Actor(id);
@@ -232,15 +234,16 @@ impl RuntimeLevel {
         floor
     }
 
-    /// What is left of the momentum of an actor on ice after it hits a wall
-    /// on its way to `destination`, or `None` if it does not bounce. A
-    /// voodoo doll bounces like the player. Source: `P_XYMovement` in MBF.
-    fn bounce_on_ice(
+    /// What is left of the momentum of an actor after it hits a wall on its
+    /// way to `destination`, or `None` if it does not bounce. All do on ice,
+    /// a voodoo doll like the player. Source: `P_XYMovement` in MBF.
+    fn bounce_off_wall(
         &self,
         actor: &RuntimeActor,
         destination: MapPoint,
     ) -> Option<[f64; 2]> {
-        if !self.friction_of(actor).is_ice() {
+        let flags = actor.flags();
+        if !flags.bounces && !self.friction_of(actor).is_ice() {
             return None;
         }
         let line = self.line(self.wall_struck(actor, destination)?)?;
@@ -248,6 +251,8 @@ impl RuntimeLevel {
         let [x, y, _] = actor.momentum;
         if actor.is_voodoo_doll() {
             player_bounce([x, y], along)
+        } else if flags.bounces && flags.no_gravity {
+            Some(full_bounce([x, y], along))
         } else {
             Some(body_bounce([x, y], along))
         }
@@ -344,7 +349,10 @@ impl RuntimeLevel {
         let (floor, ceiling) = self
             .vertical_bounds(actor, flags)
             .unwrap_or((query.geometry.floor_z, query.geometry.ceiling_z));
-        let mut rise = actor.momentum[2];
+        let before = actor.momentum[2];
+        let mut rise = before;
+        let mass = actor.state.map_or(0, |state| state.definition().mass);
+        let bouncing = flags.bounces && before != 0.0;
         let mut feet_z = actor.feet_z + rise;
         if flags.float && !actor.skull_fly && !actor.in_float {
             feet_z += self.float_toward_target(actor, feet_z, player);
@@ -354,12 +362,20 @@ impl RuntimeLevel {
         // `P_ZMovement`. Voodoo dolls work as timers there.
         if wrapped_height(feet_z) <= floor {
             feet_z = floor;
-            rise = rise.max(0.0);
+            rise = if bouncing && before < 0.0 {
+                floor_bounce(flags, mass, before)
+            } else {
+                rise.max(0.0)
+            };
         } else if !flags.no_gravity {
-            rise = after_gravity(rise);
+            rise = if bouncing {
+                bouncer_gravity(mass, rise)
+            } else {
+                after_gravity(rise)
+            };
         }
         if wrapped_height(feet_z + actor.height) > ceiling {
-            rise = rise.min(0.0);
+            rise = if bouncing { -before.abs() } else { rise.min(0.0) };
             feet_z = (ceiling - actor.height).max(floor);
         }
         let position = actor.position();

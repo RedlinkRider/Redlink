@@ -348,6 +348,10 @@ under a sky ceiling vanishes instead. A no-clip missile, the boss brain's spawn 
 held at the floor or ceiling it reaches, as in classic `P_ZMovement`. One without `NOGRAVITY`, as a patch can make it,
 falls in flight, and so does its explosion.
 
+Things with MBF's `BOUNCES` flag turn around at floors and ceilings (`P_ZMovement`). Under gravity they fall faster the
+heavier they are and keep less than half of their speed at the floor, floaters more, until they come to rest. Walls turn
+them around too, except missiles, which explode there. The flag works under every compatibility level, as in Helion.
+
 ## Special attacks and behavior
 
 Each follows the action function of the same name, with its classic numbers:

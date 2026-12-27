@@ -2,6 +2,7 @@
 
 use super::actions::class_sound;
 use super::attack::angle_between;
+use super::bounce::{bouncer_gravity, floor_bounce};
 use super::damage::DamageSource;
 use super::momentum::{after_gravity, next_move_step};
 use super::player_attack::player_shot_start;
@@ -299,11 +300,13 @@ impl RuntimeLevel {
     /// Classic `P_ZMovement` for a missile: it explodes on reaching the
     /// floor or ceiling, and vanishes into a sky ceiling. A no-clip one,
     /// the boss brain's spawn shot, stops rising or falling there instead.
-    /// Gravity pulls at one without `NOGRAVITY`, as patches can make it.
+    /// Gravity pulls at one without `NOGRAVITY`, as patches can make it, and
+    /// one with `BOUNCES` turns around at the floor or ceiling.
     fn missile_fall(&mut self, id: ActorId, dz: f64) -> Impact {
         let Some(missile) = self.actor(id) else { return Impact::Sky };
-        let no_clip = missile.flags().no_clip;
-        let falls = !missile.flags().no_gravity;
+        let flags = missile.flags();
+        let no_clip = flags.no_clip;
+        let mass = missile.state.map_or(0, |state| state.definition().mass);
         let Some(sector) = self
             .point_sector(missile.position())
             .ok()
@@ -316,8 +319,15 @@ impl RuntimeLevel {
         let (position, height) = (missile.position(), missile.height);
         let floor = sector.floor_height;
         let ceiling = sector.ceiling_height;
+        if flags.bounces && dz == 0.0 && feet_z == floor {
+            return Impact::Nothing;
+        }
         if feet_z <= floor {
             self.set_actor_pose(id, position, floor);
+            if flags.bounces && dz < 0.0 {
+                self.set_rise(id, floor_bounce(flags, mass, dz));
+                return Impact::Nothing;
+            }
             return if no_clip {
                 self.stop_vertical(id, |dz| dz < 0.0);
                 Impact::Nothing
@@ -325,8 +335,13 @@ impl RuntimeLevel {
                 Impact::Explode
             };
         }
-        if falls && let Some(missile) = self.actor_mut(id) {
-            missile.momentum[2] = after_gravity(missile.momentum[2]);
+        if !flags.no_gravity {
+            let rise = if flags.bounces && dz != 0.0 {
+                bouncer_gravity(mass, dz)
+            } else {
+                after_gravity(dz)
+            };
+            self.set_rise(id, rise);
         }
         if feet_z + height > ceiling {
             self.set_actor_pose(id, position, (ceiling - height).max(floor));
@@ -334,14 +349,23 @@ impl RuntimeLevel {
                 self.stop_vertical(id, |dz| dz > 0.0);
                 return Impact::Nothing;
             }
-            return if self.has_sky_ceiling(sector_id) {
-                Impact::Sky
-            } else {
-                Impact::Explode
-            };
+            if self.has_sky_ceiling(sector_id) {
+                return Impact::Sky;
+            }
+            if flags.bounces && dz > 0.0 {
+                self.set_rise(id, -dz);
+                return Impact::Nothing;
+            }
+            return Impact::Explode;
         }
         self.set_actor_pose(id, position, feet_z);
         Impact::Nothing
+    }
+
+    fn set_rise(&mut self, id: ActorId, rise: f64) {
+        if let Some(actor) = self.actor_mut(id) {
+            actor.momentum[2] = rise;
+        }
     }
 
     /// Zeroes the vertical momentum of `id` when `toward` holds for it.

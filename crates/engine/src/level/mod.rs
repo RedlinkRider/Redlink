@@ -21,7 +21,7 @@ pub(crate) use actor_trace::{
 };
 pub use deep_water::colormap_sidedefs;
 pub use exit::MapExitRoute;
-pub(crate) use friction::{Friction, body_bounce, player_bounce};
+pub(crate) use friction::{Friction, body_bounce, full_bounce, player_bounce};
 pub use light_transfer::BorrowedLight;
 pub use line_trace::{LineCrossing, line_crossings};
 pub use load::LevelOptions;
