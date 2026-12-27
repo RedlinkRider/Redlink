@@ -1,5 +1,6 @@
 use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::{ActorClass, StateLabel};
+use redlink_definitions::{GameDefinitions, MiscDefinition};
 
 const ZOMBIEMAN: u16 = 3004;
 
@@ -218,13 +219,21 @@ fn monster_bullets_hurt_the_monster_in_their_way() {
 fn fireballs_spare_monsters_of_the_shooters_species() {
     const BARON: u16 = 3003;
     const HELL_KNIGHT: u16 = 69;
-    for (shooter_type, ball, victim_type, hurt) in [
-        (IMP, ActorClass::DoomImpBall, IMP, false),
-        (IMP, ActorClass::DoomImpBall, ZOMBIEMAN, true),
-        (BARON, ActorClass::BaronBall, HELL_KNIGHT, false),
-        (HELL_KNIGHT, ActorClass::BaronBall, BARON, false),
+    // A patch can let them hurt their own species.
+    let mut infighting = GameDefinitions::builtin().clone();
+    let misc = infighting.misc();
+    infighting.replace_misc(MiscDefinition { monsters_infight: true, ..misc });
+    let infighting: &GameDefinitions = Box::leak(Box::new(infighting));
+    let builtin = GameDefinitions::builtin();
+    for (game, shooter_type, ball, victim_type, hurt) in [
+        (builtin, IMP, ActorClass::DoomImpBall, IMP, false),
+        (builtin, IMP, ActorClass::DoomImpBall, ZOMBIEMAN, true),
+        (builtin, BARON, ActorClass::BaronBall, HELL_KNIGHT, false),
+        (builtin, HELL_KNIGHT, ActorClass::BaronBall, BARON, false),
+        (infighting, HELL_KNIGHT, ActorClass::BaronBall, BARON, true),
     ] {
         let (mut level, _) = room();
+        level.set_test_definitions(game);
         // Clear of the room's zombieman at the origin.
         let shooter = level.add_test_monster(point(-200., 100.), shooter_type);
         let victim = level.add_test_monster(point(150., 100.), victim_type);

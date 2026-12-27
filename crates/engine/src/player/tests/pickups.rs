@@ -2,7 +2,9 @@
 
 use std::ops::ControlFlow;
 
-use redlink_definitions::{AmmoDefinition, GameDefinitions, WeaponDefinition};
+use redlink_definitions::{
+    AmmoDefinition, GameDefinitions, MiscDefinition, WeaponDefinition,
+};
 
 use super::*;
 use crate::level::{SkillLevel, SoundOrigin};
@@ -367,4 +369,43 @@ fn a_patch_changes_what_ammunition_and_weapons_give() {
     assert_eq!(cells_after(DoomPickupKind::EnergyCellPack, false), (60, 60));
     assert_eq!(cells_after(DoomPickupKind::Backpack, false), (67, 120));
     assert_eq!(inventory.ammo(AmmoType::Shells), 4);
+}
+
+#[test]
+fn a_patch_changes_starting_health_and_what_armor_and_spheres_give() {
+    let mut game = GameDefinitions::builtin().clone();
+    game.replace_misc(MiscDefinition {
+        initial_health: 80,
+        initial_bullets: 0,
+        max_health: 90,
+        max_armor: 250,
+        blue_armor_class: 3,
+        max_soulsphere: 300,
+        soulsphere_health: 150,
+        megasphere_health: 280,
+        idfa_armor: 50,
+        idfa_armor_class: 1,
+        ..game.misc()
+    });
+    let mut inventory = PlayerInventory::new(Box::leak(Box::new(game)));
+    let start = (inventory.health(), inventory.ammo(AmmoType::Bullets));
+    assert_eq!(start, (80, 0));
+    let mut after = |pickup| {
+        let taken = inventory.apply_pickup(pickup, SkillLevel::Medium, false);
+        (taken, inventory.health(), inventory.armor(), inventory.armor_class())
+    };
+    let blue = DoomPickupKind::BlueArmor;
+    assert_eq!(after(DoomPickupKind::HealthBonus), (true, 81, 0, 0));
+    assert_eq!(after(DoomPickupKind::SoulSphere), (true, 231, 0, 0));
+    assert_eq!(after(DoomPickupKind::HealthBonus), (true, 90, 0, 0));
+    assert_eq!(after(blue), (true, 90, 300, 3));
+    assert_eq!(after(DoomPickupKind::GreenArmor), (false, 90, 300, 3));
+    assert_eq!(after(DoomPickupKind::MegaSphere), (true, 280, 300, 3));
+    assert_eq!(after(DoomPickupKind::ArmorBonus), (true, 280, 250, 3));
+    // The third class takes half of the damage, as the second does.
+    assert_eq!(inventory.apply_damage(20), (10, 10));
+    inventory.give_all_weapons(false);
+    assert_eq!((inventory.armor(), inventory.armor_class()), (50, 1));
+    inventory.give_all_weapons(true);
+    assert_eq!((inventory.armor(), inventory.armor_class()), (200, 2));
 }

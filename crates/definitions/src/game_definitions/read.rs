@@ -11,7 +11,8 @@ use serde::de::value::Error;
 
 use super::{
     ActorDefinition, ActorSounds, AmmoDefinition, FirstStates, GameDefinitions,
-    SoundId, SpriteId, State, StateId, WeaponDefinition, WeaponFirstStates,
+    MiscDefinition, SoundId, SpriteId, State, StateId, WeaponDefinition,
+    WeaponFirstStates,
 };
 use crate::LumpName;
 use crate::actors::{ActionFunction, ActorClass, ActorFlags, AmmoType};
@@ -41,6 +42,7 @@ pub(super) fn builtin() -> GameDefinitions {
         ammunition: rows(AMMUNITION).filter_map(ammunition).collect(),
         weapons: rows(WEAPONS).filter_map(weapon).collect(),
         sprites,
+        misc: MiscDefinition::default(),
     }
 }
 

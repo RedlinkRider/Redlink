@@ -13,6 +13,10 @@ use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property};
 const FULL_BRIGHT: i32 = 0x8000;
 /// The `Ammo type` of a weapon that uses none. Source: `am_noammo`.
 const NO_AMMO: i32 = 5;
+/// The values of `Monsters Infight`: parts of the machine code that DeHackEd
+/// changes.
+const INFIGHTING_OFF: i32 = 202;
+const INFIGHTING_ON: i32 = 221;
 
 type Change = Result<(), ProblemKind>;
 
@@ -94,7 +98,9 @@ impl Block {
                 each(&mut |property| change_ammo(&mut ammo, property));
                 game.replace_ammo(kind, ammo);
             }
-            BlockKind::Misc => return Err(unsupported("Misc")),
+            BlockKind::Misc => {
+                each(&mut |property| change_misc(game, property));
+            }
             BlockKind::Sound(_) => return Err(unsupported("Sound")),
             BlockKind::Sprite(_) => return Err(unsupported("Sprite")),
             BlockKind::Cheat => return Err(unsupported("Cheat")),
@@ -223,6 +229,44 @@ fn change_ammo(ammo: &mut AmmoDefinition, property: &Property) -> Change {
         _ => return Err(unsupported(&property.name)),
     };
     *changed = amount(property)?;
+    Ok(())
+}
+
+/// Source: DeHackEd's names for numbers in the original's code.
+fn change_misc(game: &mut GameDefinitions, property: &Property) -> Change {
+    let mut misc = game.misc();
+    let amount = || amount(property);
+    let class = || Ok(u8::try_from(amount()?).unwrap_or(u8::MAX));
+    match property.name.to_ascii_lowercase().as_str() {
+        "initial health" => misc.initial_health = amount()?,
+        "initial bullets" => misc.initial_bullets = amount()?,
+        "max health" => misc.max_health = amount()?,
+        "max armor" => misc.max_armor = amount()?,
+        "green armor class" => misc.green_armor_class = class()?,
+        "blue armor class" => misc.blue_armor_class = class()?,
+        "max soulsphere" => misc.max_soulsphere = amount()?,
+        "soulsphere health" => misc.soulsphere_health = amount()?,
+        "megasphere health" => misc.megasphere_health = amount()?,
+        "god mode health" => misc.god_mode_health = amount()?,
+        "idfa armor" => misc.idfa_armor = amount()?,
+        "idfa armor class" => misc.idfa_armor_class = class()?,
+        "idkfa armor" => misc.idkfa_armor = amount()?,
+        "idkfa armor class" => misc.idkfa_armor_class = class()?,
+        "bfg cells/shot" => {
+            let old = game.weapon(WeaponType::Bfg9000);
+            let bfg = WeaponDefinition { ammo_use: amount()?, ..old };
+            game.replace_weapon(WeaponType::Bfg9000, bfg);
+        }
+        "monsters infight" => {
+            misc.monsters_infight = match number(property)? {
+                INFIGHTING_OFF => false,
+                INFIGHTING_ON => true,
+                _ => return Err(missing(property)),
+            };
+        }
+        _ => return Err(unsupported(&property.name)),
+    }
+    game.replace_misc(misc);
     Ok(())
 }
 

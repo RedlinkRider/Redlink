@@ -251,6 +251,14 @@ impl RuntimeLevel {
         self.respawn = respawn;
     }
 
+    /// Changes the definitions for the actors that spawn from now on.
+    pub(crate) fn set_test_definitions(
+        &mut self,
+        game: &'static GameDefinitions,
+    ) {
+        self.definitions = Definitions(game);
+    }
+
     /// Sets this map's boss death specials.
     pub(crate) fn set_test_boss_deaths(
         &mut self,

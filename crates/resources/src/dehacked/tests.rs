@@ -2,8 +2,8 @@ use redlink_definitions::actors::{
     ActionFunction, ActorClass, AmmoType, WeaponType,
 };
 use redlink_definitions::{
-    ActorDefinition, ActorSounds, FirstStates, GameDefinitions, SoundId,
-    SpriteId, StateId, WeaponDefinition, WeaponFirstStates,
+    ActorDefinition, ActorSounds, FirstStates, GameDefinitions, MiscDefinition,
+    SoundId, SpriteId, StateId, WeaponDefinition, WeaponFirstStates,
 };
 
 use super::{BlockKind, Patch, Property};
@@ -328,6 +328,49 @@ fn weapons_and_ammunition_take_every_classic_property() {
 }
 
 #[test]
+fn misc_takes_every_classic_property() {
+    let (game, problems) = applied(
+        b"Misc 0\n\
+          Initial Health = 1\n\
+          Initial Bullets = 2\n\
+          Max Health = 3\n\
+          Max Armor = 4\n\
+          Green Armor Class = 5\n\
+          Blue Armor Class = 999\n\
+          Max Soulsphere = 7\n\
+          Soulsphere Health = 8\n\
+          Megasphere Health = 9\n\
+          God Mode Health = 10\n\
+          IDFA Armor = 11\n\
+          IDFA Armor Class = 12\n\
+          IDKFA Armor = 13\n\
+          IDKFA Armor Class = 14\n\
+          BFG Cells/Shot = 15\n\
+          Monsters Infight = 221\n",
+    );
+    assert_eq!(problems, [""; 0]);
+    let expected = MiscDefinition {
+        initial_health: 1,
+        initial_bullets: 2,
+        max_health: 3,
+        max_armor: 4,
+        green_armor_class: 5,
+        blue_armor_class: 255,
+        max_soulsphere: 7,
+        soulsphere_health: 8,
+        megasphere_health: 9,
+        god_mode_health: 10,
+        idfa_armor: 11,
+        idfa_armor_class: 12,
+        idkfa_armor: 13,
+        idkfa_armor_class: 14,
+        monsters_infight: true,
+    };
+    assert_eq!(game.misc(), expected);
+    assert_eq!(game.weapon(WeaponType::Bfg9000).ammo_use, 15);
+}
+
+#[test]
 fn what_cannot_be_applied_is_reported_and_changes_nothing() {
     let (game, problems) = applied(
         b"Thing 0\n\
@@ -346,7 +389,8 @@ fn what_cannot_be_applied_is_reported_and_changes_nothing() {
           Ammo type = 4\n\
           Weapon 9\n\
           Ammo 4\n\
-          Misc 0\n",
+          Misc 0\n\
+          Monsters Infight = 1\n",
     );
     let expected = [
         "line 1: there is no thing 0",
@@ -361,7 +405,7 @@ fn what_cannot_be_applied_is_reported_and_changes_nothing() {
         "line 14: there is no ammo type 4",
         "line 15: there is no weapon 9",
         "line 16: there is no ammo 4",
-        "line 17: `Misc` is not supported yet",
+        "line 18: there is no monsters infight 1",
     ];
     assert_eq!(problems, expected);
     assert_eq!(&game, GameDefinitions::builtin());

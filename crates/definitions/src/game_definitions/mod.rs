@@ -7,7 +7,8 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 
 pub use actor::{
-    ActorDefinition, ActorSounds, AmmoDefinition, SoundId, WeaponDefinition,
+    ActorDefinition, ActorSounds, AmmoDefinition, MiscDefinition, SoundId,
+    WeaponDefinition,
 };
 
 use crate::actors::{
@@ -177,6 +178,7 @@ pub struct GameDefinitions {
     ammunition: Vec<AmmoDefinition>,
     /// By weapon, in the order of [`WeaponType::ALL`].
     weapons: Vec<WeaponDefinition>,
+    misc: MiscDefinition,
 }
 
 static BUILTIN: LazyLock<GameDefinitions> = LazyLock::new(read::builtin);
@@ -451,6 +453,28 @@ impl GameDefinitions {
         if let Some(old) = self.weapons.get_mut(weapon as usize) {
             *old = definition;
         }
+    }
+
+    /// The numbers that belong to no table. See the
+    /// [example](Self::replace_misc).
+    #[must_use]
+    pub const fn misc(&self) -> MiscDefinition {
+        self.misc
+    }
+
+    /// Changes the numbers that belong to no table.
+    ///
+    /// ```
+    /// use redlink_definitions::{GameDefinitions, MiscDefinition};
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// assert_eq!(game.misc().initial_bullets, 50);
+    /// let unarmed = MiscDefinition { initial_bullets: 0, ..game.misc() };
+    /// game.replace_misc(unarmed);
+    /// assert_eq!(game.misc(), unarmed);
+    /// ```
+    pub const fn replace_misc(&mut self, misc: MiscDefinition) {
+        self.misc = misc;
     }
 
     /// How much there is of a kind of ammunition. See the

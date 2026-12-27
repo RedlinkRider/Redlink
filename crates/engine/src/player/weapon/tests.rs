@@ -457,7 +457,7 @@ fn an_empty_pistol_changes_to_the_fist() {
 #[test]
 fn all_weapons_gives_full_ammo_and_blue_armor() {
     let (_, mut inventory) = raised();
-    inventory.give_all_weapons();
+    inventory.give_all_weapons(false);
     assert!(
         WeaponType::ALL.iter().all(|&weapon| inventory.owns_weapon(weapon))
     );
@@ -473,7 +473,7 @@ fn weapons_the_game_lacks_are_never_selected() {
         WeaponType::Bfg9000,
         WeaponType::SuperShotgun,
     ]);
-    inventory.give_all_weapons();
+    inventory.give_all_weapons(false);
     inventory.select_slot(6);
     assert_eq!(inventory.pending_weapon(), None);
     inventory.select_slot(3);

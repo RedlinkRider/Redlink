@@ -509,13 +509,13 @@ impl PlayerBody {
         self.inventory.health > 0
     }
 
-    /// Toggles god mode, restoring full health when it turns on, and returns
+    /// Toggles god mode, restoring health when it turns on, and returns
     /// whether it is now on. See the [example](crate::PlayerInventory).
     pub fn toggle_god_mode(&mut self) -> bool {
         let inventory = &mut self.inventory;
         inventory.god_mode = !inventory.god_mode;
         if inventory.god_mode && inventory.health > 0 {
-            inventory.health = 100;
+            inventory.restore_god_health();
         }
         inventory.god_mode
     }
@@ -532,7 +532,7 @@ impl PlayerBody {
     /// ammunition, blue armor and, with `keys`, every key.
     /// See the [example](crate::PlayerInventory).
     pub fn give_all_weapons(&mut self, keys: bool) {
-        self.inventory.give_all_weapons();
+        self.inventory.give_all_weapons(keys);
         if keys {
             self.keys = PlayerKeys::ALL;
         }

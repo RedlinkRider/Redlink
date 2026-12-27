@@ -131,8 +131,8 @@ struct Ammunition {
 }
 
 impl Ammunition {
-    const fn new() -> Self {
-        Self { bullets: 50, shells: 0, rockets: 0, cells: 0 }
+    const fn new(bullets: u16) -> Self {
+        Self { bullets, shells: 0, rockets: 0, cells: 0 }
     }
 
     const fn get(self, kind: AmmoType) -> u16 {
@@ -156,11 +156,12 @@ impl Ammunition {
 
 impl PlayerInventory {
     pub(super) const fn new(game: &'static GameDefinitions) -> Self {
+        let misc = game.misc();
         Self {
-            health: 100,
+            health: misc.initial_health,
             armor: 0,
             armor_class: 0,
-            ammo: Ammunition::new(),
+            ammo: Ammunition::new(misc.initial_bullets),
             backpack: false,
             weapons: weapon_bit(WeaponType::Fist)
                 | weapon_bit(WeaponType::Pistol),
@@ -261,15 +262,26 @@ impl PlayerInventory {
         self.game.0.weapon(self.ready_weapon).ammo_type
     }
 
-    /// The `IDFA` cheat: every weapon, full ammunition and blue armor.
-    /// Source: `cheat_ammonokey` in `ST_Responder`.
-    pub(super) fn give_all_weapons(&mut self) {
+    /// The `IDFA` cheat, or with `keys` the `IDKFA` cheat: every weapon, full
+    /// ammunition and blue armor. Source: `cheat_ammonokey` and `cheat_ammo`
+    /// in `ST_Responder`.
+    pub(super) fn give_all_weapons(&mut self, keys: bool) {
         self.weapons = weapon_bits(&WeaponType::ALL);
         for kind in AmmoType::ALL {
             *self.ammo.get_mut(kind) = self.max_ammo(kind);
         }
-        self.armor = 200;
-        self.armor_class = 2;
+        let misc = self.game.0.misc();
+        (self.armor, self.armor_class) = if keys {
+            (misc.idkfa_armor, misc.idkfa_armor_class)
+        } else {
+            (misc.idfa_armor, misc.idfa_armor_class)
+        };
+    }
+
+    /// Sets the health god mode starts with. Source: `cheat_god` in
+    /// `ST_Responder`.
+    pub(super) const fn restore_god_health(&mut self) {
+        self.health = self.game.0.misc().god_mode_health;
     }
 
     /// The `IDBEHOLD` cheat for `power`: given as its pickup gives it,
@@ -452,18 +464,23 @@ impl PlayerInventory {
         dropped: bool,
     ) -> bool {
         let game = self.game.0;
+        let misc = game.misc();
         let clips = |kind, count| {
             let clip = game.ammo(kind).per_clip;
             skill_ammo(skill, clip.saturating_mul(count))
         };
         match pickup {
-            DoomPickupKind::HealthBonus => self.add_health(1, 200),
+            DoomPickupKind::HealthBonus => self.add_health(1, misc.max_health),
             DoomPickupKind::Stimpack => self.heal(10, 100),
             DoomPickupKind::Medikit => self.heal(25, 100),
-            DoomPickupKind::SoulSphere => self.add_health(100, 200),
-            DoomPickupKind::ArmorBonus => self.add_armor_bonus(),
-            DoomPickupKind::GreenArmor => self.give_armor(1),
-            DoomPickupKind::BlueArmor => self.give_armor(2),
+            DoomPickupKind::SoulSphere => {
+                self.add_health(misc.soulsphere_health, misc.max_soulsphere)
+            }
+            DoomPickupKind::ArmorBonus => self.add_armor_bonus(misc.max_armor),
+            DoomPickupKind::GreenArmor => {
+                self.give_armor(misc.green_armor_class)
+            }
+            DoomPickupKind::BlueArmor => self.give_armor(misc.blue_armor_class),
             DoomPickupKind::BulletClip if dropped => {
                 let half = game.ammo(AmmoType::Bullets).per_clip / 2;
                 self.add_ammo(AmmoType::Bullets, skill_ammo(skill, half))
@@ -518,7 +535,8 @@ impl PlayerInventory {
             DoomPickupKind::MegaSphere => {
                 // TODO: Only expose editor number 83 in commercial mode once
                 // the runtime receives the active game mode.
-                self.health = 200;
+                self.health = misc.megasphere_health;
+                // Always the second class, whatever that of blue armor.
                 self.give_armor(2);
                 true
             }
@@ -536,10 +554,10 @@ impl PlayerInventory {
         true
     }
 
-    /// Adds one point of armor, up to 200, and makes it count as green
+    /// Adds one point of armor, up to `maximum`, and makes it count as green
     /// armor if the player wore none. Taken even without need, too.
-    fn add_armor_bonus(&mut self) -> bool {
-        self.armor = (self.armor + 1).min(200);
+    fn add_armor_bonus(&mut self, maximum: u16) -> bool {
+        self.armor = self.armor.saturating_add(1).min(maximum);
         if self.armor_class == 0 {
             self.armor_class = 1;
         }
@@ -628,10 +646,11 @@ impl PlayerInventory {
         if amount == 0 || self.health == 0 {
             return (0, 0);
         }
+        // Every class above the first counts as the second.
         let absorbed = match self.armor_class {
+            0 => return (self.apply_health_damage(amount), amount),
             1 => 3,
-            2 => 2,
-            _ => return (self.apply_health_damage(amount), amount),
+            _ => 2,
         };
         let absorbed = (amount / absorbed).min(self.armor);
         self.armor -= absorbed;

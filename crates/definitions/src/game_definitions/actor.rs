@@ -194,6 +194,66 @@ impl ActorDefinition {
     }
 }
 
+/// Numbers of the original that belong to no table, as in DeHackEd's `Misc`
+/// block. The defaults are the original's, from `G_PlayerReborn`,
+/// `P_TouchSpecialThing` and `ST_Responder`. See the
+/// [example](super::GameDefinitions::replace_misc).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MiscDefinition {
+    /// Health at the start of a game.
+    pub initial_health: u16,
+    /// Bullets at the start of a game.
+    pub initial_bullets: u16,
+    /// The most health that health bonuses add up to.
+    pub max_health: u16,
+    /// The most armor that armor bonuses add up to.
+    pub max_armor: u16,
+    /// The class of green armor, which has 100 points per class.
+    pub green_armor_class: u8,
+    /// The class of blue armor.
+    pub blue_armor_class: u8,
+    /// The most health that soul spheres add up to.
+    pub max_soulsphere: u16,
+    /// Health a soul sphere adds.
+    pub soulsphere_health: u16,
+    /// Health with a mega sphere.
+    pub megasphere_health: u16,
+    /// Health when god mode turns on.
+    pub god_mode_health: u16,
+    /// Armor from the `IDFA` cheat.
+    pub idfa_armor: u16,
+    /// The class of that armor.
+    pub idfa_armor_class: u8,
+    /// Armor from the `IDKFA` cheat.
+    pub idkfa_armor: u16,
+    /// The class of that armor.
+    pub idkfa_armor_class: u8,
+    /// Whether missiles hurt monsters of the shooter's own species.
+    pub monsters_infight: bool,
+}
+
+impl Default for MiscDefinition {
+    fn default() -> Self {
+        Self {
+            initial_health: 100,
+            initial_bullets: 50,
+            max_health: 200,
+            max_armor: 200,
+            green_armor_class: 1,
+            blue_armor_class: 2,
+            max_soulsphere: 200,
+            soulsphere_health: 100,
+            megasphere_health: 200,
+            god_mode_health: 100,
+            idfa_armor: 200,
+            idfa_armor_class: 2,
+            idkfa_armor: 200,
+            idkfa_armor_class: 2,
+            monsters_infight: false,
+        }
+    }
+}
+
 /// How much of a kind of ammunition there is to carry and to find. Source:
 /// `maxammo` and `clipammo`. See the
 /// [example](super::GameDefinitions::replace_ammo).

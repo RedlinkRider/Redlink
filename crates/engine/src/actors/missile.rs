@@ -260,7 +260,8 @@ impl RuntimeLevel {
 
     /// Classic `PIT_CheckThing` for a missile that hit actor `victim`: a
     /// shootable victim takes 1 to 8 times the missile's damage from its
-    /// shooter, unless it is of the shooter's own species.
+    /// shooter, unless it is of the shooter's own species and no patch turns
+    /// that off.
     fn missile_hits_actor(
         &mut self,
         id: ActorId,
@@ -279,9 +280,10 @@ impl RuntimeLevel {
             _ => None,
         };
         let Some(target) = self.actor(victim) else { return };
-        if !target.is_shootable()
-            || shooter_class.is_some() && shooter_class == class(target)
-        {
+        let spared = !self.definitions().misc().monsters_infight
+            && shooter_class.is_some()
+            && shooter_class == class(target);
+        if !target.is_shootable() || spared {
             return;
         }
         let inflictor = missile.sight_body();
