@@ -188,7 +188,7 @@ fn a_closing_door_crushes_a_corpse_under_it_into_gibs() {
     assert_eq!(door_ceiling(&level), 0.);
     let label = level.actor(zombieman).and_then(|actor| actor.state());
     assert_eq!(
-        label.map(|state| state.label()),
+        label.map(|state| state.label().unwrap()),
         Some(redlink_definitions::actors::StateLabel::Crush)
     );
 }
@@ -776,7 +776,7 @@ fn a_closing_door_crushes_a_corpse_even_when_a_monster_stops_it() {
     // The corpse, 14 units tall, still fits where the monster holds the
     // door, but not where the door tries to go.
     assert_eq!(door_ceiling(&level), 56.);
-    let label = level.actor(corpse).unwrap().state().unwrap().label();
+    let label = level.actor(corpse).unwrap().state().unwrap().label().unwrap();
     assert_eq!(label, redlink_definitions::actors::StateLabel::Crush);
 }
 

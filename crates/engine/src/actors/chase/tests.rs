@@ -70,7 +70,7 @@ fn monster_blocking_lines_stop_monsters_only() {
     run(&mut level, Some(PLAYER), 600);
     let actor = level.actor(id).unwrap();
     assert!(actor.position().x + actor.radius() <= 128.0);
-    assert_eq!(actor.state().unwrap().label(), StateLabel::See);
+    assert_eq!(actor.state().unwrap().label().unwrap(), StateLabel::See);
 
     let (mut level, id) = room(Some(TWO_SIDED));
     run(&mut level, Some(PLAYER), 600);
@@ -82,12 +82,12 @@ fn without_a_live_player_a_chasing_monster_returns_to_spawn() {
     let (mut level, id) = room(None);
     run(&mut level, Some(PLAYER), 20);
     assert_eq!(
-        level.actor(id).unwrap().state().unwrap().label(),
+        level.actor(id).unwrap().state().unwrap().label().unwrap(),
         StateLabel::See
     );
     run(&mut level, None, 10);
     assert_eq!(
-        level.actor(id).unwrap().state().unwrap().label(),
+        level.actor(id).unwrap().state().unwrap().label().unwrap(),
         StateLabel::Spawn
     );
 }

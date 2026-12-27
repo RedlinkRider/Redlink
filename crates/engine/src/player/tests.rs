@@ -176,7 +176,7 @@ fn firing_wakes_a_monster_that_faces_away_from_the_player() {
     let mut movers =
         crate::SectorMovers::new(&mut map, crate::SimulationRate::DEFAULT);
     let label = |map: &RuntimeLevel| {
-        map.actor(zombieman).unwrap().state().unwrap().label()
+        map.actor(zombieman).unwrap().state().unwrap().label().unwrap()
     };
     for _ in 0..35 {
         movers.tic(&mut map, Some(&mut body));

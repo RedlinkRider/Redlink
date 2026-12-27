@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 /// let imp = level.actors().next().ok_or("no imp")?;
 /// let state = imp.state().ok_or("no state")?;
 /// assert_eq!(state.definition().class, ActorClass::DoomImp);
-/// assert_eq!((state.label(), state.index()), (StateLabel::Spawn, 0));
+/// assert_eq!((state.label(), state.index()), (Some(StateLabel::Spawn), 0));
 /// assert_eq!(state.sprite_frame(), Some(("TROO", 'A')));
 /// assert_eq!(state.action(), Some(ActionFunction::Look));
 /// assert!(!state.is_bright());
@@ -120,8 +120,8 @@ impl ActorState {
     #[must_use]
     /// State label whose sequence contains the current state.
     /// See the [example](Self).
-    pub const fn label(&self) -> StateLabel {
-        self.label
+    pub const fn label(&self) -> Option<StateLabel> {
+        Some(self.label)
     }
 
     /// Position of this state within its label's sequence.
@@ -316,11 +316,11 @@ mod tests {
     fn goto_continues_under_another_label() {
         let mut state = enter(ActorClass::DoomImp, StateLabel::Pain);
         let mut tics = 0;
-        while state.label() == StateLabel::Pain && tics < 100 {
+        while state.label() == Some(StateLabel::Pain) && tics < 100 {
             assert_ne!(state.tic(), StateTic::Remove);
             tics += 1;
         }
-        assert_eq!(state.label(), StateLabel::See);
+        assert_eq!(state.label(), Some(StateLabel::See));
         assert_eq!(state.sprite_frame(), Some(("TROO", 'A')));
     }
 
@@ -329,7 +329,7 @@ mod tests {
         let mut corpse = enter(ActorClass::ZombieMan, StateLabel::Death);
         assert_ne!(run(&mut corpse, 1_000), StateTic::Remove);
         assert_eq!(corpse.tics(), -1);
-        assert_eq!(corpse.label(), StateLabel::Death);
+        assert_eq!(corpse.label(), Some(StateLabel::Death));
 
         let mut ball = enter(ActorClass::DoomImpBall, StateLabel::Death);
         assert_ne!(run(&mut ball, 17), StateTic::Remove);

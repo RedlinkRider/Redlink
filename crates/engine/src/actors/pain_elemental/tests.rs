@@ -74,7 +74,9 @@ fn a_dying_pain_elemental_spits_three_lost_souls() {
     }
     assert_eq!(lost_souls(&level).len(), 3);
     assert!(level.actor(id).is_none_or(|actor| {
-        actor.state().is_none_or(|state| state.label() == StateLabel::Death)
+        actor
+            .state()
+            .is_none_or(|state| state.label().unwrap() == StateLabel::Death)
     }));
 }
 

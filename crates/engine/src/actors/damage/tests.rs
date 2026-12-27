@@ -25,7 +25,7 @@ fn player() -> SightBody {
 }
 
 fn label(level: &RuntimeLevel, id: ActorId) -> StateLabel {
-    level.actor(id).unwrap().state().unwrap().label()
+    level.actor(id).unwrap().state().unwrap().label().unwrap()
 }
 
 #[test]
@@ -239,7 +239,7 @@ fn fireballs_spare_monsters_of_the_shooters_species() {
                     .actors()
                     .find(|actor| {
                         actor.state().is_some_and(|state| {
-                            state.label() == StateLabel::Death
+                            state.label().unwrap() == StateLabel::Death
                                 && !state.definition().flags.shootable
                         })
                     })

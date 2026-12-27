@@ -161,7 +161,7 @@ fn hit(
 }
 
 fn shows(level: &RuntimeLevel, id: ActorId) -> StateLabel {
-    level.actor(id).unwrap().state().unwrap().label()
+    level.actor(id).unwrap().state().unwrap().label().unwrap()
 }
 
 #[test]

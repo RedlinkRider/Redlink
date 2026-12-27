@@ -94,7 +94,7 @@ fn a_monster_missile_does_not_hit_its_target_as_a_player_at_spawn() {
         )
         .unwrap();
     assert_eq!(
-        level.actor(missile).unwrap().state().unwrap().label(),
+        level.actor(missile).unwrap().state().unwrap().label().unwrap(),
         StateLabel::Spawn
     );
     assert!(level.take_player_hits().is_empty());
@@ -115,7 +115,7 @@ fn a_monster_missile_can_hit_the_player_at_spawn_while_aiming_elsewhere() {
         )
         .unwrap();
     assert_eq!(
-        level.actor(missile).unwrap().state().unwrap().label(),
+        level.actor(missile).unwrap().state().unwrap().label().unwrap(),
         StateLabel::Death
     );
     assert_eq!(level.take_player_hits().len(), 1);
@@ -141,7 +141,7 @@ fn fly(
     let mut labels = Vec::new();
     for _ in 0..200 {
         let Some(actor) = level.actor(fireball) else { break };
-        labels.push(actor.state().unwrap().label());
+        labels.push(actor.state().unwrap().label().unwrap());
         level.step_actors(None);
     }
     assert!(level.actor(fireball).is_none());
@@ -207,7 +207,7 @@ fn crosses_wall(x: f64, speed: f64, positive_only: bool) -> bool {
         level.step_actors(None);
     }
     let actor = level.actor(fireball).unwrap();
-    actor.state().unwrap().label() != StateLabel::Death
+    actor.state().unwrap().label().unwrap() != StateLabel::Death
         && (actor.position().x - 128.).signum() != (x - 128.).signum()
 }
 
@@ -228,7 +228,7 @@ fn a_rocket_fired_into_a_wall_explodes_half_a_move_ahead() {
         .fire_player_missile(player, (0., 0.0), ActorClass::Rocket)
         .unwrap();
     let actor = level.actor(rocket).unwrap();
-    assert_eq!(actor.state().unwrap().label(), StateLabel::Death);
+    assert_eq!(actor.state().unwrap().label().unwrap(), StateLabel::Death);
     // Rockets fly 20 a tic.
     assert_eq!(actor.position(), point(127., 0.));
     let sounds: Vec<_> = level.take_sound_events().collect();
@@ -279,7 +279,7 @@ fn explosion_at_step(
     for _ in 0..12 {
         level.step_actors(None);
         let actor = level.actor(missile)?;
-        if actor.state()?.label() == StateLabel::Death {
+        if actor.state()?.label().unwrap() == StateLabel::Death {
             return Some((actor.position(), actor.feet_z()));
         }
     }

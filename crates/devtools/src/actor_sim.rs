@@ -3,8 +3,8 @@
 use crate::{DevToolError, ViewPoint};
 use redlink_definitions::actors::StateLabel;
 use redlink_engine::{
-    ActorId, MapPoint, PlayerBody, PlayerCommand, RuntimeActor, RuntimeLevel,
-    SimulationRate, World,
+    ActorId, ActorState, MapPoint, PlayerBody, PlayerCommand, RuntimeActor,
+    RuntimeLevel, SimulationRate, World,
 };
 use std::io::Write;
 
@@ -53,7 +53,7 @@ impl ActorRecord {
             self.removed_tic.get_or_insert(tic);
             return;
         };
-        let label = actor.state().map(|state| state.label());
+        let label = actor.state().and_then(ActorState::label);
         if label == Some(StateLabel::See) {
             self.woke_tic.get_or_insert(tic);
         }
@@ -79,7 +79,7 @@ impl ActorRecord {
     }
 }
 
-type StateKey = Option<(StateLabel, Option<(&'static str, char)>)>;
+type StateKey = Option<(Option<StateLabel>, Option<(&'static str, char)>)>;
 
 fn state_key(actor: &RuntimeActor) -> StateKey {
     actor.state().map(|state| (state.label(), state.sprite_frame()))
@@ -90,7 +90,9 @@ fn state_text(actor: &RuntimeActor) -> String {
         .state()
         .and_then(|state| {
             let (sprite, frame) = state.sprite_frame()?;
-            Some(format!("{:?} {sprite}{frame}", state.label()))
+            let label = state.label();
+            let label = label.map_or("-".to_owned(), |it| format!("{it:?}"));
+            Some(format!("{label} {sprite}{frame}"))
         })
         .unwrap_or_else(|| "-".to_owned())
 }
@@ -115,7 +117,7 @@ pub fn missiles_in_flight(level: &RuntimeLevel) -> usize {
         .filter(|actor| {
             actor.state().is_some_and(|state| {
                 state.definition().flags.missile
-                    && state.label() == StateLabel::Spawn
+                    && state.label() == Some(StateLabel::Spawn)
             })
         })
         .count()

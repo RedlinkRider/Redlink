@@ -81,7 +81,8 @@ fn wakes(level: &mut RuntimeLevel, id: ActorId) -> bool {
     for _ in 0..35 {
         level.step_actors(Some(player));
     }
-    level.actor(id).unwrap().state().unwrap().label() == StateLabel::See
+    level.actor(id).unwrap().state().unwrap().label().unwrap()
+        == StateLabel::See
 }
 
 #[test]

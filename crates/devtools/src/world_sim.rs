@@ -2,7 +2,7 @@
 
 use crate::{DevToolError, ViewPoint};
 use redlink_engine::{
-    MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, World,
+    ActorState, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, World,
 };
 use std::io::Write;
 
@@ -122,7 +122,8 @@ pub(crate) fn write_report(
     for actor in level.actors() {
         let state = actor
             .state()
-            .map_or_else(|| "-".to_owned(), |s| format!("{:?}", s.label()));
+            .and_then(ActorState::label)
+            .map_or_else(|| "-".to_owned(), |label| format!("{label:?}"));
         writeln!(
             output,
             "actor\t{}\t{:?}\t{:.1}\t{:.1}\t{}",

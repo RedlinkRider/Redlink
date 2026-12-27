@@ -196,7 +196,8 @@ impl CastCall {
 fn attack_sound(state: ActorState) -> Option<SoundEffect> {
     use StateLabel::{Melee, Missile};
 
-    let lump = match (state.definition().class, state.label(), state.index()) {
+    let label = state.label()?;
+    let lump = match (state.definition().class, label, state.index()) {
         (ActorClass::DoomPlayer, Missile, 0) => {
             return Some(SoundEffect::SuperShotgun);
         }

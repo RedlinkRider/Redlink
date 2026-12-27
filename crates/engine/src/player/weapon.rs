@@ -224,7 +224,7 @@ impl PlayerWeapon {
         let mut fired = None;
         self.previous_offset = [self.offset_x, self.offset_y];
         self.previous_sway_y = self.sway_y;
-        if !input.alive && self.weapon.label() != StateLabel::Deselect {
+        if !input.alive && self.weapon.label() != Some(StateLabel::Deselect) {
             self.refire = 0;
             self.set_state(StateLabel::Deselect, input);
         }

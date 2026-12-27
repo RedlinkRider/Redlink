@@ -31,7 +31,8 @@ fn player_at(x: f64) -> SightBody {
 fn charge(level: &mut RuntimeLevel, id: ActorId, target: SightBody) {
     let woke = (0..200).any(|_| {
         level.step_actors(Some(player_at(300.)));
-        level.actor(id).unwrap().state().unwrap().label() == StateLabel::See
+        level.actor(id).unwrap().state().unwrap().label().unwrap()
+            == StateLabel::See
     });
     assert!(woke);
     level.skull_attack(id, Some(target));
@@ -92,5 +93,5 @@ fn a_lost_soul_shot_mid_charge_gets_no_pain_and_no_just_hit() {
     let soul = level.actor(id).unwrap();
     assert!(soul.skull_fly);
     assert!(!soul.just_hit);
-    assert_ne!(soul.state().unwrap().label(), StateLabel::Pain);
+    assert_ne!(soul.state().unwrap().label().unwrap(), StateLabel::Pain);
 }

@@ -43,7 +43,7 @@ fn a_corpse_that_no_longer_fits_becomes_gibs() {
     lower_ceiling(&mut level, 10.);
     let gibs = level.actor(id).unwrap();
     let state = gibs.state().unwrap();
-    assert_eq!(state.label(), StateLabel::Crush);
+    assert_eq!(state.label().unwrap(), StateLabel::Crush);
     assert_eq!(state.sprite_frame(), Some(("POL5", 'A')));
     assert_eq!(state.tics(), -1);
     assert_eq!((gibs.radius(), gibs.height()), (0., 0.));
@@ -57,7 +57,7 @@ fn corpses_that_fit_and_the_living_are_not_gibbed() {
     kill(&mut level, id);
     lower_ceiling(&mut level, 20.);
     assert_ne!(
-        level.actor(id).unwrap().state().unwrap().label(),
+        level.actor(id).unwrap().state().unwrap().label().unwrap(),
         StateLabel::Crush
     );
 
@@ -97,7 +97,7 @@ fn a_corpse_that_only_reaches_into_the_sector_is_crushed_too() {
     let sector = level.sector_id(1).unwrap();
     level.sector_mut(sector).unwrap().ceiling_height = 4.;
     level.crush_corpses(sector);
-    let label = |id| level.actor(id).unwrap().state().unwrap().label();
+    let label = |id| level.actor(id).unwrap().state().unwrap().label().unwrap();
     assert_eq!(label(edge), StateLabel::Crush);
     assert_ne!(label(clear), StateLabel::Crush);
 }

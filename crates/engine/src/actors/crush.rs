@@ -14,9 +14,9 @@ impl RuntimeLevel {
         let crushed: Vec<_> = self
             .squeezed_actors(sector, |actor| {
                 (!actor.is_alive() || actor.dropped)
-                    && actor
-                        .state
-                        .is_none_or(|state| state.label() != StateLabel::Crush)
+                    && actor.state.is_none_or(|state| {
+                        state.label() != Some(StateLabel::Crush)
+                    })
             })
             .map(|actor| (actor.id(), actor.dropped))
             .collect();

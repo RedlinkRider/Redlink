@@ -5,7 +5,7 @@ use redlink_definitions::GameMission;
 use super::CastCall;
 
 fn label(cast: &CastCall) -> StateLabel {
-    cast.state.label()
+    cast.state.label().unwrap()
 }
 
 fn run_tics(cast: &mut CastCall, tics: i32) {

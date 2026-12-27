@@ -137,7 +137,7 @@ fn an_archvile_wakes_and_burns_the_player_in_sight() {
 }
 
 fn label(level: &RuntimeLevel, id: ActorId) -> StateLabel {
-    level.actor(id).unwrap().state().unwrap().label()
+    level.actor(id).unwrap().state().unwrap().label().unwrap()
 }
 
 /// Kills a monster of `type_id` at `at` and lets its death play out.

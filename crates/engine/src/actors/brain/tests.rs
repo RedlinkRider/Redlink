@@ -58,7 +58,10 @@ fn a_hurt_brain_flinches_and_returns_to_its_idle_frame() {
             .any(|event| { event.effect.digital_lump() == "DSBOSPN" })
     );
     let label = |level: &RuntimeLevel| {
-        level.actor(brain).and_then(|actor| actor.state()).map(|s| s.label())
+        level
+            .actor(brain)
+            .and_then(|actor| actor.state())
+            .map(|s| s.label().unwrap())
     };
     assert_eq!(label(&level), Some(StateLabel::Pain));
     for _ in 0..40 {

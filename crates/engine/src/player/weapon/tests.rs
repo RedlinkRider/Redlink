@@ -62,10 +62,10 @@ fn the_pistol_raises_from_the_bottom_in_sixteen_tics() {
     for _ in 0..15 {
         step(&mut weapon, false, true, &mut inventory);
     }
-    assert_eq!(weapon.state().label(), StateLabel::Select);
+    assert_eq!(weapon.state().label().unwrap(), StateLabel::Select);
     assert_eq!(weapon.offset_y(), WEAPON_TOP + 6.0);
     step(&mut weapon, false, true, &mut inventory);
-    assert_eq!(weapon.state().label(), StateLabel::Ready);
+    assert_eq!(weapon.state().label().unwrap(), StateLabel::Ready);
     assert_eq!(weapon.offset_y(), WEAPON_TOP);
 }
 
@@ -97,7 +97,7 @@ fn releasing_attack_returns_to_ready_and_the_next_shot_is_accurate() {
     let (mut weapon, mut inventory) = raised();
     let fired = shots(&mut weapon, &mut inventory, |tic| tic <= 5, 30);
     assert_eq!(fired, [(5, true)]);
-    assert_eq!(weapon.state().label(), StateLabel::Ready);
+    assert_eq!(weapon.state().label().unwrap(), StateLabel::Ready);
     let fired = shots(&mut weapon, &mut inventory, |_| true, 5);
     assert_eq!(fired, [(5, true)]);
 }
@@ -115,7 +115,7 @@ fn a_dead_player_lowers_the_weapon_out_of_view_and_keeps_it_there() {
     for _ in 0..40 {
         assert_eq!(step(&mut weapon, true, false, &mut inventory), None);
     }
-    assert_eq!(weapon.state().label(), StateLabel::Deselect);
+    assert_eq!(weapon.state().label().unwrap(), StateLabel::Deselect);
     assert_eq!(weapon.offset_y(), WEAPON_BOTTOM);
 }
 
@@ -123,10 +123,10 @@ fn a_dead_player_lowers_the_weapon_out_of_view_and_keeps_it_there() {
 fn a_weapon_dropped_mid_shot_starts_lowering_on_the_next_tic() {
     let (mut weapon, mut inventory) = raised();
     step(&mut weapon, true, true, &mut inventory);
-    assert_ne!(weapon.state().label(), StateLabel::Deselect);
+    assert_ne!(weapon.state().label().unwrap(), StateLabel::Deselect);
     let raised_offset = weapon.offset_y();
     step(&mut weapon, false, false, &mut inventory);
-    assert_eq!(weapon.state().label(), StateLabel::Deselect);
+    assert_eq!(weapon.state().label().unwrap(), StateLabel::Deselect);
     assert!(weapon.offset_y() > raised_offset);
 }
 
@@ -141,7 +141,7 @@ fn tics_until_ready(
 ) -> u32 {
     for tic in 1..=100 {
         step(weapon, false, true, inventory);
-        if weapon.state().label() == StateLabel::Ready
+        if weapon.state().label().unwrap() == StateLabel::Ready
             && inventory.pending_weapon().is_none()
         {
             return tic;
@@ -290,7 +290,7 @@ fn the_rocket_launcher_waits_for_a_new_press_after_a_change() {
     assert!(!shots(&mut weapon, &mut inventory, |_| true, 5).is_empty());
     give(&mut inventory, DoomPickupKind::Weapon(WeaponType::RocketLauncher));
     assert!(missiles(&mut weapon, &mut inventory, 80).is_empty());
-    assert_eq!(weapon.state().label(), StateLabel::Ready);
+    assert_eq!(weapon.state().label().unwrap(), StateLabel::Ready);
     step(&mut weapon, false, true, &mut inventory);
     assert_eq!(missiles(&mut weapon, &mut inventory, 9).len(), 1);
 }
@@ -314,7 +314,7 @@ fn a_plasma_shot_shows_one_flash_frame_then_cools_down_for_20_tics() {
         flashes.push(weapon.flash().is_some());
     }
     assert_eq!(flashes.iter().filter(|&&shown| shown).count(), 3);
-    assert_eq!(weapon.state().label(), StateLabel::Ready);
+    assert_eq!(weapon.state().label().unwrap(), StateLabel::Ready);
     assert_eq!(missiles(&mut weapon, &mut inventory, 1).len(), 1);
 }
 

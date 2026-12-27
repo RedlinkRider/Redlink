@@ -22,7 +22,8 @@ fn volley_directions(volley: FatVolley) -> Vec<f64> {
     let id = level.add_test_monster(point(0., 0.), MANCUBUS);
     let player =
         SightBody { position: point(400., 0.), feet_z: 0., height: 56. };
-    while level.actor(id).unwrap().state().unwrap().label() == StateLabel::Spawn
+    while level.actor(id).unwrap().state().unwrap().label().unwrap()
+        == StateLabel::Spawn
     {
         level.step_actors(Some(player));
     }

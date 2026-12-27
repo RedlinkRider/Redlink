@@ -52,7 +52,7 @@ fn run(level: &mut RuntimeLevel, player: Option<SightBody>, tics: u32) {
 }
 
 fn label(level: &RuntimeLevel, id: ActorId) -> StateLabel {
-    level.actor(id).unwrap().state().unwrap().label()
+    level.actor(id).unwrap().state().unwrap().label().unwrap()
 }
 
 #[test]

@@ -40,7 +40,7 @@ fn player_at(x: f64) -> SightBody {
 }
 
 fn label(level: &RuntimeLevel, id: ActorId) -> StateLabel {
-    level.actor(id).unwrap().state().unwrap().label()
+    level.actor(id).unwrap().state().unwrap().label().unwrap()
 }
 
 #[test]
