@@ -150,6 +150,7 @@ impl Intermission {
         let destination = input.route.destination;
         let finale = || {
             Finale::new(
+                input.level.definitions(),
                 map,
                 input.naming_scheme,
                 input.mission,

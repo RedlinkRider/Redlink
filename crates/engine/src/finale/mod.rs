@@ -2,7 +2,9 @@
 
 mod cast;
 
-use redlink_definitions::{GameMission, MapNamingScheme, finale_text};
+use redlink_definitions::{
+    GameDefinitions, GameMission, MapNamingScheme, finale_text,
+};
 
 pub use cast::CastCall;
 
@@ -65,6 +67,7 @@ pub enum FinalePage<'a> {
 
 impl Finale {
     pub(crate) fn new(
+        game: &'static GameDefinitions,
         map: &str,
         naming_scheme: MapNamingScheme,
         mission: GameMission,
@@ -73,9 +76,9 @@ impl Finale {
         let after_text = match (naming_scheme, map) {
             (MapNamingScheme::Episodes, BUNNY_MAP) => Some(Stage::BunnyScroll),
             (MapNamingScheme::Episodes, _) => Some(Stage::Art),
-            (MapNamingScheme::Numbered, CAST_MAP) => {
-                Some(CastCall::new(mission).map_or(Stage::TheEnd, Stage::Cast))
-            }
+            (MapNamingScheme::Numbered, CAST_MAP) => Some(
+                CastCall::new(game, mission).map_or(Stage::TheEnd, Stage::Cast),
+            ),
             (MapNamingScheme::Numbered, _) => {
                 (!has_next_map).then_some(Stage::TheEnd)
             }

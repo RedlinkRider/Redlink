@@ -1,10 +1,11 @@
-use redlink_definitions::SoundEffect;
+use redlink_definitions::{GameDefinitions, SoundEffect};
 
 use super::*;
 
 #[test]
 fn the_bunny_scroll_fires_a_pistol_for_each_end_letter_after_the_first() {
     let mut finale = Finale::new(
+        GameDefinitions::builtin(),
         BUNNY_MAP,
         MapNamingScheme::Episodes,
         GameMission::Doom,

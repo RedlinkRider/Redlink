@@ -1,6 +1,6 @@
 use redlink_definitions::actors::StateLabel;
 
-use redlink_definitions::GameMission;
+use redlink_definitions::{GameDefinitions, GameMission};
 
 use super::CastCall;
 
@@ -17,7 +17,8 @@ fn run_tics(cast: &mut CastCall, tics: i32) {
 #[test]
 fn a_member_walks_twelve_states_then_attacks_and_walks_again() {
     let mut cast =
-        CastCall::new(GameMission::DoomII).unwrap_or_else(|| unreachable!());
+        CastCall::new(GameDefinitions::builtin(), GameMission::DoomII)
+            .unwrap_or_else(|| unreachable!());
     assert_eq!(cast.name(), "ZOMBIEMAN");
     // The zombieman's walk states last 4 tics each.
     run_tics(&mut cast, 12 * 4 - 1);
@@ -37,7 +38,8 @@ fn a_member_walks_twelve_states_then_attacks_and_walks_again() {
 #[test]
 fn a_killed_member_dies_once_then_the_next_walks_on() {
     let mut cast =
-        CastCall::new(GameMission::DoomII).unwrap_or_else(|| unreachable!());
+        CastCall::new(GameDefinitions::builtin(), GameMission::DoomII)
+            .unwrap_or_else(|| unreachable!());
     assert_eq!(
         cast.kill(),
         Some(redlink_definitions::SoundEffect::Monster("DSPODTH1"))
@@ -59,7 +61,8 @@ fn a_killed_member_dies_once_then_the_next_walks_on() {
 #[test]
 fn a_new_cast_member_plays_its_sight_sound() {
     let mut cast =
-        CastCall::new(GameMission::DoomII).unwrap_or_else(|| unreachable!());
+        CastCall::new(GameDefinitions::builtin(), GameMission::DoomII)
+            .unwrap_or_else(|| unreachable!());
     cast.kill();
     let sound = (0..100).find_map(|_| cast.tic().1);
     assert_eq!(cast.name(), "SHOTGUN GUY");

@@ -62,12 +62,12 @@ pub struct CastCall {
 }
 
 impl CastCall {
-    pub(crate) fn new(mission: GameMission) -> Option<Self> {
-        let state = ActorState::enter(
-            GameDefinitions::builtin(),
-            CAST_CALL.first()?.class,
-            StateLabel::See,
-        )?;
+    pub(crate) fn new(
+        game: &'static GameDefinitions,
+        mission: GameMission,
+    ) -> Option<Self> {
+        let state =
+            ActorState::enter(game, CAST_CALL.first()?.class, StateLabel::See)?;
         Some(Self {
             member: 0,
             state,
@@ -104,7 +104,7 @@ impl CastCall {
         if self.tics <= 0 {
             self.change_state();
         }
-        let game = GameDefinitions::builtin();
+        let game = self.state.game();
         let sound = if self.member != member {
             CAST_CALL.get(self.member).and_then(|member| {
                 game.sound(game.actor(member.class).sounds.see)
@@ -128,7 +128,7 @@ impl CastCall {
         self.tics = death.tics();
         self.frames = 0;
         self.attacking = false;
-        let game = GameDefinitions::builtin();
+        let game = self.state.game();
         game.sound(game.actor(self.state.class()).sounds.death)
     }
 
