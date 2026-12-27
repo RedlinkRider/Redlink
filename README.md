@@ -115,19 +115,22 @@ corrections, & classic and Boom rendering-compatibility contributions.
 
 **id Software** — the [original Doom source code](https://github.com/id-Software/DOOM).
 
-**Developers and contributors of source ports used as technical reference**:
-- Daniel Olano / [NeuroDoom](https://codeberg.org/olanod/NeuroDoom) — structural reference for organizing player physics.
-- Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom) — behavior cross-checks for player movement and classic linedef actions, and the text of the Boom key-lock messages.
-- Nick St. Laurent and the [Helion](https://github.com/Helion-Engine/Helion) contributors — reference for modern Doom-port behavior and design.
-- Fabian Greffrath and the [Crispy Doom](https://github.com/fabiangreffrath/crispy-doom) contributors — reference for the accessibility settings.
-- TeamTNT, for Boom, and Andrey Budko and the [PrBoom+](https://github.com/coelckers/prboom-plus) contributors — reference for Boom's generalized specials and compatibility behavior.
-- Developers of [DoomGeneric](https://github.com/ozkl/doomgeneric) — cross-references for classic behavior.
-
 **Developers and contributors of the crates used in Redlink**:
 - The gfx-rs developers / [wgpu](https://github.com/gfx-rs/wgpu) — the graphics layer beneath the entire renderer.
 - The winit contributors / [winit](https://github.com/rust-windowing/winit) — windowing and input across platforms.
 - Amir Masri / [crustywad](https://github.com/masriamir/crustywad) — safe, typed Doom WAD and map-format decoding.
 - ...and the authors of every other crate Redlink builds on, as well as the Rust community at large.
+
+## Technical reference
+
+Redlink wouldn't exist without the decades of accummulation of technical knowledge and know-how of developers in the Doom community. For this reason, the following projects were used as technical reference for compatibility and feature parity:
+- Daniel Olano / [NeuroDoom](https://codeberg.org/olanod/NeuroDoom) — structural reference for organizing player physics.
+- Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom) — behavior cross-checks for player movement and classic linedef actions, and the text of the Boom key-lock messages.
+- Matt Tropiano / [DoomTools](https://github.com/MTrop/DoomTools) — MBF & DeHackEd parity.
+- Nick St. Laurent and the contributors of [Helion](https://github.com/Helion-Engine/Helion)  — reference for modern Doom-port behavior and design.
+- Fabian Greffrath and the contributors of [Crispy Doom](https://github.com/fabiangreffrath/crispy-doom) — reference for the accessibility settings.
+- TeamTNT, for Boom, and Andrey Budko and the contributors of [PrBoom+](https://github.com/coelckers/prboom-plus) — reference for Boom's generalized specials and compatibility behavior.
+- Developers of [DoomGeneric](https://github.com/ozkl/doomgeneric) — cross-references for classic behavior.
 
 ### Use of AI tools
 
