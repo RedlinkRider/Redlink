@@ -91,27 +91,28 @@ impl RuntimeLevel {
         self.sector(self.control_sector(sector)?)
     }
 
-    /// Whether the planes of the water in `sector` lie between two bodies, of
-    /// which one stands there. Source: `P_CheckSight`.
+    /// Whether the planes of the water in `sector` hide `inside`, which
+    /// stands there, and `other` from each other: `inside` is below the
+    /// surface and `other` above it, or `inside` is above the upper plane and
+    /// `other` below it. A body above the surface looks down freely. Source:
+    /// `P_CheckSight`.
     ///
     /// Boom takes the height of the wrong body where it compares with the
     /// ceiling. Each body has its own here, as in Helion.
     pub(super) fn water_parts(
         &self,
         sector: RuntimeSectorId,
-        a: SightBody,
-        b: SightBody,
+        inside: SightBody,
+        other: SightBody,
     ) -> bool {
         let Some(water) = self.water_control(sector) else {
             return false;
         };
         let (floor, ceiling) = (water.floor_height, water.ceiling_height);
-        let parted = |low: SightBody, high: SightBody| {
-            let top = low.feet_z + low.height;
-            (top <= floor && high.feet_z >= floor)
-                || (top <= ceiling && high.feet_z >= ceiling)
+        let parted = |low: SightBody, high: SightBody, plane: f64| {
+            low.feet_z + low.height <= plane && high.feet_z >= plane
         };
-        parted(a, b) || parted(b, a)
+        parted(inside, other, floor) || parted(other, inside, ceiling)
     }
 }
 

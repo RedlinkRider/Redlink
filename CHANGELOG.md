@@ -90,6 +90,9 @@ version 3 only (`GPL-3.0-only`) before.
 - MBF21's `NoiseAlert` wakes the monsters around the thing that raises it, not those around the
   player. Several traps in MAP02 of Eviternity II stayed empty without this.
 
+- Monsters standing above the surface of Boom's deep water see players lower down outside it. Without
+  this, the boss in MAP30 of Eviternity II never woke up, so nothing could aim at it or hurt it.
+
 - Bullets no longer stop in the air at lines that belong to a sector of another height than the room
   around them, as some fences and bridges have.
 

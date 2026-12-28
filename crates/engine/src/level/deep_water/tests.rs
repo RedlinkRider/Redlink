@@ -48,31 +48,36 @@ fn the_last_sidedef_names_the_colormaps_of_a_control_sector() {
 }
 
 #[test]
-fn the_planes_of_deep_water_part_those_on_both_sides() {
+fn deep_water_hides_what_its_planes_part_from_the_body_in_it() {
     let mut level = level(CompatLevel::Boom, &[ROOM_B]);
     level.set_test_line_flags(WEST_DOOR_LINE, TWO_SIDED);
     let water = level.sector_mut(level.sector_id(ROOM_B).unwrap()).unwrap();
     (water.floor_height, water.ceiling_height) = (40., 100.);
-    let body = |x, feet_z, height| SightBody {
+    let body = |x, (feet_z, height)| SightBody {
         position: MapPoint { x, y: 0. },
         feet_z,
         height,
     };
-    for (low, high, sees) in [
-        // Below the surface, and above it or partly so.
-        ((0., 40.), (40., 56.), false),
-        ((0., 40.), (39., 56.), true),
-        ((0., 41.), (40., 56.), true),
-        ((0., 40.), (0., 40.), true),
+    let (wet, also_wet, dry) = (-60., -100., 8.);
+    // Whether they see each other with both in the water, with only the low
+    // one there and with only the high one there.
+    for (low, high, both, low_in, high_in) in [
+        // Below the surface, and above it or partly so. A body in the water
+        // but above its surface sees one that is lower elsewhere.
+        ((0., 40.), (40., 56.), false, false, true),
+        ((0., 40.), (39., 56.), true, true, true),
+        ((0., 41.), (40., 56.), true, true, true),
+        ((0., 40.), (0., 40.), true, true, true),
         // Below the upper plane, and above it. The heights differ, so each
         // body has to count with its own.
-        ((44., 56.), (100., 16.), false),
-        ((44., 57.), (100., 16.), true),
-        ((44., 56.), (99., 16.), true),
+        ((44., 56.), (100., 16.), false, true, false),
+        ((44., 57.), (100., 16.), true, true, true),
+        ((44., 56.), (99., 16.), true, true, true),
     ] {
-        let low = body(-60., low.0, low.1);
-        for x in [-100., 8.] {
-            let high = body(x, high.0, high.1);
+        for (low_x, high_x, sees) in
+            [(wet, also_wet, both), (wet, dry, low_in), (dry, wet, high_in)]
+        {
+            let (low, high) = (body(low_x, low), body(high_x, high));
             assert_eq!(level.check_sight(low, high), sees, "{low:?} {high:?}");
             assert_eq!(level.check_sight(high, low), sees, "{high:?} {low:?}");
         }

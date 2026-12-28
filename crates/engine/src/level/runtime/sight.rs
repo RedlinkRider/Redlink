@@ -38,7 +38,7 @@ impl RuntimeLevel {
             self.point_sector(target.position),
         ) && (self.rejected(from, to)
             || self.water_parts(from, looker, target)
-            || self.water_parts(to, looker, target))
+            || self.water_parts(to, target, looker))
         {
             return false;
         }
