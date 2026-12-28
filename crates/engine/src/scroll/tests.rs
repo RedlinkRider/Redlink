@@ -120,6 +120,30 @@ fn a_line_scrolls_other_walls_along_and_up_them() {
 }
 
 #[test]
+fn mbf21_scrolls_other_walls_by_an_eighth_of_the_line_s_offsets() {
+    // The control sector's floor rises by 8 before the last of three tics.
+    for (special, moved) in
+        [(1024, [-9., -12.]), (1025, [-24., -32.]), (1026, [-24., -32.])]
+    {
+        let mut level = level(special);
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            CompatLevel::Mbf21,
+        ));
+        // The offsets of the scrolled wall do not count.
+        level.set_test_line_sidedef(WALL, 21, [50, 60]);
+        level.set_test_line_tag(WALL, TAG);
+        level.set_test_line_sidedef(LINE, 20, [24, -32]);
+        let mut scrollers = Scrollers::new(&level);
+        run(&mut scrollers, &mut level, 2);
+        move_control(&mut level, 8., 0.);
+        run(&mut scrollers, &mut level, 1);
+        let expected = (ScrolledSurface::Side(21), moved);
+        assert_eq!(offsets(&scrollers), [expected], "{special}");
+    }
+}
+
+#[test]
 fn a_displacement_scroller_follows_its_control_sector() {
     let mut level = level(246);
     let mut scrollers = Scrollers::new(&level);

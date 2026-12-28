@@ -18,6 +18,8 @@ use crate::specials::{LineAction, ScrollAction, ScrollDrive, ScrollEffect};
 
 /// Speed per tic for each unit of a line's length. Source: `SCROLL_SHIFT`.
 const SPEED_PER_LENGTH: f64 = 1.0 / 32.0;
+/// Texels per tic for each texel of a side's offsets on MBF21's lines.
+const SPEED_PER_OFFSET: f64 = 1.0 / 8.0;
 /// Momentum a floor adds per tic for each unit it scrolls. Against the
 /// friction of a floor it carries as fast as the floor scrolls. Source:
 /// `CARRYFACTOR`.
@@ -229,6 +231,12 @@ fn start(
         let side = ScrolledSurface::Side(line.front_sidedef?);
         Some(Target::Surface(side))
     };
+    let along = [line.end.x - line.start.x, line.end.y - line.start.y];
+    let speed @ [x, y] = scaled(along, SPEED_PER_LENGTH);
+    let by_offsets = {
+        let [x, y] = line.front_offsets.map(f64::from);
+        [-x, y]
+    };
     let (effect, drive) = match action {
         ScrollAction::Wall { texels_per_tic } => {
             if let Some(side) = side(line) {
@@ -239,12 +247,12 @@ fn start(
         }
         ScrollAction::WallByOffsets => {
             if let Some(side) = side(line) {
-                let [x, y] = line.front_offsets.map(f64::from);
-                add(side, [-x, y], Drive::Constant);
+                add(side, by_offsets, Drive::Constant);
             }
             return;
         }
-        ScrollAction::Tagged { effect, drive } => (effect, drive),
+        ScrollAction::TaggedWallsByOffsets(drive) => (None, drive),
+        ScrollAction::Tagged { effect, drive } => (Some(effect), drive),
     };
     let control = || Control::new(level, line.front?);
     let drive = match drive {
@@ -254,17 +262,27 @@ fn start(
             .map(|control| Drive::Accelerative { control, velocity: [0.0; 2] }),
     };
     let Some(drive) = drive else { return };
-    let along = [line.end.x - line.start.x, line.end.y - line.start.y];
-    let speed @ [x, y] = scaled(along, SPEED_PER_LENGTH);
     let sectors = || level.sectors_with_tag(line.tag);
+    let other_walls = || {
+        level.lines().enumerate().filter_map(|(other, wall)| {
+            (other != index && wall.tag == line.tag)
+                .then(|| Some((side(wall)?, wall)))
+                .flatten()
+        })
+    };
     match effect {
-        ScrollEffect::Ceiling => {
+        None => {
+            for (side, _) in other_walls() {
+                add(side, scaled(by_offsets, SPEED_PER_OFFSET), drive);
+            }
+        }
+        Some(ScrollEffect::Ceiling) => {
             for sector in sectors() {
                 let ceiling = ScrolledSurface::Ceiling(sector);
                 add(Target::Surface(ceiling), [-x, y], drive);
             }
         }
-        ScrollEffect::Floor { scrolls, carries } => {
+        Some(ScrollEffect::Floor { scrolls, carries }) => {
             for sector in sectors().filter(|_| scrolls) {
                 let floor = ScrolledSurface::Floor(sector);
                 add(Target::Surface(floor), [-x, y], drive);
@@ -274,14 +292,9 @@ fn start(
                 add(Target::Bodies(sector), push, drive);
             }
         }
-        ScrollEffect::Walls => {
-            for (other, wall) in level.lines().enumerate() {
-                if other == index || wall.tag != line.tag {
-                    continue;
-                }
-                if let Some(side) = side(wall) {
-                    add(side, turned_to_wall(speed, wall), drive);
-                }
+        Some(ScrollEffect::Walls) => {
+            for (side, wall) in other_walls() {
+                add(side, turned_to_wall(speed, wall), drive);
             }
         }
     }

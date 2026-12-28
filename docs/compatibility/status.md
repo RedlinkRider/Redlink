@@ -80,7 +80,7 @@ evidence in the records of [line specials](../architecture/line-specials.md#comp
 * teleporters used as switches, and silent teleports to a destination or to another line;
 * exits that work by a shot;
 * walls, floors and ceilings that scroll, and floors that carry what stands on them, at a constant speed or controlled
-  by another sector;
+  by another sector, also by MBF21's lines 1024 to 1026;
 * floors and ceilings lit by another sector;
 * translucent lines, all at Boom's default of 66%: tables of mixed colors that a map brings are not used;
 * skies that some sectors have of their own, by MBF's lines, also with offsets, scrolling and animation;

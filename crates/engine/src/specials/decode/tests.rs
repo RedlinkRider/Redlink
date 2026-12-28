@@ -396,6 +396,22 @@ fn lines_271_and_272_transfer_the_sky_under_boom_rules() {
 }
 
 #[test]
+fn lines_1024_to_1026_scroll_under_mbf21_s_rules() {
+    for (number, drive) in [
+        (1024, ScrollDrive::Constant),
+        (1025, ScrollDrive::Displacement),
+        (1026, ScrollDrive::Accelerative),
+    ] {
+        let scroll = ScrollAction::TaggedWallsByOffsets(drive);
+        let mbf21 = line(number, CompatLevel::Mbf21);
+        assert_eq!(mbf21.action, LineAction::Scroll(scroll));
+        assert_eq!(mbf21.trigger, None);
+        let mbf = line(number, CompatLevel::Mbf);
+        assert_eq!(mbf.action, LineAction::Unknown);
+    }
+}
+
+#[test]
 fn lines_224_to_226_push_under_boom_rules() {
     for (number, action) in [
         (224, PushAction::Wind),

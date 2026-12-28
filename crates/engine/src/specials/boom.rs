@@ -213,7 +213,10 @@ pub(super) fn numbered_line_special(
         257 => (WR, doom(100)),
         258 => (SR, doom(7)),
         259 => (SR, doom(100)),
-        _ => return numbered_teleport(raw).or_else(|| numbered_scroll(raw)),
+        _ => {
+            return numbered_teleport(raw)
+                .or_else(|| numbered_scroll(raw, profile));
+        }
     };
     let trigger = Some(doom::trigger(class, false));
     Some(LineSpecial { raw, trigger, action })
@@ -252,15 +255,29 @@ fn numbered_teleport(raw: i32) -> Option<LineSpecial> {
     })
 }
 
-/// Translates a numbered line that Boom added to scroll. Source:
+/// Translates a numbered line that Boom or MBF21 added to scroll. Source:
 /// `P_SpawnScrollers`.
-fn numbered_scroll(raw: i32) -> Option<LineSpecial> {
+fn numbered_scroll(
+    raw: i32,
+    profile: CompatibilityProfile,
+) -> Option<LineSpecial> {
     let (first, drive) = match raw {
         85 => {
             let left = ScrollAction::Wall { texels_per_tic: -1 };
             return Some(scroll(raw, left));
         }
         255 => return Some(scroll(raw, ScrollAction::WallByOffsets)),
+        1024..=1026 if profile.has_mbf21_specials() => {
+            let drive = match raw {
+                1024 => ScrollDrive::Constant,
+                1025 => ScrollDrive::Displacement,
+                _ => ScrollDrive::Accelerative,
+            };
+            return Some(scroll(
+                raw,
+                ScrollAction::TaggedWallsByOffsets(drive),
+            ));
+        }
         214..=218 => (214, ScrollDrive::Accelerative),
         245..=249 => (245, ScrollDrive::Displacement),
         250..=254 => (250, ScrollDrive::Constant),

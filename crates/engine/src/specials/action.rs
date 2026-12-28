@@ -651,6 +651,10 @@ pub enum ScrollAction {
     },
     /// The walls of its front side, by that side's texture offsets each tic.
     WallByOffsets,
+    /// The front walls of the other lines with its tag, by an eighth of the
+    /// texture offsets of the line's own front side. Source: MBF21's lines 1024
+    /// to 1026.
+    TaggedWallsByOffsets(ScrollDrive),
     /// What has the line's tag, in the line's direction, by a 32nd of its
     /// length. Source: Boom's `P_SpawnScrollers`.
     Tagged {
@@ -677,7 +681,7 @@ pub enum ScrollEffect {
     Walls,
 }
 
-/// When a line with [`ScrollAction::Tagged`] scrolls.
+/// When a line that scrolls what has its tag does so.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScrollDrive {
     /// All the time.

@@ -307,6 +307,9 @@ direction, by a 32nd of its length:
   front of the line move, added up, so it stands still when they do and scrolls back with them;
 * the accelerative series (214 to 218) adds that to a speed it keeps.
 
+MBF21 adds one line for each of the three (1024 to 1026). They scroll the other walls with the tag, not turned to them,
+by an eighth of the texture offsets of the line's own front side.
+
 Each scroller keeps the offset it has reached, apart from the map's own offsets, and `SectorMovers::scroll_offsets`
 gives them all, interpolated like plane heights. A line that scrolls other walls turns its direction to each of them:
 what runs along the wall moves the texture sideways, and what runs into it moves it up or down. The renderer
@@ -416,7 +419,7 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 * **Implemented**: deep water, Boom's 242.
   * Evidence: `level/deep_water/tests.rs` covers the lines and sight; the tests of `scroll`, `level/friction` and
     `pushers` cover how it moves bodies.
-* **Implemented**: scrolling, Doom's 48 and Boom's 85, 214 to 218 and 245 to 255.
+* **Implemented**: scrolling, Doom's 48 and Boom's 85, 214 to 218 and 245 to 255, and MBF21's 1024 to 1026.
   * Evidence: `scroll/tests.rs` covers each kind of surface and series, three rates, and who is carried; the renderer's
     `tests/texture_scroll.rs` covers the texels drawn on walls, hung textures, floors and projected floors.
 * **Implemented**: friction, Boom's 223 with its sector bit, in MBF's form.
