@@ -77,6 +77,10 @@ version 3 only (`GPL-3.0-only`) before.
   some of its maps the wrong sky altogether. Parts of a sky that a map left out of a sky transfer no
   longer show the same texture mirrored.
 
+- Bodies set off the lines they touch while passing beside them, not only those their middle passes
+  over, as in the original. The cacodemon that opens the way on in MAP01 of Eviternity II never came
+  without this.
+
 - Bullets no longer stop in the air at lines that belong to a sector of another height than the room
   around them, as some fences and bridges have.
 

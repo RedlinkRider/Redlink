@@ -24,6 +24,14 @@ fn point(x: f64, y: f64) -> MapPoint {
 /// An open room with a two-sided line across `x = 128`, a doll's start just
 /// west of it and the player's own start, in a new game.
 fn room() -> (RuntimeLevel, ActorId) {
+    let level = room_with_line_to(512.);
+    let id = doll_ids(&level)[0];
+    (level, id)
+}
+
+/// The [`room`] with the line across it only from its south wall to
+/// `y = north_end`.
+fn room_with_line_to(north_end: f64) -> RuntimeLevel {
     let mut level = RuntimeLevel::test_level(
         &[(0.0, 128.0)],
         &[
@@ -31,7 +39,7 @@ fn room() -> (RuntimeLevel, ActorId) {
             (point(512., -512.), point(512., 512.), Some(0), None, 0),
             (point(512., 512.), point(-512., 512.), Some(0), None, 0),
             (point(-512., 512.), point(-512., -512.), Some(0), None, 0),
-            (point(128., 512.), point(128., -512.), Some(0), Some(0), 0),
+            (point(128., north_end), point(128., -512.), Some(0), Some(0), 0),
         ],
         PLAYER_START,
     );
@@ -41,8 +49,7 @@ fn room() -> (RuntimeLevel, ActorId) {
     level.set_test_line_flags(LINE, TWO_SIDED);
     level.set_test_sector_tag(0, 1);
     level.set_test_line_tag(LINE, 1);
-    let id = doll_ids(&level)[0];
-    (level, id)
+    level
 }
 
 fn doll_ids(level: &RuntimeLevel) -> Vec<ActorId> {
@@ -99,6 +106,23 @@ fn a_doll_crosses_lines_only_the_player_may_cross() {
     level.set_test_line_special(LINE, 52);
     let exit = push(&mut level, &mut movers, &mut body, id, (30., 0.));
     assert_eq!(exit, Some(ExitKind::Normal));
+}
+
+#[test]
+fn a_doll_crosses_the_lines_its_box_touches_beside_its_middle() {
+    // The line ends beside the doll's way, nearer than its radius of 16 or not.
+    for (north_end, crossed) in [(-8.0, true), (-16.0, false)] {
+        let mut level = room_with_line_to(north_end);
+        level.set_test_line_special(LINE, 52);
+        let id = doll_ids(&level)[0];
+        let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+        let mut body = PlayerBody::spawn(&level).unwrap();
+        // Touching it is not enough while the middle stays on its side.
+        let exit = push(&mut level, &mut movers, &mut body, id, (20., 0.));
+        assert_eq!(exit, None);
+        let exit = push(&mut level, &mut movers, &mut body, id, (15., 0.));
+        assert_eq!(exit, crossed.then_some(ExitKind::Normal), "{north_end}");
+    }
 }
 
 #[test]

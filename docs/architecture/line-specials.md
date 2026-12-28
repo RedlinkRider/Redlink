@@ -149,10 +149,10 @@ Other activation paths can apply their own feedback rules to the same effect dis
 
 ## Walk-over activation
 
-Player movement passes every accepted linedef crossing to the specials. All classic walk-over actions run from either
-side, except teleports, which need a crossing from the front. Under Doom 1.9 a once-only special clears after the
-attempt even if no target was available; under Boom only when something started. A repeatable one stays active. Crossing
-never presses a switch texture.
+Player movement passes every accepted [linedef crossing](actors.md#crossing-lines) to the specials. All classic
+walk-over actions run from either side, except teleports, which need a crossing from the front. Under Doom 1.9 a
+once-only special clears after the attempt even if no target was available; under Boom only when something started. A
+repeatable one stays active. Crossing never presses a switch texture.
 
 Monsters trigger the few walk-over actions the original allows them: door 4, lifts 10 and 88, and teleports 39, 97, 125
 and 126. The last two refuse players. Boom adds more [teleports](#teleports) for them.

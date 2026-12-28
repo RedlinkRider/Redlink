@@ -6,7 +6,7 @@ use std::ops::ControlFlow;
 use redlink_definitions::GameMessage;
 
 use super::{PlayerBody, PlayerCommand, offset_between};
-use crate::level::line_trace::crossings;
+use crate::level::line_trace::body_crossings;
 use crate::level::{
     ActorId, LineCrossing, MapPoint, PLAYER_HEIGHT, PLAYER_RADIUS,
     RuntimeLevel, RuntimeThing, RuntimeThingId,
@@ -72,7 +72,8 @@ impl PlayerBody {
             body.touch_things_at(level, body.position);
             messages.extend(body.collect_touching_items(level));
             messages.extend(body.collect_at_blocked_moves(level));
-            for crossing in crossings(level, from, body.position) {
+            let to = body.position;
+            for crossing in body_crossings(level, from, to, PLAYER_RADIUS) {
                 // Earlier callbacks can have consumed a line.
                 if level
                     .line(crossing.line)

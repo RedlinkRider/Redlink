@@ -1,5 +1,6 @@
 //! Line intersections shared by use tracing and accepted movement.
 
+use super::position::{CONTACT_TOLERANCE, box_segment_contact};
 use super::{MapPoint, RuntimeLevel};
 
 /// A linedef crossed by a movement or trace segment.
@@ -11,7 +12,74 @@ pub struct LineCrossing {
     pub from_front: bool,
 }
 
-/// Finds crossings in travel order, using line index to resolve ties.
+/// Finds the special lines that a body of `radius` crosses by a move, in travel
+/// order, using line index to resolve ties.
+///
+/// QUIRK: the middle of the body need not pass over a line itself. The line
+/// counts if the body touches it where the move ends and the middle changed to
+/// the other side of its endless extension. Source: `spechit`, which
+/// `PIT_CheckLine` fills and `P_TryMove` goes through. Maps run several lines
+/// side by side under one voodoo doll this way.
+pub(crate) fn body_crossings(
+    level: &RuntimeLevel,
+    from: MapPoint,
+    to: MapPoint,
+    radius: f64,
+) -> impl Iterator<Item = LineCrossing> + use<> {
+    let mut hits = Vec::new();
+    if from != to {
+        let (near, far) = to.box_around(radius);
+        // Also what a long step passes over whole.
+        let min = MapPoint { x: near.x.min(from.x), y: near.y.min(from.y) };
+        let max = MapPoint { x: far.x.max(from.x), y: far.y.max(from.y) };
+        for index in level.line_candidates(min, max) {
+            let Some(line) =
+                level.line(index).filter(|line| line.special.is_special())
+            else {
+                continue;
+            };
+            let (start, end) = (line.start, line.end);
+            let from_front = point_on_front_side(from, start, end);
+            if from_front == point_on_front_side(to, start, end) {
+                continue;
+            }
+            let (distance, _) = box_segment_contact(to, start, end);
+            if distance < radius - CONTACT_TOLERANCE
+                || trace_fraction(from, to, start, end).is_some()
+            {
+                let fraction = extended_fraction(from, to, start, end);
+                hits.push((fraction, LineCrossing { line: index, from_front }));
+            }
+        }
+        sort_hits(&mut hits);
+    }
+    hits.into_iter().map(|(_, hit)| hit)
+}
+
+/// Fraction along `from -> to` where it crosses the endless extension of
+/// `start -> end`, which its ends lie on different sides of.
+fn extended_fraction(
+    from: MapPoint,
+    to: MapPoint,
+    start: MapPoint,
+    end: MapPoint,
+) -> f64 {
+    let along = MapPoint { x: end.x - start.x, y: end.y - start.y };
+    let beside = |point: MapPoint| {
+        (point.x - start.x) * along.y - (point.y - start.y) * along.x
+    };
+    let (before, after) = (beside(from), beside(to));
+    before / (before - after)
+}
+
+fn sort_hits(hits: &mut [(f64, LineCrossing)]) {
+    hits.sort_unstable_by(|a, b| {
+        a.0.total_cmp(&b.0).then(a.1.line.cmp(&b.1.line))
+    });
+}
+
+/// Finds the special lines a trace crosses, in travel order, using line index
+/// to resolve ties.
 pub(crate) fn crossings(
     level: &RuntimeLevel,
     from: MapPoint,
@@ -88,9 +156,7 @@ fn trace_crossings(
                 hits.push((fraction, LineCrossing { line: index, from_front }));
             }
         }
-        hits.sort_unstable_by(|a, b| {
-            a.0.total_cmp(&b.0).then(a.1.line.cmp(&b.1.line))
-        });
+        sort_hits(&mut hits);
     }
     hits.into_iter().map(|(_, hit)| hit)
 }

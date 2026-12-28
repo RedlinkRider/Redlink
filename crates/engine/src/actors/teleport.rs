@@ -35,7 +35,9 @@ impl RuntimeLevel {
         let doll = actor.is_voodoo_doll();
         let activator =
             if doll { LineActivator::Player } else { LineActivator::Monster };
-        let crossings: Vec<_> = line_trace::crossings(self, from, to).collect();
+        let crossings: Vec<_> =
+            line_trace::body_crossings(self, from, to, actor.radius())
+                .collect();
         for crossing in crossings {
             let Some(line) = self.line(crossing.line) else { continue };
             let secret = line.has_secret_flag();
