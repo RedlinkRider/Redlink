@@ -25,7 +25,8 @@ from leaking into another:
 1. **Content has an origin.** Every flag, action function, state, thing, sprite and sound belongs to the
    [`CompatibilityStandard`](../../crates/definitions/src/compat.rs) that introduced it. The table of flags and
    `ActionFunction::introduced_by` do not compile without it, and `GameDefinitions::builtin_for` cuts the numbered tables
-   where a standard ends.
+   where a standard ends. The [patch reader](../../crates/resources/src/dehacked/apply.rs) lists the properties that
+   MBF21 added to patches.
 2. **One gate lets content in.** `ResourceStore::definitions_for` applies the patches for the level that the map's WAD
    names in `COMPLVL`. What is newer is left out and logged with its line, so the engine never sees it and needs no check of
    its own. A WAD that names no level gets everything, because many use MBF's additions without saying so.

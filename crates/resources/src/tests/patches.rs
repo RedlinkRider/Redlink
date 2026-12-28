@@ -161,6 +161,28 @@ fn no_addition_of_mbf_gets_into_an_older_game() {
 }
 
 #[test]
+fn no_property_of_mbf21_gets_into_an_older_game() {
+    use CompatibilityStandard::{Boom, Mbf, Mbf21, Vanilla};
+    for text in [
+        "Thing 2\nInfighting group = 1",
+        "Thing 2\nMBF21 Bits = RIP",
+        "Thing 2\nMelee range = 6553600",
+        "Frame 5\nMBF21 Bits = 1",
+    ] {
+        let patch = Patch::read(format!("{text}\n").as_bytes());
+        for standard in [Vanilla, Boom, Mbf] {
+            let mut game = GameDefinitions::builtin_for(standard);
+            let problems = patch.apply(&mut game);
+            assert_eq!(problems.len(), 1, "{text}");
+            assert!(problems[0].to_string().contains("is newer than"));
+            assert_eq!(game, GameDefinitions::builtin_for(standard));
+        }
+        let mut game = GameDefinitions::builtin_for(Mbf21);
+        assert!(patch.apply(&mut game).is_empty(), "{text}");
+    }
+}
+
+#[test]
 fn only_wads_that_name_an_older_level_lose_what_is_newer() {
     let bouncing = |complvl: Option<&str>| {
         let mut lumps: Vec<(&str, &[u8])> =

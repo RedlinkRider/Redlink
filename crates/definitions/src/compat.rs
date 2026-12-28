@@ -81,7 +81,7 @@ pub enum CompatibilityStandard {
 
 impl CompatibilityStandard {
     /// The newest standard that added anything Redlink's tables hold.
-    pub const NEWEST: Self = Self::Mbf;
+    pub const NEWEST: Self = Self::Mbf21;
 
     /// Whether content made for `older` works under this standard. Each
     /// standard adds to the one before it; only rules may change back.

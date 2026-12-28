@@ -23,7 +23,7 @@ fn patch(
     number: u16,
     change: impl FnOnce(&mut ActorDefinition),
 ) {
-    level.change_test_definitions(|game: &mut GameDefinitions| {
+    level.patch_test_definitions(|game: &mut GameDefinitions| {
         let mut thing = *game.thing(number).unwrap();
         change(&mut thing);
         game.replace_thing(number, thing);

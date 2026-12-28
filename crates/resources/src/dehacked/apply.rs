@@ -1,11 +1,12 @@
 //! What the blocks of a patch change in the game's definitions.
 
 use redlink_definitions::actors::{
-    ActionFunction, ActorFlags, AmmoType, WeaponType,
+    ActionFunction, ActorFlags, AmmoType, Mbf21Flag, Mbf21Flags, WeaponType,
 };
 use redlink_definitions::{
-    ActorDefinition, AmmoDefinition, GameDefinitions, NameTable, SoundId,
-    SpriteId, State, StateId, WeaponDefinition, is_string_name,
+    ActorDefinition, AmmoDefinition, CompatibilityStandard, GameDefinitions,
+    NameTable, SoundId, SpriteId, State, StateId, WeaponDefinition,
+    is_string_name,
 };
 
 use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property};
@@ -19,6 +20,20 @@ const NO_AMMO: i32 = 5;
 /// changes.
 const INFIGHTING_OFF: i32 = 202;
 const INFIGHTING_ON: i32 = 221;
+
+/// The bit of a state's `MBF21 Bits` that halves its tics with fast monsters.
+/// Source: `STATEF_SKILL5FAST`.
+const SKILL5_FAST: u32 = 0x1;
+/// The properties MBF21 added to things and states, in lower case.
+const MBF21_PROPERTIES: [&str; 7] = [
+    "infighting group",
+    "projectile group",
+    "splash group",
+    "mbf21 bits",
+    "rip sound",
+    "fast speed",
+    "melee range",
+];
 
 type Change = Result<(), ProblemKind>;
 
@@ -58,9 +73,11 @@ impl Block {
         game: &mut GameDefinitions,
         report: &mut impl FnMut(usize, ProblemKind),
     ) -> Change {
+        let standard = game.newest_standard();
         let mut each = |change: &mut dyn FnMut(&Property) -> Change| {
             for property in &self.properties {
-                if let Err(kind) = change(property) {
+                let allowed = self.kind.allows(property, standard);
+                if let Err(kind) = allowed.and_then(|()| change(property)) {
                     report(property.line, kind);
                 }
             }
@@ -142,6 +159,23 @@ impl Block {
     }
 }
 
+impl BlockKind {
+    /// Fails for a property of MBF21 in a WAD made for an older standard.
+    fn allows(
+        &self,
+        property: &Property,
+        standard: CompatibilityStandard,
+    ) -> Change {
+        let name = property.name.to_ascii_lowercase();
+        let added = matches!(self, Self::Thing(_) | Self::Frame(_))
+            && MBF21_PROPERTIES.contains(&name.as_str());
+        if added && !standard.includes(CompatibilityStandard::Mbf21) {
+            return Err(ProblemKind::TooNew(format!("`{}`", property.name)));
+        }
+        Ok(())
+    }
+}
+
 /// Source: DeHackEd's names for the fields of `mobjinfo_t`.
 fn change_thing(
     thing: &mut ActorDefinition,
@@ -177,6 +211,36 @@ fn change_thing(
         "pain sound" => sounds.pain = sound()?,
         "death sound" => sounds.death = sound()?,
         "action sound" => sounds.active = sound()?,
+        _ => return change_thing_mbf21(thing, property, game),
+    }
+    Ok(())
+}
+
+/// Source: the MBF21 specification's names for what it adds to things.
+fn change_thing_mbf21(
+    thing: &mut ActorDefinition,
+    property: &Property,
+    game: &GameDefinitions,
+) -> Change {
+    let groups = &mut thing.groups;
+    match property.name.to_ascii_lowercase().as_str() {
+        "infighting group" => groups.infighting = Some(group(property)?),
+        "projectile group" => groups.projectile = Some(number(property)?),
+        "splash group" => groups.splash = Some(group(property)?),
+        "mbf21 bits" => {
+            let bits =
+                |name: &str| Mbf21Flag::from_name(name).map(Mbf21Flag::bit);
+            let (bits, unknown) = flag_bits(property, bits);
+            thing.flags.mbf21 = Mbf21Flags::from_bits(bits);
+            return unknown;
+        }
+        "rip sound" => thing.sounds.rip = sound(property, game)?,
+        // A negative one leaves the speed as it is.
+        "fast speed" => {
+            thing.fast_speed =
+                Some(number(property)?).filter(|&speed| speed >= 0);
+        }
+        "melee range" => thing.melee_range = map_units(number(property)?),
         _ => return Err(unsupported(&property.name)),
     }
     Ok(())
@@ -208,23 +272,34 @@ fn change_flags(
         }
         Err(ProblemKind::TooNew(format!("flag {}", newer.join(", "))))
     };
+    let (bits, unknown) = flag_bits(property, ActorFlags::bit);
+    let newer = set(bits);
+    unknown.and_then(|()| too_new(newer))
+}
+
+/// The number of flags given as one or by their names, which `bit` knows, and
+/// whether it knew them all.
+fn flag_bits(
+    property: &Property,
+    bit: impl Fn(&str) -> Option<u32>,
+) -> (u32, Change) {
     if let Some(bits) = property.number() {
-        return too_new(set(bits.cast_unsigned()));
+        return (bits.cast_unsigned(), Ok(()));
     }
     let mut bits = 0;
     let mut unknown = Vec::new();
     let separators = ['+', '|', ',', ' ', '\t'];
     for name in property.value.split(separators).filter(|it| !it.is_empty()) {
-        match ActorFlags::bit(name) {
+        match bit(name) {
             Some(bit) => bits |= bit,
             None => unknown.push(name),
         }
     }
-    let newer = set(bits);
     if unknown.is_empty() {
-        return too_new(newer);
+        return (bits, Ok(()));
     }
-    Err(ProblemKind::Missing(format!("flag {}", unknown.join(", "))))
+    let what = format!("flag {}", unknown.join(", "));
+    (bits, Err(ProblemKind::Missing(what)))
 }
 
 /// Source: DeHackEd's names for the fields of `state_t`.
@@ -254,6 +329,14 @@ fn change_state(
         "next frame" => changed.next = state(property, game)?,
         "unknown 1" => changed.misc[0] = number(property)?,
         "unknown 2" => changed.misc[1] = number(property)?,
+        "mbf21 bits" => {
+            let bit = |name: &str| {
+                name.eq_ignore_ascii_case("SKILL5FAST").then_some(SKILL5_FAST)
+            };
+            let (bits, unknown) = flag_bits(property, bit);
+            changed.fast = bits & SKILL5_FAST != 0;
+            return unknown;
+        }
         _ => return Err(unsupported(&property.name)),
     }
     Ok(())
@@ -511,6 +594,12 @@ fn number(property: &Property) -> Result<i32, ProblemKind> {
     property
         .number()
         .ok_or_else(|| ProblemKind::NotANumber(property.value.clone()))
+}
+
+/// The number of a group that things can be in.
+fn group(property: &Property) -> Result<i32, ProblemKind> {
+    let group = number(property)?;
+    if group < 0 { Err(missing(property)) } else { Ok(group) }
 }
 
 /// An amount the player carries, from nothing to as much as there can be.

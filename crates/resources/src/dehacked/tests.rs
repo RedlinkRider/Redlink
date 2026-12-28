@@ -1,10 +1,10 @@
 use redlink_definitions::actors::{
-    ActionFunction, ActorClass, ActorFlags, AmmoType, WeaponType,
+    ActionFunction, ActorClass, ActorFlags, AmmoType, Mbf21Flag, WeaponType,
 };
 use redlink_definitions::{
     ActorDefinition, ActorSounds, Cheat, FirstStates, GameDefinitions,
     GameMessage, GameMission, MiscDefinition, SoundEffect, SoundId, SpriteId,
-    StateId, WeaponDefinition, WeaponFirstStates,
+    StateId, ThingGroups, WeaponDefinition, WeaponFirstStates,
 };
 
 use super::{BlockKind, Patch, Property};
@@ -241,6 +241,7 @@ fn things_take_every_classic_property() {
             pain: SoundId(9),
             death: SoundId(14),
             active: SoundId(20),
+            ..ActorSounds::default()
         },
         ..old
     };
@@ -270,6 +271,59 @@ fn flags_may_be_named() {
     assert_eq!(flags(116), expected);
     let solid = ActorFlags { solid: true, ..ActorFlags::default() };
     assert_eq!(flags(2), solid);
+}
+
+#[test]
+fn things_have_the_properties_mbf21_gave_them() {
+    let (game, problems) = applied(
+        b"Thing 12\n\
+          Infighting group = 1\n\
+          Projectile group = -1\n\
+          Splash group = 0\n\
+          MBF21 Bits = LOGRAV+dmgignored+LOUD\n\
+          Rip sound = 9\n\
+          Fast speed = 20\n\
+          Melee range = 6553600\n\
+          Thing 13\n\
+          Infighting group = -1\n\
+          MBF21 Bits = 131072\n\
+          Fast speed = -1\n",
+    );
+    assert_eq!(
+        problems,
+        [
+            "line 5: there is no flag LOUD",
+            "line 10: there is no infighting group -1",
+        ]
+    );
+    let imp = game.thing(12).unwrap();
+    let groups = ThingGroups {
+        infighting: Some(1),
+        projectile: Some(-1),
+        splash: Some(0),
+    };
+    assert_eq!(imp.groups, groups);
+    assert_eq!(imp.flags.mbf21.bits(), 0x5);
+    assert!(imp.flags.solid);
+    assert_eq!((imp.sounds.rip, imp.fast_speed), (SoundId(9), Some(20)));
+    assert_eq!(imp.melee_range, 100.0);
+    let demon = game.thing(13).unwrap();
+    assert_eq!(demon.groups, ThingGroups::default());
+    assert!(demon.flags.mbf21.has(Mbf21Flag::Rip));
+    assert_eq!(demon.fast_speed, None);
+}
+
+#[test]
+fn a_state_can_be_fast_on_nightmare() {
+    let (game, problems) = applied(
+        b"Frame 442\n\
+          MBF21 Bits = SKILL5FAST\n\
+          Frame 477\n\
+          MBF21 Bits = 0\n",
+    );
+    assert_eq!(problems, [""; 0]);
+    let fast = |state| game.state(StateId(state)).unwrap().fast;
+    assert!(fast(442) && !fast(477));
 }
 
 #[test]
