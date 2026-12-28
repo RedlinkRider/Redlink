@@ -626,7 +626,7 @@ Redlink is (and is strictly expected to be) an independently architected Rust im
   strings MAY be included verbatim in the language data with provenance,
   as GPL-3 Doom ports do. Its tables of states, things, weapons, ammunition,
   sprites and sounds MAY be included too, from this source or from a project
-  that publishes them under a license compatible with GPL-3.0-only. Record
+  that publishes them under a license compatible with GPL-3.0-or-later. Record
   where each table came from, as found, and credit it. This rests on the same
   reading of the release as "GPL 2 or later" as the [original
   strings](licensing/original-strings.md), which is to be confirmed before a
@@ -634,8 +634,8 @@ Redlink is (and is strictly expected to be) an independently architected Rust im
   angles, MUST NOT be copied or mechanically extracted.
 * room4doom (MIT): the main behavior cross-reference. Ideas MAY be borrowed
   and are credited in the architecture document they shape.
-* NeuroDoom (GPL-2.0-only, incompatible with GPL-3.0-only): ideas only; never
-  its code, tables, comments or text.
+* NeuroDoom (GPL-2.0-only, incompatible with GPL-3.0-or-later): ideas only;
+  never its code, tables, comments or text.
 * Helion (GPL-3.0): a study reference for modern-port behavior, such as the
   mouse model. Where modern ports differ, follow Helion by default; vanilla
   1.9 still decides classic behavior.

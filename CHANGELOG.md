@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**New license: GNU General Public License v3.0 or any later version (`GPL-3.0-or-later`).** It was
+version 3 only (`GPL-3.0-only`) before.
+
 ### Breaking changes
 
 - Raise the format of saved games to 3: Redlink refuses saves made with v0.12.0.

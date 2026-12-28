@@ -107,9 +107,9 @@ dependency, performance or compatibility rules.
 * Before publication, review descriptions, authorship, license, repository,
   documentation, homepage and discovery metadata for relevance. Before promising
   stability, inspect dependencies exposed through signatures and bounds for
-  stability. Keep Redlink's GPL-3.0-only license and existing dependency policy.
-  Decline the upstream permissive-license preference. (C-METADATA, C-STABLE,
-  C-PERMISSIVE)
+  stability. Keep Redlink's GPL-3.0-or-later license and existing dependency
+  policy. Decline the upstream permissive-license preference. (C-METADATA,
+  C-STABLE, C-PERMISSIVE)
 
 ## Verify the public interface
 

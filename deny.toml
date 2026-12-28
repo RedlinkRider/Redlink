@@ -90,7 +90,7 @@ ignore = [
 # [possible values: any SPDX 3.11 short identifier (+ optional exception)].
 allow = [
     "Apache-2.0",
-    "GPL-3.0-only",
+    "GPL-3.0-or-later",
     "ISC",
     "MIT",
     "Unicode-3.0",
