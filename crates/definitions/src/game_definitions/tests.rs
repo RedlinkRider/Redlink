@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use super::read::{
     AMMUNITION, MUSIC, SOUNDS, SPRITES, STATES, THINGS, WEAPONS, rows,
 };
-use super::{Cheat, GameDefinitions, StateId};
+use super::{Cheat, GameDefinitions, SoundId, SpriteId, StateId};
 use crate::actors::{ActionFunction, ActorClass, StateLabel, WeaponType};
 
 fn number(row: &str) -> usize {
@@ -14,10 +14,10 @@ fn number(row: &str) -> usize {
 fn every_row_reads_and_is_numbered_in_order() {
     let game = GameDefinitions::builtin();
     for (table, first, read) in [
-        (STATES, 0, game.states.len()),
-        (SPRITES, 0, game.sprites.len()),
-        (SOUNDS, 1, game.sounds.len()),
-        (MUSIC, 1, game.music.len()),
+        (STATES, 0, game.states.iter().count()),
+        (SPRITES, 0, 144),
+        (SOUNDS, 1, 114),
+        (MUSIC, 1, game.music.iter().count()),
         (AMMUNITION, 0, game.ammunition.len()),
         (WEAPONS, 0, game.weapons.len()),
     ] {
@@ -26,10 +26,13 @@ fn every_row_reads_and_is_numbered_in_order() {
     }
     assert_eq!(game.cheats.len(), Cheat::ALL.len());
     assert_eq!(game.cheat_code(Cheat::AutomapReveal), "iddt");
-    assert_eq!(game.states.len(), 1_076);
-    assert_eq!(game.sprites.len(), 144);
+    assert_eq!(game.states.iter().count(), 1_076);
+    // Those of DEHEXTRA have names from the start.
+    assert_eq!(game.sprites.iter().count(), 144 + 100);
+    assert_eq!(game.sprite(SpriteId(244)), Some("SP99"));
+    assert_eq!(game.sound_lump(SoundId(699)), Some("DSFRE199"));
     assert_eq!(game.weapons.len(), WeaponType::ALL.len());
-    assert!(game.states.iter().all(|it| game.state(it.next).is_some()));
+    assert!(game.states().all(|it| game.state(it.next).is_some()));
     for value in rows(THINGS).flat_map(str::split_whitespace) {
         let Some((key, value)) = value.split_once('=') else { continue };
         if matches!(
@@ -169,9 +172,9 @@ fn only_actors_answer_to_a_map_things_number() {
 #[test]
 fn every_named_class_has_the_number_of_its_thing() {
     let game = GameDefinitions::builtin();
-    assert_eq!(game.things.len(), 144);
-    for (number, thing) in (1..).zip(&game.things) {
-        assert_eq!(thing.class.thing_number(), Some(number));
+    assert_eq!(game.things.iter().count(), 144);
+    for (number, thing) in game.things.iter() {
+        assert_eq!(thing.class.thing_number().map(usize::from), Some(number));
         assert_eq!(game.actor(thing.class), thing);
     }
     for class in

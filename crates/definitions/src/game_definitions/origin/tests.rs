@@ -1,10 +1,10 @@
 use super::*;
-use crate::CompatibilityStandard::{Boom, Vanilla};
-use crate::{SoundId, SpriteId, StateId};
+use crate::CompatibilityStandard::{Boom, Mbf, Vanilla};
+use crate::SoundId;
 
 #[test]
 fn an_older_game_lacks_nothing_its_own_content_refers_to() {
-    for standard in [Vanilla, Boom] {
+    for standard in [Vanilla, Boom, Mbf] {
         let game = GameDefinitions::builtin_for(standard);
         for state in game.states() {
             assert!(game.sprite(state.sprite).is_some(), "{state:?}");
@@ -14,7 +14,7 @@ fn an_older_game_lacks_nothing_its_own_content_refers_to() {
             };
             assert!(state.action.is_none_or(known), "{state:?}");
         }
-        for thing in &game.things {
+        for (_, thing) in game.things.iter() {
             let first = thing.states;
             let sounds = thing.sounds;
             let states = [
@@ -72,4 +72,27 @@ fn maps_hold_only_the_things_of_their_game() {
     let boom = GameDefinitions::builtin_for(Boom);
     assert_eq!(newer(&boom), [false, false, false, true, true]);
     assert_eq!(newer(GameDefinitions::builtin()), [true; 5]);
+}
+
+#[test]
+fn states_that_only_others_name_are_added() {
+    let mut game = GameDefinitions::builtin().clone();
+    let state = game.state_or_new(StateId(3_000)).unwrap();
+    let next = StateId(4_000);
+    game.replace_state(StateId(3_000), State { next, ..state });
+    let mut thing = game.thing_or_new(200).unwrap();
+    (thing.states.spawn, thing.editor_number) = (StateId(3_000), Some(20_000));
+    game.replace_thing(200, thing);
+    assert!(game.state(next).is_none());
+    game.add_missing_states();
+    assert_eq!(game.state(next).map(|it| it.next), Some(next));
+    let row = game.following_states([StateId(3_000)]);
+    assert_eq!(row, [StateId(3_000), next]);
+    let class = ActorClass::Thing(200);
+    assert_eq!(game.map_thing(20_000).map(|it| it.class), Some(class));
+
+    let mut mbf = GameDefinitions::builtin_for(Mbf);
+    assert!(mbf.sprite(SpriteId(145)).is_none());
+    mbf.replace_thing(200, thing);
+    assert!(mbf.thing(200).is_none() && mbf.thing(144).is_some());
 }

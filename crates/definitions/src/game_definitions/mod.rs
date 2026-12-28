@@ -1,7 +1,7 @@
 //! The numbered tables of a game: its states, sprite names, and where each
 //! class and weapon starts in them. DeHackEd patches use the same numbers.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
@@ -15,6 +15,8 @@ pub use arguments::StateArguments;
 pub use cheat::Cheat;
 pub use groups::ThingGroups;
 pub use names::NameTable;
+
+use slots::Slots;
 
 use crate::actors::{
     ActionFunction, ActorClass, AmmoType, StateLabel, WeaponType,
@@ -31,6 +33,7 @@ mod groups;
 mod names;
 mod origin;
 mod read;
+mod slots;
 #[cfg(test)]
 mod tests;
 
@@ -111,6 +114,20 @@ pub struct State {
 }
 
 impl State {
+    /// The number of the state besides the next that its action function may go
+    /// to, whether there is such a state or not.
+    fn jump(&self) -> Option<StateId> {
+        let action = self.action?;
+        let number = if action == ActionFunction::RandomJump {
+            self.misc[0]
+        } else if action.names_a_state() {
+            self.arguments.get(0)?
+        } else {
+            return None;
+        };
+        u32::try_from(number).ok().map(StateId)
+    }
+
     /// The frame's letter in sprite lumps, from `A`; `None` past the last
     /// one a lump name can hold.
     ///
@@ -187,14 +204,14 @@ pub struct WeaponFirstStates {
 pub struct GameDefinitions {
     /// The newest standard whose content this holds; `None` for all of it.
     limit: Option<CompatibilityStandard>,
-    states: Vec<State>,
-    sprites: Vec<LumpName>,
+    states: Slots<State>,
+    sprites: Slots<LumpName>,
     /// The lump of each sound; the first is none.
-    sounds: Vec<LumpName>,
+    sounds: Slots<LumpName>,
     /// The song lumps by number; 0 is none.
-    music: Vec<LumpName>,
-    /// By thing number; the first thing is number 1.
-    things: Vec<ActorDefinition>,
+    music: Slots<LumpName>,
+    /// By thing number; the first is 1.
+    things: Slots<ActorDefinition>,
     /// The few classes without a [thing number](ActorClass::thing_number).
     others: Vec<ActorDefinition>,
     /// The thing number that map things of each editor number have.
@@ -237,7 +254,7 @@ impl GameDefinitions {
     /// assert!(states.any(|state| state.tics == -1));
     /// ```
     pub fn states(&self) -> impl Iterator<Item = &State> {
-        self.states.iter()
+        self.states.iter().map(|(_, state)| state)
     }
 
     /// The four-letter name of a sprite, if there is one with this number.
@@ -296,7 +313,7 @@ impl GameDefinitions {
     pub fn effect_lump(&self, effect: SoundEffect) -> &str {
         let lump = effect.digital_lump();
         let original = &Self::builtin().sounds;
-        let index = original.iter().position(|it| it.as_str() == lump);
+        let index = original.find(|it| it.as_str() == lump);
         let renamed = index.and_then(|index| self.sounds.get(index));
         renamed.map_or(lump, LumpName::as_str)
     }
@@ -316,7 +333,7 @@ impl GameDefinitions {
     #[must_use]
     pub fn music_lump(&self, song: LumpName) -> LumpName {
         let original = &Self::builtin().music;
-        let index = original.iter().position(|&it| it == song);
+        let index = original.find(|&it| it == song);
         let renamed = index.and_then(|index| self.music.get(index));
         renamed.copied().unwrap_or(song)
     }
@@ -338,7 +355,7 @@ impl GameDefinitions {
     /// is 1. See the [example](Self::replace_thing).
     #[must_use]
     pub fn thing(&self, number: u16) -> Option<&ActorDefinition> {
-        self.things.get(usize::from(number).checked_sub(1)?)
+        self.things.get(number.into())
     }
 
     /// Changes the thing with this number to `thing`, for its map things as
@@ -358,9 +375,8 @@ impl GameDefinitions {
     /// # Ok::<(), &'static str>(())
     /// ```
     pub fn replace_thing(&mut self, number: u16, thing: ActorDefinition) {
-        let index = usize::from(number).checked_sub(1);
-        if let Some(old) = index.and_then(|it| self.things.get_mut(it)) {
-            *old = thing;
+        if self.thing_or_new(number).is_some() {
+            self.things.set(number.into(), thing);
             self.others = read::others(&self.things);
             self.map_things = read::map_things(&self.things);
         }
@@ -379,9 +395,10 @@ impl GameDefinitions {
     /// # Ok::<(), &'static str>(())
     /// ```
     pub fn replace_state(&mut self, id: StateId, state: State) {
-        let index = usize::try_from(id.0).ok();
-        if let Some(old) = index.and_then(|it| self.states.get_mut(it)) {
-            *old = state;
+        if self.state_or_new(id).is_some()
+            && let Ok(number) = usize::try_from(id.0)
+        {
+            self.states.set(number, state);
         }
     }
 
@@ -491,7 +508,7 @@ impl GameDefinitions {
         let first = thing.states.spawn;
         let mut id = first;
         // No row of states is longer than all of them.
-        for _ in 0..self.states.len() {
+        for _ in self.states() {
             let Some(state) = self.state(id) else { return true };
             if state.action.is_some() {
                 return false;
@@ -772,16 +789,7 @@ impl GameDefinitions {
     /// ```
     #[must_use]
     pub fn jump_from(&self, id: StateId) -> Option<StateId> {
-        let state = self.state(id)?;
-        let action = state.action?;
-        let number = if action == ActionFunction::RandomJump {
-            state.misc[0]
-        } else if action.names_a_state() {
-            state.arguments.get(0)?
-        } else {
-            return None;
-        };
-        let target = StateId(u32::try_from(number).ok()?);
+        let target = self.state(id)?.jump()?;
         self.state(target).map(|_| target)
     }
 
@@ -804,12 +812,13 @@ impl GameDefinitions {
         first: impl IntoIterator<Item = StateId>,
     ) -> Vec<StateId> {
         let mut found = Vec::new();
+        let mut seen = HashSet::new();
         for first in first {
             let mut ahead = vec![first];
             while let Some(mut id) = ahead.pop() {
                 while id != StateId::NULL
-                    && !found.contains(&id)
                     && let Some(state) = self.state(id)
+                    && seen.insert(id)
                 {
                     found.push(id);
                     ahead.extend(self.jump_from(id));

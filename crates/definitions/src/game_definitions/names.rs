@@ -1,6 +1,7 @@
 //! The tables of names that patches change by number or by the old name.
 
 use super::GameDefinitions;
+use super::slots::Slots;
 use crate::LumpName;
 
 /// A table of names that states, things and maps refer to by number.
@@ -13,8 +14,9 @@ use crate::LumpName;
 /// let bow = NameTable::Sounds.lump("bow").ok_or("no name")?;
 /// assert!(game.replace_name(NameTable::Sounds, number, bow));
 /// assert_eq!(game.effect_lump(SoundEffect::Pistol), "DSBOW");
-/// // There are not so many sounds.
-/// assert!(!game.replace_name(NameTable::Sounds, 5_000, bow));
+/// // Patches can add sounds, but no songs.
+/// assert!(game.replace_name(NameTable::Sounds, 5_000, bow));
+/// assert!(!game.replace_name(NameTable::Songs, 5_000, bow));
 /// # Ok::<(), &'static str>(())
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -59,7 +61,7 @@ impl NameTable {
     pub fn number_of(self, name: &str) -> Option<u32> {
         let lump = self.lump(name)?;
         let names = GameDefinitions::builtin().names(self);
-        let index = names.iter().position(|&it| it == lump)?;
+        let index = names.find(|&it| it == lump)?;
         u32::try_from(index).ok()
     }
 
@@ -81,14 +83,19 @@ impl NameTable {
 }
 
 impl GameDefinitions {
-    /// Changes the lump of a sprite, sound or song by number. Returns whether
-    /// there is one. See the [example](NameTable).
+    /// Changes the lump of a sprite, sound or song by number, or [adds] a sprite
+    /// or sound. Returns whether there is one now.
+    ///
+    /// [adds]: Self::takes_new_numbers
+    ///
+    /// See the [example](NameTable).
     pub fn replace_name(
         &mut self,
         table: NameTable,
         number: u32,
         lump: LumpName,
     ) -> bool {
+        let extends = table != NameTable::Songs && self.takes_new_numbers();
         let names = match table {
             NameTable::Sprites => &mut self.sprites,
             NameTable::Sounds => &mut self.sounds,
@@ -96,14 +103,16 @@ impl GameDefinitions {
         };
         let index = usize::try_from(number).ok();
         let index = index.filter(|&index| index >= table.first());
-        let Some(name) = index.and_then(|index| names.get_mut(index)) else {
+        let Some(index) =
+            index.filter(|&index| extends || names.get(index).is_some())
+        else {
             return false;
         };
-        *name = lump;
+        names.set(index, lump);
         true
     }
 
-    fn names(&self, table: NameTable) -> &[LumpName] {
+    fn names(&self, table: NameTable) -> &Slots<LumpName> {
         match table {
             NameTable::Sprites => &self.sprites,
             NameTable::Sounds => &self.sounds,

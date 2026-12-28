@@ -10,6 +10,7 @@ use serde::de::IntoDeserializer;
 use serde::de::value::Error;
 
 use super::cheat::codes_and_names;
+use super::slots::Slots;
 use super::{
     ActorDefinition, ActorSounds, AmmoDefinition, FirstStates, GameDefinitions,
     MiscDefinition, SoundId, SpriteId, State, StateArguments, StateId,
@@ -31,12 +32,15 @@ pub(super) const AMMUNITION: &str = include_str!("../../data/ammunition.txt");
 pub(super) const WEAPONS: &str = include_str!("../../data/weapons.txt");
 
 pub(super) fn builtin() -> GameDefinitions {
-    let sprites: Vec<_> = rows(SPRITES).filter_map(sprite).collect();
+    let mut sprites: Slots<_> = rows(SPRITES).filter_map(sprite).collect();
+    let states = rows(STATES).filter_map(|row| state(row, &sprites)).collect();
     let things = things();
+    let mut sounds = lumps("DS", SOUNDS);
+    extra_names(&mut sprites, &mut sounds);
     GameDefinitions {
         limit: None,
-        states: rows(STATES).filter_map(|row| state(row, &sprites)).collect(),
-        sounds: lumps("DS", SOUNDS),
+        states,
+        sounds,
         music: lumps("D_", MUSIC),
         others: others(&things),
         map_things: map_things(&things),
@@ -48,6 +52,21 @@ pub(super) fn builtin() -> GameDefinitions {
         strings: HashMap::new(),
         par_seconds: HashMap::new(),
         cheats: codes_and_names().map(|(code, _)| code.to_owned()).collect(),
+    }
+}
+
+/// Names the sprites from 145 and the sounds from 500 that patches may use
+/// without naming them. Source: DEHEXTRA.
+fn extra_names(sprites: &mut Slots<LumpName>, sounds: &mut Slots<LumpName>) {
+    for index in 0..100 {
+        if let Ok(name) = format!("SP{index:02}").parse() {
+            sprites.set(145 + index, name);
+        }
+    }
+    for index in 0..200 {
+        if let Ok(name) = format!("DSFRE{index:03}").parse() {
+            sounds.set(500 + index, name);
+        }
     }
 }
 
@@ -63,10 +82,10 @@ fn sprite(row: &str) -> Option<LumpName> {
     row.split_whitespace().nth(1)?.parse().ok()
 }
 
-fn state(row: &str, sprites: &[LumpName]) -> Option<State> {
+fn state(row: &str, sprites: &Slots<LumpName>) -> Option<State> {
     let mut columns = row.split_whitespace().skip(2);
     let name = columns.next()?;
-    let sprite = sprites.iter().position(|it| it.as_str() == name)?;
+    let sprite = sprites.find(|it| it.as_str() == name)?;
     let &[letter] = columns.next()?.as_bytes() else { return None };
     let tics = columns.next()?.parse().ok()?;
     let marks = columns.next()?;
@@ -90,7 +109,7 @@ fn state_id(number: &str) -> Option<StateId> {
 }
 
 /// The lumps a table names, from number 1. 0 is none.
-fn lumps(prefix: &str, table: &str) -> Vec<LumpName> {
+fn lumps(prefix: &str, table: &str) -> Slots<LumpName> {
     let lump = |row: &str| {
         let name = row.split_whitespace().nth(1)?;
         format!("{prefix}{name}").parse().ok()
@@ -137,7 +156,7 @@ fn weapon(row: &str) -> Option<WeaponDefinition> {
 }
 
 /// The things by number.
-fn things() -> Vec<ActorDefinition> {
+fn things() -> Slots<ActorDefinition> {
     let mut things: Vec<ActorDefinition> = Vec::new();
     for row in rows(THINGS) {
         if let Some(heading) = row.strip_prefix("thing ") {
@@ -158,12 +177,18 @@ fn things() -> Vec<ActorDefinition> {
             }
         }
     }
-    things
+    // Number 0 is no thing.
+    let mut slots = Slots::default();
+    for (number, thing) in (1..).zip(things) {
+        slots.set(number, thing);
+    }
+    slots
 }
 
 /// The classes without a thing number.
-pub(super) fn others(things: &[ActorDefinition]) -> Vec<ActorDefinition> {
-    let rocket = things.iter().find(|it| it.class == ActorClass::Rocket);
+pub(super) fn others(things: &Slots<ActorDefinition>) -> Vec<ActorDefinition> {
+    let rocket = ActorClass::Rocket.thing_number();
+    let rocket = rocket.and_then(|number| things.get(number.into()));
     // The first two are only ever held.
     [ActorClass::Fist, ActorClass::Pistol]
         .map(ActorDefinition::empty)
@@ -174,10 +199,12 @@ pub(super) fn others(things: &[ActorDefinition]) -> Vec<ActorDefinition> {
 
 /// The thing number of each editor number. The first thing with an editor
 /// number has it, as in `P_SpawnMapThing`.
-pub(super) fn map_things(things: &[ActorDefinition]) -> HashMap<u16, u16> {
+pub(super) fn map_things(things: &Slots<ActorDefinition>) -> HashMap<u16, u16> {
     let mut numbers = HashMap::new();
-    for (number, thing) in (1..).zip(things) {
-        if let Some(editor_number) = thing.editor_number {
+    for (number, thing) in things.iter() {
+        if let Some(editor_number) = thing.editor_number
+            && let Ok(number) = u16::try_from(number)
+        {
             numbers.entry(editor_number).or_insert(number);
         }
     }
