@@ -115,6 +115,49 @@ fn exit_sector_requests_an_exit_when_health_reaches_ten() {
     assert!(body.is_alive());
 }
 
+/// What one tic on a sector of `special` does under MBF21's rules to a player
+/// that `prepare` changed: the health left and the exit.
+fn mbf21_tic(
+    special: i32,
+    prepare: impl Fn(&mut PlayerBody),
+) -> (u16, Option<crate::ExitKind>) {
+    let mut map = level(&[]);
+    map.set_test_profile(CompatibilityProfile::new(
+        GameFamily::Doom,
+        CompatLevel::Mbf21,
+    ));
+    map.set_test_sector_light(0, 255, special);
+    map.set_level_tics(1);
+    let mut body = PlayerBody::spawn(&map).unwrap();
+    prepare(&mut body);
+    let exit = body.sector_tic(&mut map);
+    (body.inventory().health(), exit)
+}
+
+#[test]
+fn deadly_floors_kill_at_once_and_may_end_the_level() {
+    use crate::ExitKind::{Normal, Secret};
+    let bare = |_: &mut PlayerBody| {};
+    let suit = |body: &mut PlayerBody| {
+        body.inventory.powers.radiation_suit_tics = 100;
+    };
+    let invulnerable = |body: &mut PlayerBody| {
+        body.inventory.powers.invulnerability_tics = 100;
+    };
+    assert_eq!(mbf21_tic(0x1000, bare), (0, None));
+    assert_eq!(mbf21_tic(0x1000, suit), (100, None));
+    assert_eq!(mbf21_tic(0x1000, invulnerable), (100, None));
+    assert_eq!(mbf21_tic(0x1020, suit), (0, None));
+    assert_eq!(mbf21_tic(0x1020, invulnerable), (0, None));
+    assert_eq!(mbf21_tic(0x1040, bare), (0, Some(Normal)));
+    assert_eq!(mbf21_tic(0x1060, suit), (0, Some(Secret)));
+    let in_the_air = |body: &mut PlayerBody| {
+        body.grounded = false;
+        body.feet_z = 8.;
+    };
+    assert_eq!(mbf21_tic(0x1060, in_the_air), (100, None));
+}
+
 #[test]
 fn the_exit_sector_turns_god_mode_off_except_in_boom() {
     for (compat, keeps) in

@@ -73,6 +73,31 @@ impl RuntimeLevel {
         self.damage_by(id, amount, source, attacker)
     }
 
+    /// Kills actor `id` if it walks on a floor that kills monsters, and
+    /// returns whether it is still in the level. Source: MBF21's sector type
+    /// 8192.
+    pub(super) fn survives_floor(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) -> bool {
+        const DAMAGE: u16 = 10_000;
+        let Some(actor) = self.actor(id) else { return false };
+        let flags = actor.flags();
+        let dies = actor.grounded
+            && flags.shootable
+            && !flags.float
+            && !actor.is_voodoo_doll()
+            && self
+                .sector_at(actor.position())
+                .is_some_and(|sector| sector.special.kills_monsters);
+        if !dies {
+            return true;
+        }
+        self.damage_by(id, DAMAGE, None, player);
+        self.actor(id).is_some()
+    }
+
     /// Classic `P_DamageMobj`: takes `amount` from a living shootable
     /// actor's health and returns the health lost. The damage thrusts the
     /// actor away from the source's inflictor. A survivor may enter its

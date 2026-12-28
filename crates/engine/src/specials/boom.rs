@@ -7,12 +7,13 @@
 use super::doom::{self, Class};
 use super::{
     Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
-    CrusherAction, CrusherSound, DoorAction, DoorKind, ElevatorTarget,
-    FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
-    LiftTarget, LineAction, LineSpecial, LitPlane, PlaneDirection,
-    PlatformAction, PushAction, ScrollAction, ScrollDrive, ScrollEffect,
-    SectorDamage, SectorSpecial, SectorTarget, SpecialChange, StairAction,
-    SuitProtection, SurfaceChange, SurfaceModel, TeleportAction, Trigger,
+    CrusherAction, CrusherSound, DeadlyFloor, DoorAction, DoorKind,
+    ElevatorTarget, ExitKind, FloorAction, FloorTarget, KeyColor, KeyItem,
+    KeyLock, LiftAction, LiftTarget, LineAction, LineSpecial, LitPlane,
+    PlaneDirection, PlatformAction, PushAction, ScrollAction, ScrollDrive,
+    ScrollEffect, SectorDamage, SectorSpecial, SectorTarget, SpecialChange,
+    StairAction, SuitProtection, SurfaceChange, SurfaceModel, TeleportAction,
+    Trigger,
 };
 use crate::clock::tics;
 use crate::compat::CompatibilityProfile;
@@ -552,7 +553,21 @@ fn locked_door(raw: i32) -> LineSpecial {
 /// damage (5, 10 or 20), bit 7 a secret, bit 8 friction and bit 9 pushers.
 /// Classic damage and secret meanings of the low bits do not apply; type 4
 /// in the low bits sets 20-point damage, as Boom does at level start.
-pub(super) fn sector_special(raw: i32) -> SectorSpecial {
+///
+/// MBF21 adds bit 12, which makes bits 5–6 select a way to kill instead of a
+/// damage, and bit 13, a floor that kills walking monsters.
+pub(super) fn sector_special(
+    raw: i32,
+    profile: CompatibilityProfile,
+) -> SectorSpecial {
+    let mbf21 = profile.has_mbf21_specials();
+    let deadly_floor =
+        (mbf21 && raw & 0x1000 != 0).then_some(match (raw >> 5) & 0x3 {
+            0 => DeadlyFloor::Unprotected,
+            1 => DeadlyFloor::Always,
+            2 => DeadlyFloor::Exit(ExitKind::Normal),
+            _ => DeadlyFloor::Exit(ExitKind::Secret),
+        });
     let low = super::doom::sector_special(raw & 0x1F);
     let damage = if raw & 0x1F == 4 { 3 } else { (raw >> 5) & 0x3 };
     SectorSpecial {
@@ -565,6 +580,7 @@ pub(super) fn sector_special(raw: i32) -> SectorSpecial {
             3 => Some((20, SuitProtection::Partial)),
             _ => None,
         }
+        .filter(|_| deadly_floor.is_none())
         .map(|(amount, suit)| SectorDamage {
             amount,
             suit,
@@ -573,6 +589,8 @@ pub(super) fn sector_special(raw: i32) -> SectorSpecial {
         secret: raw & 0x80 != 0,
         friction: raw & 0x100 != 0,
         pushers: raw & 0x200 != 0,
-        recognized: low.recognized && raw < 0x400,
+        deadly_floor,
+        kills_monsters: mbf21 && raw & 0x2000 != 0,
+        recognized: low.recognized && raw < if mbf21 { 0x4000 } else { 0x400 },
     }
 }

@@ -391,6 +391,8 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
     sector specials. Every map's scene built with the movable-sector set.
   * Every classic number has a typed action that runs. See the [action inventory](../linedef-action-reference.md).
 * **Partial**: Boom generalized line specials (0x2F80–0x7FFF) and generalized sector bits.
+  * MBF21's sector bits 12 and 13, floors that kill players or walking monsters at once, exist under its rules.
+    Evidence: `player/tests/damage.rs` and `actors/damage/tests.rs`.
   * Every generalized family decodes and runs. `doors.rs`, `floors.rs` and `ceilings.rs` in `movers/tests/`, and
     `movers/platform/tests.rs`, cover every target, speed and change.
 * **Partial**: Boom's numbered line specials.

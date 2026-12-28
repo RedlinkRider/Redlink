@@ -66,7 +66,7 @@ pub fn decode_sector_special(
         return SectorSpecial { raw, recognized: false, ..SectorSpecial::NONE };
     }
     if profile.has_generalized_specials() && raw >= 32 {
-        boom::sector_special(raw)
+        boom::sector_special(raw, profile)
     } else {
         doom::sector_special(raw)
     }

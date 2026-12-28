@@ -102,7 +102,8 @@ evidence in the records of [line specials](../architecture/line-specials.md#comp
 * the line flag that passes a use on to the lines behind it;
 * MBF21's line flags that block walking monsters or players, which flag 2048 turns off with all others that Doom lacks,
   unless `OPTIONS` says otherwise; and
-* generalized sector types: light, damage, secrets, friction and pushers.
+* generalized sector types: light, damage, secrets, friction and pushers, and MBF21's floors that kill
+  players, also with an exit, or walking monsters.
 
 Every line number of Boom's [mapping reference](https://github.com/fragglet/boomref/blob/trunk/boomref.txt) and MBF's
 two sky lines have an action, which a test checks. A scan of 665 maps in add-on WADs on 2026-12-26 found no other line

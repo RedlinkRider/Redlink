@@ -695,7 +695,7 @@ pub enum ScrollDrive {
 }
 
 /// The route requested by a classic level exit.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum ExitKind {
     /// Exit the current level normally.
     Normal,
@@ -843,6 +843,18 @@ pub struct SectorDamage {
     pub ends_level: bool,
 }
 
+/// How the floor of a sector kills players at once, whatever their health.
+/// Source: MBF21's alternate damage mode.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub enum DeadlyFloor {
+    /// Only players without a radiation suit or invulnerability.
+    Unprotected,
+    /// Every player.
+    Always,
+    /// Every player, and the level ends by this exit.
+    Exit(ExitKind),
+}
+
 /// A door that a sector schedules for itself at level start.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum TimedDoor {
@@ -869,6 +881,12 @@ pub struct SectorSpecial {
     pub friction: bool,
     /// Whether the wind, currents and points that push bodies work.
     pub pushers: bool,
+    /// Whether and how the floor kills players.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadly_floor: Option<DeadlyFloor>,
+    /// Whether the floor kills monsters that walk.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kills_monsters: bool,
     /// Whether the active profile defines `raw`. Undefined values have no
     /// effect; classic engines would abort on some of them.
     pub recognized: bool,
@@ -884,6 +902,8 @@ impl SectorSpecial {
         timed_door: None,
         friction: false,
         pushers: false,
+        deadly_floor: None,
+        kills_monsters: false,
         recognized: true,
     };
 }

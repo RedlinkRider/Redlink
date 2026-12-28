@@ -447,6 +447,26 @@ fn boom_sector_bits_add_damage_secret_friction_and_pushers() {
 }
 
 #[test]
+fn mbf21_sector_bits_add_floors_that_kill() {
+    for (bits, floor) in [
+        (0, DeadlyFloor::Unprotected),
+        (0x20, DeadlyFloor::Always),
+        (0x40, DeadlyFloor::Exit(ExitKind::Normal)),
+        (0x60, DeadlyFloor::Exit(ExitKind::Secret)),
+    ] {
+        let raw = 0x1000 | bits | 1;
+        let mbf21 = sector(raw, CompatLevel::Mbf21);
+        assert_eq!(mbf21.deadly_floor, Some(floor));
+        assert_eq!(mbf21.light, Some(LightEffect::Flicker));
+        assert!(mbf21.recognized && mbf21.damage.is_none());
+        let mbf = sector(raw, CompatLevel::Mbf);
+        assert!(!mbf.recognized && mbf.deadly_floor.is_none());
+    }
+    assert!(sector(0x2000, CompatLevel::Mbf21).kills_monsters);
+    assert!(!sector(0x2000, CompatLevel::Mbf).kills_monsters);
+}
+
+#[test]
 fn other_games_and_formats_have_no_translator_yet() {
     let strife =
         CompatibilityProfile::new(GameFamily::Strife, CompatLevel::Doom19);

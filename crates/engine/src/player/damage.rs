@@ -2,12 +2,15 @@
 
 use super::PlayerBody;
 use crate::level::{MapPoint, RuntimeLevel};
-use crate::specials::{SectorDamage, SuitProtection};
+use crate::specials::{DeadlyFloor, ExitKind, SectorDamage, SuitProtection};
 use redlink_definitions::SoundEffect;
 use serde::{Deserialize, Serialize};
 
 /// Most damage the pain flash remembers. Source: `100` in `P_DamageMobj`.
 const MAX_DAMAGE_COUNT: u8 = 100;
+/// Hit points a floor that kills at once takes. Source: MBF21's
+/// `P_PlayerInSpecialSector`.
+const DEADLY_FLOOR_DAMAGE: u16 = 10_000;
 /// Level tics between hits from a damaging floor. Source: `leveltime & 0x1f`.
 const SECTOR_DAMAGE_TICS: u32 = 32;
 /// Chance out of 256 that a radiation suit leaks. Source: `P_Random() < 5`.
@@ -128,10 +131,14 @@ impl PlayerBody {
     /// Applies the special of the sector a live player stands on for one
     /// world tic: a secret found, damage every 32 tics of level time, and on
     /// an exit sector Doom's god mode off and an exit once health is 10 or less.
-    /// Returns whether to exit. Source: `P_PlayerInSpecialSector`.
-    pub(crate) fn sector_tic(&mut self, level: &mut RuntimeLevel) -> bool {
+    /// A deadly floor kills at once. Returns the exit to take, if any. Source:
+    /// `P_PlayerInSpecialSector`.
+    pub(crate) fn sector_tic(
+        &mut self,
+        level: &mut RuntimeLevel,
+    ) -> Option<ExitKind> {
         if !self.is_alive() {
-            return false;
+            return None;
         }
         self.absolute_god_mode = !level.profile().god_mode_has_limits();
         let sector_id = level.point_sector(self.position).ok();
@@ -146,12 +153,15 @@ impl PlayerBody {
         self.in_exit_sector = sector
             .and_then(|sector| sector.special.damage)
             .is_some_and(|damage| damage.ends_level);
-        let damage = sector.and_then(|sector| {
-            (self.grounded && self.feet_z <= sector.floor_height)
-                .then_some(sector.special.damage)
-                .flatten()
-        });
-        let Some(damage) = damage else { return false };
+        let special = sector
+            .filter(|sector| {
+                self.grounded && self.feet_z <= sector.floor_height
+            })
+            .map(|sector| sector.special)?;
+        if let Some(floor) = special.deadly_floor {
+            return self.touch_deadly_floor(floor, level);
+        }
+        let damage = special.damage?;
         if damage.ends_level && !self.absolute_god_mode {
             self.inventory.god_mode = false;
         }
@@ -159,7 +169,27 @@ impl PlayerBody {
         if !stopped && level.level_tics().is_multiple_of(SECTOR_DAMAGE_TICS) {
             self.apply_damage(level.player_damage(damage.amount));
         }
-        damage.ends_level && self.is_alive() && self.inventory.health <= 10
+        (damage.ends_level && self.is_alive() && self.inventory.health <= 10)
+            .then_some(ExitKind::Normal)
+    }
+
+    /// Kills the player on `floor`, as far as it can, and returns the exit it
+    /// opens, which god mode does not stop.
+    fn touch_deadly_floor(
+        &mut self,
+        floor: DeadlyFloor,
+        level: &RuntimeLevel,
+    ) -> Option<ExitKind> {
+        let powers = &self.inventory.powers;
+        let protected =
+            powers.radiation_suit_tics > 0 || powers.invulnerability_tics > 0;
+        if floor != DeadlyFloor::Unprotected || !protected {
+            self.apply_damage(level.player_damage(DEADLY_FLOOR_DAMAGE));
+        }
+        match floor {
+            DeadlyFloor::Exit(exit) => Some(exit),
+            DeadlyFloor::Unprotected | DeadlyFloor::Always => None,
+        }
     }
 
     /// Whether a radiation suit stops this tic's `damage`; it leaks on some

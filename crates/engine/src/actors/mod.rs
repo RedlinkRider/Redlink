@@ -101,7 +101,7 @@ impl RuntimeLevel {
         if self.profile().objects_tip_over_ledges() {
             self.tip_over_ledge(id);
         }
-        true
+        !self.profile().has_mbf21_specials() || self.survives_floor(id, player)
     }
 
     /// Counts down the state of actor `id` and enters the next one when it

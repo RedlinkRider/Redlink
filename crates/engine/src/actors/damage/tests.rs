@@ -300,3 +300,23 @@ fn killed_gunners_drop_their_ammo_or_guns() {
         assert_eq!(drop.type_id(), Some(gun));
     }
 }
+
+#[test]
+fn some_mbf21_floors_kill_monsters_that_walk() {
+    use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
+    const CACODEMON: u16 = 3005;
+    for (compat, class, dies) in [
+        (CompatLevel::Mbf21, ZOMBIEMAN, true),
+        (CompatLevel::Mbf21, CACODEMON, false),
+        (CompatLevel::Mbf, ZOMBIEMAN, false),
+    ] {
+        let (mut level, _) = room();
+        let profile = CompatibilityProfile::new(GameFamily::Doom, compat);
+        level.set_test_profile(profile);
+        level.set_test_sector_light(0, 255, 0x2000);
+        let id = level.add_test_monster(point(100., 0.), class);
+        level.step_actors(None);
+        let health = level.actor(id).unwrap().health();
+        assert_eq!(health <= 0, dies, "{compat:?} {class}");
+    }
+}

@@ -130,14 +130,14 @@ pub use player::{
 pub use scroll::ScrolledSurface;
 pub use specials::{
     Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
-    CrusherAction, CrusherSound, DoorAction, DoorKind, ElevatorTarget,
-    ExitKind, FloorAction, FloorTarget, KeyColor, KeyItem, KeyLock, LiftAction,
-    LiftTarget, LightAction, LightEffect, LineAction, LineActivator,
-    LineSpecial, LitPlane, PlaneDirection, PlatformAction, PushAction,
-    ScrollAction, ScrollDrive, ScrollEffect, SectorDamage, SectorSpecial,
-    SectorTarget, SpecialChange, StairAction, SuitProtection, SurfaceChange,
-    SurfaceModel, TeleportAction, TimedDoor, Trigger, decode_line_special,
-    decode_sector_special,
+    CrusherAction, CrusherSound, DeadlyFloor, DoorAction, DoorKind,
+    ElevatorTarget, ExitKind, FloorAction, FloorTarget, KeyColor, KeyItem,
+    KeyLock, LiftAction, LiftTarget, LightAction, LightEffect, LineAction,
+    LineActivator, LineSpecial, LitPlane, PlaneDirection, PlatformAction,
+    PushAction, ScrollAction, ScrollDrive, ScrollEffect, SectorDamage,
+    SectorSpecial, SectorTarget, SpecialChange, StairAction, SuitProtection,
+    SurfaceChange, SurfaceModel, TeleportAction, TimedDoor, Trigger,
+    decode_line_special, decode_sector_special,
 };
 pub use things::{DoomPickupKind, doom_pickup_kind};
 pub use tic_command::{TicCommand, TicCommandBuilder, TicInput};

@@ -57,8 +57,8 @@
 - Patches can give states MBF21's arguments and use its action functions for monsters: attacks,
   missiles that seek, spawned things, jumps on a condition, changes of flags and raising corpses.
   Those for weapons work too, so a patch can build a weapon of its own.
-- Under MBF21's rules lines can block walking monsters or players alone, and
-  lines 1024 to 1026 scroll walls.
+- Under MBF21's rules lines can block walking monsters or players alone,
+  lines 1024 to 1026 scroll walls, and floors can kill at once.
 - Patches cannot use what is newer than the level a WAD names in `COMPLVL`; the log lists it.
 
 ### Fixed bugs

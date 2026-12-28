@@ -6,7 +6,6 @@ use crate::actors::CustomShooter;
 use crate::level::{RuntimeLevel, SightBody};
 use crate::movers::SectorMovers;
 use crate::player::{PlayerBody, WeaponAttack};
-use crate::specials::ExitKind;
 
 /// Damage past the player's health that gibs a voodoo doll: the spawn health.
 /// Source: `P_KillMobj`.
@@ -47,8 +46,8 @@ impl SectorMovers {
         player: &mut PlayerBody,
     ) {
         player.fade_flashes();
-        if player.sector_tic(level) {
-            self.request_exit(ExitKind::Normal);
+        if let Some(exit) = player.sector_tic(level) {
+            self.request_exit(exit);
         }
         self.fire_weapon(level, player);
         level.set_player_angle_degrees(player.yaw_radians().to_degrees());
