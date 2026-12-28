@@ -7,7 +7,7 @@ use crate::level::{
 use crate::random::GameplayRandom;
 use crate::specials::KeyLock;
 use crate::tic_command::{TicCommandBuilder, TicInput};
-use redlink_definitions::{GameDefinitions, SoundEffect};
+use redlink_definitions::SoundEffect;
 use serde::{Deserialize, Serialize};
 
 mod contact;
@@ -280,8 +280,7 @@ impl PlayerBody {
         let bounds =
             level.sector(sector).ok_or(PlayerSpawnError::OutsideLevel)?;
         let feet_z = bounds.floor_height + start.height;
-        inventory.set_missing_weapons(level.missing_weapons());
-        inventory.set_definitions(level.definitions());
+        inventory.follow_rules_of(level);
         let weapon =
             PlayerWeapon::bring_up(level.definitions(), &mut inventory);
         Ok(Self {
@@ -325,18 +324,14 @@ impl PlayerBody {
         })
     }
 
-    /// Goes on with the definitions of `game` after loading a game.
+    /// Goes on with the definitions and rules of `level` after loading a game.
     pub(crate) fn restore_definitions(
         &mut self,
-        game: &'static GameDefinitions,
+        level: &RuntimeLevel,
     ) -> Result<(), RestoreError> {
-        self.inventory.set_definitions(game);
+        self.inventory.follow_rules_of(level);
+        let game = level.definitions();
         self.weapon.as_mut().map_or(Ok(()), |it| it.restore_states(game))
-    }
-
-    /// Sets the weapons the game lacks, which are never selected.
-    pub(crate) fn set_missing_weapons(&mut self, weapons: &[WeaponType]) {
-        self.inventory.set_missing_weapons(weapons);
     }
 
     /// Inventory carried into the next level after level-local power effects

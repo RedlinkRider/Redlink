@@ -5,7 +5,7 @@ use redlink_definitions::GameDefinitions;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::cheats::BeholdPower;
-use crate::level::{Definitions, SkillLevel};
+use crate::level::{Definitions, RuntimeLevel, SkillLevel};
 use crate::things::DoomPickupKind;
 
 use super::powers::{
@@ -13,8 +13,8 @@ use super::powers::{
     PlayerPowers, RADIATION_SUIT_TICS,
 };
 
-use redlink_definitions::actors::WeaponFlags;
 pub use redlink_definitions::actors::{AmmoType, WeaponType};
+use redlink_definitions::actors::{WeaponFlag, WeaponFlags};
 
 /// Health, armor, ammunition, weapons and powers gained from pickups.
 ///
@@ -74,6 +74,10 @@ pub struct PlayerInventory {
     /// Not saved either, for the same reason.
     #[serde(skip)]
     game: Definitions,
+    /// Whether the weapons' flags decide what new ammunition changes to. Not
+    /// saved: it comes from the level's rules.
+    #[serde(skip)]
+    changes_by_flags: bool,
     pub(super) powers: PlayerPowers,
     /// Whether damage is ignored. Source: `CF_GODMODE`.
     pub(super) god_mode: bool,
@@ -170,6 +174,7 @@ impl PlayerInventory {
             pending_weapon: None,
             missing_weapons: 0,
             game: Definitions(game),
+            changes_by_flags: false,
             powers: PlayerPowers::new(),
             god_mode: false,
             no_clipping: false,
@@ -256,9 +261,11 @@ impl PlayerInventory {
         self.game = Definitions(game);
     }
 
-    /// The flags of the weapon in hand.
-    pub(crate) fn weapon_flags(self) -> WeaponFlags {
-        self.game.0.weapon(self.ready_weapon).flags
+    /// Goes on with the ammunition, weapons and rules of `level`.
+    pub(super) fn follow_rules_of(&mut self, level: &RuntimeLevel) {
+        self.set_definitions(level.definitions());
+        self.set_missing_weapons(level.missing_weapons());
+        self.changes_by_flags = level.profile().ammo_changes_weapons_by_flags();
     }
 
     /// The ammunition the weapon in hand uses; `None` if it uses none.
@@ -266,6 +273,16 @@ impl PlayerInventory {
     #[must_use]
     pub fn ready_ammo(self) -> Option<AmmoType> {
         self.game.0.weapon(self.ready_weapon).ammo_type
+    }
+
+    /// The flags of the weapon in hand.
+    pub(crate) fn weapon_flags(self) -> WeaponFlags {
+        self.game.0.weapon(self.ready_weapon).flags
+    }
+
+    /// Whether the weapon in hand has `flag`.
+    pub(super) fn weapon_has(self, flag: WeaponFlag) -> bool {
+        self.weapon_flags().has(flag)
     }
 
     /// The `IDFA` cheat, or with `keys` the `IDKFA` cheat: every weapon, full
@@ -384,7 +401,8 @@ impl PlayerInventory {
 
     /// The weapon classic `P_CheckAmmo` changes to when the one in hand is
     /// out of ammo, best first. The original asks for these kinds of
-    /// ammunition, whatever a patch lets the weapons use.
+    /// ammunition, whatever a patch lets the weapons use, unless it also says
+    /// how much they use per shot.
     pub(super) fn change_for_ammo(&mut self) {
         let choice = [
             (WeaponType::PlasmaRifle, Some(AmmoType::Cells), 1),
@@ -399,6 +417,10 @@ impl PlayerInventory {
         ]
         .into_iter()
         .find(|&(weapon, kind, needed)| {
+            let own = self.game.0.weapon(weapon);
+            let (kind, needed) = own
+                .ammo_per_shot
+                .map_or((kind, needed), |needed| (own.ammo_type, needed));
             self.can_select(weapon)
                 && kind.is_none_or(|kind| self.ammo(kind) >= needed)
         });
@@ -433,6 +455,34 @@ impl PlayerInventory {
             _ => return,
         };
         if self.can_select(weapon) {
+            self.change_weapon(weapon);
+        }
+    }
+
+    /// Changes weapons for ammunition of `kind`, of which the player had
+    /// `previous`: from one that may be changed to the last by number that
+    /// lacked ammunition and now has enough. Source: the MBF21 specification.
+    fn change_by_flags(&mut self, kind: AmmoType, previous: u16) {
+        let game = self.game.0;
+        let ready = game.weapon(self.ready_weapon);
+        if !ready.flags.has(WeaponFlag::AutoSwitchFrom)
+            || ready.ammo_type == Some(kind)
+        {
+            return;
+        }
+        let now = self.ammo(kind);
+        let fires_again = |&weapon: &WeaponType| {
+            let new = game.weapon(weapon);
+            let needed = new.ammo_needed();
+            self.can_select(weapon)
+                && !new.flags.has(WeaponFlag::NoAutoSwitchTo)
+                && new.ammo_type == Some(kind)
+                && previous < needed
+                && needed <= now
+        };
+        if let Some(weapon) =
+            WeaponType::ALL.into_iter().rev().find(fires_again)
+        {
             self.change_weapon(weapon);
         }
     }
@@ -640,7 +690,9 @@ impl PlayerInventory {
         let previous = *ammo;
         *ammo = previous.saturating_add(amount).min(maximum);
         let gained = *ammo > previous;
-        if gained && previous == 0 {
+        if gained && self.changes_by_flags {
+            self.change_by_flags(kind, previous);
+        } else if gained && previous == 0 {
             self.change_for_new_ammo(kind);
         }
         gained

@@ -65,7 +65,7 @@ and the texts and cheats, as far as classic patches and Boom's extension go.
 - [x] **4. Friendly monsters.**
 - [x] **5. Monster behavior**, with its entries in `OPTIONS`.
 - [x] **6. Objects tip over ledges.**
-- [ ] **7. MBF21's properties** of things, states and weapons.
+- [x] **7. MBF21's properties** of things, states and weapons.
 - [ ] **8. MBF21's action functions**, which take arguments.
 - [ ] **9. MBF21's line flags and sector types.**
 - [ ] **10. More slots:** DEHEXTRA's additional slots and DSDHacked's extensible tables.

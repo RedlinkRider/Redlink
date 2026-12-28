@@ -531,9 +531,10 @@ impl GameDefinitions {
     ///
     /// let mut game = GameDefinitions::builtin().clone();
     /// let bfg = game.weapon(WeaponType::Bfg9000);
-    /// let cheap = WeaponDefinition { ammo_use: 1, ..bfg };
+    /// let cheap = WeaponDefinition { ammo_per_shot: Some(1), ..bfg };
     /// game.replace_weapon(WeaponType::Bfg9000, cheap);
     /// assert_eq!(game.weapon(WeaponType::Bfg9000), cheap);
+    /// assert_eq!((bfg.ammo_needed(), cheap.ammo_needed()), (40, 1));
     /// ```
     pub fn replace_weapon(
         &mut self,

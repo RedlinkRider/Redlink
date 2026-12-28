@@ -129,6 +129,7 @@ fn weapon(row: &str) -> Option<WeaponDefinition> {
     Some(WeaponDefinition {
         ammo_type,
         ammo_use,
+        ammo_per_shot: None,
         flags,
         states,
     })

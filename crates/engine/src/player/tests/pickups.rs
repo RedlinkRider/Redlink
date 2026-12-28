@@ -7,6 +7,7 @@ use redlink_definitions::{
 };
 
 use super::*;
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{SkillLevel, SoundOrigin};
 use crate::things::DoomPickupKind;
 
@@ -408,4 +409,37 @@ fn a_patch_changes_starting_health_and_what_armor_and_spheres_give() {
     assert_eq!((inventory.armor(), inventory.armor_class()), (50, 1));
     inventory.give_all_weapons(true);
     assert_eq!((inventory.armor(), inventory.armor_class()), (200, 2));
+}
+
+#[test]
+fn by_mbf21s_rules_flags_decide_what_new_ammunition_changes_to() {
+    let mut game = GameDefinitions::builtin().clone();
+    let old = game.weapon(WeaponType::SuperShotgun);
+    let hungry = WeaponDefinition { ammo_per_shot: Some(6), ..old };
+    game.replace_weapon(WeaponType::SuperShotgun, hungry);
+    let game: &'static GameDefinitions = Box::leak(Box::new(game));
+    let change = |rules, pickups: &[DoomPickupKind]| {
+        let mut map = level(&[]);
+        map.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
+        let mut inventory = PlayerInventory::new(game);
+        inventory.follow_rules_of(&map);
+        inventory.set_definitions(game);
+        inventory.give_all_weapons(false);
+        inventory.use_ammo(AmmoType::Shells, u16::MAX);
+        for &pickup in pickups {
+            inventory.apply_pickup(pickup, SkillLevel::Medium, false);
+        }
+        inventory.pending_weapon()
+    };
+    let shells = DoomPickupKind::Shells;
+    let shotgun = Some(WeaponType::Shotgun);
+    assert_eq!(change(CompatLevel::Mbf21, &[shells]), shotgun);
+    // The second four are enough for the super shotgun.
+    let both = [shells, shells];
+    let super_shotgun = Some(WeaponType::SuperShotgun);
+    assert_eq!(change(CompatLevel::Mbf21, &both), super_shotgun);
+    assert_eq!(change(CompatLevel::Boom, &both), shotgun);
 }

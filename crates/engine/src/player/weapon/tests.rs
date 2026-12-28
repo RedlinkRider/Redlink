@@ -1,5 +1,9 @@
-use redlink_definitions::actors::{ActorClass, StateLabel};
-use redlink_definitions::{GameDefinitions, SoundEffect, State, StateId};
+use redlink_definitions::actors::{
+    ActorClass, StateLabel, WeaponFlag, WeaponFlags,
+};
+use redlink_definitions::{
+    GameDefinitions, SoundEffect, State, StateId, WeaponDefinition,
+};
 
 use super::super::inventory::PlayerInventory;
 use super::{
@@ -586,4 +590,43 @@ fn a_state_with_a_place_of_its_own_moves_the_weapon_there_at_once() {
     // Ready again, it is back at rest.
     shots(&mut weapon, &mut inventory, |_| false, 30);
     assert_eq!(weapon.offset(1.0), [0.0, WEAPON_TOP]);
+}
+
+/// The pistol with a change by a patch, raised.
+fn changed_pistol(
+    change: impl FnOnce(&mut WeaponDefinition),
+) -> (PlayerWeapon, PlayerInventory) {
+    let mut game = GameDefinitions::builtin().clone();
+    let mut pistol = game.weapon(WeaponType::Pistol);
+    change(&mut pistol);
+    game.replace_weapon(WeaponType::Pistol, pistol);
+    let game: &'static GameDefinitions = Box::leak(Box::new(game));
+    let mut inventory = PlayerInventory::new(game);
+    let mut weapon = PlayerWeapon::bring_up(game, &mut inventory).unwrap();
+    for _ in 0..16 {
+        step(&mut weapon, false, true, &mut inventory);
+    }
+    (weapon, inventory)
+}
+
+#[test]
+fn a_weapon_uses_as_much_ammunition_per_shot_as_a_patch_says() {
+    let (mut weapon, mut inventory) =
+        changed_pistol(|pistol| pistol.ammo_per_shot = Some(20));
+    // 50 bullets are enough for two shots.
+    assert_eq!(shots(&mut weapon, &mut inventory, |_| true, 100).len(), 2);
+    assert_eq!(inventory.ammo(AmmoType::Bullets), 10);
+}
+
+#[test]
+fn only_silent_weapons_alert_nobody() {
+    for silent in [false, true] {
+        let (mut weapon, mut inventory) = changed_pistol(|pistol| {
+            if silent {
+                pistol.flags = WeaponFlags::from_bits(WeaponFlag::Silent.bit());
+            }
+        });
+        step(&mut weapon, true, true, &mut inventory);
+        assert_eq!(weapon.take_noise(), !silent);
+    }
 }

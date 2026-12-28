@@ -1,5 +1,6 @@
 use redlink_definitions::actors::{
-    ActionFunction, ActorClass, ActorFlags, AmmoType, Mbf21Flag, WeaponType,
+    ActionFunction, ActorClass, ActorFlags, AmmoType, Mbf21Flag, WeaponFlags,
+    WeaponType,
 };
 use redlink_definitions::{
     ActorDefinition, ActorSounds, Cheat, FirstStates, GameDefinitions,
@@ -441,6 +442,27 @@ fn misc_takes_every_classic_property() {
     };
     assert_eq!(game.misc(), expected);
     assert_eq!(game.weapon(WeaponType::Bfg9000).ammo_use, 15);
+}
+
+#[test]
+fn weapons_have_the_properties_mbf21_gave_them() {
+    let (game, problems) = applied(
+        b"Weapon 1\n\
+          MBF21 Bits = SILENT+NOAUTOFIRE\n\
+          Ammo per shot = 3\n\
+          Weapon 3\n\
+          Ammo per shot = -1\n\
+          Weapon 6\n\
+          Ammo per shot = 5\n\
+          Misc 0\n\
+          BFG Cells/Shot = 15\n",
+    );
+    assert_eq!(problems, ["line 5: there is no ammo per shot -1"]);
+    let pistol = game.weapon(WeaponType::Pistol);
+    assert_eq!(pistol.flags, WeaponFlags::from_bits(6));
+    assert_eq!((pistol.ammo_use, pistol.ammo_per_shot), (1, Some(3)));
+    assert_eq!(game.weapon(WeaponType::Chaingun).ammo_per_shot, None);
+    assert_eq!(game.weapon(WeaponType::Bfg9000).ammo_needed(), 15);
 }
 
 #[test]

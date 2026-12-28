@@ -142,10 +142,10 @@ Monsters behave as [each level's rules](../architecture/actors.md) say, with the
 `friend_distance`, `dog_jumping` and `monkeys` entries of `OPTIONS`. These entries have no effect yet: `player_helpers`,
 `weapon_recoil`, `comp_infcheat`, `comp_skymap` and `comp_thingsectorlight`.
 
-MBF21's properties of things (groups, `MBF21 Bits`, rip sound, fast speed and melee range) and of states work, except in a WAD
-whose `COMPLVL` asks for an older level.
+MBF21's properties of things (groups, `MBF21 Bits`, rip sound, fast speed and melee range), states and weapons work,
+except in a WAD whose `COMPLVL` asks for an older level.
 
-**Missing:** MBF21's properties of weapons, its action functions with arguments and the additional slots. The
+**Missing:** MBF21's action functions with arguments and the additional slots. The
 [working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary

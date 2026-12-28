@@ -426,16 +426,18 @@ Each follows the action function of the same name, with its classic numbers:
 
 The player carries one weapon sprite and a flash sprite, stepped once per world tic before monsters, as classic
 `P_MovePsprites` does. A weapon starts lowered and rises 6 units per tic (`Raise`) to its `Ready` state. `WeaponReady`
-fires while attack is held and the ammo suffices; a press shorter than a tic still fires. The rocket launcher and
-BFG9000 wait for a new press. While ready, the weapon sways with the player's bob.
+fires while attack is held and the ammo suffices; a press shorter than a tic still fires. Weapons with `NOAUTOFIRE`,
+the rocket launcher and BFG9000, wait for a new press. While ready, the weapon sways with the player's bob.
 
 `ReFire` fires again while attack is held; only the first pistol or chaingun shot of such a run is accurate. A number
 key, a new weapon or running out of ammo makes another weapon pending: the one in hand lowers and the new one rises. A
 dead player's weapon lowers out of view and stays there.
 
-While the player holds the chainsaw, or another weapon with `NOTHRUST` in
-[`weapons.txt`](../../crates/definitions/data/weapons.txt), nothing the player hurts is pushed, not even by a rocket
-fired before.
+What the original does for single weapons is a flag of the weapon in [`weapons.txt`](../../crates/definitions/data/weapons.txt),
+by MBF21's names: `NOTHRUST`, `SILENT`, `NOAUTOFIRE`, `FLEEMELEE`, `AUTOSWITCHFROM` and `NOAUTOSWITCHTO`. The last two
+count only under MBF21's rules, where new ammunition changes to the last weapon by number that lacked it and can now fire.
+While the player holds the chainsaw, or another weapon with `NOTHRUST`, nothing the player hurts is pushed, not even by a
+rocket fired before.
 
 The world tic resolves each attack the weapon reports (`WeaponAttack`): bullets of the pistol, shotgun and chaingun
 through `RuntimeLevel::fire_player_bullets`, the super shotgun's 20 wide pellets, the punch, the chainsaw's cut, or a

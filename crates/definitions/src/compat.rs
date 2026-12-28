@@ -732,6 +732,14 @@ impl CompatibilityProfile {
         !self.turns_on(CompatOption::Falloff)
     }
 
+    /// Whether the flags of the weapons decide which of them new ammunition
+    /// brings into the player's hand. Source: MBF21's changes to
+    /// `P_GiveAmmo`. See the [example](Self).
+    #[must_use]
+    pub fn ammo_changes_weapons_by_flags(self) -> bool {
+        self.level.standard().includes(CompatibilityStandard::Mbf21)
+    }
+
     /// How near a friend comes to the one it follows, in map units. Source:
     /// `friend_distance`. See the [example](Self).
     #[must_use]

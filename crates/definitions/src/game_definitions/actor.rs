@@ -269,10 +269,22 @@ pub struct AmmoDefinition {
 pub struct WeaponDefinition {
     /// `None` for weapons that use no ammunition.
     pub ammo_type: Option<AmmoType>,
-    /// Ammunition used per attack.
+    /// Ammunition the original's weapon needs per attack.
     pub ammo_use: u16,
+    /// Ammunition a patch has it need and use instead, whatever the action
+    /// function that fires.
+    pub ammo_per_shot: Option<u16>,
     /// How it differs from other weapons, by the names of MBF21.
     pub flags: WeaponFlags,
     /// Where each thing it can do starts in the states.
     pub states: super::WeaponFirstStates,
+}
+
+impl WeaponDefinition {
+    /// Ammunition it takes to attack. See the
+    /// [example](super::GameDefinitions::replace_weapon).
+    #[must_use]
+    pub fn ammo_needed(&self) -> u16 {
+        self.ammo_per_shot.unwrap_or(self.ammo_use)
+    }
 }

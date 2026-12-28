@@ -3,7 +3,7 @@
 use std::f64::consts::TAU;
 
 use redlink_definitions::actors::{
-    ActionFunction, ActorClass, StateLabel, WeaponType,
+    ActionFunction, ActorClass, StateLabel, WeaponFlag, WeaponType,
 };
 
 use redlink_definitions::{GameDefinitions, SoundEffect, StateId};
@@ -26,6 +26,8 @@ const RESTING_X: f64 = 1.0;
 const RAISE_SPEED: f64 = 6.0;
 /// Pellets in one shotgun blast. Source: `A_FireShotgun`.
 const SHOTGUN_PELLETS: u8 = 7;
+/// Shells in one super shotgun blast. Source: `A_FireShotgun2`.
+const SUPER_SHOTGUN_SHELLS: u16 = 2;
 /// Level tics per weapon bob cycle. Source: `128` fine angles per tic in
 /// `A_WeaponReady`.
 const WEAPON_BOB_PERIOD_TICS: f64 = 64.0;
@@ -344,7 +346,7 @@ impl PlayerWeapon {
             }
             ActionFunction::FireCGun => self.fire_chaingun(input.inventory),
             ActionFunction::FireShotgun2 => {
-                self.use_ammo(input.inventory);
+                self.use_ammo(input.inventory, SUPER_SHOTGUN_SHELLS);
                 self.show_flash(0);
                 Some(WeaponAttack::SuperShotgunBlast)
             }
@@ -399,8 +401,8 @@ impl PlayerWeapon {
     }
 
     /// `WeaponReady`: lowers the weapon to change it or once the player is
-    /// dead, fires while attack is held, the rocket launcher and BFG only on
-    /// a new press, and otherwise sways it with the player's bob.
+    /// dead, fires while attack is held, the rocket launcher, BFG and others
+    /// that do not autofire only on a new press, and otherwise sways it with the player's bob.
     fn weapon_ready(
         &mut self,
         input: &mut WeaponInput<'_>,
@@ -409,11 +411,8 @@ impl PlayerWeapon {
             return self.set_state(StateLabel::Deselect, input);
         }
         if input.attack {
-            let repeats = !matches!(
-                input.inventory.ready_weapon(),
-                WeaponType::RocketLauncher | WeaponType::Bfg9000
-            );
-            if !self.attack_down || repeats {
+            let waits = input.inventory.weapon_has(WeaponFlag::NoAutoFire);
+            if !self.attack_down || !waits {
                 self.attack_down = true;
                 return self.fire(input);
             }
@@ -449,12 +448,12 @@ impl PlayerWeapon {
     }
 
     /// Classic `P_FireWeapon`: enters `Fire` and makes noise when there is
-    /// enough ammo.
+    /// enough ammo, unless the weapon is silent.
     fn fire(&mut self, input: &mut WeaponInput<'_>) -> Option<WeaponAttack> {
         if !self.check_ammo(input) {
             return None;
         }
-        self.noise = true;
+        self.noise = !input.inventory.weapon_has(WeaponFlag::Silent);
         self.set_state(StateLabel::Fire, input)
     }
 
@@ -475,7 +474,7 @@ impl PlayerWeapon {
         let weapon = self.game().weapon(inventory.ready_weapon());
         weapon
             .ammo_type
-            .is_none_or(|ammo| inventory.ammo(ammo) >= weapon.ammo_use)
+            .is_none_or(|ammo| inventory.ammo(ammo) >= weapon.ammo_needed())
     }
 
     /// `FireCGun`: fires one bullet, accurate unless attack has been held,
@@ -506,7 +505,7 @@ impl PlayerWeapon {
         count: u8,
         accurate: bool,
     ) -> Option<WeaponAttack> {
-        self.use_ammo(inventory);
+        self.use_ammo(inventory, 1);
         self.show_flash(flash_offset);
         Some(WeaponAttack::GunShots { count, accurate })
     }
@@ -518,14 +517,22 @@ impl PlayerWeapon {
         inventory: &mut PlayerInventory,
         action: ActionFunction,
     ) -> Option<WeaponAttack> {
-        self.use_ammo(inventory);
+        let usual = if action == ActionFunction::FireBfg {
+            self.game().weapon(WeaponType::Bfg9000).ammo_use
+        } else {
+            1
+        };
+        self.use_ammo(inventory, usual);
         Some(WeaponAttack::Missile { class: action.missile_class()? })
     }
 
-    fn use_ammo(&self, inventory: &mut PlayerInventory) {
+    /// Uses the ammo of one attack: what a patch says for the weapon, or else
+    /// the `usual` amount of the action function. Source: MBF21's `Ammo per
+    /// shot`.
+    fn use_ammo(&self, inventory: &mut PlayerInventory, usual: u16) {
         let weapon = self.game().weapon(inventory.ready_weapon());
         if let Some(ammo) = weapon.ammo_type {
-            inventory.use_ammo(ammo, weapon.ammo_use);
+            inventory.use_ammo(ammo, weapon.ammo_per_shot.unwrap_or(usual));
         }
     }
 

@@ -1,7 +1,8 @@
 //! What the blocks of a patch change in the game's definitions.
 
 use redlink_definitions::actors::{
-    ActionFunction, ActorFlags, AmmoType, Mbf21Flag, Mbf21Flags, WeaponType,
+    ActionFunction, ActorFlags, AmmoType, Mbf21Flag, Mbf21Flags, WeaponFlag,
+    WeaponFlags, WeaponType,
 };
 use redlink_definitions::{
     ActorDefinition, AmmoDefinition, CompatibilityStandard, GameDefinitions,
@@ -24,8 +25,8 @@ const INFIGHTING_ON: i32 = 221;
 /// The bit of a state's `MBF21 Bits` that halves its tics with fast monsters.
 /// Source: `STATEF_SKILL5FAST`.
 const SKILL5_FAST: u32 = 0x1;
-/// The properties MBF21 added to things and states, in lower case.
-const MBF21_PROPERTIES: [&str; 7] = [
+/// The properties MBF21 added to things, states and weapons, in lower case.
+const MBF21_PROPERTIES: [&str; 8] = [
     "infighting group",
     "projectile group",
     "splash group",
@@ -33,6 +34,7 @@ const MBF21_PROPERTIES: [&str; 7] = [
     "rip sound",
     "fast speed",
     "melee range",
+    "ammo per shot",
 ];
 
 type Change = Result<(), ProblemKind>;
@@ -167,8 +169,9 @@ impl BlockKind {
         standard: CompatibilityStandard,
     ) -> Change {
         let name = property.name.to_ascii_lowercase();
-        let added = matches!(self, Self::Thing(_) | Self::Frame(_))
-            && MBF21_PROPERTIES.contains(&name.as_str());
+        let added =
+            matches!(self, Self::Thing(_) | Self::Frame(_) | Self::Weapon(_))
+                && MBF21_PROPERTIES.contains(&name.as_str());
         if added && !standard.includes(CompatibilityStandard::Mbf21) {
             return Err(ProblemKind::TooNew(format!("`{}`", property.name)));
         }
@@ -357,7 +360,8 @@ fn change_action(
     Ok(())
 }
 
-/// Source: DeHackEd's names for the fields of `weaponinfo_t`.
+/// Source: DeHackEd's names for the fields of `weaponinfo_t`, and those of
+/// the MBF21 specification.
 fn change_weapon(
     weapon: &mut WeaponDefinition,
     property: &Property,
@@ -383,6 +387,19 @@ fn change_weapon(
         "bobbing frame" => states.ready = state()?,
         "shooting frame" => states.fire = state()?,
         "firing frame" => states.flash = state()?,
+        "ammo per shot" => {
+            if number(property)? < 0 {
+                return Err(missing(property));
+            }
+            weapon.ammo_per_shot = Some(amount(property)?);
+        }
+        "mbf21 bits" => {
+            let bit =
+                |name: &str| WeaponFlag::from_name(name).map(WeaponFlag::bit);
+            let (bits, unknown) = flag_bits(property, bit);
+            weapon.flags = WeaponFlags::from_bits(bits);
+            return unknown;
+        }
         _ => return Err(unsupported(&property.name)),
     }
     Ok(())
@@ -421,7 +438,10 @@ fn change_misc(game: &mut GameDefinitions, property: &Property) -> Change {
         "idkfa armor class" => misc.idkfa_armor_class = class()?,
         "bfg cells/shot" => {
             let old = game.weapon(WeaponType::Bfg9000);
-            let bfg = WeaponDefinition { ammo_use: amount()?, ..old };
+            let ammo_use = amount()?;
+            // The last one in the patch counts.
+            let ammo_per_shot = old.ammo_per_shot.map(|_| ammo_use);
+            let bfg = WeaponDefinition { ammo_use, ammo_per_shot, ..old };
             game.replace_weapon(WeaponType::Bfg9000, bfg);
         }
         "monsters infight" => {

@@ -502,7 +502,8 @@ for a classic or community concept.
   and ID24 extend it further. Doom Wiki usage.
 * **MBF21 flags.** The second word of flags that MBF21 gives things, mostly
   for rules the original keeps for one class, such as bosses. Source: the
-  `MBF21 Bits` field of its specification. Code: `Mbf21Flags`.
+  `MBF21 Bits` field of its specification. Weapons have some of their own.
+  Code: `Mbf21Flags`, `WeaponFlags`.
 * **UMAPINFO.** A lump that describes maps, their order and their
   intermissions, shared by several source ports. Doom Wiki usage.
 * **UDMF.** The Universal Doom Map Format, which stores a map as text with

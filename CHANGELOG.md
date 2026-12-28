@@ -52,6 +52,8 @@
 - Patches can give things MBF21's properties: groups that do not fight, shoot or blow up each other,
   missiles that rip through bodies, low gravity, melee range, speed on Nightmare and the traits that
   only bosses, lost souls or the cyberdemon had.
+- Patches can also give weapons MBF21's flags and `Ammo per shot`. Under MBF21's rules new ammunition
+  changes to the best weapon it lets fire again.
 - Under MBF21's rules lines can block walking monsters or players alone.
 - Patches cannot use what is newer than the level a WAD names in `COMPLVL`; the log lists it.
 
