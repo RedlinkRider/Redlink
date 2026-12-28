@@ -171,6 +171,11 @@ fn no_property_of_mbf21_gets_into_an_older_game() {
         "Frame 5\nArgs1 = 1",
         "Weapon 1\nMBF21 Bits = SILENT",
         "Weapon 1\nAmmo per shot = 3",
+        "Thing 145\nHit points = 5",
+        "Frame 1076\nDuration = 5",
+        "Frame 5\nNext frame = 1076",
+        "Frame 5\nSprite number = 145",
+        "Thing 2\nPain sound = 500",
     ] {
         let patch = Patch::read(format!("{text}\n").as_bytes());
         for standard in [Vanilla, Boom, Mbf] {

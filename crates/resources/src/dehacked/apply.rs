@@ -64,6 +64,7 @@ impl Patch {
                 report(block.line, kind);
             }
         }
+        game.add_missing_states();
         for (line, name) in self.surplus_arguments(game) {
             let kind = ProblemKind::SurplusArgument(name.to_owned());
             problems.push(Problem { line, kind });
@@ -121,21 +122,22 @@ impl Block {
                 let missing = |known| absent(known, format!("thing {number}"));
                 let number =
                     u16::try_from(number).map_err(|_| missing(false))?;
-                let known = GameDefinitions::builtin().thing(number).is_some();
+                let known =
+                    GameDefinitions::builtin().thing_or_new(number).is_some();
                 let mut thing =
-                    *game.thing(number).ok_or_else(|| missing(known))?;
+                    game.thing_or_new(number).ok_or_else(|| missing(known))?;
                 each(&mut |property| change_thing(&mut thing, property, game));
                 game.replace_thing(number, thing);
             }
             &BlockKind::Frame(number) => {
                 let id = StateId(number);
-                let mut state = *existing_state(game, id)?;
+                let mut state = existing_state(game, id)?;
                 each(&mut |property| change_state(&mut state, property, game));
                 game.replace_state(id, state);
             }
             &BlockKind::Pointer { frame } => {
                 let id = StateId(frame);
-                let mut state = *existing_state(game, id)?;
+                let mut state = existing_state(game, id)?;
                 each(&mut |property| change_action(&mut state, property, game));
                 game.replace_state(id, state);
             }
@@ -353,11 +355,11 @@ fn change_state(
             let sprite = u32::try_from(number(property)?).map(SpriteId);
             changed.sprite = sprite
                 .ok()
-                .filter(|&sprite| game.sprite(sprite).is_some())
-                .ok_or_else(|| {
-                    let known = |it| GameDefinitions::original_sprite(it);
-                    missing_from(sprite.ok().and_then(known), property)
-                })?;
+                .filter(|&sprite| {
+                    // A later line may name it.
+                    game.sprite(sprite).is_some() || game.takes_new_numbers()
+                })
+                .ok_or_else(|| missing_from(sprite.ok(), property))?;
         }
         "sprite subnumber" => {
             let number = number(property)?;
@@ -524,7 +526,7 @@ fn name_action(game: &mut GameDefinitions, property: &Property) -> Change {
         .filter(|(word, _)| word.eq_ignore_ascii_case("frame"))
         .and_then(|(_, frame)| frame.trim().parse().ok());
     let id = StateId(frame.ok_or_else(unknown)?);
-    let mut state = *existing_state(game, id)?;
+    let mut state = existing_state(game, id)?;
     // Some patches add a remark after the name.
     let name = property.value.split_whitespace().next().unwrap_or_default();
     state.action = if name.eq_ignore_ascii_case("NULL") {
@@ -623,11 +625,8 @@ fn numbered<T: Copy>(
 fn existing_state(
     game: &GameDefinitions,
     id: StateId,
-) -> Result<&State, ProblemKind> {
-    game.state(id).ok_or_else(|| {
-        let known = GameDefinitions::builtin().state(id).is_some();
-        absent(known, format!("frame {}", id.0))
-    })
+) -> Result<State, ProblemKind> {
+    game.state_or_new(id).ok_or_else(|| absent(true, format!("frame {}", id.0)))
 }
 
 fn state(
@@ -635,10 +634,9 @@ fn state(
     game: &GameDefinitions,
 ) -> Result<StateId, ProblemKind> {
     let id = u32::try_from(number(property)?).map(StateId);
-    id.ok().filter(|&id| game.state(id).is_some()).ok_or_else(|| {
-        let known = |id| GameDefinitions::builtin().state(id);
-        missing_from(id.ok().and_then(known), property)
-    })
+    id.ok()
+        .filter(|&id| game.state_or_new(id).is_some())
+        .ok_or_else(|| missing_from(id.ok(), property))
 }
 
 fn sound(
@@ -647,11 +645,12 @@ fn sound(
 ) -> Result<SoundId, ProblemKind> {
     let id = u32::try_from(number(property)?).map(SoundId);
     id.ok()
-        .filter(|&id| id == SoundId(0) || game.sound_lump(id).is_some())
-        .ok_or_else(|| {
-            let known = |id| GameDefinitions::builtin().sound_lump(id);
-            missing_from(id.ok().and_then(known), property)
+        .filter(|&id| {
+            id == SoundId(0)
+                || game.sound_lump(id).is_some()
+                || game.takes_new_numbers()
         })
+        .ok_or_else(|| missing_from(id.ok(), property))
 }
 
 fn number(property: &Property) -> Result<i32, ProblemKind> {

@@ -128,8 +128,7 @@ numbers but two, which Boom and MBF ignore, too: 282 in `hg.wad`, Doom Legacy's 
 `Sprite`, which holds a place in the original's program file and which Boom ignores too.
 
 Boom's extension applies: `[CODEPTR]`, `[STRINGS]`, `[PARS]` and the names of flags. So do `[SPRITES]`, `[SOUNDS]` and
-`[MUSIC]` of later ports. Strings that other ports added, such as obituaries, are left out and listed in the log. So are
-numbers past the tables of the original and MBF. A patch file may include others; a patch in a WAD may not, as in Boom.
+`[MUSIC]` of later ports. Strings that other ports added, such as obituaries, are left out and listed in the log. A patch file may include others; a patch in a WAD may not, as in Boom.
 
 MBF's action functions `Detonate`, `Spawn`, `Turn`, `Face`, `Scratch`, `PlaySound`, `RandomJump`, `Die`,
 `Mushroom` and `LineEffect` work in any patch, and so do its flags `BOUNCES` and `TOUCHY`. Only a WAD
@@ -154,7 +153,9 @@ Patches can give MBF21's `Args1` to `Args8` to states, for `MonsterMeleeAttack`,
 `NoiseAlert` only if the target is the player. The log names an argument that the action function does not take; the
 specification has the game stop there.
 
-**Missing:** the additional slots. The [working plan](../plans/boom-to-id24.md) has the steps.
+Patches can add states, things, sprites and sounds under any number, as with DSDHacked, but things only up to 65535.
+Those of DEHEXTRA have their names, such as `SP00` and `DSFRE000`, from the start. A WAD whose `COMPLVL` asks for an older
+level cannot use them.
 
 ## Status vocabulary
 

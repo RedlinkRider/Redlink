@@ -555,12 +555,12 @@ fn states_take_action_functions_by_name() {
           FRAME 2 = look\n\
           Frame 10 = NULL\n\
           Frame 3 = BetaSkullAttack\n\
-          Frame 99999 = Look\n\
+          Frame -5 = Look\n\
           Thing = Look\n",
     );
     let expected = [
         "line 7: `BetaSkullAttack` is not supported yet",
-        "line 8: there is no frame 99999",
+        "line 8: unknown text `Frame -5`",
         "line 9: unknown text `Thing`",
     ];
     assert_eq!(problems, expected);
@@ -636,17 +636,51 @@ fn sections_rename_by_number_or_by_the_original_name() {
     );
     let expected = [
         "line 4: `LONG1` cannot be the name of a lump of this kind",
-        "line 5: there is no sprite 247",
         "line 8: there is no sound 0",
         "line 12: there is no song shotgn",
     ];
     assert_eq!(problems, expected);
-    let sprites = [0, 29].map(|id| game.sprite(SpriteId(id)));
-    assert_eq!(sprites, [Some("POSS"), Some("FROG")]);
+    let sprites = [0, 29, 247].map(|id| game.sprite(SpriteId(id)));
+    assert_eq!(sprites, [Some("POSS"), Some("FROG"), Some("NEWS")]);
     assert_eq!(game.effect_lump(SoundEffect::Pistol), "DSBOW");
     assert_eq!(game.effect_lump(SoundEffect::Shotgun), "DSBOOM");
     let first = "D_RUNNIN".parse().unwrap();
     assert_eq!(game.music_lump(first).as_str(), "D_WALKS");
+}
+
+#[test]
+fn patches_can_add_things_states_sprites_and_sounds() {
+    let (game, problems) = applied(
+        b"Thing 2005 (New)\n\
+          ID # = 20005\n\
+          Initial frame = 10667\n\
+          Alert sound = 720\n\
+          Pain sound = 500\n\
+          Frame 10667\n\
+          Sprite number = 260\n\
+          Duration = 5\n\
+          Next frame = 10668\n\
+          [CODEPTR]\n\
+          Frame 10700 = Look\n\
+          [SPRITES]\n\
+          260 = NEWS\n\
+          SP00 = OLDS\n\
+          [SOUNDS]\n\
+          720 = bark\n",
+    );
+    assert_eq!(problems, [""; 0]);
+    let thing = game.map_thing(20_005).unwrap();
+    assert_eq!(thing.class, ActorClass::Thing(2005));
+    assert_eq!(game.sound_lump(thing.sounds.see), Some("DSBARK"));
+    assert_eq!(game.sound_lump(thing.sounds.pain), Some("DSFRE000"));
+    let state = game.state(thing.states.spawn).unwrap();
+    assert_eq!(game.sprite(state.sprite), Some("NEWS"));
+    assert_eq!(game.sprite(SpriteId(145)), Some("OLDS"));
+    // Nothing describes the next one, which stays forever and unseen.
+    let last = game.state(state.next).unwrap();
+    assert_eq!((last.next, last.tics), (state.next, -1));
+    let action = game.state(StateId(10_700)).unwrap().action;
+    assert_eq!(action, Some(ActionFunction::Look));
 }
 
 #[test]
@@ -655,14 +689,14 @@ fn what_cannot_be_applied_is_reported_and_changes_nothing() {
         b"Thing 0\n\
           Hit points = 1\n\
           Thing 70000\n\
-          Frame 99999\n\
+          Ammo 5\n\
           Thing 2\n\
           Hit points = many\n\
-          Death frame = 99999\n\
+          Death frame = -7\n\
           Pain sound = -5\n\
           Retro Bits = 3\n\
           Frame 174\n\
-          Sprite number = 5000\n\
+          Sprite number = -3\n\
           Sprite subnumber = 1000\n\
           Weapon 1\n\
           Ammo type = 4\n\
@@ -674,12 +708,12 @@ fn what_cannot_be_applied_is_reported_and_changes_nothing() {
     let expected = [
         "line 1: there is no thing 0",
         "line 3: there is no thing 70000",
-        "line 4: there is no frame 99999",
+        "line 4: there is no ammo 5",
         "line 6: `many` is not a number",
-        "line 7: there is no death frame 99999",
+        "line 7: there is no death frame -7",
         "line 8: there is no pain sound -5",
         "line 9: `Retro Bits` is not supported yet",
-        "line 11: there is no sprite number 5000",
+        "line 11: there is no sprite number -3",
         "line 12: there is no sprite subnumber 1000",
         "line 14: there is no ammo type 4",
         "line 15: there is no weapon 9",
