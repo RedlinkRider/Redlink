@@ -403,6 +403,13 @@ impl RuntimeActor {
         self.state = Some(state);
     }
 
+    /// Takes over what the map says of `thing`: whether it waits in ambush
+    /// and whether it is a friend. Source: `P_SpawnMapThing`.
+    const fn follow_map_thing(&mut self, thing: &RuntimeThing) {
+        self.ambush = thing.flags & super::DOOM_THING_AMBUSH != 0;
+        self.flags.friend |= thing.flags & super::MBF_THING_FRIEND != 0;
+    }
+
     /// Whether hits draw blood from this actor. Source: `MF_NOBLOOD`.
     pub(crate) const fn bleeds(&self) -> bool {
         !self.flags.no_blood
@@ -558,6 +565,10 @@ impl RuntimeLevel {
             actor.flags.solid = definition.flags.solid;
         }
         self.bring_to_life(id, definition);
+        if let Some(actor) = self.actor_mut(id).filter(|it| it.state.is_some())
+        {
+            actor.follow_map_thing(thing);
+        }
         Ok(id)
     }
 
@@ -572,9 +583,11 @@ impl RuntimeLevel {
             return;
         }
         let state = self.map_monster_state(definition);
+        let reaction_time = self.first_reaction_time(definition);
         if let Some(actor) = self.actor_mut(id) {
             if let Some(state) = state {
                 actor.begin(state);
+                actor.reaction_time = reaction_time;
             }
             actor.health = definition.health;
         }
@@ -612,19 +625,24 @@ impl RuntimeLevel {
             spawn_angle_degrees(thing.angle_degrees),
         )?;
         let state = self.map_monster_state(definition);
-        let reaction_time = match (self.skill, state) {
-            (SkillLevel::Nightmare, _) | (_, None) => 0,
-            (_, Some(_)) => definition.reaction_time,
-        };
+        let reaction_time = self.first_reaction_time(definition);
         if let Some(actor) = self.actors.get_mut(id) {
             if let Some(state) = state {
                 actor.begin(state);
+                actor.reaction_time = reaction_time;
             }
-            actor.reaction_time = reaction_time;
-            actor.ambush = thing.flags & super::DOOM_THING_AMBUSH != 0;
-            actor.flags.friend |= thing.flags & super::MBF_THING_FRIEND != 0;
+            actor.follow_map_thing(thing);
         }
         Ok(id)
+    }
+
+    /// The tics a new actor waits before it may attack, none on Nightmare.
+    /// Source: `P_SpawnMobj`.
+    fn first_reaction_time(&self, definition: &ActorDefinition) -> i32 {
+        match self.skill {
+            SkillLevel::Nightmare => 0,
+            _ => definition.reaction_time,
+        }
     }
 
     /// The spawn state a map monster starts in, a random part of the way

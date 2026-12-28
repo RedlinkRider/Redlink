@@ -420,13 +420,7 @@ fn a_dead_lost_soul_vanishes_with_or_without_monsters() {
     }
 }
 
-#[test]
-fn a_decoration_patched_to_be_shot_is_an_actor() {
-    let mut level =
-        one_sector_level(&[(32, 16, 0, 1, 7), (48, 16, 0, COLUMN, 7)]);
-    level.start_new_game(SkillLevel::Medium);
-    assert_eq!(level.actors().count(), 0);
-
+fn patch_column_to_be_shot(level: &mut RuntimeLevel) {
     level.patch_test_definitions(|game| {
         let number = (1..=137)
             .find(|&it| game.thing(it).unwrap().editor_number == Some(COLUMN))
@@ -434,8 +428,37 @@ fn a_decoration_patched_to_be_shot_is_an_actor() {
         let mut column = *game.thing(number).unwrap();
         column.flags.shootable = true;
         column.health = 20;
+        column.reaction_time = 8;
         game.replace_thing(number, column);
     });
+}
+
+/// The map can have it wait in ambush and make it a friend, as any monster.
+#[test]
+fn a_decoration_patched_to_be_shot_follows_the_flags_of_its_map_thing() {
+    // On all skills, in ambush, a friend.
+    let flags = 0x07 | 0x08 | 0x80;
+    let mut level =
+        one_sector_level(&[(32, 16, 0, 1, 7), (48, 16, 0, COLUMN, flags)]);
+    patch_column_to_be_shot(&mut level);
+    for (skill, reaction_time) in
+        [(SkillLevel::Medium, 8), (SkillLevel::Nightmare, 0)]
+    {
+        level.start_new_game(skill);
+        let column = level.actors().next().unwrap();
+        assert!(column.ambush && column.flags().friend);
+        assert_eq!(column.reaction_time, reaction_time);
+    }
+}
+
+#[test]
+fn a_decoration_patched_to_be_shot_is_an_actor() {
+    let mut level =
+        one_sector_level(&[(32, 16, 0, 1, 7), (48, 16, 0, COLUMN, 7)]);
+    level.start_new_game(SkillLevel::Medium);
+    assert_eq!(level.actors().count(), 0);
+
+    patch_column_to_be_shot(&mut level);
     level.start_new_game(SkillLevel::Medium);
     let id = level.actors().next().unwrap().id();
     assert!(level.actor(id).unwrap().is_solid());

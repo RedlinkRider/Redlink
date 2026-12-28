@@ -70,6 +70,9 @@
 - Voodoo dolls glide on over a floor at -32768 and keep pushing against an object until it is gone,
   as in the original. KDiKDiZD's hidden machinery stopped without this, such as its first door.
 
+- Decorations that a patch turns into monsters wait in ambush or are friends when the map says so,
+  and have the delay before their first attack.
+
 - Missiles that a patch gives gravity fall in flight. They flew straight.
 
 - Maps with many carrying floors run at full speed. The first map of Eviternity II, with over a
