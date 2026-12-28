@@ -270,21 +270,8 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let Some(missile) = self.actor(id) else { return };
-        let class = |actor: &RuntimeActor| {
-            actor.state.map(|state| state.class().species())
-        };
         let shooter = missile.shooter;
-        let shooter_class = match shooter {
-            Some(ActorTarget::Actor(shooter)) => {
-                self.actor(shooter).and_then(&class)
-            }
-            _ => None,
-        };
-        let Some(target) = self.actor(victim) else { return };
-        let spared = !self.definitions().misc().monsters_infight
-            && shooter_class.is_some()
-            && shooter_class == class(target);
-        if !target.is_shootable() || spared {
+        if !self.is_hurt_by(missile, victim) {
             return;
         }
         let inflictor = missile.sight_body();
@@ -295,6 +282,34 @@ impl RuntimeLevel {
             thrusts: true,
         });
         self.damage_by(victim, damage, source, player);
+    }
+
+    /// Whether actor `victim` can be shot and `missile` does not spare it, as it
+    /// does the shooter's own species or [group], unless a patch turns that
+    /// off.
+    ///
+    /// [group]: redlink_definitions::ThingGroups
+    pub(super) fn is_hurt_by(
+        &self,
+        missile: &RuntimeActor,
+        victim: ActorId,
+    ) -> bool {
+        let Some(victim) = self.actor(victim).filter(|it| it.is_shootable())
+        else {
+            return false;
+        };
+        let shooter = match missile.shooter {
+            Some(ActorTarget::Actor(shooter)) => self.actor(shooter),
+            _ => None,
+        };
+        let Some(shooter) = shooter else { return true };
+        let species = |actor: &RuntimeActor| {
+            actor.state.map(|state| state.class().species())
+        };
+        let same =
+            species(shooter).is_some() && species(shooter) == species(victim);
+        self.definitions().misc().monsters_infight
+            || !victim.groups().withstands_shots_of(shooter.groups(), same)
     }
 
     /// Classic `P_ZMovement` for a missile: it explodes on reaching the
@@ -337,7 +352,8 @@ impl RuntimeLevel {
             };
         }
         if !flags.no_gravity {
-            self.set_rise(id, after_gravity(dz));
+            let rise = after_gravity(missile, dz);
+            self.set_rise(id, rise);
         }
         if feet_z + height > ceiling {
             self.set_actor_pose(id, position, (ceiling - height).max(floor));

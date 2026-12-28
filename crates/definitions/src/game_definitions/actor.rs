@@ -1,6 +1,6 @@
 //! The properties of one actor class.
 
-use super::FirstStates;
+use super::{FirstStates, ThingGroups};
 use crate::actors::{ActorClass, ActorFlags, AmmoType};
 
 /// The number of a sound effect, as in DeHackEd; 0 is none. See the
@@ -73,7 +73,8 @@ pub struct ActorSounds {
 /// let game = GameDefinitions::builtin();
 /// let demon = game.actor(ActorClass::Demon);
 /// assert_eq!((demon.editor_number, demon.health), (Some(3002), 150));
-/// assert_eq!((demon.radius, demon.walking_speed()), (30.0, 10.0));
+/// assert_eq!((demon.radius, demon.walking_speed(false)), (30.0, 10));
+/// assert_eq!(demon.melee_range, 64.0);
 /// assert_eq!(game.sound_lump(demon.sounds.see), Some("DSSGTSIT"));
 ///
 /// // Missiles count their speed in fractions of a map unit.
@@ -100,9 +101,14 @@ pub struct ActorDefinition {
     /// tic for missiles. See [`Self::walking_speed`] and
     /// [`Self::missile_speed`].
     pub speed: i32,
-    /// The speed with fast monsters, as on Nightmare, if it differs.
-    /// DECORATE: `FastSpeed`.
+    /// The speed with fast monsters, as on Nightmare, if it differs. Source:
+    /// MBF21's `Fast speed`.
     pub fast_speed: Option<i32>,
+    /// How near its target must be for a melee attack, in map units. Source:
+    /// `MELEERANGE`, and MBF21's `Melee range`.
+    pub melee_range: f64,
+    /// Whom it spares, and who spares it.
+    pub groups: ThingGroups,
     /// Mass used to compute thrust from damage.
     pub mass: i32,
     /// Missile impact damage multiplier.
@@ -133,6 +139,8 @@ impl ActorDefinition {
             height: 0.0,
             speed: 0,
             fast_speed: None,
+            melee_range: 64.0,
+            groups: ThingGroups::default(),
             mass: 0,
             damage: 0,
             pain_chance: 0,
@@ -167,18 +175,18 @@ impl ActorDefinition {
         }
     }
 
-    /// Map units per chase step. See the [example](Self).
+    /// Map units per chase step, with or without fast monsters.
+    /// See the [example](Self).
     #[must_use]
-    pub fn walking_speed(&self) -> f64 {
-        f64::from(self.speed)
+    pub fn walking_speed(&self, fast: bool) -> i32 {
+        self.fast_speed.filter(|_| fast).unwrap_or(self.speed)
     }
 
     /// Map units per tic as a missile, with or without fast monsters.
     /// See the [example](Self).
     #[must_use]
     pub fn missile_speed(&self, fast: bool) -> f64 {
-        let speed = self.fast_speed.filter(|_| fast).unwrap_or(self.speed);
-        f64::from(speed) / 65_536.0
+        f64::from(self.walking_speed(fast)) / 65_536.0
     }
 }
 

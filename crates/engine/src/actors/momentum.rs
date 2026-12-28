@@ -10,7 +10,7 @@ use crate::level::{
     approx_distance, query_position,
 };
 use redlink_definitions::SoundEffect;
-use redlink_definitions::actors::ActorFlags;
+use redlink_definitions::actors::{ActorFlags, Mbf21Flag};
 
 /// Fall per tic gravity adds. Source: `GRAVITY`.
 const GRAVITY: f64 = 1.0;
@@ -415,7 +415,7 @@ fn fall(
         feet_z = floor;
         rise = rise.max(0.0);
     } else if !actor.flags().no_gravity {
-        rise = after_gravity(rise);
+        rise = after_gravity(actor, rise);
     }
     if wrapped_height(feet_z + actor.height) > ceiling {
         rise = rise.min(0.0);
@@ -424,10 +424,12 @@ fn fall(
     (feet_z, rise)
 }
 
-/// The vertical momentum `rise` after a tic of gravity in the air. A fall
-/// starts twice as fast. Source: `P_ZMovement`.
-pub(super) fn after_gravity(rise: f64) -> f64 {
-    if rise == 0.0 { -2.0 * GRAVITY } else { rise - GRAVITY }
+/// The vertical momentum `rise` of `actor` after a tic of gravity in the air. A
+/// fall starts twice as fast. Source: `P_ZMovement`.
+pub(super) fn after_gravity(actor: &RuntimeActor, rise: f64) -> f64 {
+    let light = actor.flags().mbf21.has(Mbf21Flag::LowGravity);
+    let gravity = if light { GRAVITY / 8.0 } else { GRAVITY };
+    if rise == 0.0 { -2.0 * gravity } else { rise - gravity }
 }
 
 /// `height` as the original's `fixed_t` holds it, which goes on at the other

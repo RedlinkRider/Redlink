@@ -1,6 +1,5 @@
 //! The player's hitscan attacks, autoaim and BFG spray.
 
-use super::actions::MELEE_RANGE;
 use super::attack::{
     MAX_AIM_SLOPE, MISSILE_RANGE, SHOT_ABOVE_MIDDLE, ShotPath, angle_between,
 };
@@ -27,9 +26,9 @@ const SUPER_SHOTGUN_PELLETS: u8 = 20;
 /// Super shotgun slope spread per unit of random difference: 2^5 of a
 /// 2^16 slope.
 const SUPER_SHOTGUN_TILT_STEP: f64 = 1.0 / 2048.0;
-/// Reach of the chainsaw, one past melee range so its puff starts at the
-/// first frame. Source: `MELEERANGE+1` in `A_Saw`.
-const SAW_RANGE: f64 = 65.0;
+/// How far past melee range the chainsaw reaches, so that its puff starts at
+/// the first frame. Source: `MELEERANGE+1` in `A_Saw`.
+const SAW_REACH: f64 = 1.0;
 /// Damage a punch multiplies by with berserk. Source: `A_Punch`.
 const BERSERK_MULTIPLIER: u16 = 10;
 /// How far the chainsaw turns the player toward what it cuts, and how
@@ -102,6 +101,7 @@ impl RuntimeLevel {
         angle_degrees: f64,
         berserk: bool,
     ) -> Option<f64> {
+        let range = self.player_melee_range();
         let mut damage = 2 * (u16::from(self.random_mut().byte() % 10) + 1);
         if berserk {
             damage *= BERSERK_MULTIPLIER;
@@ -109,9 +109,9 @@ impl RuntimeLevel {
         let angle = angle_degrees
             + self.random_mut().difference() * SPREAD_STEP_DEGREES;
         let start = player_shot_start(player);
-        let aim = self.aim_line(start, angle, MELEE_RANGE);
+        let aim = self.aim_line(start, angle, range);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
-        let path = ShotPath::new(start, angle, slope, MELEE_RANGE);
+        let path = ShotPath::new(start, angle, slope, range);
         self.player_line_attack(
             player,
             path,
@@ -123,6 +123,11 @@ impl RuntimeLevel {
         Some(angle_between(player.position, target))
     }
 
+    /// How far the player's fist reaches.
+    fn player_melee_range(&self) -> f64 {
+        self.definitions().actor(ActorClass::DoomPlayer).melee_range
+    }
+
     /// Classic `A_Saw`: a cut of 2 to 20 damage within 65 units, slightly
     /// off `angle_degrees`. When it finds an actor, returns the angle the
     /// player turns to, pulled toward it.
@@ -131,13 +136,14 @@ impl RuntimeLevel {
         player: SightBody,
         angle_degrees: f64,
     ) -> Option<f64> {
+        let range = self.player_melee_range() + SAW_REACH;
         let damage = 2 * (u16::from(self.random_mut().byte() % 10) + 1);
         let angle = angle_degrees
             + self.random_mut().difference() * SPREAD_STEP_DEGREES;
         let start = player_shot_start(player);
-        let aim = self.aim_line(start, angle, SAW_RANGE);
+        let aim = self.aim_line(start, angle, range);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
-        let path = ShotPath::new(start, angle, slope, SAW_RANGE);
+        let path = ShotPath::new(start, angle, slope, range);
         self.player_line_attack(player, path, damage, None, false);
         let target = self.actor(aim?.0)?.position();
         let toward = angle_between(player.position, target);

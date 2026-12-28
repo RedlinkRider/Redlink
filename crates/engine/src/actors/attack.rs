@@ -1,6 +1,5 @@
 //! Classic monster attack decisions and hitscan attacks.
 
-use super::actions::MELEE_RANGE;
 use super::damage::DamageSource;
 use super::whole_degrees;
 use crate::level::{
@@ -47,7 +46,9 @@ impl RuntimeLevel {
             target.position.x - actor.position().x,
             target.position.y - actor.position().y,
         );
-        distance < MELEE_RANGE - 20.0 + self.target_radius(actor)
+        let reach =
+            actor.state().map_or(0.0, |state| state.definition().melee_range);
+        distance < reach - 20.0 + self.target_radius(actor)
             && !self.follows_friend(actor)
             && self.check_sight(actor.sight_body(), target)
     }

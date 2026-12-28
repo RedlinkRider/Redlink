@@ -2,8 +2,8 @@
 
 use super::brain::is_class;
 use crate::level::{
-    ActorId, ActorState, ActorTarget, RuntimeActorSpawn, RuntimeLevel,
-    SightBody,
+    ActorId, ActorState, ActorTarget, RuntimeActor, RuntimeActorSpawn,
+    RuntimeLevel, SightBody,
 };
 use redlink_definitions::actors::{ActorClass, Mbf21Flag, StateLabel};
 
@@ -128,6 +128,7 @@ impl RuntimeLevel {
             .filter(|&attacker| attacker != ActorTarget::Actor(id))
             .filter(|&attacker| !self.is_ignored(attacker))
             .filter(|&attacker| !self.are_friends(id, attacker))
+            .filter(|&attacker| !self.fight_side_by_side(id, attacker))
             .filter(|&attacker| {
                 self.profile().monsters_infight()
                     || self.are_enemies(id, attacker)
@@ -171,6 +172,15 @@ impl RuntimeLevel {
         if self.actor(id).is_some_and(|actor| {
             actor.flags().mbf21.has(Mbf21Flag::DamageIgnored)
         }))
+    }
+
+    /// Whether actor `id` and `attacker` are in one infighting group.
+    fn fight_side_by_side(&self, id: ActorId, attacker: ActorTarget) -> bool {
+        let ActorTarget::Actor(attacker) = attacker else { return false };
+        let groups = |id| self.actor(id).map(RuntimeActor::groups);
+        groups(id)
+            .zip(groups(attacker))
+            .is_some_and(|(own, others)| own.fights_beside(others))
     }
 
     /// Classic `P_KillMobj`: a counted monster's death adds to the player's

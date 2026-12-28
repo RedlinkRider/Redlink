@@ -44,8 +44,10 @@ impl RuntimeLevel {
     ) -> Option<ActorId> {
         let vile = self.actor(id)?;
         let (step_x, step_y) = vile.move_direction?.step();
-        let stride =
-            vile.state.map_or(0.0, |state| state.definition().walking_speed());
+        let fast = self.fast_monsters();
+        let stride = vile.state.map_or(0.0, |state| {
+            f64::from(state.definition().walking_speed(fast))
+        });
         let front = MapPoint {
             x: vile.position().x + step_x * stride,
             y: vile.position().y + step_y * stride,

@@ -277,7 +277,8 @@ impl RuntimeLevel {
         } else {
             Friction::NORMAL
         };
-        let speed = friction.walking_step(definition.speed, momentum);
+        let usual = definition.walking_speed(self.fast_monsters());
+        let speed = friction.walking_step(usual, momentum);
         let (step_x, step_y) = direction.step();
         let destination = MapPoint {
             x: actor.position().x + speed * step_x,

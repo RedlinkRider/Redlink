@@ -410,10 +410,12 @@ Each follows the action function of the same name, with its classic numbers:
 * **Boss brain** (`BrainAwake`, `BrainSpit`, `SpawnFly`, `BrainDie`): the eye spits cubes at the boss targets in turn;
   each brings a random monster, which telefrags what stands there. The brain's death fills the room with explosions and
   ends the level.
-* **Splash damage** (`Explode`): 128 at the centre, less with distance, to every shootable body in sight. Cyberdemons
-  and spider masterminds take none.
-* **Boss death** (`BossDeath`, `KeenDie`): when no other actor of the class lives, starts what the map expects, such as
-  lowering the floor tagged 666. The definitions crate holds the list by map.
+* **Splash damage** (`Explode`): 128 at the centre, less with distance, to every shootable body in sight. What has
+  the `NORADIUSDMG` or `BOSS` flag, such as cyberdemons, takes none.
+* **Boss death** (`BossDeath`, `KeenDie`): when no other actor of the class lives, starts what the map expects of its
+  boss flags, such as lowering the floor tagged 666. The definitions crate holds the list by map.
+* **MBF21 groups** (`ThingGroups`): things of one group do not turn on each other, hurt each other with missiles or hurt
+  each other with splash damage. A projectile group takes the place of the species.
 * **Nightmare respawn**: a counted monster's corpse that has lain 12 seconds gets a 5 in 256 chance every 32 tics to
   rise at its map spot, with teleport fog, unless the spot is blocked. `--respawn` turns it on at any skill.
 * **Fast monsters**: on Nightmare or with `--fast`, states marked fast last half as long and some missiles fly faster.

@@ -14,7 +14,7 @@ use redlink_definitions::{ActorSounds, GameDefinitions, SoundEffect, SoundId};
 /// Source: `P_LookForPlayers`.
 const PLAYER_THRESHOLD: u8 = 60;
 /// Distance within which a monster notices a player behind it, in map units.
-pub(super) const MELEE_RANGE: f64 = 64.0;
+const MELEE_RANGE: f64 = 64.0;
 
 impl RuntimeLevel {
     pub(super) fn call_action(
@@ -262,7 +262,9 @@ impl RuntimeLevel {
         let Some(class) = actor.state().map(|state| state.class()) else {
             return;
         };
-        let everywhere = actor.flags().mbf21.has(Mbf21Flag::FullVolumeSounds);
+        let flags = actor.flags().mbf21;
+        let everywhere = flags.has(Mbf21Flag::FullVolumeSounds)
+            || flags.has(Mbf21Flag::Boss);
         let game = self.definitions();
         let mut sound = select(&game.actor(class).sounds);
         let variants = variants(sound);

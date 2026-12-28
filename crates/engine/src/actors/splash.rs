@@ -1,7 +1,9 @@
 //! Splash damage around explosions.
 
 use super::damage::DamageSource;
-use crate::level::{ActorId, MapPoint, PLAYER_RADIUS, RuntimeLevel, SightBody};
+use crate::level::{
+    ActorId, MapPoint, PLAYER_RADIUS, RuntimeActor, RuntimeLevel, SightBody,
+};
 use redlink_definitions::actors::Mbf21Flag;
 
 /// Damage at the center of an explosion. Source: `A_Explode`.
@@ -28,10 +30,11 @@ impl RuntimeLevel {
         let Some(bomb) = self.actor(id) else { return };
         let spot = bomb.sight_body();
         let shooter = bomb.shooter.or(bomb.target);
+        let bomb = *bomb;
         let victims: Vec<_> = self
             .actors()
             .filter(|actor| actor.id() != id && actor.is_shootable())
-            .filter(|actor| !actor.flags().mbf21.has(Mbf21Flag::NoRadiusDamage))
+            .filter(|actor| splash_hurts(actor, &bomb))
             .filter_map(|actor| {
                 let damage = splash_damage(
                     full,
@@ -61,6 +64,16 @@ impl RuntimeLevel {
             self.queue_player_hit(damage, None, spot, attacker);
         }
     }
+}
+
+/// Whether `victim` takes splash damage from `bomb` at all. Source:
+/// `PIT_RadiusAttack`, with MBF21's flags and groups.
+fn splash_hurts(victim: &RuntimeActor, bomb: &RuntimeActor) -> bool {
+    let flags = victim.flags().mbf21;
+    let safe =
+        flags.has(Mbf21Flag::NoRadiusDamage) || flags.has(Mbf21Flag::Boss);
+    let forced = bomb.flags().mbf21.has(Mbf21Flag::ForceRadiusDamage);
+    (!safe || forced) && !victim.groups().withstands_splash_of(bomb.groups())
 }
 
 /// The splash damage of `full` at a body of `radius` centered at `center`,

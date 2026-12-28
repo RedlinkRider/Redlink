@@ -9,7 +9,7 @@ use super::{
 use crate::level::PositionQueryInput;
 use crate::things::{DoomPickupKind, doom_pickup_kind, pickup_of_sprite};
 use redlink_definitions::actors::{ActorFlags, StateLabel};
-use redlink_definitions::{ActorDefinition, GameDefinitions};
+use redlink_definitions::{ActorDefinition, GameDefinitions, ThingGroups};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -363,6 +363,12 @@ impl RuntimeActor {
     #[must_use]
     pub const fn flags(&self) -> ActorFlags {
         self.flags
+    }
+
+    /// The groups its class is in; none without a class.
+    pub(crate) fn groups(&self) -> ThingGroups {
+        self.state
+            .map_or_else(ThingGroups::default, |it| it.definition().groups)
     }
 
     /// Puts a newly spawned actor in its first state, with the flags of its

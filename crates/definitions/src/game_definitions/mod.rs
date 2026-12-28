@@ -12,6 +12,7 @@ pub use actor::{
 };
 
 pub use cheat::Cheat;
+pub use groups::ThingGroups;
 pub use names::NameTable;
 
 use crate::actors::{
@@ -24,6 +25,7 @@ use crate::{
 
 mod actor;
 mod cheat;
+mod groups;
 mod names;
 mod origin;
 mod read;
