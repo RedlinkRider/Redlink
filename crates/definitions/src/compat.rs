@@ -768,10 +768,12 @@ impl CompatibilityProfile {
     }
 
     /// Whether the line and sector types and the line flags that MBF21 added
-    /// exist. See the [example](Self).
+    /// exist. A WAD that names no level has them too, as many use them without
+    /// saying so. See the [example](Self).
     #[must_use]
     pub fn has_mbf21_specials(self) -> bool {
-        self.level.standard().includes(CompatibilityStandard::Mbf21)
+        self.options.open_level
+            || self.level.standard().includes(CompatibilityStandard::Mbf21)
     }
 
     /// Whether Boom generalized line and sector specials exist.

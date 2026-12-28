@@ -90,7 +90,8 @@ impl ResourceStore {
         CompatLevel::Boom
     }
 
-    /// What the `OPTIONS` lump says in the WAD of the map at marker `map`.
+    /// What the `OPTIONS` lump says in the WAD of the map at marker `map`, and
+    /// whether that WAD leaves its level open.
     ///
     /// Each line holds a name and a value, 0 or 1 for all but
     /// `friend_distance`. Lines that start with
@@ -110,11 +111,14 @@ impl ResourceStore {
     #[must_use]
     pub fn compat_options(&self, map: ResourceId) -> CompatOptions {
         let mount = map.mount();
+        let mut options = CompatOptions::default();
+        if !self.is_base_iwad(mount) && self.declared_level(mount).is_none() {
+            options = options.with_open_level();
+        }
         let Some(text) = self.own_text(mount, "OPTIONS") else {
-            return CompatOptions::default();
+            return options;
         };
         let mut names = Vec::new();
-        let mut options = CompatOptions::default();
         for (name, option, on) in text.lines().filter_map(parse_option) {
             options = options.with(option, on);
             names.push(format!("{name}={}", u8::from(on)));

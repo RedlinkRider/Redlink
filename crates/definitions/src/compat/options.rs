@@ -178,7 +178,8 @@ impl CompatOption {
     }
 }
 
-/// What a WAD's `OPTIONS` lump says about each [`CompatOption`].
+/// What a WAD's `OPTIONS` lump says about each [`CompatOption`], and whether
+/// the WAD leaves its level open.
 ///
 /// ```
 /// use redlink_definitions::{
@@ -196,6 +197,12 @@ impl CompatOption {
 ///
 /// let options = options.with_friend_distance(64);
 /// assert_eq!(mbf21.with_options(options).friend_distance(), 64);
+///
+/// // Without a level of its own, a WAD keeps what MBF21 added to maps.
+/// let boom = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Boom);
+/// assert!(!boom.has_mbf21_specials());
+/// let open = CompatOptions::default().with_open_level();
+/// assert!(boom.with_options(open).has_mbf21_specials());
 /// ```
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct CompatOptions {
@@ -205,11 +212,14 @@ pub struct CompatOptions {
     on: u32,
     /// The one entry with a number, `friend_distance`.
     pub(super) friend_distance: Option<u16>,
+    /// Whether the WAD names no level, so that nothing in it is too new.
+    pub(super) open_level: bool,
 }
 
 impl CompatOptions {
     /// Nothing set: every option is as the level has it.
-    pub(super) const NONE: Self = Self { set: 0, on: 0, friend_distance: None };
+    pub(super) const NONE: Self =
+        Self { set: 0, on: 0, friend_distance: None, open_level: false };
 
     /// These options with `option` turned on or off.
     /// See the [example](Self).
@@ -228,6 +238,13 @@ impl CompatOptions {
     #[must_use]
     pub const fn with_friend_distance(self, distance: u16) -> Self {
         Self { friend_distance: Some(distance), ..self }
+    }
+
+    /// These options for a WAD that names no level: its maps keep what later
+    /// standards added, as its patches do. See the [example](Self).
+    #[must_use]
+    pub const fn with_open_level(self) -> Self {
+        Self { open_level: true, ..self }
     }
 
     /// Whether the WAD turns `option` on or off, or [`None`] when it does not

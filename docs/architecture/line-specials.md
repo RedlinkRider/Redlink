@@ -110,7 +110,8 @@ at the call site. Implemented predicates are:
 * `has_pass_use_flag`: Boom's line flag 512 passes a use on to the lines behind it.
 * `line_flags`: a map's line flags without those of later standards. A level is built with these, so the rest of the
   engine tests flags without asking for the level.
-* `has_mbf21_specials`: MBF21's line flags, line types and sector types exist.
+* `has_mbf21_specials`: MBF21's line flags, line types and sector types exist: under its rules, and in any add-on that
+  names no level, as in Helion.
 * `has_texture_definition_lumps`: Boom's `ANIMATED` and `SWITCHES` lumps replace the built-in animated ranges and switch
   pairs; see [Classic scene rendering](classic-rendering.md).
 

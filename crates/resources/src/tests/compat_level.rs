@@ -122,6 +122,9 @@ friend_distance 200\r\nFriend_Distance 1000";
     let mut store = ResourceStore::new();
     store.mount_wad_bytes("options.wad", build(&lumps)).unwrap();
     store.mount_wad_bytes("plain.wad", build(&map("MAP02", 1, 0))).unwrap();
+    let mut boom = map("MAP03", 1, 0);
+    boom.push(lump("COMPLVL", "boom"));
+    store.mount_wad_bytes("boom.wad", build(&boom)).unwrap();
     let options = |name| {
         let map = store.find_map(LumpName::parse(name).unwrap()).unwrap();
         store.compat_options(map)
@@ -130,7 +133,9 @@ friend_distance 200\r\nFriend_Distance 1000";
         .with(CompatOption::Stairs, true)
         .with(CompatOption::Zombie, false)
         .with(CompatOption::Telefrag, false)
-        .with_friend_distance(200);
+        .with_friend_distance(200)
+        .with_open_level();
     assert_eq!(options("MAP01"), expected);
-    assert_eq!(options("MAP02"), CompatOptions::default());
+    assert_eq!(options("MAP02"), CompatOptions::default().with_open_level());
+    assert_eq!(options("MAP03"), CompatOptions::default());
 }
