@@ -9,7 +9,7 @@ Secondary goal: compatibility with the advanced feature set commonly supported b
 Redlink aims to be very performant. GPU optimizations are strongly warranted; follow the "Performance" section of `docs/engineering-standards.md`.
 
 Reproduction of historical engine quirks and limitations is preferred but not strived for.
-Historical demo playback compatibility is a long-term goal. Work on it and other advanced features may proceed
+Historical demo playback is not a goal: the owner dropped it on 2026-12-29. Work on advanced features may proceed
 without making their completion a condition of `v1.0.0`.
 
 Full-on compatibility with every IWAD is in order of preference as the order of their release date. Strife compatibility has the lowest preference.

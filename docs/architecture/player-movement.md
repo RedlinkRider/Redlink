@@ -86,8 +86,7 @@ Alternatives considered:
 * **A separate actor clock beside the mover clock.** Exact, but two clocks leave the order of events within a frame
   arbitrary.
 * **Doom's original 256-entry random table.** Synchronizing historical demos requires the original sequence
-  and draw order. The current generator does not reproduce them. Revisit this choice for demo playback after
-  resolving the table's provenance.
+  and draw order. The current generator does not reproduce them, and demo playback is not a goal.
 * **A generator written for Redlink.** The standard library has none, and `fastrand` is small, dependency-free, MIT or
   Apache-2.0 licensed and seedable; nothing here needs more.
 * **A generator split into named streams**, as UZDoom uses behind 0–255 outputs. The single entry point keeps this

@@ -46,5 +46,5 @@ played through, with gaps recorded.
 
 ## Left out
 
-ACS, DECORATE, ZScript, UDMF, ZDoom's `MAPINFO` settings, demo synchronization, and a player-facing choice of
-compatibility level. They stay in the [TODO](../TODO.md).
+ACS, DECORATE, ZScript, UDMF, ZDoom's `MAPINFO` settings, and a player-facing choice of
+compatibility level. They stay in the [TODO](../TODO.md). Demo synchronization is not a goal.

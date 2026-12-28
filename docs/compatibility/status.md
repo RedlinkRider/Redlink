@@ -30,8 +30,8 @@ As in Helion, whose "Vanilla" level is likewise 1.9-era behaviour, vanilla defau
 compatibility flags. `CompatLevel` keeps the other executables, so per-version differences can be added later, but
 emulating them in ordinary play is not a project goal.
 
-[Demo playback](../TODO.md#later-classic-doom-completeness) starts with recordings made with 1.9. The rules of other
-executables may be added later, only for playing back their demos.
+Playing back historical demos is not a goal either. The owner dropped it on 2026-12-29, as other ports, such as DSDA
+Doom, already serve it well.
 
 ## Long-term target
 
@@ -195,10 +195,7 @@ For cross-port features, consult the applicable specification and record its rev
 reproducible inputs; treat existing implementations, including DSDA Doom and demo recordings for Boom-lineage behavior,
 as evidence rather than universal authority.
 
-Historical demo playback is a long-term goal. Limit synchronization claims to the recording, engine version,
-compatibility rules, IWAD revision and ordered add-ons tested. Compare gameplay state with a matching reference through
-the end of the recording and report the first divergence. A synchronized demo alone cannot establish general gameplay
-compatibility.
+Redlink does not play back historical demos and claims no synchronization with them.
 
 ## Where to record evidence
 

@@ -45,7 +45,7 @@ These requirements apply to all Redlink-owned code.
 * Only the `redlink` app MAY depend on `redlink-devtools`, and crates MUST NOT depend on `redlink-samples`, so
   developer tools and teaching code never become part of a library. `cargo xtask check` enforces both.
 * The classic player options MUST live in the `redlink` app: `-iwad`, `-file`, `-warp`, `-skill`, `-nomonsters`,
-  `-respawn`, `-fast`, `-deh`, `-playdemo`, `-record`, `-loadgame`, `-config`, `-savedir`, `-nosound`, `-nosfx`,
+  `-respawn`, `-fast`, `-deh`, `-loadgame`, `-config`, `-savedir`, `-nosound`, `-nosfx`,
   `-nomusic` and
   response files. Moving, renaming or gating one needs a very serious justification and the owner's approval first.
   Agents MUST ask and MUST NOT route around this rule, even when a change seems to need it.
@@ -382,7 +382,7 @@ target to Redlink's support commitment.
 
 ### v1.0.0 acceptance criteria
 
-Advanced features, including Boom support and historical demo playback, may
+Advanced features, including Boom support, may
 progress alongside classic Doom work. Their completion is optional for this
 milestone. Protect ordinary play in the IWADs listed below and describe partial
 support with [evidence](compatibility/status.md).

@@ -58,14 +58,6 @@ pub(super) struct Cli {
     #[arg(long, global = true, value_name = "FILE")]
     pub(super) response: Option<PathBuf>,
 
-    /// Record a demo to a file.
-    #[arg(long, global = true, value_name = "FILE")]
-    pub(super) record: Option<PathBuf>,
-
-    /// Play a demo file.
-    #[arg(long, global = true, value_name = "FILE")]
-    pub(super) play_demo: Option<PathBuf>,
-
     /// Go on from a saved game file, on the map it names.
     #[arg(long, global = true, value_name = "FILE")]
     pub(super) load_game: Option<PathBuf>,
@@ -137,8 +129,6 @@ pub(super) struct LaunchRequest {
     pub(super) no_music: bool,
     pub(super) deh: Vec<PathBuf>,
     pub(super) response: Option<PathBuf>,
-    pub(super) record: Option<PathBuf>,
-    pub(super) play_demo: Option<PathBuf>,
     pub(super) load_game: Option<PathBuf>,
     pub(super) no_monsters: bool,
     pub(super) respawn: bool,
@@ -185,8 +175,6 @@ impl From<Cli> for LaunchRequest {
             no_music: cli.no_music,
             deh: cli.deh,
             response: cli.response,
-            record: cli.record,
-            play_demo: cli.play_demo,
             load_game: cli.load_game,
             no_monsters: cli.no_monsters,
             respawn: cli.respawn,
@@ -234,8 +222,6 @@ impl LaunchRequest {
 
     pub(super) fn report_placeholders(&self) {
         report_option(self.response.is_some(), "--response");
-        report_option(self.record.is_some(), "--record");
-        report_option(self.play_demo.is_some(), "--play-demo");
     }
 }
 
@@ -261,8 +247,6 @@ pub(super) fn normalize_legacy_args(
             Some("-nomusic") => "--no-music",
             Some("-deh") => "--deh",
             Some("-response") => "--response",
-            Some("-record") => "--record",
-            Some("-playdemo") => "--play-demo",
             Some("-loadgame") => "--load-game",
             Some("-nomonsters") => "--no-monsters",
             Some("-respawn") => "--respawn",
