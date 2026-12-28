@@ -94,7 +94,7 @@ impl RuntimeLevel {
             return Contact::Actor(victim);
         }
         if player.is_some_and(|player| {
-            super::chase::overlaps_player(actor, destination, player)
+            self.player_in_the_way(actor, destination, player)
         }) {
             return Contact::Player;
         }

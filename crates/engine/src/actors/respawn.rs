@@ -1,6 +1,5 @@
 //! Nightmare respawn for monster corpses.
 
-use super::chase::overlaps_player;
 use crate::level::{
     ActorId, ActorState, MapPoint, PositionQueryInput, RuntimeActor,
     RuntimeActorSpawn, RuntimeLevel, SightBody, SkillLevel, query_position,
@@ -69,7 +68,7 @@ impl RuntimeLevel {
         query.fits()
             && !blocked_by_line
             && !player.is_some_and(|player| {
-                overlaps_player(&at_spot, position, player)
+                self.player_in_the_way(&at_spot, position, player)
             })
     }
 

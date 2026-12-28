@@ -93,6 +93,10 @@ version 3 only (`GPL-3.0-only`) before.
 - Monsters standing above the surface of Boom's deep water see players lower down outside it. Without
   this, the boss in MAP30 of Eviternity II never woke up, so nothing could aim at it or hurt it.
 
+- Flying monsters stop at the player whatever their height, as at one another, unless the option for
+  infinitely tall things is off. They could sink into the player, where they neither attacked nor
+  could be hit.
+
 - Bullets no longer stop in the air at lines that belong to a sector of another height than the room
   around them, as some fences and bridges have.
 

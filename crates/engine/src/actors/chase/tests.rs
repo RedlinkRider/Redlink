@@ -174,6 +174,23 @@ fn floating_monsters_rise_over_ledges_too_high_to_step() {
     assert_eq!(reached(ZOMBIEMAN), (false, false));
 }
 
+#[test]
+fn a_flying_monster_stops_over_the_player_unless_things_have_heights() {
+    let (mut level, _) = room(None);
+    let id = level.add_test_monster(MapPoint { x: 300., y: 0. }, CACODEMON);
+    level.actor_mut(id).unwrap().feet_z = 64.0;
+    let mut blocked = |infinitely_tall, x| {
+        level.set_infinitely_tall_things(infinitely_tall);
+        let actor = level.actor(id).unwrap();
+        let to = MapPoint { x, y: 0.0 };
+        level.try_move(actor, to, actor.flags(), Some(PLAYER)).is_err()
+    };
+    // Their radii are 31 and 16.
+    assert!(!blocked(true, 353.0));
+    assert!(blocked(true, 354.0));
+    assert!(!blocked(false, 354.0));
+}
+
 /// How far the zombieman gets toward the east, and its momentum, by one step
 /// on the floor a line of `length` makes.
 fn step_on(length: f64) -> [f64; 2] {

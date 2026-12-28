@@ -467,7 +467,7 @@ impl RuntimeLevel {
                 )
                 .is_some()
                 || player.is_some_and(|player| {
-                    overlaps_player(actor, destination, player)
+                    self.player_in_the_way(actor, destination, player)
                 })
         };
         let stopped_by_bodies =
@@ -498,6 +498,23 @@ impl RuntimeLevel {
             .collect();
         let float_floor = fits_opening.then_some(floor);
         Err(MoveBlocked { lines, line, float_floor })
+    }
+
+    /// Whether `player` keeps `actor`, which is no missile, from
+    /// `destination`. Heights count only when things are not infinitely tall.
+    /// Source: `PIT_CheckThing`.
+    pub(super) fn player_in_the_way(
+        &self,
+        actor: &RuntimeActor,
+        destination: MapPoint,
+        player: SightBody,
+    ) -> bool {
+        // QUIRK: as in `PIT_CheckThing`. Switched by `infinitely_tall_things`.
+        if self.profile().flags.infinitely_tall_things {
+            over_or_under_player(actor, destination, player)
+        } else {
+            overlaps_player(actor, destination, player)
+        }
     }
 
     /// The one of `touched` that keeps a monster from `destination`: the first
@@ -579,10 +596,20 @@ pub(super) fn overlaps_player(
     destination: MapPoint,
     player: SightBody,
 ) -> bool {
-    let reach = actor.radius() + PLAYER_RADIUS;
     actor.feet_z < player.feet_z + player.height
         && player.feet_z < actor.feet_z + actor.height
-        && (destination.x - player.position.x).abs() < reach
+        && over_or_under_player(actor, destination, player)
+}
+
+/// Whether the boxes of `actor` at `destination` and of `player` overlap,
+/// whatever their heights.
+fn over_or_under_player(
+    actor: &RuntimeActor,
+    destination: MapPoint,
+    player: SightBody,
+) -> bool {
+    let reach = actor.radius() + PLAYER_RADIUS;
+    (destination.x - player.position.x).abs() < reach
         && (destination.y - player.position.y).abs() < reach
 }
 
