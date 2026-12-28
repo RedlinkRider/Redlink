@@ -312,6 +312,9 @@ gives them all, interpolated like plane heights. A line that scrolls other walls
 what runs along the wall moves the texture sideways, and what runs into it moves it up or down. The renderer
 [draws them](classic-rendering.md#scrolling-textures) from a table.
 
+A floor carries every body that reaches into its sector. A step looks up the sectors of a body once for all scrollers,
+as maps like the first of Eviternity II have thousands of them.
+
 A floor that carries adds 3/32 of its speed each tic to the momentum of every body that stands on it, even one that
 only reaches into its sector. Against the friction of a floor that settles at the speed of the floor. It carries the
 player, voodoo dolls, monsters, corpses, barrels, items and decorations, but nothing in the air, nothing that flies, and

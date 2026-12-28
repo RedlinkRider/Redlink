@@ -1,7 +1,7 @@
 use super::*;
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{ActorId, MapPoint};
-use crate::movers::tests::{ROOM_A, ROOM_B, corridor};
+use crate::movers::tests::{DOOR, ROOM_A, ROOM_B, corridor};
 
 const ZOMBIEMAN: u16 = 3004;
 const CACODEMON: u16 = 3005;
@@ -199,6 +199,24 @@ fn a_floor_carries_bodies_that_reach_into_it_but_none_above_it() {
     run(&mut scrollers, &mut level, 1);
     assert_ne!(momentum(&level, reaching), [0.; 2]);
     assert_eq!(momentum(&level, falling), [0.; 2]);
+}
+
+#[test]
+fn every_floor_a_body_reaches_into_carries_it() {
+    let mut level = level_with(252, p(10., 0.), p(-288., 64.));
+    level.set_test_sector_tag(DOOR, TAG);
+    let mut player = PlayerBody::spawn(&level).unwrap();
+    let on_both = level.add_test_monster(p(10., 0.), ZOMBIEMAN);
+    let on_one = level.add_test_monster(p(80., 0.), ZOMBIEMAN);
+    let mut scrollers = Scrollers::new(&level);
+    for step in 1..3 {
+        scrollers.step(&mut level, Some(&mut player), SimulationRate::DEFAULT);
+        let once = SPEED.map(|v| v * 0.09375 * f64::from(step));
+        let moved = player.momentum();
+        assert_eq!([moved.x, moved.y], once.map(|v| v * 2.));
+        assert_eq!(momentum(&level, on_both), once.map(|v| v * 2.));
+        assert_eq!(momentum(&level, on_one), once);
+    }
 }
 
 #[test]

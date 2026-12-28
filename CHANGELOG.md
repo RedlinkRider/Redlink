@@ -59,6 +59,9 @@
 
 - Missiles that a patch gives gravity fall in flight. They flew straight.
 
+- Maps with many carrying floors run at full speed. The first map of Eviternity II, with over a
+  thousand, was too slow to play.
+
 - Dead cacodemons and pain elementals fall to the floor at once, as in the original, and so does
   Commander Keen. They hung in the air until something touched them.
 

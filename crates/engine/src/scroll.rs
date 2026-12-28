@@ -5,11 +5,13 @@
 //! trigger. Source: Boom's `P_SpawnScrollers` and `T_Scroll`; only the facts
 //! are used.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::clock::{self, SimulationRate};
 use crate::level::{
-    PLAYER_HEIGHT, PLAYER_RADIUS, PositionQueryInput, RestoreError,
+    ActorId, PLAYER_HEIGHT, PLAYER_RADIUS, PositionQueryInput, RestoreError,
     RuntimeActor, RuntimeLevel, RuntimeLine, RuntimeSectorId,
 };
 use crate::player::PlayerBody;
@@ -173,6 +175,7 @@ impl Scrollers {
         rate: SimulationRate,
     ) {
         let tics = rate.step_seconds() / clock::tics(1);
+        let mut reached = SectorsReached::default();
         for scroller in &mut self.scrollers {
             let step = scroller.advance(level, tics);
             match scroller.target {
@@ -182,7 +185,8 @@ impl Scrollers {
                 }
                 Target::Bodies(_) if step == [0.0; 2] => {}
                 Target::Bodies(sector) => {
-                    carry(level, player.as_deref_mut(), sector, step);
+                    let player = player.as_deref_mut();
+                    carry(level, player, sector, step, &mut reached);
                 }
             }
         }
@@ -296,6 +300,41 @@ fn turned_to_wall([x, y]: [f64; 2], wall: &RuntimeLine) -> [f64; 2] {
     ]
 }
 
+/// The sectors each body reaches into, looked up once per step for all floors
+/// that carry: a push changes a momentum, and moves nothing before the next
+/// tic.
+#[derive(Default)]
+struct SectorsReached {
+    player: Option<Vec<RuntimeSectorId>>,
+    actors: BTreeMap<ActorId, Vec<RuntimeSectorId>>,
+}
+
+impl SectorsReached {
+    fn by_player(
+        &mut self,
+        level: &RuntimeLevel,
+        player: &PlayerBody,
+        sector: RuntimeSectorId,
+    ) -> bool {
+        self.player
+            .get_or_insert_with(|| level.sectors_reached(player_query(player)))
+            .contains(&sector)
+    }
+
+    fn by_actor(
+        &mut self,
+        level: &RuntimeLevel,
+        actor: &RuntimeActor,
+        sector: RuntimeSectorId,
+    ) -> bool {
+        let body = || actor.body_at(actor.position());
+        self.actors
+            .entry(actor.id())
+            .or_insert_with(|| level.sectors_reached(body()))
+            .contains(&sector)
+    }
+}
+
 /// Adds `push` to the momentum of every body on the floor of `sector` or in
 /// its deep water, even one that only reaches into it. Water carries what
 /// flies, too. Source: `sc_carry` in `T_Scroll`.
@@ -304,6 +343,7 @@ fn carry(
     player: Option<&mut PlayerBody>,
     sector: RuntimeSectorId,
     push: [f64; 2],
+    reached: &mut SectorsReached,
 ) {
     let Some(floor) = level.sector(sector).map(|sector| sector.floor_height)
     else {
@@ -316,7 +356,7 @@ fn carry(
     if let Some(player) = player.filter(|player| {
         !player.inventory().no_clipping()
             && (player.feet_z() <= floor || in_water(player.feet_z()))
-            && level.reaches_into(sector, player_query(player))
+            && reached.by_player(level, player, sector)
     }) {
         player.thrust(push);
     }
@@ -326,7 +366,7 @@ fn carry(
             let feet_z = actor.feet_z();
             (feet_z <= floor && stands_by_weight(actor)
                 || in_water(feet_z) && !actor.flags().no_clip)
-                && level.reaches_into(sector, actor.body_at(actor.position()))
+                && reached.by_actor(level, actor, sector)
         })
         .map(RuntimeActor::id)
         .collect();
