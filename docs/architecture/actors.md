@@ -378,8 +378,14 @@ start of a tic what moves (`MovingSectors`).
 
 A monster that a push left hanging over a ledge is stuck there in Doom and Boom; MBF's steps back (`away_from_ledge`).
 In MBF21 only conveyors, wind and currents still move monsters over ledges, no other push. MBF's dogs jump down up to
-128 units to a friend, and a WAD's `OPTIONS` can let monsters use steep stairs, back away from enemies that fight with their hands,
-and ignore ice and mud, and set how near friends come.
+128 units to a friend, and a WAD's `OPTIONS` can let monsters use steep stairs, back away from enemies that fight with
+their hands, and ignore ice and mud, and set how near friends come.
+
+What has no will of its own, such as a corpse, a barrel or a dropped item, tips over a ledge under MBF's rules when its
+middle is past the edge (`tip_over_ledge`). Its pull grows with the distance and halves with every try, so that one
+that is stuck comes to rest. It is only looked at after it or the floor below it has moved (`Balance::unsettled`), so
+bodies at rest cost nothing, and what the map places over a ledge stays until something pushes it. Items and decorations
+that are no [loose things](#coverage) never tip, nor does the dead player.
 
 MBF21 mends four more things, each with an entry in `OPTIONS`: a monster that came into the level in play respawns where
 it died, a charging lost soul bounces off ceilings, slow conveyors carry voodoo dolls at their full speed, and a WAD can

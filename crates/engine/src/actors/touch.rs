@@ -163,7 +163,7 @@ fn is_ripe(actor: &RuntimeActor) -> bool {
 }
 
 /// Whether `actor` lives and can notice others. Source: `sentient`.
-fn is_sentient(actor: &RuntimeActor) -> bool {
+pub(super) fn is_sentient(actor: &RuntimeActor) -> bool {
     actor.is_alive()
         && actor.state.is_some_and(|state| state.has(StateLabel::See))
 }

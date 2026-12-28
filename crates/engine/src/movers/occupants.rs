@@ -184,4 +184,5 @@ pub(super) fn carry_actors(
     for (id, position, floor) in poses {
         level.set_actor_pose(id, position, floor);
     }
+    level.upset_balance(riders);
 }

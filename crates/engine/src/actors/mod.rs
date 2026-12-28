@@ -29,6 +29,7 @@ mod skull;
 mod splash;
 mod state_arguments;
 mod teleport;
+mod torque;
 mod touch;
 mod voodoo;
 
@@ -88,6 +89,9 @@ impl RuntimeLevel {
         }
         if touchy {
             self.arm_at_rest(id);
+        }
+        if self.profile().objects_tip_over_ledges() {
+            self.tip_over_ledge(id);
         }
         true
     }

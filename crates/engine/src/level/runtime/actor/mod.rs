@@ -219,6 +219,23 @@ pub struct RuntimeActor {
     /// crosses any ledge. Source: MBF21's `MIF_SCROLLING`.
     #[serde(default, skip_serializing_if = "is_default")]
     pub(crate) carried: bool,
+    /// How this actor hangs over ledges, under MBF's rules.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub(crate) balance: Balance,
+}
+
+/// Whether an actor without a will of its own tips over a ledge.
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize,
+)]
+pub(crate) struct Balance {
+    /// Whether the actor or the floor below it has moved since it was last
+    /// seen to lie safely.
+    pub(crate) unsettled: bool,
+    /// Whether it last tipped. Source: MBF's `MIF_FALLING`.
+    pub(crate) falling: bool,
+    /// How many times its pull has been halved. Source: MBF's `gear`.
+    pub(crate) gear: u8,
 }
 
 /// Whether a field holds its default, which a saved game leaves out.
@@ -670,10 +687,14 @@ impl RuntimeLevel {
         };
         let Some(sector) = self.sector(sector_id) else { return false };
         let grounded = feet_z == sector.floor_height;
+        let moves =
+            self.actor(id).is_some_and(|actor| actor.position != position);
         if !self.actors.set_position(id, position) {
             return false;
         }
+        let tips = self.profile.objects_tip_over_ledges();
         let Some(actor) = self.actors.get_mut(id) else { return false };
+        actor.balance.unsettled |= tips && moves;
         actor.feet_z = feet_z;
         actor.grounded = grounded;
         true

@@ -466,6 +466,7 @@ impl RuntimeLevel {
         let blocked = !fits_opening
             || ceiling - actor.feet_z < actor.height
             || floor - actor.feet_z > MAX_STEP_HEIGHT
+            || is_too_slow_to_climb(actor, floor)
             || (!flags.dropoff
                 && !flags.float
                 && self.refuses_ledge(actor, floor, query.dropoff_z));
@@ -561,6 +562,13 @@ pub(super) fn overlaps_player(
         && player.feet_z < actor.feet_z + actor.height
         && (destination.x - player.position.x).abs() < reach
         && (destination.y - player.position.y).abs() < reach
+}
+
+/// Whether `actor` is tipping over a ledge and too slow to get back up to
+/// `floor`. Source: `P_TryMove` in MBF.
+fn is_too_slow_to_climb(actor: &RuntimeActor, floor: f64) -> bool {
+    let [x, y, _] = actor.momentum;
+    actor.balance.falling && floor - actor.feet_z > x * x + y * y
 }
 
 #[cfg(test)]

@@ -18,6 +18,8 @@ pub enum CompatOption {
     DoorStuck,
     /// `comp_dropoff`: monsters pushed over a ledge stay there.
     Dropoff,
+    /// `comp_falloff`: objects stay on ledges they hang over.
+    Falloff,
     /// `comp_floors`: floors and ceilings pass through what is in their way.
     Floors,
     /// `comp_god`: god mode has limits.
@@ -103,6 +105,7 @@ const OPTIONS: &[Known] = &[
     known("comp_doorlight", CompatOption::DoorLight, Boom, [1, 0, 0, 0]),
     known("comp_doorstuck", CompatOption::DoorStuck, Boom, [1, 0, 0, 0]),
     known("comp_dropoff", CompatOption::Dropoff, Mbf, [1, 1, 0, 0]),
+    known("comp_falloff", CompatOption::Falloff, Mbf, [1, 1, 0, 0]),
     known("comp_floors", CompatOption::Floors, Boom, [1, 0, 0, 0]),
     known("comp_god", CompatOption::God, Boom, [1, 0, 0, 0]),
     known("comp_friendlyspawn", CompatOption::FriendlySpawn, Mbf, [1, 1, 1, 1]),

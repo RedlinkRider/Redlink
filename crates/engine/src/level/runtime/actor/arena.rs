@@ -3,7 +3,8 @@
 
 use super::blocklinks;
 use super::{
-    ActorId, ActorSpawnError, MoveDirection, RuntimeActor, RuntimeActorSpawn,
+    ActorId, ActorSpawnError, Balance, MoveDirection, RuntimeActor,
+    RuntimeActorSpawn,
 };
 use crate::level::MapPoint;
 use crate::level::runtime::saved::RestoreError;
@@ -268,6 +269,7 @@ impl ActorArena {
             armed: false,
             backing: 0,
             carried: false,
+            balance: Balance::default(),
             pursuit: 0,
         });
         let links = self.actor_blocks(spawn.position, spawn.radius);

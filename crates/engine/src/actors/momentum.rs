@@ -55,6 +55,7 @@ impl RuntimeLevel {
         if let Some(actor) = self.actor_mut(id) {
             actor.momentum[0] += push[0];
             actor.momentum[1] += push[1];
+            actor.balance.restart();
         }
     }
 
@@ -115,6 +116,7 @@ impl RuntimeLevel {
         // An item or a decoration has no health either, but no states.
         let stays_carried = carried && actor.is_voodoo_doll();
         let corpse = actor.health == 0 && actor.state.is_some();
+        let slides = corpse || actor.balance.falling;
         let mut flags = actor.flags();
         flags.dropoff |= carried || self.profile().momentum_crosses_ledges();
         let Some(floor) = self.step_by_momentum(id, flags, player) else {
@@ -127,9 +129,9 @@ impl RuntimeLevel {
         };
         let [x, y, _] = actor.momentum;
         // QUIRK: a corpse half off a step slides on without friction, as in
-        // `P_XYMovement`, and so does what bounces. Switched by
+        // `P_XYMovement`, and so does what bounces or tips. Switched by
         // `corpses_slide_off_steps`.
-        let sliding_off_step = (corpse || flags.bounces)
+        let sliding_off_step = (slides || flags.bounces)
             && self.profile().flags.corpses_slide_off_steps
             && (x.abs() > CORPSE_SLIDE_SPEED || y.abs() > CORPSE_SLIDE_SPEED)
             && self

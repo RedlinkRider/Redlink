@@ -302,6 +302,9 @@ impl Default for CompatibilityFlags {
 /// let mbf21 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Mbf21);
 /// assert!(mbf.momentum_crosses_ledges() && !mbf21.momentum_crosses_ledges());
 ///
+/// // Corpses and barrels tip over the ledges they hang from.
+/// assert!(mbf.objects_tip_over_ledges() && !boom.objects_tip_over_ledges());
+///
 /// // Only a WAD's own options have monsters back away from the player's fist,
 /// // or change how friction and friends work.
 /// assert!(!mbf.monsters_back_away() && mbf.friction_works_on_monsters());
@@ -713,6 +716,13 @@ impl CompatibilityProfile {
     #[must_use]
     pub fn slow_conveyors_carry_dolls(self) -> bool {
         !self.turns_on(CompatOption::VoodooScroller)
+    }
+
+    /// Whether corpses, barrels and items that hang over a ledge tip over it.
+    /// Source: `comp_falloff`. See the [example](Self).
+    #[must_use]
+    pub fn objects_tip_over_ledges(self) -> bool {
+        !self.turns_on(CompatOption::Falloff)
     }
 
     /// How near a friend comes to the one it follows, in map units. Source:

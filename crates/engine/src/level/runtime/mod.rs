@@ -44,7 +44,7 @@ pub use actor::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, RuntimeActor,
     RuntimeActorSpawn,
 };
-pub(crate) use actor::{MoveDirection, StateTic, spawn_angle_degrees};
+pub(crate) use actor::{Balance, MoveDirection, StateTic, spawn_angle_degrees};
 use events::TicEvents;
 pub(crate) use events::{DollHit, PlayerHit};
 pub(crate) use moving::CeilingDirection;

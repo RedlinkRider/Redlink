@@ -138,9 +138,9 @@ pictures or sounds for them, so a WAD must have its own; without them they canno
 
 Monsters behave as [each level's rules](../architecture/actors.md) say, with the `monster_*`, `help_friends`,
 `friend_distance`, `dog_jumping` and `monkeys` entries of `OPTIONS`. These entries have no effect yet: `player_helpers`,
-`weapon_recoil`, `comp_falloff`, `comp_infcheat`, `comp_skymap`, `comp_thingsectorlight` and `comp_reservedlineflag`.
+`weapon_recoil`, `comp_infcheat`, `comp_skymap`, `comp_thingsectorlight` and `comp_reservedlineflag`.
 
-**Missing:** objects that tip over ledges, and MBF21's patches with their additional slots. The
+**Missing:** MBF21's patches with their additional slots. The
 [working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary
