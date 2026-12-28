@@ -124,7 +124,7 @@ remains a named standard without configured action parameters, so runtime conver
 For an add-on, its own `COMPLVL` lump decides (`vanilla`, `boom`, `mbf` or `mbf21`). Without one, a
 `DEHACKED` lump that says `Doom version = 2021`, as those for MBF21 do, gives MBF21. Otherwise any line or sector
 special that exists only from Boom on, in any of the WAD's maps, gives Boom, and the log names the first one found.
-Everything else is Doom 1.9. The player cannot override the choice yet, and UMAPINFO is not read.
+Everything else is Doom 1.9. The player cannot override the choice yet, and UMAPINFO does not affect it.
 
 `ResourceStore::compat_options` reads the WAD's own `OPTIONS` lump. Each of its `comp_*` entries turns a behavior of the
 original on or off, whatever the level says, and the predicates take it into account. `CompatOption` lists those that

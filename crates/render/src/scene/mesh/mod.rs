@@ -26,7 +26,10 @@ pub use deep_water::WaterView;
 use faced_sides::faced_sides;
 pub use owner::SurfaceOwner;
 use planes::append_planes;
-use sky::{OwnSky, SKY_FLAT, Sky, own_skies, sky_group_tops};
+use sky::{
+    OwnSky, SKY_FLAT, Sky, own_skies, sky_group_tops, sky_texture,
+    spread_map_sky,
+};
 pub use switches::SceneSwitch;
 use switches::isolate_batches;
 use translucent::{SidePiece, blend_order, blended_batches, side_pieces};
@@ -674,6 +677,9 @@ pub struct SurfaceTraits {
     pub borrowed_lights: BTreeMap<ScenePlane, usize>,
     /// Lines whose middle texture is translucent, by index.
     pub translucent: BTreeSet<usize>,
+    /// The texture of the map's sky, if something other than the map's name
+    /// chooses it. One that is not mounted leaves the choice to the name.
+    pub sky_texture: Option<LumpName>,
     /// The sectors with a sky of their own.
     pub skies: BTreeMap<usize, SkyTransfer>,
     /// The control sector of every sector with deep water, whose planes it
@@ -777,22 +783,27 @@ pub fn build_map_scene(
         sectors.len(),
     );
     deep_water.add_seen_sectors(&mut sectors, &mut sidedefs);
-    let sky_tops = water_safe_sky_tops(
-        &deep_water,
-        &sectors,
-        map.linedefs().filter_map(|line| {
+    let links: Vec<_> = map
+        .linedefs()
+        .filter_map(|line| {
             let sector =
                 |side: Option<usize>| Some(sidedefs.get(side?)?.sector);
             Some((sector(line.front)?, sector(line.back)?))
-        }),
-    );
+        })
+        .collect();
+    let sky_tops =
+        water_safe_sky_tops(&deep_water, &sectors, links.iter().copied());
     let scroll_entries = scroll_entries(&traits.scrolling, &deep_water);
     let skies: BTreeMap<_, _> = traits
         .skies
         .iter()
         .map(|(&sector, &sky)| (deep_water.seen(sector), sky))
         .collect();
-    let own_skies = own_skies(&skies, &sidedefs, textures, &scroll_entries);
+    let mut own_skies = own_skies(&skies, &sidedefs, textures, &scroll_entries);
+    let texture = sky_texture(map.name(), traits.sky_texture, textures);
+    if let Some(texture) = texture {
+        spread_map_sky(&mut own_skies, texture, &sky_tops, &links);
+    }
     let mut moving = traits.moving.clone();
     moving.extend(deep_water.seen_sectors());
     let mut changing_planes = traits.changing_planes.clone();
@@ -801,7 +812,10 @@ pub fn build_map_scene(
             [ScenePlane::floor(seen), ScenePlane::ceiling(seen)]
         }),
     );
-    let sky = Sky::for_map(map.name(), textures, &sky_tops, &own_skies);
+    let sky = texture.and_then(|texture| {
+        let flat = LumpName::parse(SKY_FLAT).ok()?;
+        Some(Sky { flat, texture, tops: &sky_tops, own: &own_skies })
+    });
     let inputs = SceneInputs {
         vertices: &vertices,
         sidedefs: &sidedefs,

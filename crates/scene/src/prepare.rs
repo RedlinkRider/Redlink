@@ -13,8 +13,8 @@ use redlink_render::mesh::{
 };
 use redlink_render::{RenderError, SceneAssets, SceneSources};
 use redlink_resources::{
-    DecodedMap, FlatCatalog, Palette, PaletteSet, ResourceError, ResourceStore,
-    WallTextureCatalog,
+    DecodedMap, FlatCatalog, LumpName, Palette, PaletteSet, ResourceError,
+    ResourceStore, WallTextureCatalog,
 };
 use thiserror::Error;
 
@@ -56,12 +56,16 @@ pub fn build_level_mesh(
         textures,
         flats,
         &TextureRules::with_definitions(animated.as_deref(), switches),
-        &surface_traits(level),
+        &surface_traits(level, resources.map_sky(map.name())),
     )?)
 }
 
-/// What the lines and sectors of a level can do to its surfaces.
-fn surface_traits(level: &RuntimeLevel) -> SurfaceTraits {
+/// What the lines and sectors of a level can do to its surfaces, and its
+/// `sky_texture`.
+fn surface_traits(
+    level: &RuntimeLevel,
+    sky_texture: Option<LumpName>,
+) -> SurfaceTraits {
     let scrolling = scrolling_surfaces(level).into_iter().map(drawn_surface);
     SurfaceTraits {
         moving: movable_sectors(level),
@@ -69,6 +73,7 @@ fn surface_traits(level: &RuntimeLevel) -> SurfaceTraits {
         scrolling: scrolling.collect(),
         borrowed_lights: borrowed_lights(level),
         translucent: translucent_lines(level),
+        sky_texture,
         skies: sky_transfers(level)
             .into_iter()
             .map(|(sector, sky)| {

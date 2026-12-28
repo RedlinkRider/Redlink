@@ -73,6 +73,10 @@ version 3 only (`GPL-3.0-only`) before.
 - Voodoo dolls glide on over a floor at -32768 and keep pushing against an object until it is gone,
   as in the original. KDiKDiZD's hidden machinery stopped without this, such as its first door.
 
+- Maps have the sky that `UMAPINFO` names. Eviternity II showed patches of another sky in its own, and
+  some of its maps the wrong sky altogether. Parts of a sky that a map left out of a sky transfer no
+  longer show the same texture mirrored.
+
 - Bullets no longer stop in the air at lines that belong to a sector of another height than the room
   around them, as some fences and bridges have.
 

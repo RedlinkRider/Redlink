@@ -140,7 +140,11 @@ impl ResourceStore {
     }
 
     /// The text of the last lump called `name` in one WAD.
-    fn own_text(&self, mount: MountId, name: &str) -> Option<Cow<'_, str>> {
+    pub(crate) fn own_text(
+        &self,
+        mount: MountId,
+        name: &str,
+    ) -> Option<Cow<'_, str>> {
         let lump = self
             .mount_entries(mount)?
             .filter(|&id| {

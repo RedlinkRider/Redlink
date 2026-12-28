@@ -162,6 +162,9 @@ reference; the facts are those of MBF's `R_DrawPlanes`:
 * The side's horizontal offset turns the sky by one column for each 64 texels, which makes for slow rotation.
 * Offsets and scrolling come with the sky's vertices, in place of texture coordinates, so sectors that share a texture
   share a material.
+* A sky sector without a transfer takes over the sky of the nearest sector connected to it by sky, if that has the
+  texture of the map's sky (`spread_map_sky`). Line 271 mirrors the texture from how the map's sky shows it, so maps
+  that transfer their own sky to most sectors, but not to all, have seams in the reference and in other ports.
 
 A floor or ceiling that can change its flat during play shows the right texture but without the side's offsets.
 
@@ -182,8 +185,9 @@ places and not in others, and Redlink places its sky surfaces to match:
   Redlink emits a sky surface from the neighbour's ceiling to the group's height in the first two cases and nothing in
   the last.
 
-The sky texture follows the map name as in the original: `SKY1`–`SKY4` by episode for `ExMy` maps, and `SKY1`, `SKY2` or
-`SKY3` for `MAPxx` below 12, below 21 and from 21. When that texture is not mounted, sky ceilings stay empty as before.
+The sky texture is the `skytexture` that `UMAPINFO` gives the map (`ResourceStore::map_sky`), if it is mounted. Otherwise
+it follows the map name as in the original: `SKY1`–`SKY4` by episode for `ExMy` maps, and `SKY1`, `SKY2` or `SKY3` for
+`MAPxx` below 12, below 21 and from 21. When that texture is not mounted, sky ceilings stay empty as before.
 
 Alternatives considered:
 
@@ -197,8 +201,8 @@ Limitations: the original cannot look up or down. The caps beyond the sky's edge
 behavior; below its bottom edge the original repeats the texture from its top instead. Each cap is one flat colour, so a
 view straight up or down shows no texture. Sky groups and the light and height comparisons across sky lines are fixed
 when the map loads; a sky ceiling that later rises above its group's highest ceiling is not regrouped, and a light
-effect that makes two sky sectors' lights differ or agree does not change the clipping. Sky selection by `MAPINFO`-style
-lumps, Doom II's no-sky-change-within-an-episode quirks and sky floors seen from above have no dedicated handling beyond
+effect that makes two sky sectors' lights differ or agree does not change the clipping. Sky selection by `MAPINFO`,
+Doom II's no-sky-change-within-an-episode quirks and sky floors seen from above have no dedicated handling beyond
 the rules stated here.
 
 ### Decision: sky edges as in Helion

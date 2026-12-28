@@ -65,3 +65,31 @@ fn final_doom_iwads_name_their_maps_with_their_own_titles() {
         assert_eq!(store.map_title("MAP01").as_deref(), Some(title));
     }
 }
+
+#[test]
+fn umapinfo_names_the_sky_of_a_map() {
+    let mut store = ResourceStore::new();
+    let first = br#"
+        // skytexture = "NOSKY"
+        MAP MAP01
+        {
+            levelname = "Elysium"
+            skytexture = "OSKY50"
+            intertext = "One", "two }"
+        }
+        map map02 { SkyTexture = "osky51" }
+    "#;
+    store.mount_wad_bytes("first", wad(&[("UMAPINFO", first)])).unwrap();
+    let sky = |store: &ResourceStore, map| {
+        store.map_sky(map).map(|name| name.as_str().to_owned())
+    };
+    assert_eq!(sky(&store, "MAP01").as_deref(), Some("OSKY50"));
+    assert_eq!(sky(&store, "map02").as_deref(), Some("OSKY51"));
+    assert_eq!(sky(&store, "MAP03"), None);
+
+    // A later WAD's entry replaces the whole entry, and only that one.
+    let second = br#"MAP MAP01 { levelname = "Other" }"#;
+    store.mount_wad_bytes("second", wad(&[("UMAPINFO", second)])).unwrap();
+    assert_eq!(sky(&store, "MAP01"), None);
+    assert_eq!(sky(&store, "MAP02").as_deref(), Some("OSKY51"));
+}

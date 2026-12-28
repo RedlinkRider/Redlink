@@ -1,6 +1,6 @@
 //! The sky: its texture, and the groups of sky sectors drawn at one height.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque, btree_map::Entry};
 
 use redlink_resources::{LumpName, MapSector, MapSidedef, WallTextureCatalog};
 
@@ -66,20 +66,49 @@ pub(super) fn own_skies(
         .collect()
 }
 
-impl<'a> Sky<'a> {
-    /// Resolves the sky for a map, or `None` when its texture is absent;
-    /// sky planes are then omitted.
-    pub(super) fn for_map(
-        map_name: &str,
-        textures: &WallTextureCatalog,
-        tops: &'a [Option<usize>],
-        own: &'a BTreeMap<usize, OwnSky>,
-    ) -> Option<Self> {
-        let texture = classic_sky_texture(map_name)?;
-        textures.get(texture)?;
-        Some(Self { flat: LumpName::parse(SKY_FLAT).ok()?, texture, tops, own })
+/// Gives the sky sectors without a sky of their own that of the nearest sector
+/// connected to them, if its texture is that of the map's sky, `map_sky`.
+///
+/// Line 271 shows a texture mirrored from how the map's sky shows it, and with
+/// the offsets of a sidedef. A map that transfers its own sky to most sectors
+/// but not to all would show seams between the two, as it does in MBF.
+/// `tops` are those of [`sky_group_tops`], and `links` are the sector pairs of
+/// two-sided lines.
+pub(super) fn spread_map_sky(
+    own: &mut BTreeMap<usize, OwnSky>,
+    map_sky: LumpName,
+    tops: &[Option<usize>],
+    links: &[(usize, usize)],
+) {
+    let is_sky = |sector: usize| tops.get(sector).is_some_and(Option::is_some);
+    let mut spreading: VecDeque<_> = own
+        .iter()
+        .filter(|&(&sector, sky)| {
+            is_sky(sector) && sky.material.name == map_sky
+        })
+        .map(|(&sector, &sky)| (sector, sky))
+        .collect();
+    if spreading.is_empty() {
+        return;
     }
+    let mut neighbours: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for &(first, second) in links {
+        if is_sky(first) && is_sky(second) {
+            neighbours.entry(first).or_default().push(second);
+            neighbours.entry(second).or_default().push(first);
+        }
+    }
+    while let Some((sector, sky)) = spreading.pop_front() {
+        for &neighbour in neighbours.get(&sector).into_iter().flatten() {
+            if let Entry::Vacant(bare) = own.entry(neighbour) {
+                bare.insert(sky);
+                spreading.push_back((neighbour, sky));
+            }
+        }
+    }
+}
 
+impl<'a> Sky<'a> {
     /// Highest sky sector connected to `sector`, when it has a sky ceiling.
     pub(super) fn top(&self, sector: usize) -> Option<usize> {
         self.tops.get(sector).copied().flatten()
@@ -151,6 +180,19 @@ pub(super) fn sky_group_tops(
     (0..sectors.len())
         .map(|index| is_sky(index).then(|| find(&mut parent, index)))
         .collect()
+}
+
+/// The sky texture of a map: the `chosen` one if it is mounted, or else the one
+/// its name selects. Without either, sky planes are omitted.
+pub(super) fn sky_texture(
+    map_name: &str,
+    chosen: Option<LumpName>,
+    textures: &WallTextureCatalog,
+) -> Option<LumpName> {
+    [chosen, classic_sky_texture(map_name)]
+        .into_iter()
+        .flatten()
+        .find(|&name| textures.get(name).is_some())
 }
 
 /// Sky texture classic Doom selects from the map name: `SKY1`–`SKY4` by

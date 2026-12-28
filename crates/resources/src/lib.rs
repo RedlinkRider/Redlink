@@ -45,6 +45,7 @@ mod music;
 mod patches;
 mod png;
 mod store;
+mod umapinfo;
 
 pub use audio::{DmxSound, MusEvent, MusEventKind, MusScore};
 pub use checksum::WadIdentity;

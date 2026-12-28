@@ -1,5 +1,6 @@
 //! Sky texture selection, sky planes, sky groups and the sky above walls.
 
+use super::textures::texture_catalog_with;
 use super::*;
 
 #[test]
@@ -20,11 +21,18 @@ fn classic_sky_texture_follows_episode_and_map_number() {
     ] {
         assert_eq!(sky(map).as_str(), texture, "{map}");
     }
+}
+
+#[test]
+fn a_chosen_sky_texture_replaces_the_classic_one_if_it_is_mounted() {
+    let name = |name| LumpName::parse(name).ok();
+    let mounted = texture_catalog_with(&["SKY1", "OSKY50"]);
+    let sky = |chosen| sky_texture("MAP01", chosen, &mounted);
+    assert_eq!(sky(None), name("SKY1"));
+    assert_eq!(sky(name("OSKY50")), name("OSKY50"));
+    assert_eq!(sky(name("NOSUCH")), name("SKY1"));
     // A map whose sky texture is not mounted has no sky surfaces.
-    assert_eq!(
-        Sky::for_map("E1M1", &texture_catalog(), &[], &BTreeMap::new()),
-        None
-    );
+    assert_eq!(sky_texture("MAP12", None, &mounted), None);
 }
 
 static NO_OWN_SKIES: BTreeMap<usize, OwnSky> = BTreeMap::new();
@@ -280,6 +288,30 @@ fn a_transferred_sky_has_the_texture_offsets_and_scrolling_of_its_side() {
     assert_eq!(sky.material.kind, kind);
     assert_eq!(sky.offsets, [16.0, -8.0]);
     assert_eq!(sky.scroll, TextureScroll { entry: Some(3), texture_width: 64 });
+}
+
+#[test]
+fn bare_sky_sectors_take_over_a_connected_sky_of_the_same_texture() {
+    let sky = own_sky(false)[&0];
+    let turned = OwnSky { offsets: [64.0, 0.0], ..sky };
+    let mut other = sky;
+    other.material.name = LumpName::parse("OTHER").unwrap();
+    // Sectors 0 to 5 are a row under the sky. Sector 6 has a roof, and sector
+    // 7 behind it lies under the sky again.
+    let tops = [0, 0, 0, 0, 0, 0].map(Some);
+    let tops = [&tops[..], &[None, Some(7)]].concat();
+    let links = [(0, 1), (2, 1), (2, 3), (4, 3), (4, 5), (5, 6), (6, 7)];
+    let spread = |mut own: BTreeMap<_, _>| {
+        spread_map_sky(&mut own, sky.material.name, &tops, &links);
+        own
+    };
+
+    // Each takes the nearest, and a sky of its own stays.
+    let own = spread([(0, sky), (3, turned), (4, other)].into());
+    let expected = [(0, sky), (1, sky), (2, turned), (3, turned), (4, other)];
+    assert_eq!(own, expected.into());
+    // Another texture than the map's does not spread.
+    assert_eq!(spread([(0, other)].into()), [(0, other)].into());
 }
 
 #[test]

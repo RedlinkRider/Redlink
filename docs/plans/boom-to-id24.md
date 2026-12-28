@@ -18,14 +18,14 @@ rough estimates of production lines. Correct the later steps as the earlier ones
 About 9 commits and 2,000 lines. Plan the ID24 half again before its first step, as MBF21 works now.
 
 **Today:** map titles already come from `MAPINFO` and other lumps. Routes, skies, music, par times and endings come from
-built-in campaign data.
+built-in campaign data, but for the skies that `UMAPINFO` names.
 
 ### UMAPINFO
 
 Pin the specification revision before the first step, and keep fields that nothing uses yet.
 
 - [ ] **1. Parser, titles and routes.** Map titles and labels, and the normal and secret next map.
-- [ ] **2. Sky, music and par times.**
+- [ ] **2. Sky, music and par times.** The sky (`skytexture`) is done.
 - [ ] **3. Intermissions and endings.** Pages, texts, end pictures, the cast call and the bunny scroll.
 - [ ] **4. Boss actions.** They name things by type, also types that a patch adds.
 - [ ] **5. Episodes.** The New Game menu's list.
