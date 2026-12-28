@@ -16,7 +16,9 @@ use super::{
     WeaponFirstStates,
 };
 use crate::LumpName;
-use crate::actors::{ActionFunction, ActorClass, ActorFlags, AmmoType};
+use crate::actors::{
+    ActionFunction, ActorClass, ActorFlags, AmmoType, Mbf21Flag, Mbf21Flags,
+};
 
 pub(super) const STATES: &str = include_str!("../../data/states.txt");
 pub(super) const SPRITES: &str = include_str!("../../data/sprites.txt");
@@ -210,10 +212,11 @@ fn read_property(actor: &mut ActorDefinition, key: &str, value: &str) {
         "damage" => actor.damage = number(),
         "pain_chance" => actor.pain_chance = number(),
         "reaction" => actor.reaction_time = number(),
-        "min_missile_chance" => actor.min_missile_chance = number(),
-        "melee_threshold" => actor.melee_threshold = number(),
-        "max_target_range" => actor.max_target_range = number(),
-        "range_half" => actor.flags.missile_more = true,
+        "mbf21" => {
+            let flags = value.split(',').filter_map(Mbf21Flag::from_name);
+            let bits = flags.fold(0, |bits, flag| bits | flag.bit());
+            actor.flags.mbf21 = Mbf21Flags::from_bits(bits);
+        }
         "flags" => {
             for flag in value.split(',') {
                 read_flag(&mut actor.flags, flag);

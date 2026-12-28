@@ -8,9 +8,15 @@ use crate::level::{
     PLAYER_RADIUS, RuntimeActor, RuntimeLevel, RuntimeSectorId, SightBody,
     approx_distance, hitscan_actors, hitscan_thing_fraction, line_trace,
 };
-use redlink_definitions::actors::{ActorClass, StateLabel};
-use redlink_definitions::{ActorDefinition, StateId};
+use redlink_definitions::StateId;
+use redlink_definitions::actors::{
+    ActorClass, Mbf21Flag, Mbf21Flags, StateLabel,
+};
 
+/// How far beyond its bias a monster with a short missile range fires.
+const SHORT_MISSILE_RANGE: f64 = 896.0;
+/// How far beyond its bias a monster with a long melee range starts to fire.
+const LONG_MELEE_RANGE: f64 = 196.0;
 /// Reach of hitscan attacks. Source: `MISSILERANGE`.
 pub(super) const MISSILE_RANGE: f64 = 2048.0;
 /// Steepest aim up or down, as height change per map unit.
@@ -117,7 +123,8 @@ impl RuntimeLevel {
             target.position.x - actor.position().x,
             target.position.y - actor.position().y,
         );
-        hold_fire_chance(distance, definition)
+        let has_melee = definition.states.melee != StateId::NULL;
+        hold_fire_chance(distance, has_melee, actor.flags().mbf21)
             .is_some_and(|hold| f64::from(self.random_mut().byte()) >= hold)
             && !self.friend_in_the_way(id, target, player)
     }
@@ -647,28 +654,27 @@ struct MeleeDamage {
 }
 
 /// Chance out of 256 that a monster holds its missile attack at `distance`:
-/// the distance less 64, less 128 more without a melee attack, halved for
-/// `missile_more` and capped at the class's `min_missile_chance`. `None`
-/// when it always holds, below its `melee_threshold` or beyond its
-/// `max_target_range`.
+/// the distance less 64, less 128 more without a melee attack, up to 200.
+/// `flags` can halve the distance, lower the limit to 160 or have it always
+/// hold when near or far: then it is `None`. Source: `P_CheckMissileRange`.
 fn hold_fire_chance(
     distance: f64,
-    definition: &ActorDefinition,
+    has_melee: bool,
+    flags: Mbf21Flags,
 ) -> Option<f64> {
-    let has_melee = definition.states.melee != StateId::NULL;
     let bias = if has_melee { 64.0 } else { 192.0 };
     let mut chance = (distance - bias).floor();
-    let threshold = definition.melee_threshold;
-    let max_range = definition.max_target_range;
-    if threshold > 0 && chance < f64::from(threshold)
-        || max_range > 0 && chance > f64::from(max_range)
+    if flags.has(Mbf21Flag::LongMelee) && chance < LONG_MELEE_RANGE
+        || flags.has(Mbf21Flag::ShortMissileRange)
+            && chance > SHORT_MISSILE_RANGE
     {
         return None;
     }
-    if definition.flags.missile_more {
+    if flags.has(Mbf21Flag::RangeHalf) {
         chance = (chance / 2.0).floor();
     }
-    Some(chance.min(f64::from(definition.min_missile_chance)))
+    let often = flags.has(Mbf21Flag::HigherMissileChance);
+    Some(chance.min(if often { 160.0 } else { 200.0 }))
 }
 
 /// Angle from `from` to `to` in degrees, `0..360`.

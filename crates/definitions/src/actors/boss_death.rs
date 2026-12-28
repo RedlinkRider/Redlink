@@ -1,7 +1,7 @@
 //! What killing the last boss of a class does on the classic maps that
 //! expect it. Source: `A_BossDeath`.
 
-use super::ActorClass;
+use super::Mbf21Flag;
 
 /// The sector tag most boss deaths act on.
 const TAG: u16 = 666;
@@ -55,53 +55,52 @@ impl BossDeathEffect {
 pub const KEEN_DEATH_EFFECT: BossDeathEffect =
     BossDeathEffect::OpenDoor { tag: TAG };
 
-/// A boss death special: `effect` happens once no `class` actor lives.
+/// A boss death special: `effect` happens once no more bosses with `flag` of the
+/// same class live.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BossDeathSpecial {
-    /// Actor class whose final living instance triggers the effect.
-    pub class: ActorClass,
-    /// Effect applied when no actor of `class` remains alive.
+    /// The flag of the monsters the last of which triggers the effect.
+    pub flag: Mbf21Flag,
+    /// What happens then.
     pub effect: BossDeathEffect,
 }
 
-const fn special(
-    class: ActorClass,
-    effect: BossDeathEffect,
-) -> BossDeathSpecial {
-    BossDeathSpecial { class, effect }
+const fn special(flag: Mbf21Flag, effect: BossDeathEffect) -> BossDeathSpecial {
+    BossDeathSpecial { flag, effect }
 }
 
 /// The boss death specials of the map named `map`, as in Doom 1.9 and
 /// Doom II.
 ///
 /// ```
-/// use redlink_definitions::actors::{ActorClass, boss_death_specials};
+/// use redlink_definitions::actors::{Mbf21Flag, boss_death_specials};
 ///
 /// let special = boss_death_specials("E1M8").first().ok_or("no special")?;
-/// assert_eq!(special.class, ActorClass::BaronOfHell);
+/// assert_eq!(special.flag, Mbf21Flag::E1M8Boss);
 /// assert_eq!(special.effect.tag(), Some(666));
 /// assert!(boss_death_specials("E1M1").is_empty());
 /// # Ok::<(), &'static str>(())
 /// ```
 #[must_use]
 pub fn boss_death_specials(map: &str) -> &'static [BossDeathSpecial] {
-    use ActorClass::{
-        Arachnotron, BaronOfHell, Cyberdemon, Fatso, SpiderMastermind,
-    };
     use BossDeathEffect::{
         BlazeOpenDoor, ExitLevel, LowerFloorToLowest, RaiseFloorByLowerTexture,
     };
+    use Mbf21Flag::{
+        E1M8Boss, E2M8Boss, E3M8Boss, E4M6Boss, E4M8Boss, Map07Boss1,
+        Map07Boss2,
+    };
     const LOWER: BossDeathEffect = LowerFloorToLowest { tag: TAG };
-    const E1M8: [BossDeathSpecial; 1] = [special(BaronOfHell, LOWER)];
-    const E2M8: [BossDeathSpecial; 1] = [special(Cyberdemon, ExitLevel)];
-    const E3M8: [BossDeathSpecial; 1] = [special(SpiderMastermind, ExitLevel)];
+    const E1M8: [BossDeathSpecial; 1] = [special(E1M8Boss, LOWER)];
+    const E2M8: [BossDeathSpecial; 1] = [special(E2M8Boss, ExitLevel)];
+    const E3M8: [BossDeathSpecial; 1] = [special(E3M8Boss, ExitLevel)];
     const E4M6: [BossDeathSpecial; 1] =
-        [special(Cyberdemon, BlazeOpenDoor { tag: TAG })];
-    const E4M8: [BossDeathSpecial; 1] = [special(SpiderMastermind, LOWER)];
+        [special(E4M6Boss, BlazeOpenDoor { tag: TAG })];
+    const E4M8: [BossDeathSpecial; 1] = [special(E4M8Boss, LOWER)];
     const MAP07: [BossDeathSpecial; 2] = [
-        special(Fatso, LOWER),
+        special(Map07Boss1, LOWER),
         special(
-            Arachnotron,
+            Map07Boss2,
             RaiseFloorByLowerTexture { tag: MAP07_ARACHNOTRON_TAG },
         ),
     ];

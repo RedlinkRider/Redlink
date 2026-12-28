@@ -7,7 +7,7 @@ use redlink_definitions::actors::{
 
 impl RuntimeLevel {
     /// `BossDeath`: once no other actor of the dying boss's class lives,
-    /// queues the map's boss death effects for that class, while the player
+    /// queues the map's boss death effects for its flags, while the player
     /// lives.
     pub(super) fn boss_death(
         &mut self,
@@ -17,9 +17,13 @@ impl RuntimeLevel {
         if player.is_none() {
             return;
         }
-        let Some(boss) = self.last_of_class(id) else { return };
+        let Some(actor) = self.actor(id) else { return };
+        let flags = actor.flags().mbf21;
+        if !self.is_last_of_class(id) {
+            return;
+        }
         for special in self.boss_deaths() {
-            if special.class == boss {
+            if flags.has(special.flag) {
                 self.queue_boss_death_effect(special.effect);
             }
         }
@@ -31,7 +35,7 @@ impl RuntimeLevel {
         if let Some(actor) = self.actor_mut(id) {
             actor.flags.solid = false;
         }
-        if self.last_of_class(id).is_some() {
+        if self.is_last_of_class(id) {
             self.queue_boss_death_effect(KEEN_DEATH_EFFECT);
         }
     }
@@ -52,15 +56,15 @@ impl RuntimeLevel {
             .collect()
     }
 
-    /// The class of actor `id` when no other actor of its class lives.
-    fn last_of_class(&self, id: ActorId) -> Option<ActorClass> {
+    /// Whether no other actor of the class of actor `id` lives.
+    fn is_last_of_class(&self, id: ActorId) -> bool {
         let class =
             |actor: &RuntimeActor| actor.state().map(|state| state.class());
-        let boss = self.actor(id).and_then(class)?;
-        let others_live = self.actors().any(|actor| {
-            actor.id() != id && actor.is_alive() && class(actor) == Some(boss)
-        });
-        (!others_live).then_some(boss)
+        let boss = self.actor(id).and_then(class);
+        boss.is_some()
+            && !self.actors().any(|actor| {
+                actor.id() != id && actor.is_alive() && class(actor) == boss
+            })
     }
 }
 

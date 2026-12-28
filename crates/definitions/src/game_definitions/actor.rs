@@ -111,15 +111,6 @@ pub struct ActorDefinition {
     pub pain_chance: i32,
     /// Tics before a woken monster may attack.
     pub reaction_time: i32,
-    /// Highest chance out of 256 of not firing a missile attack, however far
-    /// the target is. DECORATE: `MinMissileChance`.
-    pub min_missile_chance: i32,
-    /// Distance within which a monster with a melee attack holds its
-    /// missile attack; 0 for none. DECORATE: `MeleeThreshold`.
-    pub melee_threshold: i32,
-    /// Distance beyond which a monster holds its missile attack; 0 for
-    /// none. DECORATE: `MaxTargetRange`.
-    pub max_target_range: i32,
     /// Collision, movement and targeting behavior.
     pub flags: ActorFlags,
     /// [Number](super::GameDefinitions::thing) of the thing it leaves where
@@ -146,9 +137,6 @@ impl ActorDefinition {
             damage: 0,
             pain_chance: 0,
             reaction_time: 0,
-            min_missile_chance: 200,
-            melee_threshold: 0,
-            max_target_range: 0,
             flags: ActorFlags::default(),
             drop_item: None,
             states: FirstStates::default(),

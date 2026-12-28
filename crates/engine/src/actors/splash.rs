@@ -2,7 +2,7 @@
 
 use super::damage::DamageSource;
 use crate::level::{ActorId, MapPoint, PLAYER_RADIUS, RuntimeLevel, SightBody};
-use redlink_definitions::actors::ActorClass;
+use redlink_definitions::actors::Mbf21Flag;
 
 /// Damage at the center of an explosion. Source: `A_Explode`.
 const EXPLOSION_DAMAGE: u16 = 128;
@@ -16,8 +16,8 @@ impl RuntimeLevel {
     /// Classic `P_RadiusAttack` from actor `id` on behalf of its shooter,
     /// or of its target, which a barrel has if it survived an earlier hit:
     /// every shootable body in sight takes `damage` less its distance,
-    /// along the farther axis, from `id` to its edge. Cyberdemons and spider
-    /// masterminds take none.
+    /// along the farther axis, from `id` to its edge. Some monsters, such as
+    /// cyberdemons, take none.
     pub(super) fn radius_attack(
         &mut self,
         id: ActorId,
@@ -31,13 +31,7 @@ impl RuntimeLevel {
         let victims: Vec<_> = self
             .actors()
             .filter(|actor| actor.id() != id && actor.is_shootable())
-            .filter(|actor| {
-                let class = actor.state.map(|state| state.class());
-                !matches!(
-                    class,
-                    Some(ActorClass::Cyberdemon | ActorClass::SpiderMastermind)
-                )
-            })
+            .filter(|actor| !actor.flags().mbf21.has(Mbf21Flag::NoRadiusDamage))
             .filter_map(|actor| {
                 let damage = splash_damage(
                     full,

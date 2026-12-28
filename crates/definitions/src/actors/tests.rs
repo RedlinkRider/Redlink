@@ -1,5 +1,6 @@
 use super::{
-    ActionFunction, ActorClass, ActorFlags, AmmoType, StateLabel, WeaponType,
+    ActionFunction, ActorClass, ActorFlags, AmmoType, Mbf21Flag, Mbf21Flags,
+    StateLabel, WeaponType,
 };
 use crate::{ActorDefinition, GameDefinitions, State, StateId};
 
@@ -310,10 +311,11 @@ fn guns_use_one_round_and_flash_brightly() {
 fn every_flag_survives_being_saved_as_a_number() {
     let game = GameDefinitions::builtin();
     let one = |bit: u32| ActorFlags::default().with_bits(1 << bit);
-    let range = ActorFlags { missile_more: true, ..ActorFlags::default() };
+    let mbf21 = Mbf21Flags::from_bits(Mbf21Flag::Rip.bit());
+    let ripper = ActorFlags { mbf21, ..ActorFlags::default() };
     let of_class = |class| game.actor(class).flags;
     for flags in (0..32).map(one).chain([
-        range,
+        ripper,
         of_class(ActorClass::Cyberdemon),
         of_class(ActorClass::Cacodemon),
     ]) {

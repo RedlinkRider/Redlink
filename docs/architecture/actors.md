@@ -27,7 +27,8 @@ numbered tables; action function behavior lives in the engine. The tables are re
 own](../licensing/original-tables.md). DeHackEd patches use the same numbers. They hold:
 
 * **Properties** of each actor class: editor number (none for actors spawned only at runtime, such as missiles), health,
-  radius, height, speed, mass, missile damage, pain chance, reaction time, drop item, sounds and the classic flags.
+  radius, height, speed, mass, missile damage, pain chance, reaction time, drop item, sounds, the classic flags and the
+  [MBF21 flags](../glossary.md#mod-formats-and-scripting), which hold the rules that the original keeps for one class.
 * **States:** a sprite and frame, a duration in tics with `-1` lasting forever, brightness, an optional action function
   and the state that follows.
 * **First states** of each class under the state labels `Spawn`, `See`, `Melee`, `Missile`, `Pain`, `Death`, `XDeath`,

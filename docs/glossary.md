@@ -242,12 +242,12 @@ for a classic or community concept.
 * **Tracer (seeker missile).** A missile that steers toward its target as
   it flies, such as the revenant's. Source: `tracer`, `A_Tracer`; DECORATE:
   `RevenantTracer`.
-* **Melee threshold.** The distance within which a monster holds its
-  missile attack to fight in melee, such as the revenant's. Source: the
-  `MT_UNDEAD` check in `P_CheckMissileRange`; DECORATE: `MeleeThreshold`.
-* **Max target range.** The distance beyond which a monster holds its
-  missile attack, such as the arch-vile's. Source: the `MT_VILE` check in
-  `P_CheckMissileRange`; DECORATE: `MaxTargetRange`.
+* **Long melee.** Holding the missile attack within a distance to fight in
+  melee, as the revenant does. Source: the `MT_UNDEAD` check in
+  `P_CheckMissileRange`; MBF21: `LONGMELEE`; DECORATE: `MeleeThreshold`.
+* **Short missile range.** Holding the missile attack beyond a distance, as
+  the arch-vile does. Source: the `MT_VILE` check in `P_CheckMissileRange`;
+  MBF21: `SHORTMRANGE`; DECORATE: `MaxTargetRange`.
 * **Raise.** A corpse standing up again at its spot with full health, as the
   arch-vile does. Source: `raisestate`, `A_VileChase`.
 * **Noise alert.** The player's attack waking monsters that hear it: the
@@ -500,6 +500,9 @@ for a classic or community concept.
 * **DeHackEd (DEHACKED).** A patch format that changes the original's actors,
   states, weapons and texts by number. BEX is Boom's extension of it; MBF21
   and ID24 extend it further. Doom Wiki usage.
+* **MBF21 flags.** The second word of flags that MBF21 gives things, mostly
+  for rules the original keeps for one class, such as bosses. Source: the
+  `MBF21 Bits` field of its specification. Code: `Mbf21Flags`.
 * **UMAPINFO.** A lump that describes maps, their order and their
   intermissions, shared by several source ports. Doom Wiki usage.
 * **UDMF.** The Universal Doom Map Format, which stores a map as text with

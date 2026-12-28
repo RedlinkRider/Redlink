@@ -5,7 +5,9 @@ use crate::level::{
     ActorId, ActorState, ActorTarget, MapPoint, RuntimeActor, RuntimeLevel,
     SightBody, SoundEvent, SoundOrigin, approx_distance,
 };
-use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
+use redlink_definitions::actors::{
+    ActionFunction, ActorClass, Mbf21Flag, StateLabel,
+};
 use redlink_definitions::{ActorSounds, GameDefinitions, SoundEffect, SoundId};
 
 /// `Chase` calls a monster that found the player keeps after it, in MBF.
@@ -248,21 +250,19 @@ impl RuntimeLevel {
     }
 
     /// Plays the sight or death sound of actor `id` as classic `A_Look` and
-    /// `A_Scream` do: a sound with variants draws one at random, and the
-    /// Spider Mastermind and Cyberdemon play theirs centered at full volume.
+    /// `A_Scream` do: a sound with variants draws one at random, and some
+    /// monsters, such as the Cyberdemon, play theirs centered at full volume.
     fn effect_sound(
         &mut self,
         id: ActorId,
         select: fn(&ActorSounds) -> SoundId,
         variants: fn(SoundId) -> &'static [SoundId],
     ) {
-        let Some(class) = self
-            .actor(id)
-            .and_then(|actor| actor.state())
-            .map(|state| state.class())
-        else {
+        let Some(actor) = self.actor(id) else { return };
+        let Some(class) = actor.state().map(|state| state.class()) else {
             return;
         };
+        let everywhere = actor.flags().mbf21.has(Mbf21Flag::FullVolumeSounds);
         let game = self.definitions();
         let mut sound = select(&game.actor(class).sounds);
         let variants = variants(sound);
@@ -271,7 +271,7 @@ impl RuntimeLevel {
             sound = variants.get(index).copied().unwrap_or(sound);
         }
         let Some(effect) = game.sound(sound) else { return };
-        if class.sounds_at_full_volume() {
+        if everywhere {
             self.emit_centered_sound(effect);
         } else {
             self.actor_sound(id, |_| Some(effect));

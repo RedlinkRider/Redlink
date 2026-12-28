@@ -5,7 +5,7 @@ use crate::level::{
     ActorId, ActorState, ActorTarget, RuntimeActorSpawn, RuntimeLevel,
     SightBody,
 };
-use redlink_definitions::actors::{ActorClass, StateLabel};
+use redlink_definitions::actors::{ActorClass, Mbf21Flag, StateLabel};
 
 /// `Chase` calls a damaged actor keeps its new target. Source:
 /// `BASETHRESHOLD`.
@@ -126,7 +126,7 @@ impl RuntimeLevel {
         let attacker = source
             .and_then(|source| source.attacker)
             .filter(|&attacker| attacker != ActorTarget::Actor(id))
-            .filter(|&attacker| !self.is_archvile_target(attacker))
+            .filter(|&attacker| !self.is_ignored(attacker))
             .filter(|&attacker| !self.are_friends(id, attacker))
             .filter(|&attacker| {
                 self.profile().monsters_infight()
@@ -135,7 +135,8 @@ impl RuntimeLevel {
         let actor = self.actor_mut(id)?;
         actor.reaction_time = 0;
         if let Some(attacker) = attacker
-            && (actor.threshold == 0 || is_class(actor, ActorClass::Archvile))
+            && (actor.threshold == 0
+                || actor.flags.mbf21.has(Mbf21Flag::NoThreshold))
         {
             self.remember_enemy(id, attacker, player);
             let actor = self.actor_mut(id)?;
@@ -163,12 +164,12 @@ impl RuntimeLevel {
         u16::try_from(damage.max(0)).unwrap_or(u16::MAX)
     }
 
-    /// Whether `target` is an arch-vile, which nothing retargets toward.
+    /// Whether `attacker` is one that nobody turns on, such as an arch-vile.
     /// Source: `source->type != MT_VILE` in `P_DamageMobj`.
-    fn is_archvile_target(&self, target: ActorTarget) -> bool {
-        matches!(target, ActorTarget::Actor(id)
+    fn is_ignored(&self, attacker: ActorTarget) -> bool {
+        matches!(attacker, ActorTarget::Actor(id)
         if self.actor(id).is_some_and(|actor| {
-            is_class(actor, ActorClass::Archvile)
+            actor.flags().mbf21.has(Mbf21Flag::DamageIgnored)
         }))
     }
 

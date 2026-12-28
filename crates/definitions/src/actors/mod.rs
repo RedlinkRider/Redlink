@@ -16,6 +16,7 @@ use crate::CompatibilityStandard;
 
 mod actions;
 mod boss_death;
+mod mbf21_flags;
 mod states;
 mod weapons;
 
@@ -23,6 +24,7 @@ pub use actions::{ActionFunction, SPAWN_FLY_MONSTERS};
 pub use boss_death::{
     BossDeathEffect, BossDeathSpecial, KEEN_DEATH_EFFECT, boss_death_specials,
 };
+pub use mbf21_flags::{Mbf21Flag, Mbf21Flags};
 pub use states::StateLabel;
 pub use weapons::{AmmoType, WEAPONS, WeaponType};
 
@@ -31,7 +33,7 @@ pub use weapons::{AmmoType, WEAPONS, WeaponType};
 /// ```
 /// use redlink_definitions::actors::ActorClass;
 ///
-/// assert!(ActorClass::Cyberdemon.sounds_at_full_volume());
+/// assert_eq!(ActorClass::Cyberdemon.thing_number(), Some(22));
 /// ```
 #[derive(
     Clone,
@@ -231,14 +233,6 @@ impl ActorClass {
             Self::Fist | Self::Pistol | Self::BrainExplosion => return None,
         })
     }
-
-    /// Whether the sight and death sounds play centered at full volume, as
-    /// `A_Look` and `A_Scream` do for the Spider Mastermind and Cyberdemon.
-    /// See the [example](Self).
-    #[must_use]
-    pub const fn sounds_at_full_volume(self) -> bool {
-        matches!(self, Self::SpiderMastermind | Self::Cyberdemon)
-    }
 }
 
 /// Classic actor flags used by these definitions, named as in DECORATE. Saved
@@ -266,8 +260,6 @@ pub struct ActorFlags {
     pub no_blockmap: bool,
     /// Can cross steep drops.
     pub dropoff: bool,
-    /// Halves the distance that lowers missile attack chances.
-    pub missile_more: bool,
     /// Hangs from the ceiling when spawned on a map.
     pub spawn_ceiling: bool,
     /// Hidden and outside every sector, so it is never drawn. Source:
@@ -286,6 +278,8 @@ pub struct ActorFlags {
     pub touchy: bool,
     /// Fights for the player. Source: MBF's `MF_FRIEND`.
     pub friend: bool,
+    /// Those of MBF21, a word of their own.
+    pub mbf21: Mbf21Flags,
 }
 
 const VANILLA: CompatibilityStandard = CompatibilityStandard::Vanilla;
@@ -361,8 +355,7 @@ impl ActorFlags {
             touchy: bits & 0x1000_0000 != 0,
             bounces: bits & 0x2000_0000 != 0,
             friend: bits & 0x4000_0000 != 0,
-            // A rule of the original's code, not a flag of its own.
-            missile_more: self.missile_more,
+            mbf21: self.mbf21,
         }
     }
 
@@ -410,9 +403,9 @@ impl ActorFlags {
     }
 }
 
-/// The bit of [`ActorFlags::missile_more`] in a saved number, above the 32 of
-/// the original. Source: MBF21's `RANGEHALF`, in its own word of flags.
-const MISSILE_MORE_BIT: u64 = 0x40 << 32;
+/// How far the flags of MBF21 are shifted in a saved number, above the 32 of
+/// the original.
+const MBF21_SHIFT: u32 = 32;
 
 impl From<ActorFlags> for u64 {
     fn from(flags: ActorFlags) -> Self {
@@ -434,20 +427,22 @@ impl From<ActorFlags> for u64 {
             (flags.touchy, 0x1000_0000),
             (flags.bounces, 0x2000_0000),
             (flags.friend, 0x4000_0000),
-            (flags.missile_more, MISSILE_MORE_BIT),
         ]
         .into_iter()
         .filter(|&(set, _)| set)
-        .fold(0, |bits, (_, bit)| bits | bit)
+        .fold(u64::from(flags.mbf21.bits()) << MBF21_SHIFT, |bits, (_, bit)| {
+            bits | bit
+        })
     }
 }
 
 impl From<u64> for ActorFlags {
     fn from(bits: u64) -> Self {
-        let missile_more = bits & MISSILE_MORE_BIT != 0;
-        let classic = u32::try_from(bits & u64::from(u32::MAX));
-        Self { missile_more, ..Self::default() }
-            .with_bits(classic.unwrap_or_default())
+        let word = |bits: u64| {
+            u32::try_from(bits & u64::from(u32::MAX)).unwrap_or_default()
+        };
+        let mbf21 = Mbf21Flags::from_bits(word(bits >> MBF21_SHIFT));
+        Self { mbf21, ..Self::default() }.with_bits(word(bits))
     }
 }
 

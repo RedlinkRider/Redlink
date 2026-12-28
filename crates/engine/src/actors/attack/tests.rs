@@ -1,7 +1,7 @@
 use super::hold_fire_chance;
 use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
-use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::{ActorClass, StateLabel};
+use redlink_definitions::{GameDefinitions, StateId};
 
 const ZOMBIEMAN: u16 = 3004;
 const IMP: u16 = 3001;
@@ -223,27 +223,26 @@ fn an_arachnotron_fires_plasma_bursts_for_5_to_40_damage() {
     assert!(hits.iter().all(|&hit| (5..=40).contains(&hit) && hit % 5 == 0));
 }
 
+/// The chance that a monster of `class` holds its fire at `distance`.
+fn chance_of(class: ActorClass, distance: f64) -> Option<f64> {
+    let monster = GameDefinitions::builtin().actor(class);
+    let has_melee = monster.states.melee != StateId::NULL;
+    hold_fire_chance(distance, has_melee, monster.flags.mbf21)
+}
+
 #[test]
 fn far_targets_lower_missile_chances_up_to_each_class_cap() {
-    let chance = |class: ActorClass, distance| {
-        hold_fire_chance(distance, GameDefinitions::builtin().actor(class))
-    };
-    assert_eq!(chance(ActorClass::ZombieMan, 300.), Some(108.));
-    assert_eq!(chance(ActorClass::ZombieMan, 1000.), Some(200.));
-    assert_eq!(chance(ActorClass::DoomImp, 200.), Some(136.));
-    assert_eq!(chance(ActorClass::Cyberdemon, 300.), Some(54.));
-    assert_eq!(chance(ActorClass::Cyberdemon, 1000.), Some(160.));
-    assert_eq!(chance(ActorClass::LostSoul, 400.), Some(104.));
+    assert_eq!(chance_of(ActorClass::ZombieMan, 300.), Some(108.));
+    assert_eq!(chance_of(ActorClass::ZombieMan, 1000.), Some(200.));
+    assert_eq!(chance_of(ActorClass::DoomImp, 200.), Some(136.));
+    assert_eq!(chance_of(ActorClass::Cyberdemon, 300.), Some(54.));
+    assert_eq!(chance_of(ActorClass::Cyberdemon, 1000.), Some(160.));
+    assert_eq!(chance_of(ActorClass::LostSoul, 400.), Some(104.));
 }
 
 #[test]
 fn revenants_hold_their_missile_within_196_units_past_melee_range() {
-    let chance = |distance| {
-        hold_fire_chance(
-            distance,
-            GameDefinitions::builtin().actor(ActorClass::Revenant),
-        )
-    };
+    let chance = |distance| chance_of(ActorClass::Revenant, distance);
     assert_eq!(chance(259.), None);
     assert_eq!(chance(260.), Some(98.));
     assert_eq!(chance(1000.), Some(200.));
@@ -251,12 +250,7 @@ fn revenants_hold_their_missile_within_196_units_past_melee_range() {
 
 #[test]
 fn archviles_hold_their_missile_beyond_896_units_past_their_bias() {
-    let chance = |distance| {
-        hold_fire_chance(
-            distance,
-            GameDefinitions::builtin().actor(ActorClass::Archvile),
-        )
-    };
+    let chance = |distance| chance_of(ActorClass::Archvile, distance);
     assert_eq!(chance(1088.), Some(200.));
     assert_eq!(chance(1089.), None);
 }

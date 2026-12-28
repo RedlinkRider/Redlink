@@ -7,8 +7,8 @@
 # original has them. States and sounds are numbers in the tables beside this.
 #
 # The original keeps these in code: "drop" is the thing left on dying,
-# "fast_speed" replaces the speed of a missile with fast monsters, and the
-# others limit when a monster fires, by the distance to its target.
+# "fast_speed" replaces the speed of a missile with fast monsters, and "mbf21"
+# has the rules for single classes that MBF21 made flags.
 
 thing 1 PLAYER DoomPlayer
   health=100 radius=16.0 height=56.0 mass=100 pain_chance=255
@@ -29,20 +29,20 @@ thing 3 SHOTGUY ShotgunGuy
   flags=SOLID,SHOOTABLE,COUNTKILL
 thing 4 VILE Archvile
   editor=64 health=700 speed=15 radius=20.0 height=56.0 mass=500 reaction=8 pain_chance=10
-  max_target_range=896
   spawn=241 see=243 pain=269 missile=255 death=271
   see_sound=48 pain_sound=28 death_sound=71 active_sound=80
   flags=SOLID,SHOOTABLE,COUNTKILL
+  mbf21=SHORTMRANGE,DMGIGNORED,NOTHRESHOLD
 thing 5 FIRE ArchvileFire
   health=1000 radius=20.0 height=16.0 mass=100 reaction=8
   spawn=281
   flags=NOBLOCKMAP,NOGRAVITY
 thing 6 UNDEAD Revenant
   editor=66 health=300 speed=10 radius=20.0 height=56.0 mass=500 reaction=8 pain_chance=100
-  melee_threshold=196 range_half=1
   spawn=321 see=323 pain=343 melee=335 missile=339 death=345 raise=351
   see_sound=106 pain_sound=27 death_sound=74 active_sound=105
   flags=SOLID,SHOOTABLE,COUNTKILL
+  mbf21=LONGMELEE,RANGEHALF
 thing 7 TRACER RevenantTracer
   health=1000 speed=10.0 radius=11.0 height=8.0 mass=100 damage=10 reaction=8
   spawn=316 death=318
@@ -57,6 +57,7 @@ thing 9 FATSO Fatso
   spawn=362 see=364 pain=386 missile=376 death=388 raise=398
   see_sound=49 pain_sound=29 death_sound=100 active_sound=75
   flags=SOLID,SHOOTABLE,COUNTKILL
+  mbf21=MAP07BOSS1
 thing 10 FATSHOT FatShot
   health=1000 speed=20.0 radius=6.0 height=8.0 mass=100 damage=8 reaction=8
   spawn=357 death=359
@@ -93,6 +94,7 @@ thing 16 BRUISER BaronOfHell
   spawn=527 see=529 pain=540 melee=537 missile=537 death=542 raise=549
   see_sound=43 pain_sound=26 death_sound=67 active_sound=77
   flags=SOLID,SHOOTABLE,COUNTKILL
+  mbf21=E1M8BOSS
 thing 17 BRUISERSHOT BaronBall
   health=1000 speed=15.0 radius=6.0 height=8.0 mass=100 damage=8 reaction=8
   fast_speed=20.0
@@ -106,27 +108,28 @@ thing 18 KNIGHT HellKnight
   flags=SOLID,SHOOTABLE,COUNTKILL
 thing 19 SKULL LostSoul
   editor=3006 health=100 speed=8 radius=16.0 height=56.0 mass=50 damage=3 reaction=8 pain_chance=256
-  range_half=1
   spawn=585 see=587 pain=593 missile=589 death=595
   attack_sound=51 pain_sound=26 death_sound=17 active_sound=77
   flags=SOLID,SHOOTABLE,FLOAT,NOGRAVITY
+  mbf21=RANGEHALF
 thing 20 SPIDER SpiderMastermind
   editor=7 health=3000 speed=12 radius=128.0 height=100.0 mass=1000 reaction=8 pain_chance=40
-  range_half=1
   spawn=601 see=603 pain=619 missile=615 death=621
   see_sound=45 attack_sound=2 pain_sound=26 death_sound=69 active_sound=77
   flags=SOLID,SHOOTABLE,COUNTKILL
+  mbf21=NORADIUSDMG,RANGEHALF,FULLVOLSOUNDS,E3M8BOSS,E4M8BOSS
 thing 21 BABY Arachnotron
   editor=68 health=500 speed=12 radius=64.0 height=64.0 mass=600 reaction=8 pain_chance=128
   spawn=632 see=634 pain=651 missile=647 death=653 raise=660
   see_sound=46 pain_sound=26 death_sound=70 active_sound=78
   flags=SOLID,SHOOTABLE,COUNTKILL
+  mbf21=MAP07BOSS2
 thing 22 CYBORG Cyberdemon
   editor=16 health=4000 speed=16 radius=40.0 height=110.0 mass=1000 reaction=8 pain_chance=20
-  range_half=1 min_missile_chance=160
   spawn=674 see=676 pain=690 missile=684 death=691
   see_sound=44 pain_sound=26 death_sound=68 active_sound=77
   flags=SOLID,SHOOTABLE,COUNTKILL
+  mbf21=NORADIUSDMG,HIGHERMPROB,RANGEHALF,FULLVOLSOUNDS,E2M8BOSS,E4M6BOSS
 thing 23 PAIN PainElemental
   editor=71 health=400 speed=8 radius=31.0 height=56.0 mass=400 reaction=8 pain_chance=128
   spawn=701 see=702 pain=712 missile=708 death=714 raise=720
