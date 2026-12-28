@@ -22,15 +22,18 @@ fn step(
     alive: bool,
     inventory: &mut PlayerInventory,
 ) -> Option<WeaponAttack> {
-    let random = &mut GameplayRandom::new_game();
-    weapon.tic(&mut WeaponInput {
+    let mut input = WeaponInput {
         attack,
         alive,
         bob: 0.0,
         level_tics: 0,
         inventory,
-        random,
-    })
+        random: &mut GameplayRandom::new_game(),
+        attacks: Vec::new(),
+    };
+    weapon.tic(&mut input);
+    assert!(input.attacks.len() <= 1, "only a patch fires more");
+    input.attacks.pop()
 }
 
 fn raised() -> (PlayerWeapon, PlayerInventory) {
@@ -498,6 +501,7 @@ fn a_ready_weapon_sways_with_the_bob_and_is_drawn_between_tics() {
             level_tics,
             inventory: &mut inventory,
             random,
+            attacks: Vec::new(),
         });
         weapon.offset(1.0)
     };

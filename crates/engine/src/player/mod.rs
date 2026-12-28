@@ -462,23 +462,29 @@ impl PlayerBody {
         }
     }
 
-    /// Steps the weapon one world tic. Returns the attack it fired.
+    /// Steps the weapon one world tic. Returns the attacks it fired; only a
+    /// patch makes them more than one.
     pub(crate) fn step_weapon(
         &mut self,
         level_tics: u32,
         random: &mut GameplayRandom,
-    ) -> Option<WeaponAttack> {
+    ) -> Vec<WeaponAttack> {
         let attack = std::mem::replace(&mut self.attack_pressed, false)
             || self.attack_held;
         let alive = self.is_alive();
-        self.weapon.as_mut()?.tic(&mut WeaponInput {
+        let mut input = WeaponInput {
             attack,
             alive,
             bob: self.bob,
             level_tics,
             inventory: &mut self.inventory,
             random,
-        })
+            attacks: Vec::new(),
+        };
+        if let Some(weapon) = &mut self.weapon {
+            weapon.tic(&mut input);
+        }
+        input.attacks
     }
 
     /// Makes the next tic a straight lunge forward, as a chainsaw hit

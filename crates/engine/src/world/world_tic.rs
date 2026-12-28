@@ -57,7 +57,7 @@ impl SectorMovers {
     }
 
     /// Steps the player's weapon, alerts monsters that hear it start an
-    /// attack and fires the attack; lines the shot hits run their gun
+    /// attack and fires its attacks; lines the shots hit run their gun
     /// activation.
     fn fire_weapon(
         &mut self,
@@ -65,7 +65,7 @@ impl SectorMovers {
         player: &mut PlayerBody,
     ) {
         let level_tics = level.level_tics();
-        let attack = player.step_weapon(level_tics, level.random_mut());
+        let attacks = player.step_weapon(level_tics, level.random_mut());
         if let Some(sound) = player.take_weapon_sound() {
             level.emit_player_sound(sound);
         }
@@ -73,46 +73,8 @@ impl SectorMovers {
             level.noise_alert(player.position());
         }
         level.set_player_weapon(player.inventory().weapon_flags());
-        let shooter = player.sight_body();
-        let angle = player.yaw_radians().to_degrees();
-        let aim = (angle, player.aim_slope());
-        match attack {
-            Some(WeaponAttack::GunShots { count, accurate }) => {
-                let sound = if player.inventory().ready_weapon()
-                    == WeaponType::Shotgun
-                {
-                    SoundEffect::Shotgun
-                } else {
-                    SoundEffect::Pistol
-                };
-                level.emit_player_sound(sound);
-                level.fire_player_bullets(shooter, aim, count, accurate);
-            }
-            Some(WeaponAttack::SuperShotgunBlast) => {
-                level.emit_player_sound(SoundEffect::SuperShotgun);
-                level.fire_super_shotgun(shooter, aim);
-            }
-            Some(WeaponAttack::Punch { berserk }) => {
-                if let Some(facing) =
-                    level.player_punch(shooter, angle, berserk)
-                {
-                    level.emit_player_sound(SoundEffect::Punch);
-                    player.set_yaw_radians(facing.to_radians());
-                }
-            }
-            Some(WeaponAttack::Saw) => {
-                if let Some(facing) = level.player_saw(shooter, angle) {
-                    player.set_yaw_radians(facing.to_radians());
-                    player.lunge();
-                    level.emit_player_sound(SoundEffect::SawHit);
-                } else {
-                    level.emit_player_sound(SoundEffect::SawMiss);
-                }
-            }
-            Some(WeaponAttack::Missile { class }) => {
-                level.fire_player_missile(shooter, aim, class);
-            }
-            None => {}
+        for attack in attacks {
+            resolve_attack(level, player, attack);
         }
         for line in level.take_shot_lines() {
             self.shoot_line(level, line, Some(player));
@@ -156,6 +118,51 @@ impl SectorMovers {
         }
         for crossing in crossings {
             self.cross_line_by(level, crossing, player);
+        }
+    }
+}
+
+/// Does what `attack` of the player's weapon does in the level.
+fn resolve_attack(
+    level: &mut RuntimeLevel,
+    player: &mut PlayerBody,
+    attack: WeaponAttack,
+) {
+    let shooter = player.sight_body();
+    let angle = player.yaw_radians().to_degrees();
+    let aim = (angle, player.aim_slope());
+    match attack {
+        WeaponAttack::GunShots { count, accurate } => {
+            let sound =
+                if player.inventory().ready_weapon() == WeaponType::Shotgun {
+                    SoundEffect::Shotgun
+                } else {
+                    SoundEffect::Pistol
+                };
+            level.emit_player_sound(sound);
+            level.fire_player_bullets(shooter, aim, count, accurate);
+        }
+        WeaponAttack::SuperShotgunBlast => {
+            level.emit_player_sound(SoundEffect::SuperShotgun);
+            level.fire_super_shotgun(shooter, aim);
+        }
+        WeaponAttack::Punch { berserk } => {
+            if let Some(facing) = level.player_punch(shooter, angle, berserk) {
+                level.emit_player_sound(SoundEffect::Punch);
+                player.set_yaw_radians(facing.to_radians());
+            }
+        }
+        WeaponAttack::Saw => {
+            if let Some(facing) = level.player_saw(shooter, angle) {
+                player.set_yaw_radians(facing.to_radians());
+                player.lunge();
+                level.emit_player_sound(SoundEffect::SawHit);
+            } else {
+                level.emit_player_sound(SoundEffect::SawMiss);
+            }
+        }
+        WeaponAttack::Missile { class } => {
+            level.fire_player_missile(shooter, aim, class);
         }
     }
 }
