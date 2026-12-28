@@ -158,7 +158,7 @@ impl RuntimeLevel {
         reach: f64,
     ) -> Vec<usize> {
         let ShotPath { start, end } = path;
-        line_trace::line_crossings(self, start.position, end.position)
+        line_trace::crossings(self, start.position, end.position)
             .filter_map(|crossing| {
                 let line = self.line(crossing.line)?;
                 let fraction = line_trace::trace_fraction(
@@ -167,10 +167,10 @@ impl RuntimeLevel {
                     line.start,
                     line.end,
                 )?;
-                Some((crossing.line, fraction, line.special.is_special()))
+                Some((crossing.line, fraction))
             })
-            .take_while(|&(_, fraction, _)| fraction <= reach)
-            .filter_map(|(line, _, special)| special.then_some(line))
+            .take_while(|&(_, fraction)| fraction <= reach)
+            .map(|(line, _)| line)
             .collect()
     }
 
