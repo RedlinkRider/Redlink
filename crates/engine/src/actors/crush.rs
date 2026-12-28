@@ -2,7 +2,7 @@
 
 use crate::level::{
     PositionCheck, PositionQueryInput, RuntimeActor, RuntimeLevel,
-    RuntimeSectorId, query_position,
+    RuntimeSectorId, query_geometry,
 };
 use redlink_definitions::StateId;
 use redlink_definitions::actors::StateLabel;
@@ -103,15 +103,15 @@ impl RuntimeLevel {
         &self,
         body: PositionQueryInput,
     ) -> Vec<RuntimeSectorId> {
-        let Some(query) = query_position(self, body) else {
+        let Some((geometry, lines)) = query_geometry(self, body) else {
             return Vec::new();
         };
-        let lines = query.contacted_lines.iter();
         lines
+            .iter()
             .filter_map(|&line| self.line(line))
             .flat_map(|line| [line.front, line.back])
             .flatten()
-            .chain([query.geometry.sector])
+            .chain([geometry.sector])
             .collect()
     }
 
@@ -121,14 +121,14 @@ impl RuntimeLevel {
         sector: RuntimeSectorId,
         body: PositionQueryInput,
     ) -> Option<PositionCheck> {
-        let query = query_position(self, body)?;
-        let reaches = query.geometry.sector == sector
-            || query.contacted_lines.iter().any(|&line| {
+        let (geometry, lines) = query_geometry(self, body)?;
+        let reaches = geometry.sector == sector
+            || lines.iter().any(|&line| {
                 self.line(line).is_some_and(|line| {
                     [line.front, line.back].contains(&Some(sector))
                 })
             });
-        reaches.then_some(query.geometry)
+        reaches.then_some(geometry)
     }
 }
 

@@ -170,6 +170,24 @@ pub fn query_position(
     level: &RuntimeLevel,
     input: PositionQueryInput,
 ) -> Option<PositionQueryResult> {
+    let (geometry, contacted_lines) = query_geometry(level, input)?;
+    let (dropoff_z, dropoff_line) =
+        dropoff(level, geometry.sector, &contacted_lines)?;
+    Some(PositionQueryResult {
+        geometry,
+        dropoff_z,
+        dropoff_line,
+        blocking_actor: blocking_actor(level, input),
+        contacted_lines,
+    })
+}
+
+/// The part of [`query_position`] that needs no actors: the openings around a
+/// body and every line it touches, in index order.
+pub(crate) fn query_geometry(
+    level: &RuntimeLevel,
+    input: PositionQueryInput,
+) -> Option<(PositionCheck, LineCandidates)> {
     if !input.position.is_finite()
         || !input.feet_z.is_finite()
         || !input.radius.is_finite()
@@ -189,15 +207,7 @@ pub fn query_position(
         candidates.into_iter(),
         |index| contacted_lines.push(index),
     )?;
-    let (dropoff_z, dropoff_line) =
-        dropoff(level, geometry.sector, &contacted_lines)?;
-    Some(PositionQueryResult {
-        geometry,
-        dropoff_z,
-        dropoff_line,
-        blocking_actor: blocking_actor(level, input),
-        contacted_lines,
-    })
+    Some((geometry, contacted_lines))
 }
 
 /// The lowest floor beside any of `lines`, and the line that has it, or the

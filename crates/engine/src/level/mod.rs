@@ -34,7 +34,7 @@ pub use position::{
 };
 pub(crate) use position::{
     PositionBlockReason, approx_distance, box_segment_contact,
-    overlapping_solid_thing, sector_position,
+    overlapping_solid_thing, query_geometry, sector_position,
 };
 pub(crate) use report::{PULL_POINT, PUSH_POINT};
 #[cfg(test)]
