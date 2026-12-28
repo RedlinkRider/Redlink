@@ -3,6 +3,7 @@ use redlink_resources::MapNodeChild;
 use super::super::grid::build_thing_grid;
 use super::super::moving::lift_tags;
 use super::super::parts::{LevelParts, RuntimeSubsectors};
+use super::super::sector_index::SectorIndex;
 use super::super::{
     BossDeathSpecial, CompatibilityProfile, Definitions, KeyPickup,
     LineSpecial, MapPoint, PlayerStart, RuntimeLevel, RuntimeLine, RuntimeNode,
@@ -173,6 +174,7 @@ impl RuntimeLevel {
     #[cfg(test)]
     pub(crate) fn set_test_line_back(&mut self, line: usize, sector: usize) {
         self.lines[line].back = Some(RuntimeSectorId(sector));
+        self.index_test_sectors();
     }
 
     /// Sets a test sector's floor and ceiling heights.
@@ -190,6 +192,13 @@ impl RuntimeLevel {
     #[cfg(test)]
     pub(crate) fn set_test_sector_tag(&mut self, sector: usize, tag: i32) {
         self.sectors[sector].tag = tag;
+        self.index_test_sectors();
+    }
+
+    /// Looks up the lines and tags of the sectors again after a change.
+    #[cfg(test)]
+    fn index_test_sectors(&mut self) {
+        self.sector_index = SectorIndex::new(&self.lines, &self.sectors);
     }
 
     /// Gives every sector the friction that a line of `length` sets.

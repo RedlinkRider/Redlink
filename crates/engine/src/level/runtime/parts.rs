@@ -10,6 +10,7 @@ use super::super::friction::sector_friction;
 use super::super::light_transfer::borrowed_lights;
 use super::grid::{build_line_grid, build_thing_grid};
 use super::moving::{MovingSectors, lift_tags};
+use super::sector_index::SectorIndex;
 use super::sides::Sides;
 use super::spatial::sector_boxes;
 use super::{
@@ -65,6 +66,7 @@ impl RuntimeLevel {
             build_thing_grid(definitions, &things);
         let keys = key_pickups(definitions, &things);
         let sector_boxes = sector_boxes(&lines, sectors.len());
+        let sector_index = SectorIndex::new(&lines, &sectors);
         let sector_friction = sector_friction(&lines, &sectors);
         let borrowed_lights = borrowed_lights(&lines, &sectors);
         let water_controls = water_controls(&lines, &sectors);
@@ -83,6 +85,7 @@ impl RuntimeLevel {
             initial_sectors: sectors.clone(),
             sectors,
             sector_boxes,
+            sector_index,
             subsector_sectors: subsectors.sectors,
             seg_lines: subsectors.seg_lines,
             subsector_segs: subsectors.segs,

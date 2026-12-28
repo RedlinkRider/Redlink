@@ -25,6 +25,7 @@ mod map_data;
 mod moving;
 mod parts;
 mod saved;
+mod sector_index;
 mod sides;
 mod sight;
 mod spatial;
@@ -36,6 +37,7 @@ pub(crate) use saved::SavedLevel;
 #[cfg(test)]
 use bsp::validate_bsp;
 use grid::{LineGrid, ThingGrid};
+use sector_index::SectorIndex;
 use spatial::SectorBox;
 
 use super::{BorrowedLight, Friction};
@@ -515,6 +517,7 @@ pub struct RuntimeLevel {
     sectors: Vec<RuntimeSector>,
     initial_sectors: Vec<RuntimeSector>,
     sector_boxes: Vec<Option<SectorBox>>,
+    sector_index: SectorIndex,
     /// The friction lines give sectors, by sector index.
     pub(super) sector_friction: BTreeMap<usize, Friction>,
     /// The light of planes lit by another sector.
@@ -1302,11 +1305,7 @@ impl RuntimeLevel {
         &self,
         tag: i32,
     ) -> impl Iterator<Item = RuntimeSectorId> + '_ {
-        self.sectors
-            .iter()
-            .enumerate()
-            .filter(move |(_, sector)| sector.tag == tag)
-            .map(|(index, _)| RuntimeSectorId(index))
+        self.sector_index.with_tag(tag)
     }
 
     /// Whether a use that reaches the special `line` goes on to the lines
@@ -1357,11 +1356,19 @@ impl RuntimeLevel {
         // QUIRK: a line with `sector` on both sides makes it its own neighbor,
         // as in `getNextSector`. Not in Boom.
         let itself = self.profile.sectors_neighbor_themselves();
-        self.lines
-            .iter()
+        self.lines_around(sector)
             .filter_map(move |line| line.other_side(sector))
             .filter(move |&neighbour| itself || neighbour != sector)
             .filter_map(|neighbour| self.sector(neighbour))
+    }
+
+    /// The lines with `sector` on a side, in line order.
+    pub(crate) fn lines_around(
+        &self,
+        sector: RuntimeSectorId,
+    ) -> impl Iterator<Item = &RuntimeLine> + '_ {
+        let lines = self.sector_index.lines_around(sector);
+        lines.iter().filter_map(|&line| self.line(line))
     }
 
     /// The front and back sectors of `line`, if it has both.

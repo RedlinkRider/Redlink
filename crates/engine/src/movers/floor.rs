@@ -149,7 +149,7 @@ fn oriented_neighbours(
     flagged: bool,
 ) -> impl Iterator<Item = RuntimeSectorId> + '_ {
     level
-        .lines()
+        .lines_around(sector)
         .filter(move |line| {
             line.front == Some(sector)
                 && (line.has_two_sided_flag() || !flagged)
@@ -318,9 +318,7 @@ pub(super) fn donut_sectors(
     level: &RuntimeLevel,
     hole: RuntimeSectorId,
 ) -> Option<(RuntimeSectorId, RuntimeSectorId)> {
-    let edge = level
-        .lines()
-        .find(|line| line.front == Some(hole) || line.back == Some(hole))?;
+    let edge = level.lines_around(hole).next()?;
     if !edge.has_two_sided_flag() {
         return None;
     }

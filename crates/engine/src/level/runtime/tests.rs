@@ -453,12 +453,12 @@ fn teleport_destinations_follow_the_selected_skill() {
         (16, 16, 90, 14, 0x0001),
         (48, 16, 180, 14, 0x0006),
     ]);
-    level.sectors[0].tag = 5;
+    level.set_test_sector_tag(0, 5);
 
     let destination = level.teleport_destination(5).unwrap();
     assert_eq!(destination.position, MapPoint { x: 48.0, y: 16.0 });
     level.start_new_game(SkillLevel::Baby);
-    level.sectors[0].tag = 5;
+    level.set_test_sector_tag(0, 5);
     let destination = level.teleport_destination(5).unwrap();
     assert_eq!(destination.position, MapPoint { x: 16.0, y: 16.0 });
     assert_eq!(destination.angle_degrees, 90);
