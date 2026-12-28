@@ -1,18 +1,25 @@
 <p align="center">
-  <img align="center" width="150" src="public/assets/redlink-logo.png" alt="Redlink logo">
+  <img align="center" src="public/assets/redlink-logo.png" alt="Redlink logo">
 </p>
 
 <h1 align="center">Redlink</h1>
 
-Redlink is a modern Doom source port written in Rust, built for playing Doom and its mods, with an emphasis on performance, maintainability, and developer experience. It aims to keep the feel of the original without inheriting its limitations.
+<p align="center">
+  <a href="https://github.com/RedlinkRider/Redlink/actions/workflows/tag-builds.yml"><img src="https://img.shields.io/github/actions/workflow/status/RedlinkRider/Redlink/tag-builds.yml?label=build" alt="Build status"></a>
+  <a href="https://github.com/RedlinkRider/Redlink/tags"><img src="https://img.shields.io/github/v/tag/RedlinkRider/Redlink?sort=semver&label=version" alt="Latest version"></a>
+  <a href="#get-started"><img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-blue" alt="Platforms: Linux and Windows"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
+</p>
+
+**Redlink** is a modern Doom source port written in Rust, built for playing Doom and its mods, with an emphasis on performance, maintainability, and developer experience. It aims to keep the feel of the original without inheriting its limitations.
 
 ![E1M1 rendered in Redlink.](public/assets/e1m1-wayland.png)
 
-*Doom E1M1*
+<p align="center"><i>Doom E1M1</i></p>
 
 ![Frozen Time rendered in Redlink.](public/assets/frozent-wayland.png)
 
-*[Frozen Time by Alexander S.](https://doomwiki.org/wiki/Frozen_Time)*
+<p align="center"><i><a href="https://doomwiki.org/wiki/Frozen_Time">Frozen Time</a> by Alexander "Eternal" S.</i></p>
 
 Support for more modern mapping and modding features is on the way.
 
@@ -22,14 +29,14 @@ Support for more modern mapping and modding features is on the way.
   - Combat, pickups, doors and lifts, the automap, level traversal, intermissions, boss fights, statistics.
 - Running mods: vanilla and limit-removing maps, DeHackEd patches and most features of Boom, MBF and MBF21 maps. 
 - GPU-accelerated rendering with widescreen support, classic palette effects and customizable FOV.
-  - Renderer performance has been measured on large maps. *In progress.*
+  - Large maps run well, and performance on huge ones is still improving.
 - Sound effects, and music through OPL emulation.
 - Custom options menu for an extended set of settings, persisted in a CFG file.
   - Compatibility flags for imitating engine quirks and staying close to the original. *(broad set of settings in progress)*
 - Quicksave with F6 and quickload with F9. *The Load Game and Save Game menus are in progress.*
 - Open to developers: Written in Rust as separate crates, with [developer tools](docs/developer-tools/README.md) for profiling, automated screenshots, and more.
 
-Redlink has been playtested thoroughly but discrepancies may remain here and there. In addition, certain extra features (most notably settings and devtools) may be lackluster so far.
+Redlink has been playtested thoroughly but discrepancies may remain here and there. In addition, certain extra features (most notably settings and devtools) may still be rough so far.
 
 [More details and documentation. (Work in Progress)](/public/docs/README.md)
 
@@ -44,7 +51,7 @@ You need a Doom IWAD: one from a copy of the game you own, or the free [Freedoom
 
 Compiled binaries [for intended targets](README.md#build-targets) are available [at Releases](https://github.com/RedlinkRider/Redlink/releases).
 
-Sadly, for now, you'd need to run Redlink with command-line flags, even on Windows. For example, from the folder you put it in:
+Redlink supports both Linux and Windows, but sadly, for now, you'd need to run it with command-line flags. For example, from the folder you put it in:
 
 ```
 ./redlink --iwad /path/to/doom2.wad
@@ -165,7 +172,7 @@ Much of `/docs` was drafted with AI assistance. Those documents are a starting p
 
 ## License
 
-Redlink is free software licensed under the [GNU General Public License, version 3 only (`GPL-3.0-only`)](LICENSE).
+Redlink is free software licensed under the [GNU General Public License, version 3 or any later version (`GPL-3.0-or-later`)](LICENSE).
 
 You may redistribute and/or modify it under the terms of that license. There is no warranty, to the extent permitted by law.
 
