@@ -140,7 +140,8 @@ pictures or sounds for them, so a WAD must have its own; without them they canno
 
 Monsters behave as [each level's rules](../architecture/actors.md) say, with the `monster_*`, `help_friends`,
 `friend_distance`, `dog_jumping` and `monkeys` entries of `OPTIONS`. These entries have no effect yet: `player_helpers`,
-`weapon_recoil`, `comp_infcheat`, `comp_skymap` and `comp_thingsectorlight`.
+`weapon_recoil`, `comp_infcheat`, `comp_skymap` and `comp_thingsectorlight`. Three action functions are missing, which
+the log names: `BetaSkullAttack`, `FireOldBFG` and `Stop`. MBF has them for its beta emulation.
 
 MBF21's properties of things (groups, `MBF21 Bits`, rip sound, fast speed and melee range), states and weapons work,
 except in a WAD whose `COMPLVL` asks for an older level.

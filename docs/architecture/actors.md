@@ -16,7 +16,7 @@ What actors are and what they do are apart:
 The rules change the level through its operations. An actor's position and radius are private to its record, because the
 blockmap links must change with them. See the [order of the engine's modules](crates.md#order-of-the-engines-modules).
 
-DEHACKED can supply definition and action changes at the point where a level gets its definitions. A future ZScript
+DeHackEd patches change the definitions before a level gets them, so these rules never see a patch. A future ZScript
 integration can resolve actors through their IDs in the level and run scripts from the actor rules.
 
 ## Definitions
@@ -24,7 +24,8 @@ integration can resolve actors through their IDs in the level and run scripts fr
 [`GameDefinitions`](../../crates/definitions/src/game_definitions/mod.rs) in `redlink-definitions` holds the original's
 numbered tables; action function behavior lives in the engine. The tables are read from the files in
 [`crates/definitions/data/`](../../crates/definitions/data/states.txt), whose origin has [a record of its
-own](../licensing/original-tables.md). DeHackEd patches use the same numbers. They hold:
+own](../licensing/original-tables.md). Every build holds them, because unpatched play has no other actors. DeHackEd
+patches use the same numbers. The tables hold:
 
 * **Properties** of each actor class: editor number (none for actors spawned only at runtime, such as missiles), health,
   radius, height, speed, mass, missile damage, pain chance, reaction time, drop item, sounds, the classic flags and the
@@ -52,7 +53,7 @@ Action functions are the original ones, named as DEHACKED/BEX codepointers (`Loo
 and behavior stay exact. Those of MBF that a patch can give to any thing (`Spawn`, `Scratch`, `RandomJump`, …) read
 their numbers from the state's `misc1` and `misc2`, and work under every compatibility level, as in Helion. A state that
 a random jump reaches, or a thing that `Spawn` brings, counts among the class's own, so its pictures load with the
-level. Parameterized MBF21 action functions can later be added on the same routines.
+level. Those of MBF21 read theirs from the state's `StateArguments`, and share the same routines.
 
 ### Flags
 
@@ -87,9 +88,8 @@ DeHackEd, DECORATE and ZScript are all part of the
 [long-term target](../compatibility/status.md#long-term-target). Keep whatever they can change, such as properties,
 flags, states and action arguments, in definitions rather than in engine code that checks for a particular class.
 
-* **DeHackEd:** classic patches address frames by number. The states are one numbered table that the
-  classes point into, so a patch that redirects two actors to one frame and changes its duration
-  affects both.
+* **DeHackEd** works this way already. The states are one numbered table that the classes point into, so a patch to a
+  state that two actors share affects both, as in the original.
 * **DECORATE:** resolve class names, inheritance, state labels and action names as definitions load.
   Exercise inheritance with a derived actor that overrides a property and redirects a state.
   Report an unresolved label with its source location. Execute resolved actions through the same

@@ -136,7 +136,7 @@ Expand these into smaller tasks only as their prerequisites become active.
 - [ ] Evaluate [shared engine operations and scripting crates](plans/mod-integration.md) when a second caller needs spawning.
 
 The [long-term target](compatibility/status.md#long-term-target) gives the intended order.
-The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMAPINFO and ID24; do not repeat them here.
+The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for UMAPINFO and ID24; do not repeat them here.
 
 - [ ] Work toward playing the original [GZDoom mods](compatibility/wad-checklist.md#gzdoom--udmf)
   unmodified. Pin the mod and reference port versions, isolate missing behaviors

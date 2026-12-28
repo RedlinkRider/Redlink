@@ -12,13 +12,13 @@ for evidence about playable content.
 | Foundation | Assessment and remaining work |
 |---|---|
 | Stable actor identity | Full within one live level. [Actor IDs](../../crates/engine/src/level/runtime/actor/mod.rs) distinguish reused slots by generation. Script references would also need to track the owning level. |
-| Extensible definitions | Partial. [Built-in actors](../architecture/actors.md) separate properties and numbered states from behavior. Classes, labels and actions are Rust enums. Mods cannot register arbitrary new ones. |
+| Extensible definitions | Partial. [Built-in actors](../architecture/actors.md) separate properties and numbered states from behavior. Classes, labels and actions are Rust enums. DeHackEd patches can change them and add things and states by number. Mods cannot register new behavior. |
 | Engine-owned mutations | Mostly in place for runtime actors. The level owns insertion, removal and spatial links. Spawn paths still differ in initialization and there is no script interface. |
-| Explicit compatibility rules | Mostly in place for classic and Boom rule selection. [Game content](../architecture/game-content.md) separates encoding, dialect and compatibility level. MBF and MBF21 content still runs under Boom rules. |
+| Explicit compatibility rules | Mostly in place, for classic, Boom, MBF and MBF21 rules. [Game content](../architecture/game-content.md) separates encoding, dialect and compatibility level. MBF and MBF21 have rules of their own. |
 | Serializable simulation | Mostly in place for classic play. [Saved games](../architecture/saved-games.md) preserve actor IDs, movers and random state and rebuild spatial links. Some settings come from the session. Script objects and suspended execution have no representation yet. |
 
-Boom and selected MBF behaviors have partial coverage. Treat [patchable definitions, DeHackEd through MBF21
-and ID24](boom-to-id24.md) as planned work. UDMF, ACS, DECORATE and ZScript are future integrations.
+Boom, MBF and MBF21, with DeHackEd patches, have [partial coverage](../compatibility/status.md#boom-and-mbf-features).
+Treat [UMAPINFO and ID24](boom-to-id24.md) as planned work. UDMF, ACS, DECORATE and ZScript are future integrations.
 DECORATE-style state lines in Rust do not establish support for reading DECORATE.
 
 ## Choose implementations where the differences enter
