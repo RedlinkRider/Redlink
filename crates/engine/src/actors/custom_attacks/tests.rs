@@ -3,7 +3,8 @@ use super::super::state_arguments::tests::{
 };
 use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel};
 use redlink_definitions::actors::{ActionFunction, StateLabel};
-use redlink_definitions::{SoundEffect, StateId};
+use redlink_definitions::{SoundEffect, StateArguments, StateId};
+use redlink_resources::MapNodeChild;
 
 const UNIT: i32 = 0x1_0000;
 
@@ -65,6 +66,34 @@ fn radius_damage_and_noise_take_their_place_from_the_level() {
     level.actor_mut(id).unwrap().target = Some(ActorTarget::Player);
     run(&mut level, id, player);
     assert!(level.hears_player(id, player));
+}
+
+#[test]
+fn a_noise_alert_starts_where_its_actor_is() {
+    let point = |x, y| MapPoint { x, y };
+    // Two rooms that share no line: the actor's on the right.
+    let mut level = RuntimeLevel::test_level_with_bsp(
+        &[(0.0, 128.0); 2],
+        &[],
+        &[(
+            point(0.0, 0.0),
+            point(0.0, 1.0),
+            MapNodeChild::Subsector(0),
+            MapNodeChild::Subsector(1),
+        )],
+        &[0, 1],
+        point(-100.0, 0.0),
+    );
+    let alarm = level.add_test_monster(point(100.0, 0.0), ZOMBIEMAN);
+    let beside = level.add_test_monster(point(200.0, 0.0), ZOMBIEMAN);
+    let away = level.add_test_monster(point(-200.0, 0.0), ZOMBIEMAN);
+    level.actor_mut(alarm).unwrap().target = Some(ActorTarget::Player);
+
+    let player = Some(player_at(-100.0));
+    let noise = ActionFunction::NoiseAlert;
+    level.custom_attack(alarm, noise, StateArguments::default(), player);
+    assert!(level.hears_player(beside, player));
+    assert!(!level.hears_player(away, player));
 }
 
 #[test]

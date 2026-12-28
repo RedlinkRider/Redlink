@@ -150,9 +150,9 @@ Patches can give MBF21's `Args1` to `Args8` to states, for `MonsterMeleeAttack`,
 `NoiseAlert`, `HealChase`, `JumpIfHealthBelow`, `JumpIfTargetInSight`, `JumpIfTargetCloser`, `JumpIfFlagsSet`, `AddFlags`,
 `RemoveFlags`, `SpawnObject`, `MonsterProjectile`, `SeekTracer`, `FindTracer`, `ClearTracer`, `JumpIfTracerInSight`,
 `JumpIfTracerCloser`, and with weapons for `WeaponProjectile`, `WeaponBulletAttack`, `WeaponMeleeAttack`, `WeaponSound`,
-`WeaponJump`, `ConsumeAmmo`, `CheckAmmo`, `RefireTo`, `GunFlashTo` and `WeaponAlert`. Monsters hear a
-`NoiseAlert` only if the target is the player. The log names an argument that the action function does not take; the
-specification has the game stop there.
+`WeaponJump`, `ConsumeAmmo`, `CheckAmmo`, `RefireTo`, `GunFlashTo` and `WeaponAlert`. A `NoiseAlert` starts where the
+actor is, not where its target is, and monsters hear it only if the target is the player. The log names an argument
+that the action function does not take; the specification has the game stop there.
 
 Patches can add states, things, sprites and sounds under any number, as with DSDHacked, but things only up to 65535.
 Those of DEHEXTRA have their names, such as `SP00` and `DSFRE000`, from the start. A WAD whose `COMPLVL` asks for an older

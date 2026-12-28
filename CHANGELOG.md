@@ -87,6 +87,9 @@ version 3 only (`GPL-3.0-only`) before.
 - Level title pictures that fill the screen show on the "Entering" screen, as Eviternity II's do. It
   stayed black, because they were drawn below its bottom edge.
 
+- MBF21's `NoiseAlert` wakes the monsters around the thing that raises it, not those around the
+  player. Several traps in MAP02 of Eviternity II stayed empty without this.
+
 - Bullets no longer stop in the air at lines that belong to a sector of another height than the room
   around them, as some fences and bridges have.
 

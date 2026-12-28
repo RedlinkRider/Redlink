@@ -93,12 +93,11 @@ impl RuntimeLevel {
                 self.radius_damage(id, damage, radius, player);
             }
             ActionFunction::NoiseAlert => {
-                let target =
-                    self.actor(id).and_then(RuntimeActor::owner_or_target);
-                if target == Some(ActorTarget::Player)
-                    && let Some(player) = player
+                // The noise names the target, but starts where the actor is.
+                if let Some(actor) = self.actor(id)
+                    && actor.owner_or_target() == Some(ActorTarget::Player)
                 {
-                    self.noise_alert(player.position);
+                    self.noise_alert(actor.position());
                 }
             }
             _ => {}
