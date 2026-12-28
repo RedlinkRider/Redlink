@@ -9,18 +9,11 @@ use crate::level::{
     RuntimeLevel, SightBody, approx_distance,
 };
 use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
-use redlink_definitions::{SoundEffect, SoundId, StateId};
+use redlink_definitions::{SoundEffect, SoundId};
 
 /// Map units between the aims of a [`Mushroom`](ActionFunction::Mushroom)'s
 /// fireballs. Source: `A_Mushroom`.
 const MUSHROOM_SPACING: usize = 8;
-
-/// The state a [`RandomJump`](ActionFunction::RandomJump) goes to.
-pub(super) struct Jump {
-    pub(super) state: StateId,
-    /// Whether it always goes there.
-    pub(super) certain: bool,
-}
 
 impl RuntimeLevel {
     /// Runs one of these functions for actor `id`.
@@ -85,14 +78,6 @@ impl RuntimeLevel {
             }
             _ => {}
         }
-    }
-
-    /// The state `RandomJump` in `state` goes to this time, if it does.
-    pub(super) fn random_jump(&mut self, state: ActorState) -> Option<Jump> {
-        let chance = state.misc()[1];
-        let jumps = i32::from(self.random_mut().byte()) < chance;
-        let state = state.game().jump_from(state.id())?;
-        jumps.then_some(Jump { state, certain: chance > i32::from(u8::MAX) })
     }
 
     /// Puts a new thing of this number where `at` stands, in its first state
@@ -164,6 +149,7 @@ impl RuntimeLevel {
         }
     }
 
+    /// The sound with this number; none for 0.
     fn numbered_sound(&self, number: i32) -> Option<SoundEffect> {
         self.definitions().sound(SoundId(u32::try_from(number).ok()?))
     }
@@ -187,4 +173,4 @@ fn fixed_or(bits: i32, default: f64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

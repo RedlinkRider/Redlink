@@ -1,7 +1,9 @@
 //! The numbered state an actor is in, advanced once per tic.
 
 use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
-use redlink_definitions::{ActorDefinition, GameDefinitions, State, StateId};
+use redlink_definitions::{
+    ActorDefinition, GameDefinitions, State, StateArguments, StateId,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::level::RestoreError;
@@ -183,6 +185,11 @@ impl ActorState {
     /// The state's [two extra numbers](State::misc).
     pub(crate) fn misc(&self) -> [i32; 2] {
         self.numbered().map_or([0; 2], |state| state.misc)
+    }
+
+    /// What the state's action function takes.
+    pub(crate) fn arguments(&self) -> StateArguments {
+        self.numbered().map(|state| state.arguments).unwrap_or_default()
     }
 
     /// Shortens the first state of a map-spawned actor, as classic Doom

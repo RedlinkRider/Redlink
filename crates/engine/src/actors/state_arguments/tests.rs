@@ -2,17 +2,13 @@ use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::{ActionFunction, ActorClass};
 use redlink_definitions::{SoundEffect, State, StateId};
 
-const ZOMBIEMAN: u16 = 3004;
+pub(in crate::actors) const ZOMBIEMAN: u16 = 3004;
 /// Its first state.
-const STAND: StateId = StateId(174);
+pub(in crate::actors) const STAND: StateId = StateId(174);
 
 /// An open room with a zombieman facing east at the origin that has just
-/// entered its first state, which lasts `tics` and runs `action` with `misc`.
-fn acting(
-    action: ActionFunction,
-    misc: [i32; 2],
-    tics: i32,
-) -> (RuntimeLevel, ActorId) {
+/// entered its first state, which `change` changed.
+fn in_state(change: impl FnOnce(&mut State)) -> (RuntimeLevel, ActorId) {
     let point = |x, y| MapPoint { x, y };
     let (a, b) = (point(-512.0, -512.0), point(512.0, -512.0));
     let (c, d) = (point(512.0, 512.0), point(-512.0, 512.0));
@@ -22,8 +18,8 @@ fn acting(
         RuntimeLevel::test_level(&[(0.0, 128.0)], &walls, point(0.0, 0.0));
     let id = level.add_test_monster(point(0.0, 0.0), ZOMBIEMAN);
     level.patch_test_definitions(|game| {
-        let state = *game.state(STAND).unwrap();
-        let state = State { action: Some(action), misc, tics, ..state };
+        let mut state = *game.state(STAND).unwrap();
+        change(&mut state);
         game.replace_state(STAND, state);
     });
     let state = level.actor(id).unwrap().state().unwrap();
@@ -32,17 +28,48 @@ fn acting(
     (level, id)
 }
 
-fn run(level: &mut RuntimeLevel, id: ActorId, player: Option<SightBody>) {
+/// [`in_state`] with a state that lasts `tics` and runs `action` with `misc`.
+fn acting(
+    action: ActionFunction,
+    misc: [i32; 2],
+    tics: i32,
+) -> (RuntimeLevel, ActorId) {
+    in_state(|state| {
+        (state.action, state.misc, state.tics) = (Some(action), misc, tics);
+    })
+}
+
+/// [`in_state`] with a state of 10 tics that runs `action` with `arguments`.
+pub(in crate::actors) fn acting_with(
+    action: ActionFunction,
+    arguments: &[i32],
+) -> (RuntimeLevel, ActorId) {
+    in_state(|state| {
+        (state.action, state.tics) = (Some(action), 10);
+        for (index, &value) in arguments.iter().enumerate() {
+            state.arguments.set(index, value);
+        }
+    })
+}
+
+pub(in crate::actors) fn run(
+    level: &mut RuntimeLevel,
+    id: ActorId,
+    player: Option<SightBody>,
+) {
     let state = level.actor(id).unwrap().state().unwrap();
     level.run_entered_state(id, *state, player);
 }
 
-fn player_at(x: f64) -> SightBody {
+pub(in crate::actors) fn player_at(x: f64) -> SightBody {
     let position = MapPoint { x, y: 0.0 };
     SightBody { position, feet_z: 0.0, height: 56.0 }
 }
 
-fn state(level: &RuntimeLevel, id: ActorId) -> Option<StateId> {
+pub(in crate::actors) fn state(
+    level: &RuntimeLevel,
+    id: ActorId,
+) -> Option<StateId> {
     level.actor(id)?.state().map(|state| state.id())
 }
 

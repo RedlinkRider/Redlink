@@ -321,6 +321,12 @@ impl RuntimeActor {
         self.height
     }
 
+    /// Whom the original's `target` means: who fired a missile, or else whom
+    /// the actor is after.
+    pub(crate) fn owner_or_target(&self) -> Option<ActorTarget> {
+        self.shooter.or(self.target)
+    }
+
     /// Whether this actor blocks other occupants. A dying monster blocks until
     /// its `Fall` action. See the [example](Self).
     #[must_use]

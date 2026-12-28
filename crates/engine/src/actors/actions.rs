@@ -1,6 +1,8 @@
 //! Classic action functions that actor states run on entry.
 
 use super::fatso::FatVolley;
+use super::flags::FlagWords;
+use super::jumps::is_jump;
 use crate::level::{
     ActorId, ActorState, ActorTarget, MapPoint, RuntimeActor, RuntimeLevel,
     SightBody, SoundEvent, SoundOrigin, approx_distance,
@@ -154,6 +156,14 @@ impl RuntimeLevel {
             | ActionFunction::Mushroom => {
                 self.call_state_action(id, action, player);
             }
+            ActionFunction::AddFlags | ActionFunction::RemoveFlags => {
+                let Some(state) = self.actor(id).and_then(|it| it.state) else {
+                    return;
+                };
+                let flags = FlagWords::from_arguments(state.arguments(), 0);
+                let set = action == ActionFunction::AddFlags;
+                self.change_flags(id, flags, set);
+            }
             _ => {}
         }
     }
@@ -199,8 +209,8 @@ impl RuntimeLevel {
         loop {
             let mut jump = None;
             match state.action() {
-                Some(ActionFunction::RandomJump) => {
-                    jump = self.random_jump(state);
+                Some(action) if is_jump(action) => {
+                    jump = self.jump(id, state, action, player);
                 }
                 Some(action) => self.call_action(id, action, player),
                 None => {}
