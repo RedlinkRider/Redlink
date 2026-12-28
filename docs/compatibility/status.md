@@ -147,12 +147,13 @@ except in a WAD whose `COMPLVL` asks for an older level.
 
 Patches can give MBF21's `Args1` to `Args8` to states, for `MonsterMeleeAttack`, `MonsterBulletAttack`, `RadiusDamage`,
 `NoiseAlert`, `HealChase`, `JumpIfHealthBelow`, `JumpIfTargetInSight`, `JumpIfTargetCloser`, `JumpIfFlagsSet`, `AddFlags`,
-`RemoveFlags`, `SpawnObject`, `MonsterProjectile`, `SeekTracer`, `FindTracer`, `ClearTracer`, `JumpIfTracerInSight` and
-`JumpIfTracerCloser`. Monsters hear a `NoiseAlert` only if the target is the player. The log names an argument that the
-action function does not take; the specification has the game stop there.
+`RemoveFlags`, `SpawnObject`, `MonsterProjectile`, `SeekTracer`, `FindTracer`, `ClearTracer`, `JumpIfTracerInSight`,
+`JumpIfTracerCloser`, and with weapons for `WeaponProjectile`, `WeaponBulletAttack`, `WeaponMeleeAttack`, `WeaponSound`,
+`WeaponJump`, `ConsumeAmmo`, `CheckAmmo`, `RefireTo`, `GunFlashTo` and `WeaponAlert`. Monsters hear a
+`NoiseAlert` only if the target is the player. The log names an argument that the action function does not take; the
+specification has the game stop there.
 
-**Missing:** MBF21's action functions for weapons, and the additional slots. The
-[working plan](../plans/boom-to-id24.md) has the steps.
+**Missing:** the additional slots. The [working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary
 

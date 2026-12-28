@@ -6,8 +6,12 @@ use redlink_definitions::actors::{
     ActionFunction, ActorClass, StateLabel, WeaponFlag, WeaponType,
 };
 
-use redlink_definitions::{GameDefinitions, SoundEffect, StateId};
+use redlink_definitions::{
+    GameDefinitions, SoundEffect, StateArguments, StateId,
+};
 use serde::{Deserialize, Serialize};
+
+mod arguments;
 
 use super::inventory::PlayerInventory;
 use crate::level::{ActorState, RestoreError, StateTic};
@@ -71,6 +75,13 @@ pub enum WeaponAttack {
     Missile {
         /// Projectile to spawn.
         class: ActorClass,
+    },
+    /// What one of MBF21's action functions does with its state's arguments.
+    Custom {
+        /// The action function.
+        action: ActionFunction,
+        /// What it does it with.
+        arguments: StateArguments,
     },
 }
 
@@ -284,19 +295,33 @@ impl PlayerWeapon {
 
     /// Runs the entered state's action function and passes through the
     /// zero-tic states that follow. It stops before one it already passed, as
-    /// a patch can make them follow each other forever. Source:
-    /// `P_SetPsprite`, which has no such end.
+    /// a patch can make them follow each other forever, unless chance or the
+    /// ammunition may end that. Source: `P_SetPsprite`, which has no such end.
     fn run_entered(&mut self, input: &mut WeaponInput<'_>) {
         let mut passed = Vec::new();
+        let mut least = ready_ammo(input.inventory, self.game());
         loop {
             let entered = self.weapon;
             self.go_to_place(entered);
-            self.run_weapon_action(input);
-            if self.weapon != entered || self.weapon.tics() != 0 {
+            let jump = self.jump(input);
+            if jump.is_none() && self.weapon == entered {
+                self.run_weapon_action(input);
+            }
+            if self.weapon != entered
+                || (jump.is_none() && self.weapon.tics() != 0)
+            {
                 break;
             }
-            passed.push(entered.id());
-            let next = self.weapon.following();
+            let ammo = ready_ammo(input.inventory, self.game());
+            if ammo < least
+                || entered.action() == Some(ActionFunction::WeaponJump)
+            {
+                least = least.min(ammo);
+                passed.clear();
+            } else {
+                passed.push(entered.id());
+            }
+            let next = jump.or_else(|| self.weapon.following());
             let Some(next) = next.filter(|it| !passed.contains(&it.id()))
             else {
                 break;
@@ -368,7 +393,7 @@ impl PlayerWeapon {
             ActionFunction::FireMissile | ActionFunction::FireBfg => {
                 self.fire_missile(input, action);
             }
-            _ => {}
+            _ => self.run_custom_action(input, action),
         }
     }
 
@@ -459,10 +484,8 @@ impl PlayerWeapon {
     }
 
     fn has_ammo(&self, inventory: PlayerInventory) -> bool {
-        let weapon = self.game().weapon(inventory.ready_weapon());
-        weapon
-            .ammo_type
-            .is_none_or(|ammo| inventory.ammo(ammo) >= weapon.ammo_needed())
+        let needed = self.game().weapon(inventory.ready_weapon()).ammo_needed();
+        ready_ammo(&inventory, self.game()).is_none_or(|ammo| ammo >= needed)
     }
 
     /// `FireCGun`: fires one bullet, accurate unless attack has been held,
@@ -586,6 +609,15 @@ impl PlayerWeapon {
         }
         self.enter_class(class, StateLabel::Select, input);
     }
+}
+
+/// The ammunition left for the weapon in hand, if it uses any.
+fn ready_ammo(
+    inventory: &PlayerInventory,
+    game: &GameDefinitions,
+) -> Option<u16> {
+    let kind = game.weapon(inventory.ready_weapon()).ammo_type?;
+    Some(inventory.ammo(kind))
 }
 
 /// The view light a flash state's action function sets. Source: `A_Light0`,

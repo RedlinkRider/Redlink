@@ -16,7 +16,7 @@ const AUTOAIM_RANGE: f64 = 1024.0;
 /// Turn to either side that autoaim also tries: 2^26 of a 2^32 turn.
 const AUTOAIM_TURN_DEGREES: f64 = 360.0 / 64.0;
 /// Player bullet spread per unit of random difference: 2^18 of a 2^32 turn.
-const SPREAD_STEP_DEGREES: f64 = 360.0 / 16384.0;
+pub(super) const SPREAD_STEP_DEGREES: f64 = 360.0 / 16384.0;
 /// Tracers in a BFG spray, spread over a quarter turn. Source: `A_BFGSpray`.
 const BFG_SPRAY_TRACERS: u8 = 40;
 /// Damage rolls of 1 to 8 summed for each BFG spray tracer.
@@ -36,9 +36,10 @@ const BERSERK_MULTIPLIER: u16 = 10;
 const SAW_TURN_DEGREES: f64 = 90.0 / 20.0;
 const SAW_TURN_SETTLE_DEGREES: f64 = 90.0 / 21.0;
 
-/// Where autoaim points: the turned angle and the slope.
+/// Where autoaim points: at whom, the turned angle and the slope.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Aim {
+    pub(super) target: ActorId,
     pub(super) angle: f64,
     pub(super) slope: f64,
 }
@@ -123,7 +124,7 @@ impl RuntimeLevel {
     }
 
     /// How far the player's fist reaches.
-    fn player_melee_range(&self) -> f64 {
+    pub(super) fn player_melee_range(&self) -> f64 {
         self.definitions().actor(ActorClass::DoomPlayer).melee_range
     }
 
@@ -175,7 +176,7 @@ impl RuntimeLevel {
 
     /// Classic `P_BulletSlope`: the [`Self::autoaim`] slope, or the
     /// view's, which is level in the original.
-    fn bullet_slope(
+    pub(super) fn bullet_slope(
         &self,
         start: ActorTracePoint,
         angle_degrees: f64,
@@ -195,9 +196,9 @@ impl RuntimeLevel {
         self.aim_tries().iter().find_map(|&friends| {
             turns.into_iter().find_map(|turn| {
                 let angle = angle_degrees + turn;
-                let (_, slope) =
+                let (target, slope) =
                     self.aim_line_at(start, angle, AUTOAIM_RANGE, friends)?;
-                Some(Aim { angle, slope })
+                Some(Aim { target, angle, slope })
             })
         })
     }
@@ -234,7 +235,7 @@ impl RuntimeLevel {
 
     /// What [`Self::aim_line_at`] finds, a friend only if there is nothing
     /// else.
-    fn aim_line(
+    pub(super) fn aim_line(
         &self,
         start: ActorTracePoint,
         angle_degrees: f64,
@@ -312,7 +313,7 @@ impl RuntimeLevel {
     /// wall, leaving blood on an actor that bleeds or a bullet puff in
     /// `puff_state` on the wall. Every special line it reaches is queued for
     /// gun activation.
-    fn player_line_attack(
+    pub(super) fn player_line_attack(
         &mut self,
         player: SightBody,
         path: ShotPath,

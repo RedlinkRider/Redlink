@@ -242,6 +242,31 @@ pub enum ActionFunction {
     JumpIfTracerInSight,
     /// Go to a state if what it seeks is nearer than a distance.
     JumpIfTracerCloser,
+    /// Fire a missile of the player's: its thing number, angle, pitch and
+    /// start to the right and up.
+    WeaponProjectile,
+    /// Fire bullets of the player's: spread sideways and up and down, number,
+    /// damage and sides of the die it is rolled with.
+    WeaponBulletAttack,
+    /// Hit what is in front of the player: damage, sides of the die it is
+    /// rolled with, factor with berserk, sound of a hit and reach.
+    WeaponMeleeAttack,
+    /// Play a sound, everywhere at full volume if the second argument is not 0.
+    WeaponSound,
+    /// Go to a state of the weapon in a number of 256 cases.
+    WeaponJump,
+    /// Use ammunition: how much, or one attack's for 0.
+    ConsumeAmmo,
+    /// Go to a state of the weapon if there is less ammunition than a number,
+    /// or than one attack needs for 0.
+    CheckAmmo,
+    /// Go to a state of the weapon while attack is held and there is enough
+    /// ammunition, which does not count if the second argument is not 0.
+    RefireTo,
+    /// Show the flash from a state on.
+    GunFlashTo,
+    /// Let monsters hear the player.
+    WeaponAlert,
 }
 
 /// The monsters `A_SpawnFly` can bring at a boss target. Source: the
@@ -393,7 +418,17 @@ impl ActionFunction {
             | Self::FindTracer
             | Self::ClearTracer
             | Self::JumpIfTracerInSight
-            | Self::JumpIfTracerCloser => CompatibilityStandard::Mbf21,
+            | Self::JumpIfTracerCloser
+            | Self::WeaponProjectile
+            | Self::WeaponBulletAttack
+            | Self::WeaponMeleeAttack
+            | Self::WeaponSound
+            | Self::WeaponJump
+            | Self::ConsumeAmmo
+            | Self::CheckAmmo
+            | Self::RefireTo
+            | Self::GunFlashTo
+            | Self::WeaponAlert => CompatibilityStandard::Mbf21,
         }
     }
 
@@ -411,7 +446,11 @@ impl ActionFunction {
     pub const fn argument_count(self) -> usize {
         match self {
             Self::SpawnObject => 8,
-            Self::MonsterBulletAttack | Self::MonsterProjectile => 5,
+            Self::MonsterBulletAttack
+            | Self::MonsterProjectile
+            | Self::WeaponProjectile
+            | Self::WeaponBulletAttack
+            | Self::WeaponMeleeAttack => 5,
             Self::MonsterMeleeAttack => 4,
             Self::JumpIfFlagsSet => 3,
             Self::RadiusDamage
@@ -424,7 +463,13 @@ impl ActionFunction {
             | Self::SeekTracer
             | Self::FindTracer
             | Self::JumpIfTracerInSight
-            | Self::JumpIfTracerCloser => 2,
+            | Self::JumpIfTracerCloser
+            | Self::WeaponSound
+            | Self::WeaponJump
+            | Self::CheckAmmo
+            | Self::RefireTo
+            | Self::GunFlashTo => 2,
+            Self::ConsumeAmmo => 1,
             _ => 0,
         }
     }
@@ -448,6 +493,10 @@ impl ActionFunction {
                 | Self::JumpIfFlagsSet
                 | Self::JumpIfTracerInSight
                 | Self::JumpIfTracerCloser
+                | Self::WeaponJump
+                | Self::CheckAmmo
+                | Self::RefireTo
+                | Self::GunFlashTo
         )
     }
 
@@ -461,7 +510,12 @@ impl ActionFunction {
     /// ```
     #[must_use]
     pub const fn names_a_thing(self) -> bool {
-        matches!(self, Self::SpawnObject | Self::MonsterProjectile)
+        matches!(
+            self,
+            Self::SpawnObject
+                | Self::MonsterProjectile
+                | Self::WeaponProjectile
+        )
     }
 
     /// The missile class this action function fires, if any.
@@ -494,6 +548,8 @@ impl ActionFunction {
                 | Self::SPosAttack
                 | Self::CPosAttack
                 | Self::MonsterBulletAttack
+                | Self::WeaponBulletAttack
+                | Self::WeaponMeleeAttack
                 | Self::FirePistol
                 | Self::FireShotgun
                 | Self::FireShotgun2

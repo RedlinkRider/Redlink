@@ -2,6 +2,7 @@
 
 use redlink_definitions::{SoundEffect, actors::WeaponType};
 
+use crate::actors::CustomShooter;
 use crate::level::{RuntimeLevel, SightBody};
 use crate::movers::SectorMovers;
 use crate::player::{PlayerBody, WeaponAttack};
@@ -163,6 +164,14 @@ fn resolve_attack(
         }
         WeaponAttack::Missile { class } => {
             level.fire_player_missile(shooter, aim, class);
+        }
+        WeaponAttack::Custom { action, arguments } => {
+            let berserk = player.inventory().powers().berserk();
+            let by = CustomShooter { body: shooter, aim, berserk };
+            let facing = level.custom_player_attack(by, action, arguments);
+            if let Some(facing) = facing {
+                player.set_yaw_radians(facing.to_radians());
+            }
         }
     }
 }

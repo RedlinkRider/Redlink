@@ -13,6 +13,7 @@ mod caution;
 mod chase;
 mod crush;
 mod custom_attacks;
+mod custom_player_attacks;
 mod damage;
 mod effects;
 mod fatso;
@@ -39,6 +40,7 @@ mod touch;
 mod tracer_search;
 mod voodoo;
 
+pub(crate) use custom_player_attacks::CustomShooter;
 pub(crate) use momentum::CORPSE_SLIDE_SPEED;
 
 /// An angle in degrees as the whole degree `0..360` an actor faces.

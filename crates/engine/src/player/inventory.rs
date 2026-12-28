@@ -676,6 +676,11 @@ impl PlayerInventory {
         *ammo = ammo.saturating_sub(amount);
     }
 
+    /// Sets how much of `kind` there is, whatever the player can carry.
+    pub(super) fn set_ammo(&mut self, kind: AmmoType, amount: u16) {
+        *self.ammo.get_mut(kind) = amount;
+    }
+
     fn heal(&mut self, amount: u16, maximum: u16) -> bool {
         if self.health >= maximum {
             return false;
