@@ -307,6 +307,16 @@ impl Default for CompatibilityFlags {
 /// assert!(!mbf.monsters_back_away() && mbf.friction_works_on_monsters());
 /// assert_eq!(mbf.friend_distance(), 128);
 ///
+/// // MBF21 mends what Boom and MBF left of Doom's defects.
+/// for mends in [
+///     CompatibilityProfile::spawned_monsters_respawn,
+///     CompatibilityProfile::lost_souls_bounce_off_ceilings,
+///     CompatibilityProfile::slow_conveyors_carry_dolls,
+/// ] {
+///     assert!(!mends(mbf) && mends(mbf21));
+/// }
+/// assert!(mbf21.spawned_things_take_sides());
+///
 /// // A map cannot run by ID24's rules yet.
 /// let id24 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Id24);
 /// assert_eq!(id24.unsupported_standard(), Some(CompatibilityStandard::Id24));
@@ -674,6 +684,35 @@ impl CompatibilityProfile {
     #[must_use]
     pub fn friction_works_on_monsters(self) -> bool {
         self.turns_on(CompatOption::MonsterFriction)
+    }
+
+    /// Whether what a patch's `Spawn` places fights on the side of the thing
+    /// that places it, rather than on that of its class. Source:
+    /// `comp_friendlyspawn`. See the [example](Self).
+    #[must_use]
+    pub fn spawned_things_take_sides(self) -> bool {
+        self.turns_on(CompatOption::FriendlySpawn)
+    }
+
+    /// Whether monsters that came into the level in play respawn, too, where
+    /// they died. Source: `comp_respawn`. See the [example](Self).
+    #[must_use]
+    pub fn spawned_monsters_respawn(self) -> bool {
+        !self.turns_on(CompatOption::Respawn)
+    }
+
+    /// Whether a charging lost soul bounces off ceilings as it does off floors.
+    /// Source: `comp_soul`. See the [example](Self).
+    #[must_use]
+    pub fn lost_souls_bounce_off_ceilings(self) -> bool {
+        !self.turns_on(CompatOption::Soul)
+    }
+
+    /// Whether voodoo dolls move as fast as any conveyor below them, however
+    /// slow. Source: `comp_voodooscroller`. See the [example](Self).
+    #[must_use]
+    pub fn slow_conveyors_carry_dolls(self) -> bool {
+        !self.turns_on(CompatOption::VoodooScroller)
     }
 
     /// How near a friend comes to the one it follows, in map units. Source:

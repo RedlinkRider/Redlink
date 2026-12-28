@@ -22,6 +22,8 @@ pub enum CompatOption {
     Floors,
     /// `comp_god`: god mode has limits.
     God,
+    /// `comp_friendlyspawn`: what a thing spawns fights on its side.
+    FriendlySpawn,
     /// `comp_ledgeblock`: nothing but a conveyor moves monsters over a ledge.
     LedgeBlock,
     /// `comp_model`: a sector may be its own neighbor, and similar quirks.
@@ -30,8 +32,13 @@ pub enum CompatOption {
     Pain,
     /// `comp_pursuit`: monsters stay after a target they have lost sight of.
     Pursuit,
+    /// `comp_respawn`: monsters that were not on the map from the start do not
+    /// respawn.
+    Respawn,
     /// `comp_skull`: pain elementals spit lost souls past walls.
     Skull,
+    /// `comp_soul`: charging lost souls do not bounce off ceilings.
+    Soul,
     /// `comp_stairs`: stairs count busy sectors as steps.
     Stairs,
     /// `comp_staylift`: monsters walk off a lift their target stands on.
@@ -40,6 +47,8 @@ pub enum CompatOption {
     Telefrag,
     /// `comp_vile`: arch-viles raise crushed corpses as ghosts.
     Vile,
+    /// `comp_voodooscroller`: slow conveyors carry voodoo dolls too slowly.
+    VoodooScroller,
     /// `comp_zerotags`: lines without a tag act on sectors without one.
     ZeroTags,
     /// `comp_zombie`: dead players can leave the level.
@@ -96,15 +105,19 @@ const OPTIONS: &[Known] = &[
     known("comp_dropoff", CompatOption::Dropoff, Mbf, [1, 1, 0, 0]),
     known("comp_floors", CompatOption::Floors, Boom, [1, 0, 0, 0]),
     known("comp_god", CompatOption::God, Boom, [1, 0, 0, 0]),
+    known("comp_friendlyspawn", CompatOption::FriendlySpawn, Mbf, [1, 1, 1, 1]),
     known("comp_ledgeblock", CompatOption::LedgeBlock, Boom, [1, 0, 0, 1]),
     known("comp_model", CompatOption::Model, Boom, [1, 0, 0, 0]),
     known("comp_pain", CompatOption::Pain, Boom, [1, 0, 0, 0]),
     known("comp_pursuit", CompatOption::Pursuit, Mbf, [1, 1, 0, 1]),
+    known("comp_respawn", CompatOption::Respawn, Boom, [1, 1, 1, 0]),
     known("comp_skull", CompatOption::Skull, Boom, [1, 0, 0, 0]),
+    known("comp_soul", CompatOption::Soul, Boom, [1, 1, 1, 0]),
     known("comp_stairs", CompatOption::Stairs, Boom, [1, 0, 0, 0]),
     known("comp_staylift", CompatOption::StayLift, Mbf, [1, 1, 0, 0]),
     known("comp_telefrag", CompatOption::Telefrag, Boom, [1, 1, 0, 0]),
     known("comp_vile", CompatOption::Vile, Boom, [1, 0, 0, 0]),
+    known("comp_voodooscroller", CompatOption::VoodooScroller, Boom, [1, 1, 1, 0]),
     known("comp_zerotags", CompatOption::ZeroTags, Boom, [1, 0, 0, 0]),
     known("comp_zombie", CompatOption::Zombie, Boom, [1, 1, 0, 1]),
     known("dog_jumping", CompatOption::DogJumping, Mbf, [0, 0, 1, 1]),

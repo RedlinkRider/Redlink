@@ -1,3 +1,4 @@
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::StateLabel;
 
@@ -94,4 +95,20 @@ fn a_lost_soul_shot_mid_charge_gets_no_pain_and_no_just_hit() {
     assert!(soul.skull_fly);
     assert!(!soul.just_hit);
     assert_ne!(soul.state().unwrap().label().unwrap(), StateLabel::Pain);
+}
+
+#[test]
+fn a_charging_lost_soul_bounces_off_the_ceiling_in_mbf21() {
+    for (rules, rise) in [(CompatLevel::Mbf, 0.), (CompatLevel::Mbf21, -5.)] {
+        let (mut level, id) = room();
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
+        level.set_actor_pose(id, point(0., 0.), 70.);
+        let soul = level.actor_mut(id).unwrap();
+        (soul.skull_fly, soul.momentum) = (true, [20., 0., 5.]);
+        level.fly_skull(id, None);
+        assert_eq!(level.actor(id).unwrap().momentum[2], rise, "{rules:?}");
+    }
 }

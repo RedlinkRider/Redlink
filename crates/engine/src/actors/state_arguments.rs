@@ -98,6 +98,7 @@ impl RuntimeLevel {
     /// Puts a new thing of this number where `at` stands, in its first state
     /// and on the same side. It may stand inside others. Source: `A_Spawn`.
     fn spawn_thing(&mut self, number: i32, at: SightBody, friend: bool) {
+        let takes_side = self.profile().spawned_things_take_sides();
         let SightBody { position, feet_z, .. } = at;
         let game = self.definitions();
         let Some(definition) =
@@ -122,7 +123,9 @@ impl RuntimeLevel {
         if let Some(actor) = self.actor_mut(id) {
             actor.begin(state);
             actor.reaction_time = definition.reaction_time;
-            actor.flags.friend = friend;
+            if takes_side {
+                actor.flags.friend = friend;
+            }
         }
     }
 

@@ -1,4 +1,5 @@
 use crate::SimulationRate;
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{ActorId, MapPoint, RuntimeLevel, SkillLevel, TWO_SIDED};
 use crate::movers::SectorMovers;
 use crate::player::PlayerBody;
@@ -257,4 +258,23 @@ fn a_doll_on_ice_bounces_off_a_wall_like_the_player() {
             && sound.effect == redlink_definitions::SoundEffect::Grunt
     };
     assert!(level.take_sound_events().any(|sound| grunt(&sound)));
+}
+
+#[test]
+fn a_slow_conveyor_carries_a_doll_at_its_full_speed_in_mbf21() {
+    for (rules, moves_on) in
+        [(CompatLevel::Mbf, false), (CompatLevel::Mbf21, true)]
+    {
+        let (mut level, id, ..) = game();
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
+        let doll = level.actor_mut(id).unwrap();
+        doll.momentum = [0.05, 0., 0.];
+        doll.carried = true;
+        level.move_horizontally(id, None);
+        let kept = level.actor(id).unwrap().momentum[0] > 0.;
+        assert_eq!(kept, moves_on, "{rules:?}");
+    }
 }

@@ -136,8 +136,12 @@ Maps can hold MBF's dogs (888) and the sceptre and bible of its beta emulation (
 pictures or sounds for them, so a WAD must have its own; without them they cannot be seen or heard. Monsters with the
 `FRIEND` flag, or with flag 128 on the map, [fight for the player](../architecture/actors.md).
 
-**Missing:** MBF's monster behavior, with its entries in `OPTIONS`, and MBF21's patches with their additional slots. The [working plan](../plans/boom-to-id24.md) has the
-steps.
+Monsters behave as [each level's rules](../architecture/actors.md) say, with the `monster_*`, `help_friends`,
+`friend_distance`, `dog_jumping` and `monkeys` entries of `OPTIONS`. These entries have no effect yet: `player_helpers`,
+`weapon_recoil`, `comp_falloff`, `comp_infcheat`, `comp_skymap`, `comp_thingsectorlight` and `comp_reservedlineflag`.
+
+**Missing:** objects that tip over ledges, and MBF21's patches with their additional slots. The
+[working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary
 

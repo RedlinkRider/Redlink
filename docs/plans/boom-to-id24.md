@@ -62,8 +62,8 @@ and the texts and cheats, as far as classic patches and Boom's extension go.
   - [x] content has an origin, and one gate lets it in;
   - [x] nothing outside `CompatibilityProfile` can compare levels;
   - [x] bouncing enters the shared code at one place.
-- [x] **4. Friendly monsters.** Their entries in `OPTIONS` come with step 5.
-- [ ] **5. Monster behavior.**
+- [x] **4. Friendly monsters.**
+- [x] **5. Monster behavior**, with its entries in `OPTIONS`.
 - [ ] **6. Objects tip over ledges.**
 - [ ] **7. MBF21's properties** of things, states and weapons.
 - [ ] **8. MBF21's action functions**, which take arguments.
@@ -84,7 +84,7 @@ decides, and that belongs to this plan.
 | Tag 0, stairs, god mode, done | Boom's own rules | Options that restore Doom's |
 | Telefrags, done | Doom's: any monster, on MAP30 only | Only monsters out of boss cubes, on every map |
 | Dead players carried over an exit, done | Leave the level | Stay; MBF21 lets them leave again |
-| Monsters | Doom's, less stuck at door tracks | Return to an earlier enemy, avoid crushers, stay on a lift with their target, recover at ledges; optionally back away from melee and climb steep stairs; friends help the player |
+| Monsters, done | Less stuck at door tracks, return to an earlier enemy | Look for another enemy when theirs is out of sight, avoid crushers, stay on a lift with their target, recover at ledges; optionally back away from melee and climb steep stairs; friends help the player |
 | Objects on ledges | Stay | Tip over and fall in an arc |
 | Actor flags, done | None new | `FRIEND`, `BOUNCES`, `TOUCHY` |
 | Actors, done | 5001 and 5002 | Also dogs (888) |

@@ -381,6 +381,10 @@ In MBF21 only conveyors, wind and currents still move monsters over ledges, no o
 128 units to a friend, and a WAD's `OPTIONS` can let monsters use steep stairs, back away from enemies that fight with their hands,
 and ignore ice and mud, and set how near friends come.
 
+MBF21 mends four more things, each with an entry in `OPTIONS`: a monster that came into the level in play respawns where
+it died, a charging lost soul bounces off ceilings, slow conveyors carry voodoo dolls at their full speed, and a WAD can
+have what `Spawn` places keep the side of its class.
+
 ## Special attacks and behavior
 
 Each follows the action function of the same name, with its classic numbers:

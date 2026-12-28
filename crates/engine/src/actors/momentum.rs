@@ -113,6 +113,7 @@ impl RuntimeLevel {
         *x = x.clamp(-MAX_MOVE, MAX_MOVE);
         *y = y.clamp(-MAX_MOVE, MAX_MOVE);
         // An item or a decoration has no health either, but no states.
+        let stays_carried = carried && actor.is_voodoo_doll();
         let corpse = actor.health == 0 && actor.state.is_some();
         let mut flags = actor.flags();
         flags.dropoff |= carried || self.profile().momentum_crosses_ledges();
@@ -138,8 +139,10 @@ impl RuntimeLevel {
             return;
         }
         let kept = self.friction_of(actor).kept();
+        let goes_on =
+            stays_carried && self.profile().slow_conveyors_carry_dolls();
         let Some(actor) = self.actor_mut(id) else { return };
-        if x.abs() < STOP_SPEED && y.abs() < STOP_SPEED {
+        if x.abs() < STOP_SPEED && y.abs() < STOP_SPEED && !goes_on {
             actor.momentum[0] = 0.0;
             actor.momentum[1] = 0.0;
         } else {

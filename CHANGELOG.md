@@ -44,6 +44,8 @@
 - Under MBF's rules monsters keep away from crushers, stay on a lift with their target, and step
   back from ledges they hang over. Dogs jump down to a friend. A WAD's `OPTIONS` can also have
   monsters climb steep stairs and back away from the player's fist or chainsaw.
+- Under MBF21's rules all monsters respawn on Nightmare, charging lost souls bounce off ceilings, and
+  slow conveyors carry voodoo dolls at full speed.
 - Maps can hold MBF's dogs, which need pictures from a WAD.
 - Patches cannot use what is newer than the level a WAD names in `COMPLVL`; the log lists it.
 

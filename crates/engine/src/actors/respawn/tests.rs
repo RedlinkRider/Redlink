@@ -1,3 +1,4 @@
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody, SkillLevel};
 use redlink_definitions::actors::ActorClass;
 
@@ -107,4 +108,24 @@ fn a_corpse_does_not_rise_under_the_player() {
     let player =
         SightBody { position: point(10., 0.), feet_z: 0., height: 56. };
     assert_eq!(wait_for_rise(&mut level, Some(player)), None);
+}
+
+#[test]
+fn a_monster_the_map_did_not_hold_rises_where_it_died_in_mbf21() {
+    for (rules, rises) in
+        [(CompatLevel::Mbf, false), (CompatLevel::Mbf21, true)]
+    {
+        let (mut level, corpse) = corpse_room(SkillLevel::Nightmare);
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            rules,
+        ));
+        level.actor_mut(corpse).unwrap().map_thing = None;
+        level.set_actor_pose(corpse, point(100., 50.), 0.);
+        assert_eq!(wait_for_rise(&mut level, None).is_some(), rises);
+        if rises {
+            let monster = level.actors().find(|it| it.is_alive()).unwrap();
+            assert_eq!(monster.position(), point(100., 50.));
+        }
+    }
 }

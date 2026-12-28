@@ -2,9 +2,10 @@
 
 use super::chase::{BLOCK_MONSTERS, overlaps_player};
 use crate::level::{
-    ActorId, MapPoint, PositionQueryInput, RuntimeActor, RuntimeLevel,
-    SightBody, SkillLevel, query_position,
+    ActorId, ActorState, MapPoint, PositionQueryInput, RuntimeActor,
+    RuntimeActorSpawn, RuntimeLevel, SightBody, SkillLevel, query_position,
 };
+use redlink_definitions::actors::StateLabel;
 
 /// Tics a corpse lies before it may rise. Source: `12*TICRATE` in
 /// `P_MobjThinker`.
@@ -20,6 +21,7 @@ impl RuntimeLevel {
     /// Classic Nightmare respawn in `P_MobjThinker`, for an actor whose
     /// state lasts forever: a counted monster's corpse that has lain 12
     /// seconds gets a 5 in 256 chance every 32 tics to rise at its map spot.
+    /// One the map did not hold rises in MBF21 alone.
     pub(super) fn count_down_respawn(
         &mut self,
         id: ActorId,
@@ -79,6 +81,7 @@ impl RuntimeLevel {
         let Some(thing) =
             corpse.map_thing.and_then(|thing| self.thing(thing)).copied()
         else {
+            self.respawn_where_it_died(id, player);
             return;
         };
         let Some(definition) =
@@ -104,6 +107,47 @@ impl RuntimeLevel {
         if let Ok(monster) = self.spawn_map_monster(&thing, definition)
             && let Some(monster) = self.actor_mut(monster)
         {
+            monster.reaction_time = RESPAWN_REACTION_TICS;
+            monster.flags.friend = corpse.flags().friend;
+        }
+    }
+
+    /// Replaces the corpse of a monster that the map did not hold, such as one
+    /// out of a boss cube, with a new one in the same place, if MBF21's rules
+    /// are in use. Source: `comp_respawn`.
+    fn respawn_where_it_died(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) {
+        if !self.profile().spawned_monsters_respawn() {
+            return;
+        }
+        let Some(corpse) = self.actor(id).copied() else { return };
+        let Some(class) = corpse.state.map(|state| state.class()) else {
+            return;
+        };
+        let place = corpse.position();
+        let Some(floor) = self.sector_at(place).map(|it| it.floor_height)
+        else {
+            return;
+        };
+        if !self.spot_is_clear(corpse, place, floor, player) {
+            return;
+        }
+        let game = self.definitions();
+        let solid = game.actor(class).flags.solid;
+        let spawn =
+            RuntimeActorSpawn::of(game.actor(class), place, floor, solid);
+        self.spawn_teleport_fog(place, floor);
+        self.spawn_teleport_fog(place, floor);
+        self.remove_actor(id);
+        let state = ActorState::enter(game, class, StateLabel::Spawn)
+            .map(|state| state.with_fast_monsters(self.fast_monsters()));
+        if let (Ok(monster), Some(state)) = (self.spawn_actor(spawn), state)
+            && let Some(monster) = self.actor_mut(monster)
+        {
+            monster.begin(state);
             monster.reaction_time = RESPAWN_REACTION_TICS;
             monster.flags.friend = corpse.flags().friend;
         }

@@ -134,7 +134,7 @@ impl RuntimeLevel {
     }
 
     /// Classic `P_ZMovement` for a charging lost soul: the floor bounces it
-    /// and the ceiling stops its rise.
+    /// and the ceiling stops its rise, or bounces it, too, in MBF21.
     fn skull_fall(&mut self, id: ActorId) {
         let Some(actor) = self.actor(id) else { return };
         let Some(query) = query_position(self, actor.body_at(actor.position()))
@@ -151,7 +151,8 @@ impl RuntimeLevel {
         }
         if feet_z + actor.height > ceiling {
             feet_z = (ceiling - actor.height).max(floor);
-            rise = -rise.min(0.0);
+            let bounces = self.profile().lost_souls_bounce_off_ceilings();
+            rise = if bounces { -rise.abs() } else { -rise.min(0.0) };
         }
         let position = actor.position();
         self.set_actor_pose(id, position, feet_z);
