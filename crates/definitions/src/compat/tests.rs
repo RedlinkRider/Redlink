@@ -129,3 +129,17 @@ fn a_wad_sets_options_only_from_the_level_that_brought_them() {
         assert_eq!(set.monsters_help_friends(), help, "{level:?}");
     }
 }
+
+#[test]
+fn a_wad_can_give_the_reserved_line_flag_no_meaning() {
+    let kept =
+        CompatOptions::default().with(CompatOption::ReservedLineFlag, false);
+    for (level, flags) in
+        [(CompatLevel::Boom, 0xA04), (CompatLevel::Mbf21, 0x3A04)]
+    {
+        let profile = CompatibilityProfile::new(GameFamily::Doom, level);
+        assert_eq!(profile.line_flags(0x3A04), 0x4, "{level:?}");
+        let profile = profile.with_options(kept);
+        assert_eq!(profile.line_flags(0x3A04), flags, "{level:?}");
+    }
+}

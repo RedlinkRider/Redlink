@@ -108,6 +108,9 @@ at the call site. Implemented predicates are:
 * `only_cube_monsters_telefrag`: from MBF on, a monster out of a boss cube kills what it lands on, and no other does.
 * `dead_players_exit`: a dead player carried over an exit leaves the level, except under MBF's rules.
 * `has_pass_use_flag`: Boom's line flag 512 passes a use on to the lines behind it.
+* `line_flags`: a map's line flags without those of later standards. A level is built with these, so the rest of the
+  engine tests flags without asking for the level.
+* `has_mbf21_specials`: MBF21's line flags, line types and sector types exist.
 * `has_texture_definition_lumps`: Boom's `ANIMATED` and `SWITCHES` lumps replace the built-in animated ranges and switch
   pairs; see [Classic scene rendering](classic-rendering.md).
 

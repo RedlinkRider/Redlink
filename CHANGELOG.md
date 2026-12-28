@@ -49,6 +49,7 @@
 - Under MBF21's rules all monsters respawn on Nightmare, charging lost souls bounce off ceilings, and
   slow conveyors carry voodoo dolls at full speed.
 - Maps can hold MBF's dogs, which need pictures from a WAD.
+- Under MBF21's rules lines can block walking monsters or players alone.
 - Patches cannot use what is newer than the level a WAD names in `COMPLVL`; the log lists it.
 
 ### Fixed bugs

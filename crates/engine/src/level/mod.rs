@@ -25,8 +25,9 @@ pub(crate) use friction::{Friction, body_bounce, full_bounce, player_bounce};
 pub use light_transfer::BorrowedLight;
 pub use line_trace::{LineCrossing, line_crossings};
 pub use load::LevelOptions;
+pub(crate) use position::BLOCKING_LINE;
 #[cfg(test)]
-pub(crate) use position::{BLOCKING_LINE, CONTACT_TOLERANCE};
+pub(crate) use position::CONTACT_TOLERANCE;
 pub use position::{
     MAX_STEP_HEIGHT, PLAYER_HEIGHT, PLAYER_RADIUS, PositionCheck,
     PositionQueryInput, PositionQueryResult, check_position, query_position,

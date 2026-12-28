@@ -1,12 +1,15 @@
-use super::{BLOCK_MONSTERS, MoveBlocked, turn_toward};
+use super::{MoveBlocked, turn_toward};
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::TWO_SIDED;
 use crate::level::{ActorId, MapPoint, MoveDirection, RuntimeLevel, SightBody};
 use redlink_definitions::GameDefinitions;
-use redlink_definitions::actors::StateLabel;
+use redlink_definitions::actors::{ActorFlags, StateLabel};
 
 const ZOMBIEMAN: u16 = 3004;
 const CACODEMON: u16 = 3005;
+const BLOCK_MONSTERS: u32 = 0x0002;
+const BLOCK_LAND_MONSTERS: u32 = 0x1000;
+const BLOCK_PLAYERS: u32 = 0x2000;
 
 /// An open room with a zombieman at the origin facing east and, when
 /// `divider` is set, a two-sided line with those flags at `x = 128`.
@@ -76,6 +79,22 @@ fn monster_blocking_lines_stop_monsters_only() {
     let (mut level, id) = room(Some(TWO_SIDED));
     run(&mut level, Some(PLAYER), 600);
     assert!(level.actor(id).unwrap().position().x > 128.0);
+}
+
+#[test]
+fn lines_can_block_only_monsters_that_walk() {
+    for (flag, floats, passes) in [
+        (BLOCK_LAND_MONSTERS, false, false),
+        (BLOCK_LAND_MONSTERS, true, true),
+        (BLOCK_PLAYERS, false, true),
+    ] {
+        let (level, id) = room(Some(TWO_SIDED | flag));
+        let actor = level.actor(id).unwrap();
+        let flags = ActorFlags { float: floats, ..actor.flags() };
+        let across = MapPoint { x: 120.0, y: 0.0 };
+        let step = level.try_move(actor, across, flags, None);
+        assert_eq!(step.is_ok(), passes, "{flag} {floats}");
+    }
 }
 
 #[test]
@@ -188,8 +207,9 @@ fn the_first_line_no_monster_passes_or_the_last_that_narrows_is_in_the_way() {
         &lines,
         point(0., 0.),
     );
-    let in_the_way =
-        |touched: &[usize]| level.line_in_the_way(point(0., 0.), touched);
+    let in_the_way = |touched: &[usize]| {
+        level.line_in_the_way(point(0., 0.), touched, false)
+    };
     assert_eq!(in_the_way(&[]), None);
     assert_eq!(in_the_way(&[1]), Some(1));
     assert_eq!(in_the_way(&[1, 2]), Some(2));

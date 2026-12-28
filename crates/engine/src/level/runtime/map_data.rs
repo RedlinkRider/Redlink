@@ -152,7 +152,7 @@ fn runtime_lines(
             end,
             front: sector("front", line.front)?,
             back: sector("back", line.back)?,
-            flags: line.flags,
+            flags: profile.line_flags(line.flags),
             special: decode_line_special(line.special, map.format, profile),
             tag: line.tag,
             front_sidedef: line.front,

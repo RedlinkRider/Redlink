@@ -136,7 +136,7 @@ fn boom_knows_no_limit_of_lost_souls() {
 #[test]
 fn boom_spits_no_lost_soul_past_a_line_that_stops_monsters() {
     // Past the end of the wall, its extension still parts the two.
-    for (flags, spat) in [(0, 1), (super::super::chase::BLOCK_MONSTERS, 0)] {
+    for (flags, spat) in [(0, 1), (0x0002, 0)] {
         let (mut level, id) = room(true);
         boom(&mut level);
         level.set_test_line_back(4, 0);

@@ -86,6 +86,7 @@ pub struct PositionQueryInput {
 
 impl PositionQueryInput {
     /// Describes a standing player's collision cylinder at the supplied map position.
+    /// Lines that block players alone are left out: a query does not know who asks.
     ///
     /// ```
     /// use redlink_engine::{PlayerBody, PositionQueryInput, RuntimeLevel, query_position};
@@ -184,7 +185,7 @@ pub fn query_position(
     let geometry = check_lines(
         level,
         input.position,
-        Body { radius: input.radius, height: input.height },
+        Body { radius: input.radius, height: input.height, player: false },
         candidates.into_iter(),
         |index| contacted_lines.push(index),
     )?;
@@ -286,9 +287,12 @@ pub(crate) fn sector_position(
 struct Body {
     radius: f64,
     height: f64,
+    /// Whether lines that only block players block it.
+    player: bool,
 }
 
-const PLAYER_BODY: Body = Body { radius: PLAYER_RADIUS, height: PLAYER_HEIGHT };
+const PLAYER_BODY: Body =
+    Body { radius: PLAYER_RADIUS, height: PLAYER_HEIGHT, player: true };
 
 /// Combines the sector at `position` with each of `lines` that `body`
 /// touches there. `touched` sees every touched line, in order.
@@ -318,7 +322,7 @@ fn check_lines(
             continue;
         }
         touched(index);
-        let reason = match line_opening(level, line) {
+        let reason = match line_opening(level, line, body) {
             Err(reason) => Some(reason),
             Ok((floor, ceiling)) => {
                 if floor > result.floor_z {
@@ -355,11 +359,12 @@ pub(crate) fn approx_distance(dx: f64, dy: f64) -> f64 {
 fn line_opening(
     level: &RuntimeLevel,
     line: &RuntimeLine,
+    body: Body,
 ) -> Result<(f64, f64), PositionBlockReason> {
     let (Some(front), Some(back)) = (line.front, line.back) else {
         return Err(PositionBlockReason::OneSided);
     };
-    if line.flags & BLOCKING_LINE != 0 {
+    if line.flags & BLOCKING_LINE != 0 || body.player && line.blocks_players() {
         return Err(PositionBlockReason::ExplicitlyBlocking);
     }
     let (Some(front), Some(back)) = (level.sector(front), level.sector(back))

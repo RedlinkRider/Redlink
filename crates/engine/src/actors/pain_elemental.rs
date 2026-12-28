@@ -1,6 +1,6 @@
 //! The pain elemental, which spits lost souls.
 
-use super::chase::stops_monsters;
+use super::chase::stops_monster;
 use super::whole_degrees;
 use crate::level::line_trace::point_on_front_side;
 use crate::level::{
@@ -103,7 +103,7 @@ impl RuntimeLevel {
         self.line_candidates(min, max).into_iter().any(|index| {
             self.line(index).is_some_and(|line| {
                 let (start, end) = (line.start, line.end);
-                stops_monsters(line)
+                stops_monster(line, true)
                     && start.x.min(end.x) <= max.x
                     && start.x.max(end.x) >= min.x
                     && start.y.min(end.y) <= max.y

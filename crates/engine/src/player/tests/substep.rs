@@ -42,6 +42,16 @@ fn one_sided_and_blocking_retain_reason() {
 }
 
 #[test]
+fn lines_can_block_players_alone() {
+    let line = (p(20., -100.), p(20., 100.), Some(0), Some(0), 0x2000);
+    let map = level(&[line]);
+    let spot = p(20., 0.);
+    assert!(!check_position(&map, spot).unwrap().fits());
+    let anyone = PositionQueryInput::player(spot, 0.);
+    assert!(query_position(&map, anyone).unwrap().fits());
+}
+
+#[test]
 fn raised_floor_24_with_ceiling_under_80_rejects() {
     let line = (p(20., -100.), p(20., 100.), Some(0), Some(1), 0);
     let map = levels(&[(0., 128.), (24., 79.)], &[line]);

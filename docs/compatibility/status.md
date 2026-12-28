@@ -99,7 +99,9 @@ evidence in the records of [line specials](../architecture/line-specials.md#comp
 * floors and ceilings that stop at each other, and crushing floors that wait at the body they damage;
 * doors that light the sectors their line tags, gradually as in MBF, where Boom switches the light at the end;
 * once-only lines that stay until they start something;
-* the line flag that passes a use on to the lines behind it; and
+* the line flag that passes a use on to the lines behind it;
+* MBF21's line flags that block walking monsters or players, which flag 2048 turns off with all others that Doom lacks,
+  unless `OPTIONS` says otherwise; and
 * generalized sector types: light, damage, secrets, friction and pushers.
 
 Every line number of Boom's [mapping reference](https://github.com/fragglet/boomref/blob/trunk/boomref.txt) and MBF's
@@ -138,7 +140,7 @@ pictures or sounds for them, so a WAD must have its own; without them they canno
 
 Monsters behave as [each level's rules](../architecture/actors.md) say, with the `monster_*`, `help_friends`,
 `friend_distance`, `dog_jumping` and `monkeys` entries of `OPTIONS`. These entries have no effect yet: `player_helpers`,
-`weapon_recoil`, `comp_infcheat`, `comp_skymap`, `comp_thingsectorlight` and `comp_reservedlineflag`.
+`weapon_recoil`, `comp_infcheat`, `comp_skymap` and `comp_thingsectorlight`.
 
 **Missing:** MBF21's patches with their additional slots. The
 [working plan](../plans/boom-to-id24.md) has the steps.

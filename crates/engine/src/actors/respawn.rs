@@ -1,6 +1,6 @@
 //! Nightmare respawn for monster corpses.
 
-use super::chase::{BLOCK_MONSTERS, overlaps_player};
+use super::chase::overlaps_player;
 use crate::level::{
     ActorId, ActorState, MapPoint, PositionQueryInput, RuntimeActor,
     RuntimeActorSpawn, RuntimeLevel, SightBody, SkillLevel, query_position,
@@ -62,7 +62,7 @@ impl RuntimeLevel {
         };
         let blocked_by_line = query.contacted_lines.iter().any(|&index| {
             self.line(index)
-                .is_some_and(|line| line.flags & BLOCK_MONSTERS != 0)
+                .is_some_and(|line| line.blocks_monster(body.flags().float))
         });
         let mut at_spot = body;
         at_spot.feet_z = feet_z;

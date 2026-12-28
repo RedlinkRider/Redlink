@@ -2,19 +2,14 @@
 
 use super::actions::class_sound;
 use crate::level::{
-    ActorId, Friction, MAX_STEP_HEIGHT, MapPoint, MoveDirection, PLAYER_RADIUS,
-    RuntimeActor, RuntimeLevel, RuntimeLine, SightBody, approx_distance,
-    overlapping_solid_thing, query_position,
+    ActorId, BLOCKING_LINE, Friction, MAX_STEP_HEIGHT, MapPoint, MoveDirection,
+    PLAYER_RADIUS, RuntimeActor, RuntimeLevel, RuntimeLine, SightBody,
+    approx_distance, overlapping_solid_thing, query_position,
 };
 use crate::specials::{LineActivator, Trigger};
 use redlink_definitions::SoundId;
 use redlink_definitions::actors::{ActorFlags, StateLabel};
 
-/// Line flag that blocks everything.
-const BLOCKING: u32 = 0x0001;
-/// Line flag that blocks monsters only.
-pub(super) const BLOCK_MONSTERS: u32 = 0x0002;
-/// Line flag that hides a line on the automap; monsters do not use it.
 /// Distance along an axis within which `Chase` does not walk along it.
 const AXIS_DEAD_ZONE: f64 = 10.0;
 /// The share of a step on ice that a walking monster adds to its momentum.
@@ -371,7 +366,7 @@ impl RuntimeLevel {
         let used: Vec<_> = blocked
             .lines
             .into_iter()
-            .filter(|&line| self.monster_activates_line(line))
+            .filter(|&line| self.monster_activates_line(line, floats))
             .collect();
         self.queue_monster_line_uses(id, used);
         // QUIRK: a monster in a door's track stops there each time it opens
@@ -386,31 +381,44 @@ impl RuntimeLevel {
     /// Whether a monster walking into `line` uses it, as classic
     /// `P_UseSpecialLine` allows: a line it activates, or a locked manual
     /// door it stalls at.
-    fn monster_uses_line(&self, line: usize) -> bool {
-        self.monster_use_trigger(line).is_some_and(|(trigger, secret)| {
-            trigger.monsters_stall && !secret
-                || trigger.fires(
+    fn monster_uses_line(&self, line: usize, floats: bool) -> bool {
+        self.monster_use_trigger(line, floats).is_some_and(
+            |(trigger, secret)| {
+                trigger.monsters_stall && !secret
+                    || trigger.fires(
+                        trigger.activation,
+                        LineActivator::Monster,
+                        secret,
+                    )
+            },
+        )
+    }
+
+    /// Whether a monster walking into `line` starts its action.
+    fn monster_activates_line(&self, line: usize, floats: bool) -> bool {
+        self.monster_use_trigger(line, floats).is_some_and(
+            |(trigger, secret)| {
+                trigger.fires(
                     trigger.activation,
                     LineActivator::Monster,
                     secret,
                 )
-        })
-    }
-
-    /// Whether a monster walking into `line` starts its action.
-    fn monster_activates_line(&self, line: usize) -> bool {
-        self.monster_use_trigger(line).is_some_and(|(trigger, secret)| {
-            trigger.fires(trigger.activation, LineActivator::Monster, secret)
-        })
+            },
+        )
     }
 
     /// The use trigger of a two-sided line that does not block the monster,
     /// and whether the line is flagged secret.
-    fn monster_use_trigger(&self, line: usize) -> Option<(Trigger, bool)> {
+    fn monster_use_trigger(
+        &self,
+        line: usize,
+        floats: bool,
+    ) -> Option<(Trigger, bool)> {
         let line = self.line(line)?;
         let trigger = line.special.trigger?;
         (line.back.is_some()
-            && line.flags & (BLOCKING | BLOCK_MONSTERS) == 0
+            && line.flags & BLOCKING_LINE == 0
+            && !line.blocks_monster(floats)
             && trigger.activation.by_use())
         .then_some((trigger, line.has_secret_flag()))
     }
@@ -436,9 +444,15 @@ impl RuntimeLevel {
         };
         let floor = query.geometry.floor_z;
         let ceiling = query.geometry.ceiling_z;
-        let monster_line = |&index: &usize| {
-            self.line(index)
-                .is_some_and(|line| line.flags & BLOCK_MONSTERS != 0)
+        let doll = actor.is_voodoo_doll();
+        let blocked_line = |&index: &usize| {
+            self.line(index).is_some_and(|line| {
+                if doll {
+                    line.blocks_players()
+                } else {
+                    !flags.friend && line.blocks_monster(flags.float)
+                }
+            })
         };
         let body_in_the_way = || {
             query.blocking_actor.is_some()
@@ -458,9 +472,7 @@ impl RuntimeLevel {
         let stopped_by_bodies =
             actor.is_solid() || !self.profile().nonsolid_actors_pass_bodies();
         let position_blocked = !query.geometry.fits()
-            || (!actor.is_voodoo_doll()
-                && !flags.friend
-                && query.contacted_lines.iter().any(monster_line))
+            || query.contacted_lines.iter().any(blocked_line)
             || (stopped_by_bodies && body_in_the_way());
         let fits_opening = !position_blocked && ceiling - floor >= actor.height;
         let blocked = !fits_opening
@@ -473,11 +485,15 @@ impl RuntimeLevel {
         if !blocked {
             return Ok(floor);
         }
-        let line = self.line_in_the_way(destination, &query.contacted_lines);
+        let line = self.line_in_the_way(
+            destination,
+            &query.contacted_lines,
+            flags.float,
+        );
         let lines = query
             .contacted_lines
             .into_iter()
-            .filter(|&line| self.monster_uses_line(line))
+            .filter(|&line| self.monster_uses_line(line, flags.float))
             .collect();
         let float_floor = fits_opening.then_some(floor);
         Err(MoveBlocked { lines, line, float_floor })
@@ -490,6 +506,7 @@ impl RuntimeLevel {
         &self,
         destination: MapPoint,
         touched: &[usize],
+        floats: bool,
     ) -> Option<usize> {
         let stands_in = self.point_sector(destination).ok()?;
         let sector = self.sector(stands_in)?;
@@ -498,8 +515,9 @@ impl RuntimeLevel {
         let mut narrowest = None;
         for &index in touched {
             let line = self.line(index)?;
-            let Some((front, back)) =
-                self.line_sectors(line).filter(|_| !stops_monsters(line))
+            let Some((front, back)) = self
+                .line_sectors(line)
+                .filter(|_| !stops_monster(line, floats))
             else {
                 return Some(index);
             };
@@ -514,9 +532,12 @@ impl RuntimeLevel {
     }
 }
 
-/// Whether no monster passes `line`, however its sectors lie.
-pub(super) fn stops_monsters(line: &RuntimeLine) -> bool {
-    line.is_one_sided() || line.flags & (BLOCKING | BLOCK_MONSTERS) != 0
+/// Whether no monster, or none that does not float, passes `line`, however its
+/// sectors lie.
+pub(super) fn stops_monster(line: &RuntimeLine, floats: bool) -> bool {
+    line.is_one_sided()
+        || line.flags & BLOCKING_LINE != 0
+        || line.blocks_monster(floats)
 }
 
 /// Why classic `P_TryMove` refused a move.

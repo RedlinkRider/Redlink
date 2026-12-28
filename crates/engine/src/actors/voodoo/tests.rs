@@ -10,6 +10,7 @@ const PLAYER_ONE: u16 = 1;
 const PLAYER_TWO: u16 = 2;
 const ZOMBIEMAN: u16 = 3004;
 const BLOCKS_MONSTERS: u32 = 2;
+const BLOCKS_PLAYERS: u32 = 0x2000;
 /// A two-sided line across the way east, whose front faces west.
 const LINE: usize = 4;
 const DOLL_START: MapPoint = MapPoint { x: 100.0, y: 0.0 };
@@ -115,6 +116,14 @@ fn lines_that_block_monsters_let_a_doll_through() {
     level.set_test_line_flags(LINE, TWO_SIDED | BLOCKS_MONSTERS);
     push(&mut level, &mut movers, &mut body, id, (30., 0.));
     assert_eq!(position(&level, id), point(130., 0.));
+}
+
+#[test]
+fn lines_that_block_players_stop_a_doll() {
+    let (mut level, id, mut movers, mut body) = game();
+    level.set_test_line_flags(LINE, TWO_SIDED | BLOCKS_PLAYERS);
+    push(&mut level, &mut movers, &mut body, id, (30., 0.));
+    assert!(position(&level, id).x < 130.);
 }
 
 #[test]

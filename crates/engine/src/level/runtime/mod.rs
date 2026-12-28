@@ -54,10 +54,15 @@ use sides::Sides;
 pub use sight::SightBody;
 
 pub(crate) const TWO_SIDED: u32 = 0x0004;
+const BLOCK_MONSTERS: u32 = 0x0002;
 const SECRET: u32 = 0x0020;
 const SOUND_BLOCK: u32 = 0x0040;
 /// Boom's `ML_PASSUSE`.
 const PASS_USE: u32 = 0x0200;
+/// MBF21's `ML_BLOCKLANDMONSTERS`.
+const BLOCK_LAND_MONSTERS: u32 = 0x1000;
+/// MBF21's `ML_BLOCKPLAYERS`.
+const BLOCK_PLAYERS: u32 = 0x2000;
 const DOOM_THING_AMBUSH: u32 = 0x0008;
 /// MBF's flag of a friendly monster. Source: `MTF_FRIEND`.
 const MBF_THING_FRIEND: u32 = 0x0080;
@@ -321,6 +326,18 @@ impl RuntimeLine {
     /// east.
     pub(crate) fn angle_radians(&self) -> f64 {
         (self.end.y - self.start.y).atan2(self.end.x - self.start.x)
+    }
+
+    /// Whether the line is flagged to block monsters, or those that do not
+    /// float. Source: `ML_BLOCKMONSTERS`.
+    pub(crate) const fn blocks_monster(&self, floats: bool) -> bool {
+        self.flags & BLOCK_MONSTERS != 0
+            || !floats && self.flags & BLOCK_LAND_MONSTERS != 0
+    }
+
+    /// Whether the line is flagged to block players alone.
+    pub(crate) const fn blocks_players(&self) -> bool {
+        self.flags & BLOCK_PLAYERS != 0
     }
 
     pub(crate) const fn has_two_sided_flag(&self) -> bool {

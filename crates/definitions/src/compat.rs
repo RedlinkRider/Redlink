@@ -279,6 +279,13 @@ impl Default for CompatibilityFlags {
 /// // Boom's pass-through flag lets one use work several lines.
 /// assert!(boom.has_pass_use_flag());
 ///
+/// // MBF21 adds lines that stop walking monsters, 4096, or players, 8192. Flag
+/// // 2048 means that a line's higher flags are left from an old tool.
+/// let mbf21 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Mbf21);
+/// assert_eq!((boom.line_flags(0x3204), mbf21.line_flags(0x3204)), (0x204, 0x3204));
+/// assert_eq!(mbf21.line_flags(0x3A04), 0x4);
+/// assert!(mbf21.has_mbf21_specials() && !boom.has_mbf21_specials());
+///
 /// // In MBF only a monster out of a boss cube kills what it lands on, and
 /// // a dead player who slides over an exit no longer leaves the level.
 /// let mbf = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Mbf);
@@ -740,6 +747,31 @@ impl CompatibilityProfile {
     #[must_use]
     pub fn has_pass_use_flag(self) -> bool {
         self.has_generalized_specials()
+    }
+
+    /// The `flags` of a map's line without those that this level does not have.
+    /// Tools of the original's time left the bits beyond its own flags set, and
+    /// often flag 2048 with them, which says to ignore them. Source:
+    /// `comp_reservedlineflag` and MBF21's line flags. See the
+    /// [example](Self).
+    #[must_use]
+    pub fn line_flags(self, flags: u32) -> u32 {
+        const DOOMS: u32 = 0x1FF;
+        const RESERVED: u32 = 0x800;
+        const MBF21S: u32 = 0x3000;
+        if flags & RESERVED != 0
+            && self.turns_on(CompatOption::ReservedLineFlag)
+        {
+            return flags & DOOMS;
+        }
+        if self.has_mbf21_specials() { flags } else { flags & !MBF21S }
+    }
+
+    /// Whether the line and sector types and the line flags that MBF21 added
+    /// exist. See the [example](Self).
+    #[must_use]
+    pub fn has_mbf21_specials(self) -> bool {
+        self.level.standard().includes(CompatibilityStandard::Mbf21)
     }
 
     /// Whether Boom generalized line and sector specials exist.

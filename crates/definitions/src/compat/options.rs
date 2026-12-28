@@ -34,6 +34,9 @@ pub enum CompatOption {
     Pain,
     /// `comp_pursuit`: monsters stay after a target they have lost sight of.
     Pursuit,
+    /// `comp_reservedlineflag`: line flag 2048 takes away those of later
+    /// standards.
+    ReservedLineFlag,
     /// `comp_respawn`: monsters that were not on the map from the start do not
     /// respawn.
     Respawn,
@@ -113,6 +116,7 @@ const OPTIONS: &[Known] = &[
     known("comp_model", CompatOption::Model, Boom, [1, 0, 0, 0]),
     known("comp_pain", CompatOption::Pain, Boom, [1, 0, 0, 0]),
     known("comp_pursuit", CompatOption::Pursuit, Mbf, [1, 1, 0, 1]),
+    known("comp_reservedlineflag", CompatOption::ReservedLineFlag, Boom, [1, 1, 1, 1]),
     known("comp_respawn", CompatOption::Respawn, Boom, [1, 1, 1, 0]),
     known("comp_skull", CompatOption::Skull, Boom, [1, 0, 0, 0]),
     known("comp_soul", CompatOption::Soul, Boom, [1, 1, 1, 0]),
