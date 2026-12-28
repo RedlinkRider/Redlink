@@ -1109,14 +1109,16 @@ impl RuntimeLevel {
         self.loose_things.contains(&id)
     }
 
-    /// The actor that stands for the loose map thing `id`, while it lasts.
-    pub(crate) fn loose_actor(
+    /// The actor that stands for the loose map thing `id`, if its middle is
+    /// within `reach` of `position` along both axes.
+    pub(crate) fn loose_actor_near(
         &self,
         id: RuntimeThingId,
+        position: MapPoint,
+        reach: f64,
     ) -> Option<&RuntimeActor> {
-        self.thing_is_loose(id)
-            .then(|| self.actors().find(|actor| actor.map_thing == Some(id)))
-            .flatten()
+        let (min, max) = position.box_around(reach);
+        self.actors.in_box(min, max).find(|actor| actor.map_thing == Some(id))
     }
 
     /// The items a patch gave states that act or end, or made shootable.

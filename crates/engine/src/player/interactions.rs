@@ -173,30 +173,29 @@ impl PlayerBody {
         let touched: Vec<_> = level
             .keys
             .iter()
-            .filter(|key| {
-                let place = if level.thing_is_loose(key.id) {
-                    level
-                        .loose_actor(key.id)
-                        .map(|actor| (actor.position(), actor.feet_z()))
+            .filter_map(|&key| {
+                let (at, z, actor) = if level.thing_is_loose(key.id) {
+                    let actor = level.loose_actor_near(
+                        key.id,
+                        by.position,
+                        ITEM_REACH,
+                    )?;
+                    (actor.position(), actor.feet_z(), Some(actor.id()))
                 } else {
-                    level
-                        .sector(key.sector)
-                        .map(|sector| (key.position, sector.floor_height))
+                    let sector = level.sector(key.sector)?;
+                    (key.position, sector.floor_height, None)
                 };
-                place.is_some_and(|(at, z)| by.touches(at, z))
-                    && level.thing_spawned(key.id)
+                (by.touches(at, z) && level.thing_spawned(key.id))
+                    .then_some((key, actor))
             })
-            .copied()
             .collect();
         let mut messages = Vec::new();
-        for key in touched {
+        for (key, actor) in touched {
             let Some(message) = key_message(key.color, key.item) else {
                 continue;
             };
             level.keys.retain(|other| other.id != key.id);
-            if let Some(actor) =
-                level.loose_actor(key.id).map(|actor| actor.id())
-            {
+            if let Some(actor) = actor {
                 level.remove_actor(actor);
             }
             level.mark_thing_collected(key.id);
