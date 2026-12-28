@@ -62,6 +62,8 @@ pub struct ActorSounds {
     pub death: SoundId,
     /// Played now and then while chasing.
     pub active: SoundId,
+    /// Played on ripping through a body. Source: MBF21's `Rip sound`.
+    pub rip: SoundId,
 }
 
 /// The properties of one actor class. Source: `mobjinfo_t`.

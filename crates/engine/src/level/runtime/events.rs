@@ -53,6 +53,8 @@ pub(crate) struct PlayerHit {
     pub(crate) damage: u16,
     /// Upward momentum the hit sets, in map units per tic, if any.
     pub(crate) rise: Option<f64>,
+    /// Whether it pushes the player away.
+    pub(crate) thrusts: bool,
     /// What dealt the damage: the attacker, or its missile. Source:
     /// `inflictor`.
     pub(crate) inflictor: SightBody,
@@ -129,6 +131,24 @@ impl RuntimeLevel {
         self.events.player_hits.push(PlayerHit {
             damage,
             rise,
+            thrusts: true,
+            inflictor,
+            attacker,
+        });
+    }
+
+    /// Queues `damage` to the player from a missile that flies on through, at
+    /// `inflictor`, sent by a monster standing at `attacker`.
+    pub(crate) fn queue_player_rip(
+        &mut self,
+        damage: u16,
+        inflictor: SightBody,
+        attacker: MapPoint,
+    ) {
+        self.events.player_hits.push(PlayerHit {
+            damage,
+            rise: None,
+            thrusts: false,
             inflictor,
             attacker,
         });

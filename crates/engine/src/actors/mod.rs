@@ -25,6 +25,7 @@ mod player_attack;
 mod pursuit;
 mod respawn;
 mod revenant;
+mod ripper;
 mod skull;
 mod splash;
 mod state_arguments;

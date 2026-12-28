@@ -170,11 +170,10 @@ fn hit_player(level: &mut RuntimeLevel, player: Option<&mut PlayerBody>) {
     for hit in hits {
         if player.is_alive() {
             let health = player.inventory().health();
-            player.thrust(level.player_thrust(
-                hit,
-                player.sight_body(),
-                health,
-            ));
+            if hit.thrusts {
+                let body = player.sight_body();
+                player.thrust(level.player_thrust(hit, body, health));
+            }
             if let Some(rise) = hit.rise {
                 player.launch(rise);
             }

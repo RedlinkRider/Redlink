@@ -97,6 +97,11 @@ impl RuntimeLevel {
         self.spawn_effect(ActorClass::Blood, position, z, state, BLOOD_RISE);
     }
 
+    /// The blood a missile draws where it rips through a body.
+    pub(super) fn spawn_rip_blood(&mut self, position: MapPoint, z: f64) {
+        self.spawn_effect(ActorClass::Blood, position, z, None, BLOOD_RISE);
+    }
+
     /// The blood a crusher draws at `position` and `z`, flying off in a
     /// random direction. Source: `PIT_ChangeSector`.
     pub(crate) fn spawn_crush_blood(&mut self, position: MapPoint, z: f64) {

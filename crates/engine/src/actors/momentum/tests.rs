@@ -188,6 +188,7 @@ fn monster_hits_push_the_player_away_from_the_inflictor() {
     let hit = PlayerHit {
         damage: 8,
         rise: None,
+        thrusts: true,
         inflictor: attacker(),
         attacker: attacker().position,
     };

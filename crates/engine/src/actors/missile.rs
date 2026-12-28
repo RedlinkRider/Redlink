@@ -12,7 +12,7 @@ use crate::level::{
     RuntimeActor, RuntimeActorSpawn, RuntimeLevel, RuntimeSectorId, SightBody,
     SoundOrigin, approx_distance, overlapping_solid_thing, query_position,
 };
-use redlink_definitions::actors::{ActorClass, StateLabel};
+use redlink_definitions::actors::{ActorClass, Mbf21Flag, StateLabel};
 
 /// Height above the shooter's feet that missiles start at.
 const SPAWN_HEIGHT: f64 = 32.0;
@@ -211,7 +211,8 @@ impl RuntimeLevel {
             self.set_actor_pose(id, destination, feet_z);
             return Impact::Nothing;
         }
-        if let Some(player) = player
+        let rips = missile.flags().mbf21.has(Mbf21Flag::Rip);
+        if let Some(player) = player.filter(|_| !rips)
             && missile.shooter != Some(ActorTarget::Player)
             && super::chase::overlaps_player(missile, destination, player)
         {
@@ -227,6 +228,7 @@ impl RuntimeLevel {
         if let Some(victim) = opening
             .blocking_actor
             .filter(|&actor| Some(ActorTarget::Actor(actor)) != missile.shooter)
+            .filter(|&actor| !rips || !self.is_hurt_by(missile, actor))
         {
             self.missile_hits_actor(id, victim, player);
             return Impact::Explode;
@@ -244,6 +246,9 @@ impl RuntimeLevel {
             return Impact::Explode;
         }
         self.set_actor_pose(id, destination, feet_z);
+        if rips {
+            self.rip_bodies(id, player);
+        }
         Impact::Nothing
     }
 

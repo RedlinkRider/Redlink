@@ -416,6 +416,8 @@ Each follows the action function of the same name, with its classic numbers:
   boss flags, such as lowering the floor tagged 666. The definitions crate holds the list by map.
 * **MBF21 groups** (`ThingGroups`): things of one group do not turn on each other, hurt each other with missiles or hurt
   each other with splash damage. A projectile group takes the place of the species.
+* **Rippers** (`rip_bodies`): a missile with the `RIP` flag hurts every body it passes through after each move, without
+  pushing it, and ends only at walls and at what it cannot hurt.
 * **Nightmare respawn**: a counted monster's corpse that has lain 12 seconds gets a 5 in 256 chance every 32 tics to
   rise at its map spot, with teleport fog, unless the spot is blocked. `--respawn` turns it on at any skill.
 * **Fast monsters**: on Nightmare or with `--fast`, states marked fast last half as long and some missiles fly faster.
