@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// Marks a node, not a subsector, as the child of a partition.
+const NODE: u16 = 0x4000;
+
 /// A classic Doom map assembled from typed records.
 struct MapFixture {
     vertices: &'static [[i16; 2]],
@@ -13,7 +16,8 @@ struct MapFixture {
     segs: &'static [[u16; 4]],
     /// Seg count and first seg.
     subsectors: &'static [[u16; 2]],
-    /// Partition origin and direction with right and left subsector.
+    /// Partition origin and direction with right and left child: a subsector,
+    /// or a node as `NODE | index`.
     nodes: &'static [([i16; 4], u16, u16)],
     /// Floor and ceiling height.
     sectors: &'static [[i16; 2]],
@@ -74,7 +78,10 @@ impl MapFixture {
             .nodes
             .iter()
             .flat_map(|&(partition, right, left)| {
-                let children = [right, left].map(|leaf| leaf | 0x8000);
+                let children = [right, left].map(|child| match child & NODE {
+                    0 => child | 0x8000,
+                    _ => child & !NODE,
+                });
                 partition
                     .into_iter()
                     .chain([0; 8])
@@ -444,6 +451,59 @@ fn a_strip_of_the_next_room_is_drawn_past_the_rock_beside_it() {
         floor_areas(&STRIP_PAST_ROCK.scene(), 1),
         [(0, 4.0 * 64.0), (24, 64.0 * 64.0)]
     );
+}
+
+/// Room A (sector 0) and room B (sector 1) with rock between them. Leaf 0,
+/// a thin triangle in front of the south wall of B, has one SEG at B's east
+/// end. Past it the leaf's cell runs west along the wall, behind no SEG of its
+/// own: through B, the rock, and over the south edge of room A.
+const WEDGE_ACROSS_ROOMS: MapFixture = MapFixture {
+    vertices: &[
+        [0, 8],
+        [0, 64],
+        [64, 64],
+        [64, 8],
+        [96, 0],
+        [96, 64],
+        [160, 64],
+        [160, 0],
+        [140, 0],
+    ],
+    lines: &[
+        (0, 1, 0, None),
+        (1, 2, 0, None),
+        (2, 3, 0, None),
+        (3, 0, 0, None),
+        (4, 5, 1, None),
+        (5, 6, 1, None),
+        (6, 7, 1, None),
+        (7, 4, 1, None),
+    ],
+    sides: &[0, 1],
+    segs: &[[7, 8, 7, 0], [0, 1, 0, 0], [3, 0, 3, 0], [1, 2, 1, 0]],
+    subsectors: &[[1, 0], [1, 1], [1, 2], [1, 3]],
+    nodes: &[
+        ([0, 24, 160, -24], 0, 3),
+        ([0, 0, 1, 0], 2, NODE),
+        ([0, 0, 0, 1], NODE | 1, 1),
+    ],
+    sectors: &[[0, 128], [24, 96]],
+};
+
+#[test]
+fn a_cell_running_past_its_walls_gives_each_room_it_crosses_its_own_floor() {
+    let areas = floor_areas(&WEDGE_ACROSS_ROOMS.scene(), 0);
+
+    // The cell is y > 0 under the line from (0, 24) to (160, 0): across room
+    // A it is 16 units deep at its west wall and 6.4 at its east.
+    let in_room_a = 64.0 * 16.0 - 0.075 * 64.0 * 64.0;
+    let own: Vec<_> =
+        areas.iter().filter(|(height, _)| *height == 24).collect();
+    let handed: Vec<_> =
+        areas.iter().filter(|(height, _)| *height == 0).collect();
+    assert_eq!(own.len(), 1, "{areas:?}");
+    assert_eq!(handed.len(), 1, "{areas:?}");
+    assert!((handed[0].1 - in_room_a).abs() < 0.5, "{areas:?}");
 }
 
 #[test]

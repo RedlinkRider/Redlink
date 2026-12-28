@@ -382,6 +382,20 @@ impl LeafBuilder<'_> {
                 Some(other) if sector != Some(other) => {
                     handed.push((other, part));
                 }
+                None => {
+                    let split = self.split_by_sector(part.clone());
+                    if split.iter().all(|(around, _)| sector == Some(*around)) {
+                        own.push(part);
+                    } else {
+                        for (around, piece) in split {
+                            if sector == Some(around) {
+                                own.push(piece);
+                            } else {
+                                handed.push((around, piece));
+                            }
+                        }
+                    }
+                }
                 _ => own.push(part),
             }
         }
