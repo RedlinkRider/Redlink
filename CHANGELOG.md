@@ -81,6 +81,9 @@ version 3 only (`GPL-3.0-only`) before.
   over, as in the original. The cacodemon that opens the way on in MAP01 of Eviternity II never came
   without this.
 
+- Levels with very many sprites load, such as MAP30 of Eviternity II: the sprite texture can be as large
+  as the graphics card allows. If a level still has too many, the game goes on instead of closing.
+
 - Bullets no longer stop in the air at lines that belong to a sector of another height than the room
   around them, as some fences and bridges have.
 

@@ -431,9 +431,9 @@ async fn request_device(
     adapter: &wgpu::Adapter,
     backend: RendererBackend,
 ) -> Result<(wgpu::Device, wgpu::Queue), RenderError> {
-    let required_limits = backend.required_limits();
-    #[cfg(target_arch = "wasm32")]
-    let required_limits = required_limits.using_resolution(adapter.limits());
+    // The sprites of a level can need a larger atlas than the default allows.
+    let required_limits =
+        backend.required_limits().using_resolution(adapter.limits());
     let device = adapter
         .request_device(&wgpu::DeviceDescriptor {
             label: Some("Redlink GPU device"),

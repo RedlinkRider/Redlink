@@ -204,8 +204,9 @@ A successful build does not establish that a layout is readable or free of colli
 ## World sprites
 
 The renderer accepts palette-indexed world sprites separately from screen sprites. A packed atlas keeps upload cost
-bounded; each placement carries its world origin and reads its current runtime sector light during sprite sync. This
-follows the sector-light choice in
+bounded. It can grow to the texture size that the graphics card allows, as the sprites of a level with many monsters of
+its own need more than the 8192 texels every card has. Each placement carries its world origin and reads its current
+runtime sector light during sprite sync. This follows the sector-light choice in
 [`R_AddSprites`](https://github.com/id-Software/DOOM/blob/master/linuxdoom-1.10/r_things.c): effect sectors change the
 colormap used by their decorations as well as by their walls. The vertex shader faces each image toward the camera,
 places pixels using the picture's Doom left/top offsets, and preserves one map unit per source pixel. Transparent pixels

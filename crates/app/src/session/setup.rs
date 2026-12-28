@@ -221,15 +221,17 @@ impl SessionSetup {
         else {
             return Ok(());
         };
+        // Before the scene: if the sprites do not fit, the session on screen
+        // goes on with a scene that is still its own.
+        if let Some(world_things) = &mut self.world_things {
+            world_things.upload(renderer, assets)?;
+        }
         renderer.upload_map_scene(
             scene,
             assets,
             &self.plane_heights,
             &self.sector_lights,
         )?;
-        if let Some(world_things) = &mut self.world_things {
-            world_things.upload(renderer, assets)?;
-        }
         phases.mark("upload", Instant::now());
         if measure_frames {
             writeln!(
