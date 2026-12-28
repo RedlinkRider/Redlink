@@ -41,9 +41,28 @@ fn background_origin(background: ScreenPicture) -> [f32; 2] {
     [(320.0 - f32::from(background.width)) * 0.5, 0.0]
 }
 
-/// Both WI_drawLF and WI_drawEL use the level name's height for spacing.
+/// Where the first title row starts. Source: `WI_TITLEY`.
+const FIRST_TITLE_ROW: f32 = 2.0;
+
+/// Whether a level's title picture fills the page, as those that serve as
+/// the page themselves do, over an empty background.
+fn is_title_page(name_height: u16) -> bool {
+    name_height >= 200
+}
+
+/// The top of a level's title picture that belongs in `row`. One that fills
+/// the page starts at the page's top.
+fn title_top(name_height: u16, row: f32) -> f32 {
+    if is_title_page(name_height) { 0.0 } else { row }
+}
+
+/// Both WI_drawLF and WI_drawEL use the level name's height for spacing. A
+/// title that fills the page takes up no row.
 fn second_title_row(name_height: u16) -> f32 {
-    2.0 + (f32::from(name_height) * 1.25).floor()
+    if is_title_page(name_height) {
+        return FIRST_TITLE_ROW;
+    }
+    FIRST_TITLE_ROW + (f32::from(name_height) * 1.25).floor()
 }
 
 /// Draws the first picture that fits the page at a level's spot. Source:
@@ -87,7 +106,13 @@ impl Session {
             .and_then(|name| self.screen_pictures.as_ref()?.get(name));
         let finish = self.picture("WIF");
         let title_bottom = if let Some(title) = title {
-            builder.picture(title, [160.0 - f32::from(title.width) * 0.5, 2.0]);
+            builder.picture(
+                title,
+                [
+                    160.0 - f32::from(title.width) * 0.5,
+                    title_top(title.height, FIRST_TITLE_ROW),
+                ],
+            );
             second_title_row(title.height)
         } else {
             let title = self
@@ -228,7 +253,7 @@ impl Session {
                     title,
                     [
                         160.0 - f32::from(title.width) * 0.5,
-                        second_title_row(title.height),
+                        title_top(title.height, second_title_row(title.height)),
                     ],
                 );
             } else {
@@ -414,13 +439,20 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::{flat_tiles, second_title_row};
+    use super::{flat_tiles, second_title_row, title_top};
 
     #[test]
     fn intermission_titles_use_whole_rows_even_for_replacement_art() {
         assert_eq!(second_title_row(12), 17.0);
         assert_eq!(second_title_row(15), 20.0);
         assert_eq!(second_title_row(16), 22.0);
+        assert_eq!(title_top(16, 22.0), 22.0);
+    }
+
+    #[test]
+    fn a_title_that_fills_the_page_starts_at_its_top() {
+        assert_eq!(title_top(200, second_title_row(200)), 0.0);
+        assert_eq!(second_title_row(200), 2.0);
     }
 
     #[test]

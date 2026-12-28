@@ -84,6 +84,9 @@ version 3 only (`GPL-3.0-only`) before.
 - Levels with very many sprites load, such as MAP30 of Eviternity II: the sprite texture can be as large
   as the graphics card allows. If a level still has too many, the game goes on instead of closing.
 
+- Level title pictures that fill the screen show on the "Entering" screen, as Eviternity II's do. It
+  stayed black, because they were drawn below its bottom edge.
+
 - Bullets no longer stop in the air at lines that belong to a sector of another height than the room
   around them, as some fences and bridges have.
 
