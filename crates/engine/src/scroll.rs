@@ -334,6 +334,7 @@ fn carry(
         if let Some(actor) = level.actor_mut(id) {
             actor.momentum[0] += push[0];
             actor.momentum[1] += push[1];
+            actor.carried = true;
         }
     }
 }

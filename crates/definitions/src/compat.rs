@@ -295,6 +295,13 @@ impl Default for CompatibilityFlags {
 /// assert!(!boom.monsters_avoid_moving_ceilings() && !boom.monsters_stay_on_lifts());
 /// assert!(mbf.monsters_avoid_moving_ceilings() && mbf.monsters_stay_on_lifts());
 ///
+/// // They step back from a ledge they hang over, but climb no steep stairs. Dogs
+/// // jump down to a friend. In MBF21 a push no longer moves anyone over a ledge.
+/// assert!(mbf.monsters_step_back_from_ledges() && !mbf.monsters_climb_steep_stairs());
+/// assert!(mbf.dogs_jump_down() && !boom.dogs_jump_down());
+/// let mbf21 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Mbf21);
+/// assert!(mbf.momentum_crosses_ledges() && !mbf21.momentum_crosses_ledges());
+///
 /// // A map cannot run by ID24's rules yet.
 /// let id24 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Id24);
 /// assert_eq!(id24.unsupported_standard(), Some(CompatibilityStandard::Id24));
@@ -450,11 +457,35 @@ impl CompatibilityProfile {
 
     /// Whether momentum carries any actor over a ledge, as a conveyor does at
     /// its end. In classic engines a ledge of more than a step stops all but
-    /// corpses and actors with `MF_DROPOFF` or `MF_FLOAT`. Source: Boom's
-    /// `dropoff` of `P_TryMove`. See the [example](Self).
+    /// corpses and actors with `MF_DROPOFF` or `MF_FLOAT`, and in MBF21 all
+    /// but those and what a conveyor carries. Source: Boom's `dropoff` of
+    /// `P_TryMove`, and `comp_ledgeblock`. See the [example](Self).
     #[must_use]
     pub fn momentum_crosses_ledges(self) -> bool {
-        self.level.standard() != CompatibilityStandard::Vanilla
+        !self.turns_on(CompatOption::LedgeBlock)
+    }
+
+    /// Whether a monster that hangs over a ledge steps back from it, where it
+    /// would otherwise be stuck. Source: `comp_dropoff`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn monsters_step_back_from_ledges(self) -> bool {
+        !self.turns_on(CompatOption::Dropoff)
+    }
+
+    /// Whether monsters go up and down stairs that are too steep for others,
+    /// as long as no single step is too high. Source: `monkeys`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn monsters_climb_steep_stairs(self) -> bool {
+        self.turns_on(CompatOption::Monkeys)
+    }
+
+    /// Whether dogs jump down to a friend from heights that stop monsters.
+    /// Source: `dog_jumping`. See the [example](Self).
+    #[must_use]
+    pub fn dogs_jump_down(self) -> bool {
+        self.turns_on(CompatOption::DogJumping)
     }
 
     /// Whether a moving actor that blocks nothing, such as a corpse or an

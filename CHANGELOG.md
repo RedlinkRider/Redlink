@@ -41,7 +41,8 @@
 - Under the rules of Boom and later, monsters go back to an earlier enemy when they lose the current
   one. Under MBF's they look for another while they cannot see theirs. A WAD's `OPTIONS` can change
   both, forbid infighting and have monsters help each other.
-- Under MBF's rules monsters keep away from crushers, and stay on a lift with their target.
+- Under MBF's rules monsters keep away from crushers, stay on a lift with their target, and step
+  back from ledges they hang over. Dogs jump down to a friend.
 - Maps can hold MBF's dogs, which need pictures from a WAD.
 - Patches cannot use what is newer than the level a WAD names in `COMPLVL`; the log lists it.
 

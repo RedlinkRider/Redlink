@@ -150,6 +150,7 @@ impl Pusher {
             if let Some(actor) = level.actor_mut(id) {
                 actor.momentum[0] += x * tics;
                 actor.momentum[1] += y * tics;
+                actor.carried = true;
             }
         }
     }

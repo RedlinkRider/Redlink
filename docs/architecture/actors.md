@@ -376,6 +376,10 @@ friends. Helion has neither rule.
 and mostly if it rises, and one that shares a lift with its target mostly stays on it. The movers tell the level at the
 start of a tic what moves (`MovingSectors`).
 
+A monster that a push left hanging over a ledge is stuck there in Doom and Boom; MBF's steps back (`away_from_ledge`).
+In MBF21 only conveyors, wind and currents still move monsters over ledges, no other push. MBF's dogs jump down up to
+128 units to a friend, and a WAD's `OPTIONS` can let monsters use steep stairs.
+
 ## Special attacks and behavior
 
 Each follows the action function of the same name, with its classic numbers:

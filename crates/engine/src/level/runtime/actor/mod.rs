@@ -211,6 +211,10 @@ pub struct RuntimeActor {
     /// Source: MBF's `MIF_ARMED`.
     #[serde(default, skip_serializing_if = "is_default")]
     pub(crate) armed: bool,
+    /// Whether a conveyor or a pusher has just moved this actor, which then
+    /// crosses any ledge. Source: MBF21's `MIF_SCROLLING`.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub(crate) carried: bool,
 }
 
 /// Whether a field holds its default, which a saved game leaves out.

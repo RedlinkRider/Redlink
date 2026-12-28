@@ -116,21 +116,41 @@ impl RuntimeLevel {
         true
     }
 
-    /// Classic `P_NewChaseDir`: picks a direction toward `target`, trying the
-    /// diagonal, then each axis, the old direction and finally every other
-    /// direction, avoiding turning around until last.
+    /// Picks a direction toward `target`, or away from a ledge or a friend.
+    /// Source: `P_NewChaseDir` in MBF.
     fn new_chase_direction(
         &mut self,
         id: ActorId,
         target: MapPoint,
         player: Option<SightBody>,
     ) {
+        if let Some(back) = self.away_from_ledge(id) {
+            self.choose_direction(id, back, player);
+            // Small steps are enough.
+            if let Some(actor) = self.actor_mut(id) {
+                actor.move_count = 1;
+            }
+            return;
+        }
         let target = self.friend_keeps_distance(id, target);
+        let Some(actor) = self.actor(id) else { return };
+        let from = actor.position();
+        let toward = [target.x - from.x, target.y - from.y];
+        self.choose_direction(id, toward, player);
+    }
+
+    /// Classic `P_NewChaseDir`: picks a direction toward `dx`, `dy`, trying the
+    /// diagonal, then each axis, the old direction and finally every other
+    /// direction, avoiding turning around until last.
+    fn choose_direction(
+        &mut self,
+        id: ActorId,
+        [dx, dy]: [f64; 2],
+        player: Option<SightBody>,
+    ) {
         let Some(actor) = self.actor(id) else { return };
         let old = actor.move_direction;
         let turnaround = old.map(MoveDirection::opposite);
-        let dx = target.x - actor.position().x;
-        let dy = target.y - actor.position().y;
         let east_west =
             if dx > 0.0 { MoveDirection::East } else { MoveDirection::West };
         let north_south =
@@ -246,7 +266,15 @@ impl RuntimeLevel {
         self.touch_by_actor(id, destination, player);
         let Some(actor) = self.actor(id) else { return false };
         let from = actor.position();
-        match self.try_move(actor, destination, flags, player) {
+        let mut step = self.try_move(actor, destination, flags, player);
+        let jumps =
+            step.is_err() && self.jumps_to_friend(id, destination, player);
+        let Some(actor) = self.actor(id) else { return false };
+        if jumps {
+            let flags = ActorFlags { dropoff: true, ..flags };
+            step = self.try_move(actor, destination, flags, player);
+        }
+        match step {
             Ok(_) if friction.is_ice() => {
                 let push = speed * ICE_PUSH * friction.thrust(momentum);
                 let Some(actor) = self.actor_mut(id) else { return false };
@@ -256,7 +284,8 @@ impl RuntimeLevel {
                 true
             }
             Ok(floor_z) => {
-                let feet_z = if flags.float { actor.feet_z } else { floor_z };
+                let stays_up = flags.float || self.falls_free(actor, floor_z);
+                let feet_z = if stays_up { actor.feet_z } else { floor_z };
                 self.step_to(id, (from, destination), feet_z, player)
             }
             Err(blocked) => self.blocked_step(id, blocked, flags.float),
@@ -414,7 +443,7 @@ impl RuntimeLevel {
             || floor - actor.feet_z > MAX_STEP_HEIGHT
             || (!flags.dropoff
                 && !flags.float
-                && floor - query.dropoff_z > MAX_STEP_HEIGHT);
+                && self.refuses_ledge(actor, floor, query.dropoff_z));
         if !blocked {
             return Ok(floor);
         }

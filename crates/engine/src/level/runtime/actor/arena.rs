@@ -266,6 +266,7 @@ impl ActorArena {
             in_float: false,
             shot_sector: None,
             armed: false,
+            carried: false,
             pursuit: 0,
         });
         let links = self.actor_blocks(spawn.position, spawn.radius);

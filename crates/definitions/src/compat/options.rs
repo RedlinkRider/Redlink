@@ -16,10 +16,14 @@ pub enum CompatOption {
     DoorLight,
     /// `comp_doorstuck`: monsters get stuck in door tracks.
     DoorStuck,
+    /// `comp_dropoff`: monsters pushed over a ledge stay there.
+    Dropoff,
     /// `comp_floors`: floors and ceilings pass through what is in their way.
     Floors,
     /// `comp_god`: god mode has limits.
     God,
+    /// `comp_ledgeblock`: nothing but a conveyor moves monsters over a ledge.
+    LedgeBlock,
     /// `comp_model`: a sector may be its own neighbor, and similar quirks.
     Model,
     /// `comp_pain`: pain elementals stop at 20 lost souls.
@@ -40,8 +44,12 @@ pub enum CompatOption {
     ZeroTags,
     /// `comp_zombie`: dead players can leave the level.
     Zombie,
+    /// `dog_jumping`: dogs jump down to a friend.
+    DogJumping,
     /// `help_friends`: monsters turn on those that hurt a friend badly.
     HelpFriends,
+    /// `monkeys`: monsters climb steep stairs.
+    Monkeys,
     /// `monster_avoid_hazards`: monsters keep away from moving ceilings.
     MonsterAvoidHazards,
     /// `monster_infighting`: monsters turn on others that hurt them.
@@ -80,8 +88,10 @@ const OPTIONS: &[Known] = &[
     known("comp_blazing", CompatOption::Blazing, Boom, [1, 0, 0, 0]),
     known("comp_doorlight", CompatOption::DoorLight, Boom, [1, 0, 0, 0]),
     known("comp_doorstuck", CompatOption::DoorStuck, Boom, [1, 0, 0, 0]),
+    known("comp_dropoff", CompatOption::Dropoff, Mbf, [1, 1, 0, 0]),
     known("comp_floors", CompatOption::Floors, Boom, [1, 0, 0, 0]),
     known("comp_god", CompatOption::God, Boom, [1, 0, 0, 0]),
+    known("comp_ledgeblock", CompatOption::LedgeBlock, Boom, [1, 0, 0, 1]),
     known("comp_model", CompatOption::Model, Boom, [1, 0, 0, 0]),
     known("comp_pain", CompatOption::Pain, Boom, [1, 0, 0, 0]),
     known("comp_pursuit", CompatOption::Pursuit, Mbf, [1, 1, 0, 1]),
@@ -92,7 +102,9 @@ const OPTIONS: &[Known] = &[
     known("comp_vile", CompatOption::Vile, Boom, [1, 0, 0, 0]),
     known("comp_zerotags", CompatOption::ZeroTags, Boom, [1, 0, 0, 0]),
     known("comp_zombie", CompatOption::Zombie, Boom, [1, 1, 0, 1]),
+    known("dog_jumping", CompatOption::DogJumping, Mbf, [0, 0, 1, 1]),
     known("help_friends", CompatOption::HelpFriends, Mbf, [0, 0, 0, 0]),
+    known("monkeys", CompatOption::Monkeys, Mbf, [0, 0, 0, 0]),
     known("monster_avoid_hazards", CompatOption::MonsterAvoidHazards, Mbf, [0, 0, 1, 1]),
     known("monster_infighting", CompatOption::MonsterInfighting, Mbf, [1, 1, 1, 1]),
     known("monsters_remember", CompatOption::MonstersRemember, Boom, [0, 1, 1, 1]),
