@@ -363,7 +363,8 @@ Things with MBF's `FRIEND` flag, from a patch or from the map (thing flag 128), 
 player, `look_for_target` finds a friend a monster of the other side: first in the blocks around it, then among some of
 all others (`P_LookForMonsters`). With none in sight it follows the player and keeps 128 units away. It holds its fire
 while a friend is in the way, passes lines that block monsters, and does not count as a kill. Other monsters attack the
-friends they see. Nobody looks for the other side while the level holds no friend. Two rules differ from MBF: as in
+friends they see. What a friend spits, spawns or raises is a friend, too. The player's aim finds a friend only when there
+is nobody else to hit. Nobody looks for the other side while the level holds no friend. Two rules differ from MBF: as in
 Helion, a friend never turns on the player or on another friend that hits it.
 
 ## Special attacks and behavior

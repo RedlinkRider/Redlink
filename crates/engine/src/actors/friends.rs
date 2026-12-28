@@ -30,6 +30,20 @@ impl RuntimeLevel {
         self.actor(id).is_some_and(|actor| actor.flags().friend)
     }
 
+    /// Puts actor `id` on the side of who spawned or raised it, whatever its
+    /// class says.
+    pub(super) fn set_friend(&mut self, id: ActorId, friend: bool) {
+        if let Some(actor) = self.actor_mut(id) {
+            actor.flags.friend = friend;
+        }
+    }
+
+    /// Whether the player's aim may land on friends, for each try: first it
+    /// may not. Source: the `mask` of `P_AimLineAttack` in MBF.
+    pub(super) const fn aim_tries(&self) -> &'static [bool] {
+        if self.sides.has_friends() { &[false, true] } else { &[true] }
+    }
+
     /// Whether actor `id` and `other` are both on the player's side.
     pub(super) fn are_friends(&self, id: ActorId, other: ActorTarget) -> bool {
         self.is_friend(id)

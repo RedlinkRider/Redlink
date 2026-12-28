@@ -102,6 +102,8 @@ impl RuntimeLevel {
         self.emit_centered_sound(redlink_definitions::SoundEffect::Monster(
             "DSBOSPIT",
         ));
+        let friend = self.is_friend(id);
+        self.set_friend(shot, friend);
         let Some(actor) = self.actor_mut(shot) else { return };
         let frames = (target.position.y - eye.y) / actor.momentum[1];
         let tics = (frames.trunc() / SHOT_FRAME_TICS).trunc();
@@ -119,6 +121,7 @@ impl RuntimeLevel {
             return;
         }
         let Some(ActorTarget::Actor(target)) = shot.target else { return };
+        let friend = shot.flags().friend;
         _ = self.remove_actor(id);
         let Some((position, feet_z)) =
             self.actor(target).map(|actor| (actor.position(), actor.feet_z()))
@@ -140,16 +143,16 @@ impl RuntimeLevel {
             position,
         );
         let class = spawned_monster(self.random_mut().byte());
-        self.spawn_monster_at(class, position, feet_z, player);
+        self.spawn_monster_at(class, friend, (position, feet_z), player);
     }
 
-    /// Spawns `class` standing at `feet_z`, awake at once if it sees the
-    /// player, as `A_SpawnFly` does.
+    /// Spawns `class` standing at `feet_z`, awake at once if it sees a target,
+    /// as `A_SpawnFly` does.
     fn spawn_monster_at(
         &mut self,
         class: ActorClass,
-        position: MapPoint,
-        feet_z: f64,
+        friend: bool,
+        (position, feet_z): (MapPoint, f64),
         player: Option<SightBody>,
     ) {
         let definition = self.definitions().actor(class);
@@ -165,7 +168,8 @@ impl RuntimeLevel {
             }
             actor.reaction_time = definition.reaction_time;
         }
-        if self.look_for_player(id, player, true) {
+        self.set_friend(id, friend);
+        if self.look_for_target(id, player, true) {
             self.enter_label(id, StateLabel::See, player);
         }
     }

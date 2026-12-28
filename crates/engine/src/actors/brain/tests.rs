@@ -237,7 +237,8 @@ fn a_spawn_shot_brings_one_monster_under(ceiling: f64) {
 #[test]
 fn a_spawned_monster_adds_a_kill_beyond_the_map_total() {
     let (mut level, _) = room();
-    level.spawn_monster_at(ActorClass::DoomImp, point(200., 0.), 0., player());
+    let at = (point(200., 0.), 0.);
+    level.spawn_monster_at(ActorClass::DoomImp, false, at, player());
     let imp = level
         .actors()
         .find(|actor| {
@@ -277,8 +278,8 @@ fn a_spawned_monster_telefrags_on_map30_or_everywhere_from_mbf_on() {
         });
         level.spawn_monster_at(
             ActorClass::DoomImp,
-            point(200., 0.),
-            0.,
+            false,
+            (point(200., 0.), 0.),
             player,
         );
         let survived =

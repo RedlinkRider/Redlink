@@ -29,6 +29,11 @@ impl Sides {
         }
     }
 
+    /// Whether any monster fights for the player.
+    pub(crate) const fn has_friends(&self) -> bool {
+        !self.friends.is_empty()
+    }
+
     /// Those that `actor` fights.
     pub(crate) fn against(&self, actor: &RuntimeActor) -> &[ActorId] {
         if actor.flags().friend { &self.enemies } else { &self.friends }

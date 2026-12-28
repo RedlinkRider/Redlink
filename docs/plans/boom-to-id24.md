@@ -62,7 +62,7 @@ and the texts and cheats, as far as classic patches and Boom's extension go.
   - [x] content has an origin, and one gate lets it in;
   - [x] nothing outside `CompatibilityProfile` can compare levels;
   - [x] bouncing enters the shared code at one place.
-- [ ] **4. Friendly monsters.**
+- [x] **4. Friendly monsters.** Their entries in `OPTIONS` come with step 5.
 - [ ] **5. Monster behavior.**
 - [ ] **6. Objects tip over ledges.**
 - [ ] **7. MBF21's properties** of things, states and weapons.
@@ -86,10 +86,10 @@ decides, and that belongs to this plan.
 | Dead players carried over an exit, done | Leave the level | Stay; MBF21 lets them leave again |
 | Monsters | Doom's, less stuck at door tracks | Return to an earlier enemy, avoid crushers, stay on a lift with their target, recover at ledges; optionally back away from melee and climb steep stairs; friends help the player |
 | Objects on ledges | Stay | Tip over and fall in an arc |
-| Actor flags | None new | `FRIEND`, `BOUNCES`, `TOUCHY` |
+| Actor flags, done | None new | `FRIEND`, `BOUNCES`, `TOUCHY` |
 | Actors, done | 5001 and 5002 | Also dogs (888) |
 | Action functions | Doom's, named in BEX | Adds `Detonate`, `Mushroom`, `Spawn`, `Turn`, `Face`, `Scratch`, `PlaySound`, `RandomJump`, `LineEffect`, `Die` |
-| Thing flags | 32 and 64 | Also 128 for friends; 256 set clears every flag newer than Doom |
+| Thing flags, done | 32 and 64 | Also 128 for friends; 256 set clears every flag newer than Doom |
 | Rules set by a WAD, done | None; Redlink reads it here too | The `OPTIONS` lump |
 
 **Decided by the owner on 2026-12-26: one numbered frame table.** All states move into one table with the original's

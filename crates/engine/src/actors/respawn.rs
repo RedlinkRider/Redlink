@@ -105,6 +105,7 @@ impl RuntimeLevel {
             && let Some(monster) = self.actor_mut(monster)
         {
             monster.reaction_time = RESPAWN_REACTION_TICS;
+            monster.flags.friend = corpse.flags().friend;
         }
     }
 }

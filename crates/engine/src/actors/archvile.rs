@@ -27,6 +27,8 @@ impl RuntimeLevel {
     ) {
         if let Some(corpse) = self.raisable_corpse(id, player) {
             self.raise(corpse, player);
+            let friend = self.is_friend(id);
+            self.set_friend(corpse, friend);
             self.enter_label(id, StateLabel::Heal, player);
             return;
         }

@@ -179,19 +179,22 @@ impl RuntimeLevel {
         self.autoaim(start, angle_degrees).map_or(view_slope, |aim| aim.slope)
     }
 
-    /// Autoaims straight ahead, then to the left, then to the right.
+    /// Autoaims straight ahead, then to the left, then to the right, and only
+    /// then at friends.
     pub(super) fn autoaim(
         &self,
         start: ActorTracePoint,
         angle_degrees: f64,
     ) -> Option<Aim> {
-        [0.0, AUTOAIM_TURN_DEGREES, -AUTOAIM_TURN_DEGREES].into_iter().find_map(
-            |turn| {
+        let turns = [0.0, AUTOAIM_TURN_DEGREES, -AUTOAIM_TURN_DEGREES];
+        self.aim_tries().iter().find_map(|&friends| {
+            turns.into_iter().find_map(|turn| {
                 let angle = angle_degrees + turn;
-                let (_, slope) = self.aim_line(start, angle, AUTOAIM_RANGE)?;
+                let (_, slope) =
+                    self.aim_line_at(start, angle, AUTOAIM_RANGE, friends)?;
                 Some(Aim { angle, slope })
-            },
-        )
+            })
+        })
     }
 
     /// `BfgSpray`: 40 tracers from the player who fired BFG ball `id`,
@@ -224,20 +227,35 @@ impl RuntimeLevel {
         }
     }
 
-    /// Classic `P_AimLineAttack`: the first shootable actor within `range`
-    /// along `angle_degrees` and the slope to the middle of its visible
-    /// part.
+    /// What [`Self::aim_line_at`] finds, a friend only if there is nothing
+    /// else.
     fn aim_line(
         &self,
         start: ActorTracePoint,
         angle_degrees: f64,
         range: f64,
     ) -> Option<(ActorId, f64)> {
+        self.aim_tries().iter().find_map(|&friends| {
+            self.aim_line_at(start, angle_degrees, range, friends)
+        })
+    }
+
+    /// Classic `P_AimLineAttack`: the first shootable actor within `range`
+    /// along `angle_degrees` and the slope to the middle of its visible
+    /// part. Without `friends`, it looks past them.
+    fn aim_line_at(
+        &self,
+        start: ActorTracePoint,
+        angle_degrees: f64,
+        range: f64,
+        friends: bool,
+    ) -> Option<(ActorId, f64)> {
         let end = start.position.ahead(angle_degrees, range);
         let blocks = self.shot_blocks(start.position, end);
         let mut candidates: Vec<(f64, &RuntimeActor)> = self
             .shot_actors(&blocks, start.position, end)
             .filter(|actor| actor.is_shootable())
+            .filter(|actor| friends || !actor.flags().friend)
             .filter_map(|actor| {
                 let enter = if self.profile().flags.hitscan_thing_diagonal {
                     segment_diagonal_fraction(

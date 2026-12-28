@@ -75,6 +75,7 @@ impl RuntimeLevel {
             soul.flags.solid,
         );
         let target = spitter.target;
+        let friend = spitter.flags().friend;
         let angle_degrees = whole_degrees(angle);
         let Ok(soul_id) =
             self.add_actor(spawn, false, soul.editor_number, angle_degrees)
@@ -82,6 +83,7 @@ impl RuntimeLevel {
             return;
         };
         self.wake_lost_soul(soul_id, target);
+        self.set_friend(soul_id, friend);
         let blocked = self.actor(soul_id).is_none_or(|actor| {
             self.try_move(actor, position, actor.flags(), player).is_err()
                 || !anywhere && self.is_in_floor(actor)

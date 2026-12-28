@@ -39,8 +39,11 @@ impl RuntimeLevel {
                 self.radius_attack(id, damage, player);
             }
             ActionFunction::Spawn => {
-                let feet_z = actor.feet_z + f64::from(second);
-                self.spawn_thing(first, actor.position(), feet_z);
+                let body = SightBody {
+                    feet_z: actor.feet_z + f64::from(second),
+                    ..actor.sight_body()
+                };
+                self.spawn_thing(first, body, actor.flags().friend);
             }
             ActionFunction::Turn => {
                 let angle = f64::from(actor.angle_degrees) + f64::from(first);
@@ -92,9 +95,10 @@ impl RuntimeLevel {
         jumps.then_some(Jump { state, certain: chance > i32::from(u8::MAX) })
     }
 
-    /// Puts a new thing of this number at `position` and `feet_z`, in its
-    /// first state. It may stand inside others. Source: `A_Spawn`.
-    fn spawn_thing(&mut self, number: i32, position: MapPoint, feet_z: f64) {
+    /// Puts a new thing of this number where `at` stands, in its first state
+    /// and on the same side. It may stand inside others. Source: `A_Spawn`.
+    fn spawn_thing(&mut self, number: i32, at: SightBody, friend: bool) {
+        let SightBody { position, feet_z, .. } = at;
         let game = self.definitions();
         let Some(definition) =
             u16::try_from(number).ok().and_then(|it| game.thing(it))
@@ -118,6 +122,7 @@ impl RuntimeLevel {
         if let Some(actor) = self.actor_mut(id) {
             actor.begin(state);
             actor.reaction_time = definition.reaction_time;
+            actor.flags.friend = friend;
         }
     }
 

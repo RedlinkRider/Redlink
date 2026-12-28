@@ -1,9 +1,12 @@
 use super::*;
+use crate::level::MoveDirection;
 use redlink_definitions::actors::ActorFlags;
 
 const ZOMBIEMAN: u16 = 3004;
 const IMP: u16 = 3001;
 const DEMON: u16 = 3002;
+const ARCHVILE: u16 = 64;
+const PAIN_ELEMENTAL: u16 = 71;
 const PLAYER: MapPoint = MapPoint { x: -400., y: 0. };
 
 fn point(x: f64, y: f64) -> MapPoint {
@@ -138,4 +141,45 @@ fn maps_and_patches_make_friends_who_do_not_count_as_kills() {
     assert_eq!(level.kill_totals(), (1, 1));
     let patched = ActorFlags::default().with_bits(0x4000_0000);
     assert!(patched.friend);
+}
+
+#[test]
+fn the_player_aims_at_a_friend_only_when_there_is_nobody_else() {
+    let mut level = room();
+    let friend = add(&mut level, point(-200., 0.), IMP, true);
+    level.step_actors(None);
+    let start = ActorTracePoint { position: PLAYER, z: 36. };
+    level.set_actor_pose(friend, point(-200., 0.), 40.);
+    let at_friend = level.autoaim(start, 0.).unwrap().slope;
+    assert!(at_friend > 0.);
+    let enemy = add(&mut level, point(200., 0.), IMP, false);
+    level.set_actor_pose(enemy, point(200., 0.), 0.);
+    let at_enemy = level.autoaim(start, 0.).unwrap().slope;
+    assert!(at_enemy < at_friend, "{at_enemy} {at_friend}");
+}
+
+#[test]
+fn what_a_friend_spits_and_what_it_raises_are_friends() {
+    for friend in [false, true] {
+        let mut level = room();
+        let spitter = add(&mut level, point(0., 0.), PAIN_ELEMENTAL, friend);
+        level.actor_mut(spitter).unwrap().target = Some(ActorTarget::Player);
+        level.pain_attack(spitter, Some(player()));
+        let soul = level.actors().find(|it| it.id() != spitter).unwrap();
+        assert_eq!(soul.flags().friend, friend);
+
+        let mut level = room();
+        let corpse = add(&mut level, point(0., 0.), ZOMBIEMAN, !friend);
+        level.damage_actor(corpse, 20, None);
+        for _ in 0..100 {
+            level.step_actors(None);
+        }
+        let vile = add(&mut level, point(50., 0.), ARCHVILE, friend);
+        level.actor_mut(vile).unwrap().move_direction =
+            Some(MoveDirection::West);
+        level.vile_chase(vile, None);
+        let risen = level.actor(corpse).unwrap();
+        assert!(risen.is_alive());
+        assert_eq!(risen.flags().friend, friend);
+    }
 }
