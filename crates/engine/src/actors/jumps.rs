@@ -30,6 +30,8 @@ pub(super) const fn is_jump(action: ActionFunction) -> bool {
             | ActionFunction::JumpIfTargetInSight
             | ActionFunction::JumpIfTargetCloser
             | ActionFunction::JumpIfFlagsSet
+            | ActionFunction::JumpIfTracerInSight
+            | ActionFunction::JumpIfTracerCloser
     )
 }
 
@@ -48,15 +50,21 @@ impl RuntimeLevel {
         }
         let arguments = state.arguments();
         let actor = self.actor(id)?;
-        let target = actor.owner_or_target();
+        let target = match action {
+            ActionFunction::JumpIfTracerInSight
+            | ActionFunction::JumpIfTracerCloser => actor.sought(),
+            _ => actor.owner_or_target(),
+        };
         let holds = match action {
             ActionFunction::JumpIfHealthBelow => {
                 actor.health < arguments.get(1).unwrap_or_default()
             }
-            ActionFunction::JumpIfTargetInSight => {
+            ActionFunction::JumpIfTargetInSight
+            | ActionFunction::JumpIfTracerInSight => {
                 self.sees(actor, target, fixed(arguments, 1), player)
             }
-            ActionFunction::JumpIfTargetCloser => {
+            ActionFunction::JumpIfTargetCloser
+            | ActionFunction::JumpIfTracerCloser => {
                 self.is_closer(actor, target, fixed(arguments, 1), player)
             }
             ActionFunction::JumpIfFlagsSet => {

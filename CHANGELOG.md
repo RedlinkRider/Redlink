@@ -55,7 +55,7 @@
 - Patches can also give weapons MBF21's flags and `Ammo per shot`. Under MBF21's rules new ammunition
   changes to the best weapon it lets fire again.
 - Patches can give states MBF21's arguments and use its action functions for monsters: attacks,
-  jumps on a condition, changes of flags and raising corpses.
+  missiles that seek, spawned things, jumps on a condition, changes of flags and raising corpses.
 - Under MBF21's rules lines can block walking monsters or players alone.
 - Patches cannot use what is newer than the level a WAD names in `COMPLVL`; the log lists it.
 

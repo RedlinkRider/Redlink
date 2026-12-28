@@ -219,6 +219,10 @@ pub struct RuntimeActor {
     /// crosses any ledge. Source: MBF21's `MIF_SCROLLING`.
     #[serde(default, skip_serializing_if = "is_default")]
     pub(crate) carried: bool,
+    /// Whom an actor that nobody fired seeks; a missile has that in
+    /// [`Self::target`]. Source: `tracer`.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub(crate) tracer: Option<ActorTarget>,
     /// How this actor hangs over ledges, under MBF's rules.
     #[serde(default, skip_serializing_if = "is_default")]
     pub(crate) balance: Balance,
@@ -325,6 +329,20 @@ impl RuntimeActor {
     /// the actor is after.
     pub(crate) fn owner_or_target(&self) -> Option<ActorTarget> {
         self.shooter.or(self.target)
+    }
+
+    /// Whom the original's `tracer` means: whom the actor seeks.
+    pub(crate) const fn sought(&self) -> Option<ActorTarget> {
+        if self.shooter.is_some() { self.target } else { self.tracer }
+    }
+
+    /// Makes the actor seek `sought`.
+    pub(crate) const fn seek(&mut self, sought: Option<ActorTarget>) {
+        if self.shooter.is_some() {
+            self.target = sought;
+        } else {
+            self.tracer = sought;
+        }
     }
 
     /// Whether this actor blocks other occupants. A dying monster blocks until

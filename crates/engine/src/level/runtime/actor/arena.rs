@@ -271,6 +271,7 @@ impl ActorArena {
             carried: false,
             balance: Balance::default(),
             pursuit: 0,
+            tracer: None,
         });
         let links = self.actor_blocks(spawn.position, spawn.radius);
         self.link(slot_index, links);

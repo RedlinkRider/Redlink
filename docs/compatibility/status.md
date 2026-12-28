@@ -146,11 +146,12 @@ MBF21's properties of things (groups, `MBF21 Bits`, rip sound, fast speed and me
 except in a WAD whose `COMPLVL` asks for an older level.
 
 Patches can give MBF21's `Args1` to `Args8` to states, for `MonsterMeleeAttack`, `MonsterBulletAttack`, `RadiusDamage`,
-`NoiseAlert`, `HealChase`, `JumpIfHealthBelow`, `JumpIfTargetInSight`, `JumpIfTargetCloser`, `JumpIfFlagsSet`, `AddFlags`
-and `RemoveFlags`. Monsters hear a `NoiseAlert` only if the target is the player. The log names an argument that the
+`NoiseAlert`, `HealChase`, `JumpIfHealthBelow`, `JumpIfTargetInSight`, `JumpIfTargetCloser`, `JumpIfFlagsSet`, `AddFlags`,
+`RemoveFlags`, `SpawnObject`, `MonsterProjectile`, `SeekTracer`, `FindTracer`, `ClearTracer`, `JumpIfTracerInSight` and
+`JumpIfTracerCloser`. Monsters hear a `NoiseAlert` only if the target is the player. The log names an argument that the
 action function does not take; the specification has the game stop there.
 
-**Missing:** MBF21's projectiles, homing and weapon functions, and the additional slots. The
+**Missing:** MBF21's action functions for weapons, and the additional slots. The
 [working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary

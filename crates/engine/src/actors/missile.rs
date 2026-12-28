@@ -102,7 +102,7 @@ impl RuntimeLevel {
     }
 
     /// Classic missile speed, faster for some with fast monsters.
-    fn missile_speed(&self, class: ActorClass) -> f64 {
+    pub(super) fn missile_speed(&self, class: ActorClass) -> f64 {
         self.definitions().actor(class).missile_speed(self.fast_monsters())
     }
 

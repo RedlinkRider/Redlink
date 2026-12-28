@@ -874,11 +874,17 @@ impl GameDefinitions {
     ) {
         for id in self.class_states(class) {
             let Some(state) = self.state(id) else { continue };
-            let thing = (state.action == Some(ActionFunction::Spawn))
-                .then(|| self.thing(u16::try_from(state.misc[0]).ok()?))
-                .flatten()
-                .map(|thing| thing.class);
             let action = state.action;
+            let number = match action {
+                Some(ActionFunction::Spawn) => Some(state.misc[0]),
+                Some(action) if action.names_a_thing() => {
+                    state.arguments.get(0)
+                }
+                _ => None,
+            };
+            let thing = number
+                .and_then(|number| self.thing(u16::try_from(number).ok()?))
+                .map(|thing| thing.class);
             for spawned in action
                 .into_iter()
                 .flat_map(ActionFunction::spawned_classes)

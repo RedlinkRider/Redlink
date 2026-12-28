@@ -85,34 +85,39 @@ impl RuntimeLevel {
     /// and on the same side. It may stand inside others. Source: `A_Spawn`.
     fn spawn_thing(&mut self, number: i32, at: SightBody, friend: bool) {
         let takes_side = self.profile().spawned_things_take_sides();
-        let SightBody { position, feet_z, .. } = at;
+        let id = self.add_thing(number, at.position, at.feet_z, 0.0);
+        if takes_side && let Some(id) = id {
+            self.set_friend(id, friend);
+        }
+    }
+
+    /// Adds a thing of this number in its first state; none if there is no
+    /// such thing. Source: `P_SpawnMobj`.
+    pub(super) fn add_thing(
+        &mut self,
+        number: i32,
+        position: MapPoint,
+        feet_z: f64,
+        angle: f64,
+    ) -> Option<ActorId> {
         let game = self.definitions();
-        let Some(definition) =
-            u16::try_from(number).ok().and_then(|it| game.thing(it))
-        else {
-            return;
-        };
-        let class = definition.class;
-        let Some(state) = ActorState::enter(game, class, StateLabel::Spawn)
-        else {
-            return;
-        };
-        let state = state.with_fast_monsters(self.fast_monsters());
+        let definition = game.thing(u16::try_from(number).ok()?)?;
+        let state =
+            ActorState::enter(game, definition.class, StateLabel::Spawn)?
+                .with_fast_monsters(self.fast_monsters());
         let floor = self.sector_at(position).map(|it| it.floor_height);
         let solid = definition.flags.solid;
         let spawn = RuntimeActorSpawn::of(definition, position, feet_z, solid);
         let grounded = floor == Some(feet_z);
         let number = definition.editor_number;
-        let Ok(id) = self.add_actor(spawn, grounded, number, 0) else {
-            return;
-        };
+        let id = self
+            .add_actor(spawn, grounded, number, whole_degrees(angle))
+            .ok()?;
         if let Some(actor) = self.actor_mut(id) {
             actor.begin(state);
             actor.reaction_time = definition.reaction_time;
-            if takes_side {
-                actor.flags.friend = friend;
-            }
         }
+        Some(id)
     }
 
     /// Fires the fireballs of [`Mushroom`](ActionFunction::Mushroom) at a

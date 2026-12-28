@@ -25,6 +25,7 @@ mod momentum;
 mod noise;
 mod pain_elemental;
 mod player_attack;
+mod projectiles;
 mod pursuit;
 mod respawn;
 mod revenant;
@@ -35,6 +36,7 @@ mod state_arguments;
 mod teleport;
 mod torque;
 mod touch;
+mod tracer_search;
 mod voodoo;
 
 pub(crate) use momentum::CORPSE_SLIDE_SPEED;

@@ -225,6 +225,23 @@ pub enum ActionFunction {
     AddFlags,
     /// Clear flags: the original's and MBF21's.
     RemoveFlags,
+    /// Spawn a thing: its number, angle, place ahead, to the left and up, and
+    /// speed the same ways.
+    SpawnObject,
+    /// Fire a missile at the target: its thing number, angle, pitch and start
+    /// to the right and up.
+    MonsterProjectile,
+    /// Steer toward what the missile seeks: the angle below which it turns all
+    /// the way, and the most it turns above.
+    SeekTracer,
+    /// Look for something to seek: field of view and distance in blocks.
+    FindTracer,
+    /// Seek nothing any more.
+    ClearTracer,
+    /// Go to a state if what it seeks is in sight, within a field of view.
+    JumpIfTracerInSight,
+    /// Go to a state if what it seeks is nearer than a distance.
+    JumpIfTracerCloser,
 }
 
 /// The monsters `A_SpawnFly` can bring at a boss target. Source: the
@@ -369,7 +386,14 @@ impl ActionFunction {
             | Self::JumpIfTargetCloser
             | Self::JumpIfFlagsSet
             | Self::AddFlags
-            | Self::RemoveFlags => CompatibilityStandard::Mbf21,
+            | Self::RemoveFlags
+            | Self::SpawnObject
+            | Self::MonsterProjectile
+            | Self::SeekTracer
+            | Self::FindTracer
+            | Self::ClearTracer
+            | Self::JumpIfTracerInSight
+            | Self::JumpIfTracerCloser => CompatibilityStandard::Mbf21,
         }
     }
 
@@ -386,7 +410,8 @@ impl ActionFunction {
     #[must_use]
     pub const fn argument_count(self) -> usize {
         match self {
-            Self::MonsterBulletAttack => 5,
+            Self::SpawnObject => 8,
+            Self::MonsterBulletAttack | Self::MonsterProjectile => 5,
             Self::MonsterMeleeAttack => 4,
             Self::JumpIfFlagsSet => 3,
             Self::RadiusDamage
@@ -395,7 +420,11 @@ impl ActionFunction {
             | Self::JumpIfTargetInSight
             | Self::JumpIfTargetCloser
             | Self::AddFlags
-            | Self::RemoveFlags => 2,
+            | Self::RemoveFlags
+            | Self::SeekTracer
+            | Self::FindTracer
+            | Self::JumpIfTracerInSight
+            | Self::JumpIfTracerCloser => 2,
             _ => 0,
         }
     }
@@ -417,7 +446,22 @@ impl ActionFunction {
                 | Self::JumpIfTargetInSight
                 | Self::JumpIfTargetCloser
                 | Self::JumpIfFlagsSet
+                | Self::JumpIfTracerInSight
+                | Self::JumpIfTracerCloser
         )
+    }
+
+    /// Whether the first argument is the number of a thing to spawn.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::ActionFunction;
+    ///
+    /// assert!(ActionFunction::SpawnObject.names_a_thing());
+    /// assert!(!ActionFunction::RadiusDamage.names_a_thing());
+    /// ```
+    #[must_use]
+    pub const fn names_a_thing(self) -> bool {
+        matches!(self, Self::SpawnObject | Self::MonsterProjectile)
     }
 
     /// The missile class this action function fires, if any.

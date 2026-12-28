@@ -164,7 +164,12 @@ impl RuntimeLevel {
             | ActionFunction::NoiseAlert
             | ActionFunction::HealChase
             | ActionFunction::AddFlags
-            | ActionFunction::RemoveFlags => {
+            | ActionFunction::RemoveFlags
+            | ActionFunction::SpawnObject
+            | ActionFunction::MonsterProjectile
+            | ActionFunction::SeekTracer
+            | ActionFunction::FindTracer
+            | ActionFunction::ClearTracer => {
                 self.call_with_arguments(id, action, player);
             }
             _ => {}
@@ -193,6 +198,21 @@ impl RuntimeLevel {
                     flags,
                     action == ActionFunction::AddFlags,
                 );
+            }
+            ActionFunction::SpawnObject => self.spawn_object(id, arguments),
+            ActionFunction::MonsterProjectile => {
+                self.custom_projectile(id, arguments, player);
+            }
+            ActionFunction::SeekTracer => {
+                self.seek_tracer(id, arguments, player);
+            }
+            ActionFunction::FindTracer => {
+                self.find_tracer(id, arguments, player);
+            }
+            ActionFunction::ClearTracer => {
+                if let Some(actor) = self.actor_mut(id) {
+                    actor.seek(None);
+                }
             }
             _ => self.custom_attack(id, action, arguments, player),
         }
