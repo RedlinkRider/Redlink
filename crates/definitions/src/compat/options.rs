@@ -1,12 +1,12 @@
 //! Rules that a WAD sets for itself in its `OPTIONS` lump.
 
-use super::CompatibilityStandard;
+use super::CompatibilityStandard::{self, Boom, Mbf};
 
-/// An entry of the `OPTIONS` lump that brings back a behavior of the original
-/// when it is on.
+/// An entry of the `OPTIONS` lump. One whose name starts with `comp_` brings
+/// back a behavior of the original when it is on.
 ///
 /// Only the entries whose behavior Redlink has are here. Source: MBF's
-/// `comp` array and the MBF21 specification of the lump.
+/// options and the MBF21 specification of the lump.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum CompatOption {
@@ -24,6 +24,8 @@ pub enum CompatOption {
     Model,
     /// `comp_pain`: pain elementals stop at 20 lost souls.
     Pain,
+    /// `comp_pursuit`: monsters stay after a target they have lost sight of.
+    Pursuit,
     /// `comp_skull`: pain elementals spit lost souls past walls.
     Skull,
     /// `comp_stairs`: stairs count busy sectors as steps.
@@ -36,23 +38,58 @@ pub enum CompatOption {
     ZeroTags,
     /// `comp_zombie`: dead players can leave the level.
     Zombie,
+    /// `help_friends`: monsters turn on those that hurt a friend badly.
+    HelpFriends,
+    /// `monster_infighting`: monsters turn on others that hurt them.
+    MonsterInfighting,
+    /// `monsters_remember`: monsters go back to an earlier enemy.
+    MonstersRemember,
 }
 
-/// The options by their names in the lump.
-const NAMES: [(&str, CompatOption); 13] = [
-    ("comp_blazing", CompatOption::Blazing),
-    ("comp_doorlight", CompatOption::DoorLight),
-    ("comp_doorstuck", CompatOption::DoorStuck),
-    ("comp_floors", CompatOption::Floors),
-    ("comp_god", CompatOption::God),
-    ("comp_model", CompatOption::Model),
-    ("comp_pain", CompatOption::Pain),
-    ("comp_skull", CompatOption::Skull),
-    ("comp_stairs", CompatOption::Stairs),
-    ("comp_telefrag", CompatOption::Telefrag),
-    ("comp_vile", CompatOption::Vile),
-    ("comp_zerotags", CompatOption::ZeroTags),
-    ("comp_zombie", CompatOption::Zombie),
+/// What Redlink knows of an option.
+struct Known {
+    /// Its name in the lump.
+    name: &'static str,
+    option: CompatOption,
+    /// The oldest standard under which a WAD can set it: MBF for its own
+    /// monster behavior, and Boom for the rest.
+    since: CompatibilityStandard,
+    /// Whether it is on when the WAD does not say: in Doom, Boom, MBF and
+    /// from MBF21 on.
+    defaults: [bool; 4],
+}
+
+const fn known(
+    name: &'static str,
+    option: CompatOption,
+    since: CompatibilityStandard,
+    defaults: [u8; 4],
+) -> Known {
+    let [doom, boom, mbf, mbf21] = defaults;
+    let defaults = [doom != 0, boom != 0, mbf != 0, mbf21 != 0];
+    Known { name, option, since, defaults }
+}
+
+/// Every option, in the order of [`CompatOption`].
+#[rustfmt::skip]
+const OPTIONS: &[Known] = &[
+    known("comp_blazing", CompatOption::Blazing, Boom, [1, 0, 0, 0]),
+    known("comp_doorlight", CompatOption::DoorLight, Boom, [1, 0, 0, 0]),
+    known("comp_doorstuck", CompatOption::DoorStuck, Boom, [1, 0, 0, 0]),
+    known("comp_floors", CompatOption::Floors, Boom, [1, 0, 0, 0]),
+    known("comp_god", CompatOption::God, Boom, [1, 0, 0, 0]),
+    known("comp_model", CompatOption::Model, Boom, [1, 0, 0, 0]),
+    known("comp_pain", CompatOption::Pain, Boom, [1, 0, 0, 0]),
+    known("comp_pursuit", CompatOption::Pursuit, Mbf, [1, 1, 0, 1]),
+    known("comp_skull", CompatOption::Skull, Boom, [1, 0, 0, 0]),
+    known("comp_stairs", CompatOption::Stairs, Boom, [1, 0, 0, 0]),
+    known("comp_telefrag", CompatOption::Telefrag, Boom, [1, 1, 0, 0]),
+    known("comp_vile", CompatOption::Vile, Boom, [1, 0, 0, 0]),
+    known("comp_zerotags", CompatOption::ZeroTags, Boom, [1, 0, 0, 0]),
+    known("comp_zombie", CompatOption::Zombie, Boom, [1, 1, 0, 1]),
+    known("help_friends", CompatOption::HelpFriends, Mbf, [0, 0, 0, 0]),
+    known("monster_infighting", CompatOption::MonsterInfighting, Mbf, [1, 1, 1, 1]),
+    known("monsters_remember", CompatOption::MonstersRemember, Boom, [0, 1, 1, 1]),
 ];
 
 impl CompatOption {
@@ -60,28 +97,35 @@ impl CompatOption {
     /// See the [example](CompatOptions).
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        NAMES
+        OPTIONS
             .iter()
-            .find(|(known, _)| known.eq_ignore_ascii_case(name))
-            .map(|&(_, option)| option)
+            .find(|known| known.name.eq_ignore_ascii_case(name))
+            .map(|known| known.option)
     }
 
-    /// Whether the original's behavior is in use under `standard` when the
-    /// WAD does not say.
-    pub(super) const fn default_under(
+    fn known(self) -> Option<&'static Known> {
+        OPTIONS.get(self as usize)
+    }
+
+    /// Whether the option is on under `standard` when the WAD does not say.
+    pub(super) fn default_under(self, standard: CompatibilityStandard) -> bool {
+        let column = match standard {
+            CompatibilityStandard::Vanilla => 0,
+            Boom => 1,
+            Mbf => 2,
+            CompatibilityStandard::Mbf21 | CompatibilityStandard::Id24 => 3,
+        };
+        self.known()
+            .and_then(|known| known.defaults.get(column).copied())
+            .unwrap_or_default()
+    }
+
+    /// Whether a WAD can set the option under `standard`.
+    pub(super) fn can_be_set_under(
         self,
         standard: CompatibilityStandard,
     ) -> bool {
-        match standard {
-            CompatibilityStandard::Vanilla => true,
-            CompatibilityStandard::Boom => {
-                matches!(self, Self::Telefrag | Self::Zombie)
-            }
-            CompatibilityStandard::Mbf => false,
-            CompatibilityStandard::Mbf21 | CompatibilityStandard::Id24 => {
-                matches!(self, Self::Zombie)
-            }
-        }
+        self.known().is_some_and(|known| standard.includes(known.since))
     }
 
     const fn bit(self) -> u32 {
@@ -136,6 +180,20 @@ impl CompatOptions {
             None
         } else {
             Some(self.on & option.bit() != 0)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CompatOption, OPTIONS};
+
+    #[test]
+    fn every_option_is_found_by_its_place_and_its_name() {
+        for (place, known) in OPTIONS.iter().enumerate() {
+            assert_eq!(known.option as usize, place, "{}", known.name);
+            let found = CompatOption::from_name(known.name);
+            assert_eq!(found, Some(known.option));
         }
     }
 }

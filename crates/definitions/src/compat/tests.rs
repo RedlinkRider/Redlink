@@ -105,3 +105,27 @@ fn options_restore_and_remove_doom_rules_from_boom_on() {
         );
     }
 }
+
+#[test]
+fn a_wad_sets_options_only_from_the_level_that_brought_them() {
+    let options = CompatOptions::default()
+        .with(CompatOption::HelpFriends, true)
+        .with(CompatOption::MonsterInfighting, false)
+        .with(CompatOption::MonstersRemember, false);
+    for (level, remember, infight, help) in [
+        (CompatLevel::Doom19, false, true, false),
+        (CompatLevel::Boom, false, true, false),
+        (CompatLevel::Mbf, false, false, true),
+        (CompatLevel::Mbf21, false, false, true),
+    ] {
+        let profile = CompatibilityProfile::new(GameFamily::Doom, level);
+        assert!(profile.monsters_infight(), "{level:?}");
+        assert!(!profile.monsters_help_friends(), "{level:?}");
+        let remembers = level != CompatLevel::Doom19;
+        assert_eq!(profile.monsters_remember_enemies(), remembers);
+        let set = profile.with_options(options);
+        assert_eq!(set.monsters_remember_enemies(), remember, "{level:?}");
+        assert_eq!(set.monsters_infight(), infight, "{level:?}");
+        assert_eq!(set.monsters_help_friends(), help, "{level:?}");
+    }
+}

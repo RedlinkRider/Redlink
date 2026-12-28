@@ -285,6 +285,12 @@ impl Default for CompatibilityFlags {
 /// assert!(mbf.only_cube_monsters_telefrag() && !mbf.dead_players_exit());
 /// assert!(!boom.only_cube_monsters_telefrag() && boom.dead_players_exit());
 ///
+/// // Boom's monsters remember their last enemy. Only MBF's look for another
+/// // one while they do not see it, and no level has them help each other.
+/// assert!(!classic.monsters_remember_enemies() && boom.monsters_remember_enemies());
+/// assert!(!boom.monsters_rethink_targets() && mbf.monsters_rethink_targets());
+/// assert!(mbf.monsters_infight() && !mbf.monsters_help_friends());
+///
 /// // A map cannot run by ID24's rules yet.
 /// let id24 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Id24);
 /// assert_eq!(id24.unsupported_standard(), Some(CompatibilityStandard::Id24));
@@ -344,13 +350,12 @@ impl CompatibilityProfile {
         (!self.level.has_parameters()).then(|| self.level.standard())
     }
 
-    /// Whether the behavior of the original that `option` stands for is in
-    /// use: as the WAD says, or else as its level has it. Doom's own rules
-    /// know no `OPTIONS` lump.
-    fn restores(self, option: CompatOption) -> bool {
+    /// Whether `option` is on: as the WAD says, or else as its level has it.
+    /// A level older than the option does not let the WAD set it.
+    fn turns_on(self, option: CompatOption) -> bool {
         let standard = self.level.standard();
         let default = option.default_under(standard);
-        if standard == CompatibilityStandard::Vanilla {
+        if !option.can_be_set_under(standard) {
             return default;
         }
         self.options.get(option).unwrap_or(default)
@@ -377,7 +382,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn zero_tag_selects_untagged_sectors(self) -> bool {
-        self.restores(CompatOption::ZeroTags)
+        self.turns_on(CompatOption::ZeroTags)
     }
 
     /// Classic sectors share one owner slot across floor and ceiling movers.
@@ -411,7 +416,7 @@ impl CompatibilityProfile {
     /// that is stuck. Source: `comp_floors`. See the [example](Self).
     #[must_use]
     pub fn planes_hold_at_obstacles(self) -> bool {
-        !self.restores(CompatOption::Floors)
+        !self.turns_on(CompatOption::Floors)
     }
 
     /// Whether only sides with a texture count for the shortest texture that
@@ -420,7 +425,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn ignores_missing_textures(self) -> bool {
-        !self.restores(CompatOption::Model)
+        !self.turns_on(CompatOption::Model)
     }
 
     /// Whether the tag of a door that is opened through its own line selects
@@ -428,7 +433,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn doors_light_tagged_sectors(self) -> bool {
-        !self.restores(CompatOption::DoorLight)
+        !self.turns_on(CompatOption::DoorLight)
     }
 
     /// Whether stairs grow by a step at each busy sector they pass over, and
@@ -436,7 +441,7 @@ impl CompatibilityProfile {
     /// neither. Source: `comp_stairs`. See the [example](Self).
     #[must_use]
     pub fn counts_busy_stairs(self) -> bool {
-        self.restores(CompatOption::Stairs)
+        self.turns_on(CompatOption::Stairs)
     }
 
     /// Whether momentum carries any actor over a ledge, as a conveyor does at
@@ -470,7 +475,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn crushed_corpses_rise_as_ghosts(self) -> bool {
-        self.restores(CompatOption::Vile)
+        self.turns_on(CompatOption::Vile)
     }
 
     /// Whether pain elementals stop spitting lost souls while there are many:
@@ -478,7 +483,7 @@ impl CompatibilityProfile {
     /// off. Source: `comp_pain`. See the [example](Self).
     #[must_use]
     pub fn limits_lost_souls(self) -> bool {
-        self.flags.lost_soul_limit && self.restores(CompatOption::Pain)
+        self.flags.lost_soul_limit && self.turns_on(CompatOption::Pain)
     }
 
     /// Whether a pain elemental can spit a lost soul past a line that stops
@@ -486,7 +491,7 @@ impl CompatibilityProfile {
     /// second dies. Source: `comp_skull`. See the [example](Self).
     #[must_use]
     pub fn lost_souls_appear_behind_walls(self) -> bool {
-        self.restores(CompatOption::Skull)
+        self.turns_on(CompatOption::Skull)
     }
 
     /// Whether a blocked monster always stops at the door it opens, even if
@@ -494,7 +499,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn monsters_stick_in_door_tracks(self) -> bool {
-        self.restores(CompatOption::DoorStuck)
+        self.turns_on(CompatOption::DoorStuck)
     }
 
     /// Whether a wall below a sky behind it swallows shots and missiles, as
@@ -511,7 +516,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn god_mode_has_limits(self) -> bool {
-        self.restores(CompatOption::God)
+        self.turns_on(CompatOption::God)
     }
 
     /// Whether a sector counts as its own neighbor across a line that has it on
@@ -519,7 +524,7 @@ impl CompatibilityProfile {
     /// `getNextSector`, with Boom's `comp_model`. See the [example](Self).
     #[must_use]
     pub fn sectors_neighbor_themselves(self) -> bool {
-        self.restores(CompatOption::Model)
+        self.turns_on(CompatOption::Model)
     }
 
     /// Whether the brightest light around the first sector of a tag goes to
@@ -527,14 +532,14 @@ impl CompatibilityProfile {
     /// `EV_LightTurnOn`, with Boom's `comp_model`. See the [example](Self).
     #[must_use]
     pub fn first_brightest_light_goes_to_all(self) -> bool {
-        self.restores(CompatOption::Model)
+        self.turns_on(CompatOption::Model)
     }
 
     /// Whether a blazing door sounds again when it has shut. Source:
     /// `comp_blazing`. See the [example](Self).
     #[must_use]
     pub fn blazing_doors_sound_twice(self) -> bool {
-        self.restores(CompatOption::Blazing)
+        self.turns_on(CompatOption::Blazing)
     }
 
     /// Whether a rising floor that takes on another flat tries again after a
@@ -542,7 +547,7 @@ impl CompatibilityProfile {
     /// with Boom's `comp_floors`. See the [example](Self).
     #[must_use]
     pub fn changing_platforms_retry(self) -> bool {
-        self.restores(CompatOption::Floors)
+        self.turns_on(CompatOption::Floors)
     }
 
     /// Whether fast stairs of 16 units a step crush what they lift against the
@@ -559,7 +564,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn only_cube_monsters_telefrag(self) -> bool {
-        !self.restores(CompatOption::Telefrag)
+        !self.turns_on(CompatOption::Telefrag)
     }
 
     /// Whether a dead player, or a voodoo doll of one, leaves the level when
@@ -567,7 +572,38 @@ impl CompatibilityProfile {
     /// Source: `comp_zombie`. See the [example](Self).
     #[must_use]
     pub fn dead_players_exit(self) -> bool {
-        self.restores(CompatOption::Zombie)
+        self.turns_on(CompatOption::Zombie)
+    }
+
+    /// Whether a monster whose target dies or is out of sight goes back to the
+    /// enemy it had before, rather than to sleep. Source:
+    /// `monsters_remember`. See the [example](Self).
+    #[must_use]
+    pub fn monsters_remember_enemies(self) -> bool {
+        self.turns_on(CompatOption::MonstersRemember)
+    }
+
+    /// Whether monsters turn on other monsters that hurt them. Friends and
+    /// enemies fight in any case. Source: `monster_infighting`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn monsters_infight(self) -> bool {
+        self.turns_on(CompatOption::MonsterInfighting)
+    }
+
+    /// Whether a monster looks for someone else from time to time while it does
+    /// not see its target, and stays after a player it has found for a
+    /// while. Source: `comp_pursuit`. See the [example](Self).
+    #[must_use]
+    pub fn monsters_rethink_targets(self) -> bool {
+        !self.turns_on(CompatOption::Pursuit)
+    }
+
+    /// Whether monsters turn on those that hurt a friend of theirs badly.
+    /// Source: `help_friends`. See the [example](Self).
+    #[must_use]
+    pub fn monsters_help_friends(self) -> bool {
+        self.turns_on(CompatOption::HelpFriends)
     }
 
     /// Whether a line flag passes the player's use on to the lines behind it.
