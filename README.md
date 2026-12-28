@@ -2,84 +2,107 @@
   <img align="center" width="150" src="public/assets/redlink-logo.png" alt="Redlink logo">
 </p>
 
-# Redlink
+<h1 align="center">Redlink</h1>
 
-> [!NOTE]
-> Redlink is in early development, so expect bugs and unfinished features. If you run into a problem or have feedback, please [open an issue](https://github.com/redlinkrider/redlink/issues).
+Redlink is a modern Doom source port written in Rust, built for playing Doom and its mods, with an emphasis on performance, maintainability, and developer experience. It aims to keep the feel of the original without inheriting its limitations.
 
 ![E1M1 rendered in Redlink.](public/assets/e1m1-wayland.png)
 
-Redlink is an independent, modern Doom engine written in Rust, built from first principles with an emphasis on correctness, performance, maintainability, and developer experience. It aims to be faithful to Doom’s gameplay and content without inheriting the limitations of its original implementation, with room for future support for modern mapping and modding features.
+*Doom E1M1*
+
+![Frozen Time rendered in Redlink.](public/assets/frozent-wayland.png)
+
+*[Frozen Time by Alexander S.](https://doomwiki.org/wiki/Frozen_Time)*
+
+Support for more modern mapping and modding features is on the way.
 
 ## Features 
 
-- Vanilla Doom and Doom 2 gameplay loop.
+- Vanilla Doom and Doom 2 gameplay loop from start to finish.
   - Combat, pickups, doors and lifts, the automap, level traversal, intermissions, boss fights, statistics.
-- Loading vanilla-compatible maps, even with custom textures. Limit-removing supported. 
+- Running mods: vanilla and limit-removing maps, DeHackEd patches and most features of Boom, MBF and MBF21 maps. 
 - GPU-accelerated rendering with widescreen support, classic palette effects and customizable FOV.
-  - Renderer performance has been measured on large maps. (`nuts.wad` works!)
+  - Renderer performance has been measured on large maps. *In progress.*
+- Sound effects, and music through OPL emulation.
 - Custom options menu for an extended set of settings, persisted in a CFG file.
-  - Compatibility flags for imitating engine quirks.
-- [Developer tools](docs/developer-tools/README.md) for things like profiling and automated screenshots. Available via `redlink dev`.
-- Quicksave with F6 and quickload with F9. The Load Game and Save Game menus are still missing.
+  - Compatibility flags for imitating engine quirks and staying close to the original. *(broad set of settings in progress)*
+- Quicksave with F6 and quickload with F9. *The Load Game and Save Game menus are in progress.*
+- Open to developers: Written in Rust as separate crates, with [developer tools](docs/developer-tools/README.md) for profiling, automated screenshots, and more.
 
 Redlink has been playtested thoroughly but discrepancies may remain here and there. In addition, certain extra features (most notably settings and devtools) may be lackluster so far.
 
-There's a lot of planned features - Boom-compatibility is certainly a goal.
-
 [More details and documentation. (Work in Progress)](/public/docs/README.md)
+
+> [!NOTE]
+> Redlink is in early development, so expect bugs and unfinished features. If you run into a problem or have feedback, please [open an issue](https://github.com/redlinkrider/redlink/issues).
 
 Redlink is developed with the help of AI tools; see [how they are used](#use-of-ai-tools).
 
 ## Get started
 
+You need a Doom IWAD: one from a copy of the game you own, or the free [Freedoom](https://freedoom.github.io/).
+
+Compiled binaries [for intended targets](README.md#build-targets) are available [at Releases](https://github.com/RedlinkRider/Redlink/releases).
+
+Sadly, for now, you'd need to run Redlink with command-line flags, even on Windows. For example, from the folder you put it in:
+
+```
+./redlink --iwad /path/to/doom2.wad
+```
+
+For the full set of supported flags, run the executable with `--help`.
+
+### Build yourself
+
 Prerequisite: Rust 1.100+
 
-On Linux, have `pkg-config` and the ALSA development files installed.
-- `libasound2-dev` on Debian and Ubuntu
-- `alsa-lib-devel` on Fedora
-- `alsa-lib` on Arch
-
-Without them the build stops with `Package alsa was not found in the pkg-config search path`.
+On Linux, install `pkg-config` and the ALSA development files first.
+- Debian and Ubuntu: `sudo apt install pkg-config libasound2-dev`
+- Fedora: `sudo dnf install pkgconf-pkg-config alsa-lib-devel`
+- Arch: `sudo pacman -S pkgconf alsa-lib`
 
 From the repository root:
 
 ```
 cargo test --workspace
-cargo build --workspace
+cargo build --release --workspace
 ```
 
 To build only the redlink app without developer tools:
 
 ```
-cargo build -p redlink --no-default-features
+cargo build --release -p redlink --no-default-features
 ```
 
 
 Run the executable’s help:
 
 ```
-cargo run -p redlink -- --help
+cargo run --release -p redlink -- --help
 ```
 
 Run the game with an IWAD:
 
 ```
-cargo run -p redlink -- --iwad /path/to/doom2.wad
+cargo run --release -p redlink -- --iwad /path/to/doom2.wad
 # or the build result directly:
-./target/debug/redlink --iwad /path/to/doom2.wad
+./target/release/redlink --iwad /path/to/doom2.wad
+```
+
+Add a mod or a patch:
+
+```
+cargo run --release -p redlink -- --iwad /path/to/doom2.wad --file mod.wad --deh patch.deh
 ```
 
 Run developer tools:
 ```
-cargo run -p redlink -- dev gpu
+cargo run --release -p redlink -- dev gpu
 # or the build result directly:
-./target/debug/redlink dev gpu
+./target/release/redlink dev gpu
 ```
 
-You can explore samples of developer tool examples in crate `redlink-samples`.
-
-For the full set of supported flags, see Help. (TODO: work in progress)
+You can explore developer tool examples in crate `redlink-samples`.
 
 ### Build targets
 
@@ -121,16 +144,16 @@ corrections, & classic and Boom rendering-compatibility contributions.
 - Amir Masri / [crustywad](https://github.com/masriamir/crustywad) — safe, typed Doom WAD and map-format decoding.
 - ...and the authors of every other crate Redlink builds on, as well as the Rust community at large.
 
-## Technical reference
+### Technical reference
 
-Redlink wouldn't exist without the decades of accummulation of technical knowledge and know-how of developers in the Doom community. For this reason, the following projects were used as technical reference for compatibility and feature parity:
-- Daniel Olano / [NeuroDoom](https://codeberg.org/olanod/NeuroDoom) — structural reference for organizing player physics.
-- Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom) — behavior cross-checks for player movement and classic linedef actions, and the text of the Boom key-lock messages.
-- Matt Tropiano / [DoomTools](https://github.com/MTrop/DoomTools) — MBF & DeHackEd parity.
-- Nick St. Laurent and the contributors of [Helion](https://github.com/Helion-Engine/Helion)  — reference for modern Doom-port behavior and design.
-- Fabian Greffrath and the contributors of [Crispy Doom](https://github.com/fabiangreffrath/crispy-doom) — reference for the accessibility settings.
-- TeamTNT, for Boom, and Andrey Budko and the contributors of [PrBoom+](https://github.com/coelckers/prboom-plus) — reference for Boom's generalized specials and compatibility behavior.
-- Developers of [DoomGeneric](https://github.com/ozkl/doomgeneric) — cross-references for classic behavior.
+Redlink wouldn't exist without the decades of accumulation of technical knowledge and know-how of developers in the Doom community. For this reason, the following projects were used as technical reference for compatibility and feature parity:
+- **Daniel Olano / [NeuroDoom](https://codeberg.org/olanod/NeuroDoom)** — structural reference for organizing player physics.
+- **Luke Jones / [room4doom](https://gitlab.com/flukejones/room4doom)** — behavior cross-checks for player movement and classic linedef actions, and the text of the Boom key-lock messages.
+- **Nick St. Laurent and the contributors of [Helion](https://github.com/Helion-Engine/Helion)**  — reference for modern Doom-port behavior and design.
+- **Fabian Greffrath and the contributors of [Crispy Doom](https://github.com/fabiangreffrath/crispy-doom)** — reference for the accessibility settings.
+- **TeamTNT, for Boom, and Andrey Budko and the contributors of [PrBoom+](https://github.com/coelckers/prboom-plus)** — reference for Boom's generalized specials and compatibility behavior, and the source of the Boom and MBF rows in Redlink's data tables.
+- **Developers of [DoomGeneric](https://github.com/ozkl/doomgeneric)** — cross-references for classic behavior.
+- **Matt Tropiano / [DoomTools](https://github.com/MTrop/DoomTools)** — cross-checks for the DeHackEd, MBF and MBF21 tables.
 
 ### Use of AI tools
 
@@ -148,4 +171,4 @@ You may redistribute and/or modify it under the terms of that license. There is 
 
 Redlink is an independent project and is not affiliated with or endorsed by id Software.
 
-Redlink includes text strings from the original Doom source release; see [their provenance](docs/licensing/original-strings.md). Other third-party material is listed in the [third-party notices](docs/third-party-notices.md).
+Redlink includes [text strings](docs/licensing/original-strings.md) and [data tables](docs/licensing/original-tables.md) from the original Doom source release; the tables also have rows from PrBoom+. Other third-party material is listed in the [third-party notices](docs/third-party-notices.md).

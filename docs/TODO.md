@@ -45,6 +45,7 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] Boom: non-palette lumps are decoded on lump (not sure what gives though)
 - [ ] Boom: sudden flat height changes or teleports can expose out-of-bounds. SOS_Boom MAP32's start did it. 
 - [ ] Shooting through fences may not work
+- [ ] Autoaim doesn't seem to work on DEH-patched enemies (example: Ancient Aliens MAP31)
 
 ## Dev features
 
@@ -211,6 +212,7 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for UMAPINFO and 
 - [ ] Setting: display active cheats? is it important?
 - [ ] Holding down arrow buttons should progress scale values.
 - [ ] Maybe message grouping is a setting too?
+- [ ] Translucency: OG fuzz vs other fuzz(?) vs simple opaque vs negative blend(?) vs other?
 
 ## Later: Redlink features
 
@@ -437,6 +439,7 @@ concrete need and its prerequisites justify design work.
   `window/mod.rs` (a startup tuple is dereferenced). Seen at `06c0ce8` and
   later; the workspace check builds only native targets, so it passes.
 - [ ] Should I support other source port features? hg.wad employs Doom Legacy effects.
+- [ ] Evaluate different step/torque/etc algorithms or setups, and if these don't apply, find out, why these can behave differently across ports.
 
 ## Unhinged ideas for the very far future
 
