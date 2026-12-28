@@ -100,7 +100,8 @@ fn each_wad_keeps_its_own_level_and_the_base_iwad_stays_doom_19() {
 fn an_options_lump_sets_the_known_rules_of_its_own_wad() {
     const TEXT: &str = "; comment\r\n[0-1(1)] comp_vile 1\r\n# comp_pain 1\r
 comp_stairs      1\r\nComp_Zombie 0 trailing words\r\nmapcolor_back 1\r
-comp_floors 7\r\ncomp_god\r\n\r\ncomp_telefrag 1\r\ncomp_telefrag 0";
+comp_floors 7\r\ncomp_god\r\n\r\ncomp_telefrag 1\r\ncomp_telefrag 0\r
+friend_distance 200\r\nFriend_Distance 1000";
     let mut lumps = map("MAP01", 1, 0);
     lumps.push(lump("OPTIONS", TEXT));
     let mut store = ResourceStore::new();
@@ -113,7 +114,8 @@ comp_floors 7\r\ncomp_god\r\n\r\ncomp_telefrag 1\r\ncomp_telefrag 0";
     let expected = CompatOptions::default()
         .with(CompatOption::Stairs, true)
         .with(CompatOption::Zombie, false)
-        .with(CompatOption::Telefrag, false);
+        .with(CompatOption::Telefrag, false)
+        .with_friend_distance(200);
     assert_eq!(options("MAP01"), expected);
     assert_eq!(options("MAP02"), CompatOptions::default());
 }

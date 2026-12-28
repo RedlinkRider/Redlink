@@ -2,8 +2,8 @@
 
 use super::actions::class_sound;
 use crate::level::{
-    ActorId, MAX_STEP_HEIGHT, MapPoint, MoveDirection, PLAYER_RADIUS,
-    RuntimeActor, RuntimeLevel, RuntimeLine, SightBody,
+    ActorId, Friction, MAX_STEP_HEIGHT, MapPoint, MoveDirection, PLAYER_RADIUS,
+    RuntimeActor, RuntimeLevel, RuntimeLine, SightBody, approx_distance,
     overlapping_solid_thing, query_position,
 };
 use crate::specials::{LineActivator, Trigger};
@@ -40,8 +40,12 @@ impl RuntimeLevel {
             Some(_) => actor.threshold.saturating_sub(1),
             None => 0,
         };
-        if let Some(direction) = actor.move_direction {
+        let backing = actor.backing > 0;
+        if !backing && let Some(direction) = actor.move_direction {
             actor.angle_degrees = turn_toward(actor.angle_degrees, direction);
+        }
+        if backing {
+            self.face_target(id, player);
         }
         let Some(target) = target else {
             if !self.look_for_target(id, player, true) {
@@ -49,6 +53,7 @@ impl RuntimeLevel {
             }
             return;
         };
+        let Some(actor) = self.actor_mut(id) else { return };
         if std::mem::take(&mut actor.just_attacked) {
             if !fast {
                 self.new_chase_direction(id, target.position, player);
@@ -61,6 +66,7 @@ impl RuntimeLevel {
             return;
         }
         let Some(actor) = self.actor_mut(id) else { return };
+        actor.backing = actor.backing.saturating_sub(1);
         actor.move_count = actor.move_count.saturating_sub(1);
         if actor.move_count < 0 || !self.careful_step(id, player) {
             self.new_chase_direction(id, target.position, player);
@@ -116,7 +122,8 @@ impl RuntimeLevel {
         true
     }
 
-    /// Picks a direction toward `target`, or away from a ledge or a friend.
+    /// Picks a direction toward `target`, or away from a ledge, a friend or an
+    /// enemy that only fights with its hands.
     /// Source: `P_NewChaseDir` in MBF.
     fn new_chase_direction(
         &mut self,
@@ -124,6 +131,9 @@ impl RuntimeLevel {
         target: MapPoint,
         player: Option<SightBody>,
     ) {
+        if let Some(actor) = self.actor_mut(id) {
+            actor.backing = 0;
+        }
         if let Some(back) = self.away_from_ledge(id) {
             self.choose_direction(id, back, player);
             // Small steps are enough.
@@ -135,8 +145,19 @@ impl RuntimeLevel {
         let target = self.friend_keeps_distance(id, target);
         let Some(actor) = self.actor(id) else { return };
         let from = actor.position();
-        let toward = [target.x - from.x, target.y - from.y];
-        self.choose_direction(id, toward, player);
+        let [dx, dy] = [target.x - from.x, target.y - from.y];
+        if !self.backs_away(id, approx_distance(dx, dy)) {
+            self.choose_direction(id, [dx, dy], player);
+            return;
+        }
+        let steps = self.random_mut().byte() & 15;
+        self.choose_direction(id, [-dx, -dy], player);
+        if steps > 0
+            && let Some(actor) = self.actor_mut(id)
+        {
+            actor.backing = steps;
+            actor.move_count = i16::from(steps);
+        }
     }
 
     /// Classic `P_NewChaseDir`: picks a direction toward `dx`, `dy`, trying the
@@ -256,7 +277,11 @@ impl RuntimeLevel {
         let flags = actor.flags();
         let [momentum_x, momentum_y, _] = actor.momentum;
         let momentum = [momentum_x, momentum_y];
-        let friction = self.friction_of(actor);
+        let friction = if self.profile().friction_works_on_monsters() {
+            self.friction_of(actor)
+        } else {
+            Friction::NORMAL
+        };
         let speed = friction.walking_step(definition.speed, momentum);
         let (step_x, step_y) = direction.step();
         let destination = MapPoint {

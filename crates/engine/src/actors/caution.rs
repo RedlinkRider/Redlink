@@ -1,9 +1,11 @@
-//! What MBF's monsters watch out for as they walk: ceilings that move, and
-//! the edge of a lift that their target is on.
+//! What MBF's monsters watch out for as they walk: ceilings that move, the edge
+//! of a lift that their target is on, and enemies that bite.
 
 use crate::level::{
-    ActorId, CeilingDirection, MapPoint, RuntimeLevel, SightBody,
+    ActorId, ActorTarget, CeilingDirection, MapPoint, RuntimeActor,
+    RuntimeLevel, SightBody,
 };
+use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// The random byte below which a monster stops as it leaves the lift. Source:
 /// `P_SmartMove`.
@@ -11,6 +13,12 @@ const STAY_ON_LIFT_ROLL: u8 = 230;
 /// The random byte below which a monster stops as it gets below a rising
 /// ceiling. Below a sinking one it always does.
 const RISING_CEILING_ROLL: u8 = 200;
+
+/// How near a monster lets the player come with a fist or chainsaw. Source:
+/// `MELEERANGE*3` in `P_NewChaseDir`.
+const PLAYER_REACH: f64 = 192.0;
+/// How near it lets a monster come that only bites.
+const MONSTER_REACH: f64 = 128.0;
 
 impl RuntimeLevel {
     /// [`Self::move_actor`], after which the actor mostly picks another way if
@@ -64,6 +72,32 @@ impl RuntimeLevel {
         let tag = |at| self.sector_at(at).map(|sector| sector.tag);
         let own = actor.position();
         self.is_on_lift(own) && tag(own) == tag(target.position)
+    }
+
+    /// Whether actor `id`, which shoots, steps back from its target `distance`
+    /// away, because that one only fights with its hands. Source:
+    /// `P_NewChaseDir` in MBF.
+    pub(super) fn backs_away(&self, id: ActorId, distance: f64) -> bool {
+        if !self.profile().monsters_back_away() || distance >= PLAYER_REACH {
+            return false;
+        }
+        let shoots = |id: ActorId| {
+            self.actor(id)
+                .and_then(RuntimeActor::state)
+                .filter(|state| state.has(StateLabel::Missile))
+        };
+        let Some(target) = self.actor(id).and_then(|actor| actor.target) else {
+            return false;
+        };
+        let keeps_off = match target {
+            ActorTarget::Player => self.player_fights_by_hand(),
+            ActorTarget::Actor(other) => {
+                distance < MONSTER_REACH && shoots(other).is_none()
+            }
+        };
+        keeps_off
+            && self.are_enemies(id, target)
+            && shoots(id).is_some_and(|it| it.class() != ActorClass::LostSoul)
     }
 
     /// Whether the sector at `position` is a lift, one in motion or one that a

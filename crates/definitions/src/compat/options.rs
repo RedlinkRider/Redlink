@@ -52,6 +52,11 @@ pub enum CompatOption {
     Monkeys,
     /// `monster_avoid_hazards`: monsters keep away from moving ceilings.
     MonsterAvoidHazards,
+    /// `monster_backing`: monsters that shoot back away from those that only
+    /// bite.
+    MonsterBacking,
+    /// `monster_friction`: ice and mud work on monsters.
+    MonsterFriction,
     /// `monster_infighting`: monsters turn on others that hurt them.
     MonsterInfighting,
     /// `monsters_remember`: monsters go back to an earlier enemy.
@@ -106,6 +111,8 @@ const OPTIONS: &[Known] = &[
     known("help_friends", CompatOption::HelpFriends, Mbf, [0, 0, 0, 0]),
     known("monkeys", CompatOption::Monkeys, Mbf, [0, 0, 0, 0]),
     known("monster_avoid_hazards", CompatOption::MonsterAvoidHazards, Mbf, [0, 0, 1, 1]),
+    known("monster_backing", CompatOption::MonsterBacking, Mbf, [0, 0, 0, 0]),
+    known("monster_friction", CompatOption::MonsterFriction, Mbf, [1, 1, 1, 1]),
     known("monster_infighting", CompatOption::MonsterInfighting, Mbf, [1, 1, 1, 1]),
     known("monsters_remember", CompatOption::MonstersRemember, Boom, [0, 1, 1, 1]),
 ];
@@ -166,6 +173,9 @@ impl CompatOption {
 /// let mbf21 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Mbf21);
 /// assert!(!mbf21.crushed_corpses_rise_as_ghosts());
 /// assert!(mbf21.with_options(options).crushed_corpses_rise_as_ghosts());
+///
+/// let options = options.with_friend_distance(64);
+/// assert_eq!(mbf21.with_options(options).friend_distance(), 64);
 /// ```
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct CompatOptions {
@@ -173,11 +183,13 @@ pub struct CompatOptions {
     set: u32,
     /// The bits of those it turns on.
     on: u32,
+    /// The one entry with a number, `friend_distance`.
+    pub(super) friend_distance: Option<u16>,
 }
 
 impl CompatOptions {
     /// Nothing set: every option is as the level has it.
-    pub(super) const NONE: Self = Self { set: 0, on: 0 };
+    pub(super) const NONE: Self = Self { set: 0, on: 0, friend_distance: None };
 
     /// These options with `option` turned on or off.
     /// See the [example](Self).
@@ -187,7 +199,15 @@ impl CompatOptions {
         Self {
             set: self.set | bit,
             on: if on { self.on | bit } else { self.on & !bit },
+            ..self
         }
+    }
+
+    /// These options with `friend_distance`, how near friends come to whom
+    /// they follow, in map units. See the [example](Self).
+    #[must_use]
+    pub const fn with_friend_distance(self, distance: u16) -> Self {
+        Self { friend_distance: Some(distance), ..self }
     }
 
     /// Whether the WAD turns `option` on or off, or [`None`] when it does not

@@ -54,6 +54,10 @@ impl SectorMovers {
         level.set_player_shadow(
             player.inventory().powers().invisibility_tics() > 0,
         );
+        level.set_player_fights_by_hand(matches!(
+            player.inventory().ready_weapon(),
+            WeaponType::Fist | WeaponType::Chainsaw
+        ));
     }
 
     /// Steps the player's weapon, alerts monsters that hear it start an

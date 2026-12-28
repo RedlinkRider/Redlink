@@ -302,6 +302,11 @@ impl Default for CompatibilityFlags {
 /// let mbf21 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Mbf21);
 /// assert!(mbf.momentum_crosses_ledges() && !mbf21.momentum_crosses_ledges());
 ///
+/// // Only a WAD's own options have monsters back away from the player's fist,
+/// // or change how friction and friends work.
+/// assert!(!mbf.monsters_back_away() && mbf.friction_works_on_monsters());
+/// assert_eq!(mbf.friend_distance(), 128);
+///
 /// // A map cannot run by ID24's rules yet.
 /// let id24 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Id24);
 /// assert_eq!(id24.unsupported_standard(), Some(CompatibilityStandard::Id24));
@@ -653,6 +658,32 @@ impl CompatibilityProfile {
     #[must_use]
     pub fn monsters_help_friends(self) -> bool {
         self.turns_on(CompatOption::HelpFriends)
+    }
+
+    /// Whether a monster that shoots backs away from an enemy near it that only
+    /// fights with its hands. Source: `monster_backing`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn monsters_back_away(self) -> bool {
+        self.turns_on(CompatOption::MonsterBacking)
+    }
+
+    /// Whether ice and mud work on walking monsters. Boom itself has them work
+    /// on players alone. Source: `monster_friction`.
+    /// See the [example](Self).
+    #[must_use]
+    pub fn friction_works_on_monsters(self) -> bool {
+        self.turns_on(CompatOption::MonsterFriction)
+    }
+
+    /// How near a friend comes to the one it follows, in map units. Source:
+    /// `friend_distance`. See the [example](Self).
+    #[must_use]
+    pub fn friend_distance(self) -> u16 {
+        const USUAL: u16 = 128;
+        let own_rules =
+            self.level.standard().includes(CompatibilityStandard::Mbf);
+        self.options.friend_distance.filter(|_| own_rules).unwrap_or(USUAL)
     }
 
     /// Whether a line flag passes the player's use on to the lines behind it.

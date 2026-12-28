@@ -21,6 +21,9 @@ const LINEDEF_SPECIAL: usize = 6;
 const SECTOR_SIZE: usize = 26;
 const SECTOR_SPECIAL: usize = 22;
 
+/// The greatest value of `friend_distance`. Source: MBF's `defaults`.
+const MAX_FRIEND_DISTANCE: u16 = 999;
+
 /// The first record in a WAD whose special exists only from Boom on.
 struct BoomSpecial {
     map: String,
@@ -78,7 +81,8 @@ impl ResourceStore {
 
     /// What the `OPTIONS` lump says in the WAD of the map at marker `map`.
     ///
-    /// Each line holds a name and a value, 0 or 1. Lines that start with
+    /// Each line holds a name and a value, 0 or 1 for all but
+    /// `friend_distance`. Lines that start with
     /// neither a letter nor a digit are comments. Entries that Redlink has no
     /// rule for, such as the colors of the automap, are left out.
     /// Source: MBF's `M_LoadOptions`.
@@ -103,6 +107,12 @@ impl ResourceStore {
         for (name, option, on) in text.lines().filter_map(parse_option) {
             options = options.with(option, on);
             names.push(format!("{name}={}", u8::from(on)));
+        }
+        if let Some(distance) =
+            text.lines().filter_map(friend_distance).next_back()
+        {
+            options = options.with_friend_distance(distance);
+            names.push(format!("{FRIEND_DISTANCE}={distance}"));
         }
         if !names.is_empty() {
             info!(
@@ -143,6 +153,15 @@ impl ResourceStore {
         info!(wad, ?level, "compatibility level set by COMPLVL");
         Some(level)
     }
+}
+
+/// The one option that is a number of map units.
+const FRIEND_DISTANCE: &str = "friend_distance";
+
+fn friend_distance(line: &str) -> Option<u16> {
+    let mut words = line.split_whitespace();
+    let named = words.next()?.eq_ignore_ascii_case(FRIEND_DISTANCE);
+    words.next()?.parse().ok().filter(|&it| named && it <= MAX_FRIEND_DISTANCE)
 }
 
 /// The option that a line of an `OPTIONS` lump sets, with its name.

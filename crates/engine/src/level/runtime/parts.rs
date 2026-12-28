@@ -112,6 +112,7 @@ impl RuntimeLevel {
             level_tics: 0,
             player_angle_degrees: 0.0,
             player_shadow: false,
+            player_fights_by_hand: false,
             ghost_monsters: true,
             missing_weapons: &[],
             mission: GameMission::Doom,

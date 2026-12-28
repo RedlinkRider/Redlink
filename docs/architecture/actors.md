@@ -378,7 +378,8 @@ start of a tic what moves (`MovingSectors`).
 
 A monster that a push left hanging over a ledge is stuck there in Doom and Boom; MBF's steps back (`away_from_ledge`).
 In MBF21 only conveyors, wind and currents still move monsters over ledges, no other push. MBF's dogs jump down up to
-128 units to a friend, and a WAD's `OPTIONS` can let monsters use steep stairs.
+128 units to a friend, and a WAD's `OPTIONS` can let monsters use steep stairs, back away from enemies that fight with their hands,
+and ignore ice and mud, and set how near friends come.
 
 ## Special attacks and behavior
 

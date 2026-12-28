@@ -211,6 +211,10 @@ pub struct RuntimeActor {
     /// Source: MBF's `MIF_ARMED`.
     #[serde(default, skip_serializing_if = "is_default")]
     pub(crate) armed: bool,
+    /// Steps left that the actor backs away from its target, which it goes on
+    /// facing. Source: MBF's `strafecount`.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub(crate) backing: u8,
     /// Whether a conveyor or a pusher has just moved this actor, which then
     /// crosses any ledge. Source: MBF21's `MIF_SCROLLING`.
     #[serde(default, skip_serializing_if = "is_default")]

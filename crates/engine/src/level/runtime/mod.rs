@@ -549,6 +549,9 @@ pub struct RuntimeLevel {
     /// Whether the player is invisible, which spoils monsters' aim.
     /// Source: `MF_SHADOW` on the player.
     player_shadow: bool,
+    /// Whether the player holds a fist or chainsaw, which reach no further
+    /// than a body.
+    player_fights_by_hand: bool,
     /// Whether arch-viles raise crushed corpses as ghost monsters, as the
     /// original does. Source: Boom's `comp_vile`.
     ghost_monsters: bool,
@@ -872,6 +875,15 @@ impl RuntimeLevel {
     /// Sets whether the player is invisible.
     pub(crate) const fn set_player_shadow(&mut self, shadow: bool) {
         self.player_shadow = shadow;
+    }
+
+    pub(crate) const fn player_fights_by_hand(&self) -> bool {
+        self.player_fights_by_hand
+    }
+
+    /// Sets whether the player holds a fist or chainsaw.
+    pub(crate) const fn set_player_fights_by_hand(&mut self, by_hand: bool) {
+        self.player_fights_by_hand = by_hand;
     }
 
     /// How many gameplay random numbers the level has drawn, across new games.

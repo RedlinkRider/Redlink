@@ -266,6 +266,7 @@ impl ActorArena {
             in_float: false,
             shot_sector: None,
             armed: false,
+            backing: 0,
             carried: false,
             pursuit: 0,
         });

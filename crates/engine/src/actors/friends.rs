@@ -12,8 +12,6 @@ use crate::level::{
 };
 use redlink_definitions::actors::StateLabel;
 
-/// How near a friend comes to the one it follows. Source: `distfriend`.
-const FRIEND_DISTANCE: f64 = 128.0;
 /// How many blocks of the blockmap around it a monster searches first.
 const NEAR_BLOCKS: i32 = 4;
 /// Side of a block of the blockmap. Source: `MAPBLOCKUNITS`.
@@ -192,7 +190,8 @@ impl RuntimeLevel {
         };
         let from = actor.position();
         let (dx, dy) = (target.x - from.x, target.y - from.y);
-        if approx_distance(dx, dy) >= FRIEND_DISTANCE
+        if approx_distance(dx, dy)
+            >= f64::from(self.profile().friend_distance())
             || self.is_on_lift(target)
             || self.ceiling_moves_over(id).is_some()
         {

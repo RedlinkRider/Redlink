@@ -2,6 +2,7 @@ use super::*;
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{ActorTarget, MoveDirection};
 use crate::movers::tests::{corridor, door_sector, p};
+use redlink_definitions::{CompatOption, CompatOptions};
 
 const ZOMBIEMAN: u16 = 3004;
 const TRIES: usize = 100;
@@ -68,5 +69,35 @@ fn mbf_monsters_mostly_stay_on_the_lift_of_their_target() {
         assert!(expected.contains(&stopped), "{rules:?}: {stopped}");
         // On the lift it walks as it likes.
         assert_eq!(stops(&mut level, id, -30.), 0);
+    }
+}
+
+#[test]
+fn monsters_that_shoot_back_away_from_those_that_bite() {
+    const DEMON: u16 = 3002;
+    const IMP: u16 = 3001;
+    let options =
+        CompatOptions::default().with(CompatOption::MonsterBacking, true);
+    let (mut level, id) = hunt(CompatLevel::Mbf);
+    assert!(!level.backs_away(id, 100.));
+    level.set_test_profile(
+        CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Mbf)
+            .with_options(options),
+    );
+    // The player's fist does, but not a gun.
+    assert!(!level.backs_away(id, 100.));
+    level.set_player_fights_by_hand(true);
+    assert!(level.backs_away(id, 191.) && !level.backs_away(id, 192.));
+    // So does a friendly demon nearby, but not an imp.
+    for (kind, expected) in [(DEMON, true), (IMP, false)] {
+        let friend = level.add_test_monster(p(80., 0.), kind);
+        level.actor_mut(friend).unwrap().flags.friend = true;
+        level.actor_mut(id).unwrap().target = Some(ActorTarget::Actor(friend));
+        assert_eq!(level.backs_away(id, 127.), expected);
+        assert!(!level.backs_away(id, 128.));
+        // A demon itself never backs away.
+        level.actor_mut(friend).unwrap().target = Some(ActorTarget::Actor(id));
+        assert!(!level.backs_away(friend, 100.));
+        level.remove_actor(friend);
     }
 }
