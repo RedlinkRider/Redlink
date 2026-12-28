@@ -298,6 +298,17 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for DeHackEd, UMA
   and removal. Include dense monster scenes with pickups and missiles, plus
   complex multi-level geometry. Fix seeds and starting state, separate map
   setup from timed work, and report repeated timings and operation counts.
+- [ ] Find work that is repeated for nothing before players do. It hides on maps larger than the ones we test, as the
+  conveyors of *Eviternity II* MAP01 did, so look for it with tools:
+  - [ ] Let `dev world-sim` and `dev actor-sim` report the mean and the slowest tic, split by the parts of a world tic:
+    player, actors, monster actions, scrollers, pushers, planes and lights.
+  - [ ] Run every map of the local WADs for some seconds without a window and list those whose tics take more than a
+    quarter of the 28.6 ms they have, slowest first.
+  - [ ] Count position queries, sight checks and lines looked at per tic. Unlike times, counts are the same on every
+    computer, so a test can cap them as the [allocation test](../crates/engine/tests/allocations.rs) does.
+  - [ ] Generate a map with thousands of scrollers, pushers, tagged sectors and lights, and check that twice as many
+    cost about twice as much.
+  - [ ] Describe in the [developer tools](developer-tools/tools.md) how to sample a release build with `perf` or `gdb`.
 - [ ] Above ~15k monsters, performance starts degrading. Start conceiving
   a way, or ways, to prevent this too. Hint: theone.wad will never worth
   it, as an independent benchmark has shown to me.
