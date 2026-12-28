@@ -80,6 +80,7 @@ mod movers;
 mod player;
 mod pushers;
 mod random;
+mod reached;
 mod scroll;
 mod specials;
 mod switches;

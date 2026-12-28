@@ -5,16 +5,15 @@
 //! trigger. Source: Boom's `P_SpawnScrollers` and `T_Scroll`; only the facts
 //! are used.
 
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 
 use crate::clock::{self, SimulationRate};
 use crate::level::{
-    ActorId, PLAYER_HEIGHT, PLAYER_RADIUS, PositionQueryInput, RestoreError,
+    PLAYER_HEIGHT, PLAYER_RADIUS, PositionQueryInput, RestoreError,
     RuntimeActor, RuntimeLevel, RuntimeLine, RuntimeSectorId,
 };
 use crate::player::PlayerBody;
+use crate::reached::SectorsReached;
 use crate::specials::{LineAction, ScrollAction, ScrollDrive, ScrollEffect};
 
 /// Speed per tic for each unit of a line's length. Source: `SCROLL_SHIFT`.
@@ -300,41 +299,6 @@ fn turned_to_wall([x, y]: [f64; 2], wall: &RuntimeLine) -> [f64; 2] {
     ]
 }
 
-/// The sectors each body reaches into, looked up once per step for all floors
-/// that carry: a push changes a momentum, and moves nothing before the next
-/// tic.
-#[derive(Default)]
-struct SectorsReached {
-    player: Option<Vec<RuntimeSectorId>>,
-    actors: BTreeMap<ActorId, Vec<RuntimeSectorId>>,
-}
-
-impl SectorsReached {
-    fn by_player(
-        &mut self,
-        level: &RuntimeLevel,
-        player: &PlayerBody,
-        sector: RuntimeSectorId,
-    ) -> bool {
-        self.player
-            .get_or_insert_with(|| level.sectors_reached(player_query(player)))
-            .contains(&sector)
-    }
-
-    fn by_actor(
-        &mut self,
-        level: &RuntimeLevel,
-        actor: &RuntimeActor,
-        sector: RuntimeSectorId,
-    ) -> bool {
-        let body = || actor.body_at(actor.position());
-        self.actors
-            .entry(actor.id())
-            .or_insert_with(|| level.sectors_reached(body()))
-            .contains(&sector)
-    }
-}
-
 /// Adds `push` to the momentum of every body on the floor of `sector` or in
 /// its deep water, even one that only reaches into it. Water carries what
 /// flies, too. Source: `sc_carry` in `T_Scroll`.
@@ -356,7 +320,9 @@ fn carry(
     if let Some(player) = player.filter(|player| {
         !player.inventory().no_clipping()
             && (player.feet_z() <= floor || in_water(player.feet_z()))
-            && reached.by_player(level, player, sector)
+            && reached
+                .floor_in(level, sector, None, player_query(player))
+                .is_some()
     }) {
         player.thrust(push);
     }
@@ -366,7 +332,14 @@ fn carry(
             let feet_z = actor.feet_z();
             (feet_z <= floor && stands_by_weight(actor)
                 || in_water(feet_z) && !actor.flags().no_clip)
-                && reached.by_actor(level, actor, sector)
+                && reached
+                    .floor_in(
+                        level,
+                        sector,
+                        Some(actor.id()),
+                        actor.body_at(actor.position()),
+                    )
+                    .is_some()
         })
         .map(RuntimeActor::id)
         .collect();

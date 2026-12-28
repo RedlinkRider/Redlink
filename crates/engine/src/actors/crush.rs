@@ -87,34 +87,6 @@ impl RuntimeLevel {
         })
     }
 
-    /// Whether `body` stands in `sector` or reaches into it over a line.
-    /// Source: `touching_sectorlist`.
-    pub(crate) fn reaches_into(
-        &self,
-        sector: RuntimeSectorId,
-        body: PositionQueryInput,
-    ) -> bool {
-        self.opening_in(sector, body).is_some()
-    }
-
-    /// The sector `body` stands in and every one it reaches into over a
-    /// line, with repeats. Source: `P_CreateSecNodeList`.
-    pub(crate) fn sectors_reached(
-        &self,
-        body: PositionQueryInput,
-    ) -> Vec<RuntimeSectorId> {
-        let Some((geometry, lines)) = query_geometry(self, body) else {
-            return Vec::new();
-        };
-        lines
-            .iter()
-            .filter_map(|&line| self.line(line))
-            .flat_map(|line| [line.front, line.back])
-            .flatten()
-            .chain([geometry.sector])
-            .collect()
-    }
-
     /// The floors and ceilings around `body`, if it reaches into `sector`.
     fn opening_in(
         &self,

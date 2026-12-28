@@ -11,9 +11,10 @@ use crate::clock::{self, SimulationRate};
 use crate::level::{
     ActorId, MapPoint, PULL_POINT, PUSH_POINT, PositionQueryInput,
     RestoreError, RuntimeLevel, RuntimeLine, RuntimeSectorId, SightBody,
-    approx_distance, query_position,
+    approx_distance,
 };
 use crate::player::PlayerBody;
+use crate::reached::SectorsReached;
 use crate::scroll::stands_by_weight;
 use crate::specials::{LineAction, PushAction};
 
@@ -86,12 +87,14 @@ impl Pushers {
         rate: SimulationRate,
     ) {
         let tics = rate.step_seconds() / clock::tics(1);
+        let mut reached = SectorsReached::default();
         for pusher in &self.pushers {
             if level
                 .sector(pusher.sector)
                 .is_some_and(|sector| sector.special.pushers)
             {
-                pusher.push(level, player.as_deref_mut(), tics);
+                let player = player.as_deref_mut();
+                pusher.push(level, player, tics, &mut reached);
             }
         }
     }
@@ -137,16 +140,17 @@ impl Pusher {
         level: &mut RuntimeLevel,
         player: Option<&mut PlayerBody>,
         tics: f64,
+        reached: &mut SectorsReached,
     ) {
         // Voodoo dolls see with the player's eyes.
         let eye_z = player.as_deref().map(PlayerBody::view_z);
         if let Some(player) =
             player.filter(|player| !player.inventory().no_clipping())
-            && let Some([x, y]) = self.push_on_player(level, player)
+            && let Some([x, y]) = self.push_on_player(level, player, reached)
         {
             player.thrust([x * tics, y * tics]);
         }
-        for (id, [x, y]) in self.pushes_on_actors(level, eye_z) {
+        for (id, [x, y]) in self.pushes_on_actors(level, eye_z, reached) {
             if let Some(actor) = level.actor_mut(id) {
                 actor.momentum[0] += x * tics;
                 actor.momentum[1] += y * tics;
@@ -159,6 +163,7 @@ impl Pusher {
         self,
         level: &RuntimeLevel,
         player: &PlayerBody,
+        reached: &mut SectorsReached,
     ) -> Option<[f64; 2]> {
         if matches!(self.force, Force::Point { .. }) {
             return player
@@ -167,13 +172,16 @@ impl Pusher {
         }
         let body =
             PositionQueryInput::player(player.position(), player.feet_z());
-        self.steady_push(level, body, Some(player.view_z()))
+        let floor_z = reached.floor_in(level, self.sector, None, body)?;
+        let feet_z = body.feet_z;
+        self.steady_push(level, feet_z, floor_z, Some(player.view_z()))
     }
 
     fn pushes_on_actors(
         self,
         level: &RuntimeLevel,
         eye_z: Option<f64>,
+        reached: &mut SectorsReached,
     ) -> Vec<(ActorId, [f64; 2])> {
         if let Force::Point { source, magnitude, .. } = self.force {
             return level
@@ -190,22 +198,26 @@ impl Pusher {
             .filter(|actor| actor.is_voodoo_doll() && stands_by_weight(actor))
             .filter_map(|actor| {
                 let body = actor.body_at(actor.position());
-                Some((actor.id(), self.steady_push(level, body, eye_z)?))
+                let id = actor.id();
+                let floor_z =
+                    reached.floor_in(level, self.sector, Some(id), body)?;
+                let feet_z = body.feet_z;
+                let push = self.steady_push(level, feet_z, floor_z, eye_z)?;
+                Some((id, push))
             })
             .collect()
     }
 
-    /// Wind and currents, if `body` reaches into the sector. No wind blows
-    /// on a player whose eye is under water. Source: `T_Pusher`.
+    /// Wind and currents for a body with its feet at `feet_z` in the sector,
+    /// where `floor_z` is the highest floor it can stand on. No wind blows on
+    /// a player whose eye is under water. Source: `T_Pusher`.
     fn steady_push(
         self,
         level: &RuntimeLevel,
-        body: PositionQueryInput,
+        feet_z: f64,
+        floor_z: f64,
         eye_z: Option<f64>,
     ) -> Option<[f64; 2]> {
-        if !level.reaches_into(self.sector, body) {
-            return None;
-        }
         let surface =
             level.water_control(self.sector).map(|water| water.floor_height);
         match self.force {
@@ -215,9 +227,9 @@ impl Pusher {
                         return None;
                     }
                     Some(surface) => surface,
-                    None => query_position(level, body)?.geometry.floor_z,
+                    None => floor_z,
                 };
-                let share = if body.feet_z > floor { 1.0 } else { 0.5 };
+                let share = if feet_z > floor { 1.0 } else { 0.5 };
                 Some(push.map(|axis| axis * share))
             }
             Force::Current(push) => {
@@ -225,7 +237,7 @@ impl Pusher {
                     Some(surface) => surface,
                     None => level.sector(self.sector)?.floor_height,
                 };
-                (body.feet_z <= floor).then_some(push)
+                (feet_z <= floor).then_some(push)
             }
             Force::Point { .. } => None,
         }
