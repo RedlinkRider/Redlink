@@ -6,7 +6,10 @@ use crate::level::{
     RuntimeActorSpawn, RuntimeLevel, SightBody,
 };
 use redlink_definitions::actors::{ActorClass, StateLabel};
+use redlink_definitions::{SoundEffect, StateArguments};
 
+/// The sound of a corpse that an arch-vile raises.
+const RAISE_SOUND: SoundEffect = SoundEffect::Monster("DSSLOP");
 /// How far in front of its victim the fire burns.
 const FIRE_DISTANCE: f64 = 24.0;
 /// Damage of the arch-vile's attack before its fire explodes.
@@ -25,14 +28,45 @@ impl RuntimeLevel {
         id: ActorId,
         player: Option<SightBody>,
     ) {
-        if let Some(corpse) = self.raisable_corpse(id, player) {
-            self.raise(corpse, player);
-            let friend = self.is_friend(id);
-            self.set_friend(corpse, friend);
+        if self.raise_corpse(id, Some(RAISE_SOUND), player) {
             self.enter_label(id, StateLabel::Heal, player);
-            return;
+        } else {
+            self.chase(id, player);
         }
-        self.chase(id, player);
+    }
+
+    /// `HealChase`: [`Self::vile_chase`] with the sound and the state to enter
+    /// from the `arguments` of its own state. Source: the MBF21 specification.
+    pub(super) fn heal_chase(
+        &mut self,
+        id: ActorId,
+        arguments: StateArguments,
+        player: Option<SightBody>,
+    ) {
+        let sound = self.numbered_sound(arguments.get(1).unwrap_or(0));
+        if self.raise_corpse(id, sound, player) {
+            let state = arguments.get(0).unwrap_or(0);
+            self.enter_number(id, state, player);
+        } else {
+            self.chase(id, player);
+        }
+    }
+
+    /// Raises a corpse in front of actor `id` onto its side, with `sound`.
+    /// Whether there was one.
+    fn raise_corpse(
+        &mut self,
+        id: ActorId,
+        sound: Option<SoundEffect>,
+        player: Option<SightBody>,
+    ) -> bool {
+        let Some(corpse) = self.raisable_corpse(id, player) else {
+            return false;
+        };
+        self.raise(corpse, sound, player);
+        let friend = self.is_friend(id);
+        self.set_friend(corpse, friend);
+        true
     }
 
     /// The first corpse within reach of the point an arch-vile's stride
@@ -111,7 +145,12 @@ impl RuntimeLevel {
 
     /// Stands a corpse up at its spot with full health and its raise
     /// states, as classic `A_VileChase` does.
-    fn raise(&mut self, corpse: ActorId, player: Option<SightBody>) {
+    fn raise(
+        &mut self,
+        corpse: ActorId,
+        sound: Option<SoundEffect>,
+        player: Option<SightBody>,
+    ) {
         let Some((state, (radius, height))) = self
             .actor(corpse)
             .and_then(|actor| actor.state.zip(self.raised_size(actor)))
@@ -124,7 +163,7 @@ impl RuntimeLevel {
         actor.target = None;
         actor.last_enemy = None;
         self.resize_actor(corpse, radius, height);
-        self.monster_sound(corpse, "DSSLOP");
+        self.actor_sound(corpse, |_| sound);
         self.enter_label(corpse, StateLabel::Raise, player);
     }
 
@@ -205,9 +244,7 @@ impl RuntimeLevel {
         }
         let (victim, fire, inflictor, attacker) =
             (vile.target, vile.fire, vile.sight_body(), vile.position());
-        self.actor_sound(id, |_| {
-            Some(redlink_definitions::SoundEffect::Explosion)
-        });
+        self.actor_sound(id, |_| Some(SoundEffect::Explosion));
         if let Some(ActorTarget::Actor(victim)) = victim {
             self.damage_by_actor(victim, VILE_DAMAGE, id, player);
             if let Some(actor) = self.actor_mut(victim) {

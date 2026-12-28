@@ -42,12 +42,23 @@ impl RuntimeLevel {
         actor: &RuntimeActor,
         target: SightBody,
     ) -> bool {
+        let reach =
+            actor.state().map_or(0.0, |state| state.definition().melee_range);
+        self.within_reach(actor, target, reach)
+    }
+
+    /// [`Self::in_melee_range`] with another `reach`. Source: MBF21's
+    /// `P_CheckRange`.
+    pub(super) fn within_reach(
+        &self,
+        actor: &RuntimeActor,
+        target: SightBody,
+        reach: f64,
+    ) -> bool {
         let distance = approx_distance(
             target.position.x - actor.position().x,
             target.position.y - actor.position().y,
         );
-        let reach =
-            actor.state().map_or(0.0, |state| state.definition().melee_range);
         distance < reach - 20.0 + self.target_radius(actor)
             && !self.follows_friend(actor)
             && self.check_sight(actor.sight_body(), target)
@@ -306,7 +317,7 @@ impl RuntimeLevel {
     }
 
     /// Damages the target of actor `id` with its own attack.
-    fn hit_target(
+    pub(super) fn hit_target(
         &mut self,
         id: ActorId,
         damage: u16,
@@ -418,7 +429,7 @@ impl RuntimeLevel {
     /// live `player`, leaving a bullet puff or blood there and damaging
     /// what it hit. The special lines it reaches are queued for gun
     /// activation.
-    fn fire_bullet(
+    pub(super) fn fire_bullet(
         &mut self,
         id: ActorId,
         angle_degrees: f64,

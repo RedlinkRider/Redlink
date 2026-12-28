@@ -3,6 +3,7 @@
 //! thing itself, so that a patch can give them to any thing. As in Helion,
 //! they work under every compatibility level.
 
+use super::custom_attacks::amount;
 use super::whole_degrees;
 use crate::level::{
     ActorId, ActorState, LineEffect, MapPoint, RuntimeActor, RuntimeActorSpawn,
@@ -28,7 +29,7 @@ impl RuntimeLevel {
         let [first, second] = state.misc();
         match action {
             ActionFunction::Detonate => {
-                let damage = in_range(state.definition().damage);
+                let damage = amount(state.definition().damage);
                 self.radius_attack(id, damage, player);
             }
             ActionFunction::Spawn => {
@@ -45,7 +46,7 @@ impl RuntimeLevel {
             ActionFunction::Face => self.set_actor_angle(id, first.into()),
             ActionFunction::Scratch => {
                 let sound = self.numbered_sound(second);
-                self.melee_attack(id, in_range(first), sound, player);
+                self.melee_attack(id, amount(first), sound, player);
             }
             ActionFunction::PlaySound => {
                 let Some(sound) = self.numbered_sound(first) else { return };
@@ -70,7 +71,7 @@ impl RuntimeLevel {
                 );
             }
             ActionFunction::Mushroom => {
-                let reach = in_range(state.definition().damage);
+                let reach = amount(state.definition().damage);
                 let height = fixed_or(first, 4.0);
                 let kept_speed = fixed_or(second, 0.5);
                 self.explode(id, player);
@@ -150,7 +151,7 @@ impl RuntimeLevel {
     }
 
     /// The sound with this number; none for 0.
-    fn numbered_sound(&self, number: i32) -> Option<SoundEffect> {
+    pub(super) fn numbered_sound(&self, number: i32) -> Option<SoundEffect> {
         self.definitions().sound(SoundId(u32::try_from(number).ok()?))
     }
 
@@ -159,11 +160,6 @@ impl RuntimeLevel {
             actor.angle_degrees = whole_degrees(degrees);
         }
     }
-}
-
-/// A patch's `damage`, which may be out of range, as an amount of damage.
-fn in_range(damage: i32) -> u16 {
-    u16::try_from(damage.max(0)).unwrap_or(u16::MAX)
 }
 
 /// The fixed-point number a patch gives as `bits`, or `default` unless it is

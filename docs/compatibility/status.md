@@ -145,7 +145,12 @@ Monsters behave as [each level's rules](../architecture/actors.md) say, with the
 MBF21's properties of things (groups, `MBF21 Bits`, rip sound, fast speed and melee range), states and weapons work,
 except in a WAD whose `COMPLVL` asks for an older level.
 
-**Missing:** MBF21's action functions with arguments and the additional slots. The
+Patches can give MBF21's `Args1` to `Args8` to states, for `MonsterMeleeAttack`, `MonsterBulletAttack`, `RadiusDamage`,
+`NoiseAlert`, `HealChase`, `JumpIfHealthBelow`, `JumpIfTargetInSight`, `JumpIfTargetCloser`, `JumpIfFlagsSet`, `AddFlags`
+and `RemoveFlags`. Monsters hear a `NoiseAlert` only if the target is the player. The log names an argument that the
+action function does not take; the specification has the game stop there.
+
+**Missing:** MBF21's projectiles, homing and weapon functions, and the additional slots. The
 [working plan](../plans/boom-to-id24.md) has the steps.
 
 ## Status vocabulary

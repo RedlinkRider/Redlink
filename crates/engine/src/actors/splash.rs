@@ -26,7 +26,19 @@ impl RuntimeLevel {
         damage: u16,
         player: Option<SightBody>,
     ) {
-        let full = damage;
+        self.radius_damage(id, damage, damage, player);
+    }
+
+    /// [`Self::radius_attack`] that reaches as far as `radius`, whatever the
+    /// damage. Source: MBF21's `P_RadiusAttack`.
+    pub(super) fn radius_damage(
+        &mut self,
+        id: ActorId,
+        damage: u16,
+        radius: u16,
+        player: Option<SightBody>,
+    ) {
+        let blast = Blast { damage, radius };
         let Some(bomb) = self.actor(id) else { return };
         let spot = bomb.sight_body();
         let shooter = bomb.shooter.or(bomb.target);
@@ -36,8 +48,7 @@ impl RuntimeLevel {
             .filter(|actor| actor.id() != id && actor.is_shootable())
             .filter(|actor| splash_hurts(actor, &bomb))
             .filter_map(|actor| {
-                let damage = splash_damage(
-                    full,
+                let damage = blast.damage_at(
                     spot.position,
                     actor.position(),
                     actor.radius(),
@@ -53,7 +64,7 @@ impl RuntimeLevel {
         }
         let Some(player) = player else { return };
         let Some(damage) =
-            splash_damage(full, spot.position, player.position, PLAYER_RADIUS)
+            blast.damage_at(spot.position, player.position, PLAYER_RADIUS)
         else {
             return;
         };
@@ -76,18 +87,34 @@ fn splash_hurts(victim: &RuntimeActor, bomb: &RuntimeActor) -> bool {
     (!safe || forced) && !victim.groups().withstands_splash_of(bomb.groups())
 }
 
-/// The splash damage of `full` at a body of `radius` centered at `center`,
-/// if any.
-fn splash_damage(
-    full: u16,
-    spot: MapPoint,
-    center: MapPoint,
-    radius: f64,
-) -> Option<u16> {
-    let full = f64::from(full);
-    let reach = (spot.x - center.x).abs().max((spot.y - center.y).abs());
-    let distance = (reach - radius).floor().max(0.0);
-    (distance < full).then_some((full - distance) as u16)
+/// The damage at the center of an explosion and how far it reaches.
+#[derive(Clone, Copy)]
+struct Blast {
+    damage: u16,
+    radius: u16,
+}
+
+impl Blast {
+    /// The damage at a body of `radius` centered at `center`, if any.
+    fn damage_at(
+        self,
+        spot: MapPoint,
+        center: MapPoint,
+        radius: f64,
+    ) -> Option<u16> {
+        let (full, limit) = (f64::from(self.damage), f64::from(self.radius));
+        let reach = (spot.x - center.x).abs().max((spot.y - center.y).abs());
+        let distance = (reach - radius).floor().max(0.0);
+        let left = limit - distance;
+        if left <= 0.0 {
+            return None;
+        }
+        Some(if self.damage == self.radius {
+            left as u16
+        } else {
+            ((full * left / limit).floor() + 1.0) as u16
+        })
+    }
 }
 
 #[cfg(test)]

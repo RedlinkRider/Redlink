@@ -12,6 +12,7 @@ mod brain;
 mod caution;
 mod chase;
 mod crush;
+mod custom_attacks;
 mod damage;
 mod effects;
 mod fatso;

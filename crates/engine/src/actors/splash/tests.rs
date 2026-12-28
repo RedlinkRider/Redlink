@@ -1,4 +1,4 @@
-use super::splash_damage;
+use super::Blast;
 use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::actors::ActorClass;
 
@@ -37,13 +37,24 @@ fn rocket(level: &RuntimeLevel) -> Option<ActorId> {
         .map(|actor| actor.id())
 }
 
+/// The explosion of a barrel or a rocket.
+const BARREL_BLAST: Blast = Blast { damage: 128, radius: 128 };
+
 #[test]
 fn splash_damage_falls_off_with_distance_to_the_edge() {
     let spot = point(0., 0.);
-    assert_eq!(splash_damage(128, spot, point(10., 0.), 20.), Some(128));
-    assert_eq!(splash_damage(128, spot, point(100., 60.), 20.), Some(48));
-    assert_eq!(splash_damage(128, spot, point(-60., 100.5), 20.), Some(48));
-    assert_eq!(splash_damage(128, spot, point(148., 0.), 20.), None);
+    assert_eq!(BARREL_BLAST.damage_at(spot, point(10., 0.), 20.), Some(128));
+    assert_eq!(BARREL_BLAST.damage_at(spot, point(100., 60.), 20.), Some(48));
+    assert_eq!(BARREL_BLAST.damage_at(spot, point(-60., 100.5), 20.), Some(48));
+    assert_eq!(BARREL_BLAST.damage_at(spot, point(148., 0.), 20.), None);
+}
+
+#[test]
+fn an_explosion_may_reach_farther_or_less_far_than_its_damage() {
+    let blast = Blast { damage: 100, radius: 50 };
+    let at = |x| blast.damage_at(point(0., 0.), point(x, 0.), 20.);
+    assert_eq!((at(0.), at(45.)), (Some(101), Some(51)));
+    assert_eq!((at(69.), at(70.)), (Some(3), None));
 }
 
 #[test]
@@ -69,7 +80,7 @@ fn explosions_hurt_bodies_in_reach_but_not_the_cyberdemon() {
     assert!(!level.actor(imp).unwrap().is_alive());
     assert_eq!(level.actor(far_imp).unwrap().health(), 60);
     let spot = level.actor(bomb).unwrap().position();
-    let expected = splash_damage(128, spot, player.position, 16.).unwrap();
+    let expected = BARREL_BLAST.damage_at(spot, player.position, 16.).unwrap();
     assert_eq!(level.take_player_damage(), [expected]);
 }
 

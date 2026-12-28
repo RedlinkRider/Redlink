@@ -10,7 +10,9 @@ use crate::level::{
 use redlink_definitions::actors::{
     ActionFunction, ActorClass, Mbf21Flag, StateLabel,
 };
-use redlink_definitions::{ActorSounds, GameDefinitions, SoundEffect, SoundId};
+use redlink_definitions::{
+    ActorSounds, GameDefinitions, SoundEffect, SoundId, StateId,
+};
 
 /// `Chase` calls a monster that found the player keeps after it, in MBF.
 /// Source: `P_LookForPlayers`.
@@ -156,15 +158,64 @@ impl RuntimeLevel {
             | ActionFunction::Mushroom => {
                 self.call_state_action(id, action, player);
             }
-            ActionFunction::AddFlags | ActionFunction::RemoveFlags => {
-                let Some(state) = self.actor(id).and_then(|it| it.state) else {
-                    return;
-                };
-                let flags = FlagWords::from_arguments(state.arguments(), 0);
-                let set = action == ActionFunction::AddFlags;
-                self.change_flags(id, flags, set);
+            ActionFunction::MonsterMeleeAttack
+            | ActionFunction::MonsterBulletAttack
+            | ActionFunction::RadiusDamage
+            | ActionFunction::NoiseAlert
+            | ActionFunction::HealChase
+            | ActionFunction::AddFlags
+            | ActionFunction::RemoveFlags => {
+                self.call_with_arguments(id, action, player);
             }
             _ => {}
+        }
+    }
+
+    /// Runs one of MBF21's action functions with what the state gives it.
+    fn call_with_arguments(
+        &mut self,
+        id: ActorId,
+        action: ActionFunction,
+        player: Option<SightBody>,
+    ) {
+        let Some(state) = self.actor(id).and_then(|actor| actor.state) else {
+            return;
+        };
+        let arguments = state.arguments();
+        match action {
+            ActionFunction::HealChase => {
+                self.heal_chase(id, arguments, player);
+            }
+            ActionFunction::AddFlags | ActionFunction::RemoveFlags => {
+                let flags = FlagWords::from_arguments(arguments, 0);
+                self.change_flags(
+                    id,
+                    flags,
+                    action == ActionFunction::AddFlags,
+                );
+            }
+            _ => self.custom_attack(id, action, arguments, player),
+        }
+    }
+
+    /// Enters the state with this number; 0 removes the actor. Does nothing
+    /// for a number no state has.
+    pub(super) fn enter_number(
+        &mut self,
+        id: ActorId,
+        number: i32,
+        player: Option<SightBody>,
+    ) {
+        let Ok(number) = u32::try_from(number).map(StateId) else { return };
+        if number == StateId::NULL {
+            self.remove_actor(id);
+            return;
+        }
+        let state = self
+            .actor(id)
+            .and_then(|actor| actor.state?.enter_numbered(number));
+        if let Some(state) = state {
+            self.enter_state(id, state, player);
         }
     }
 
