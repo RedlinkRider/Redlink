@@ -22,6 +22,9 @@ pub(super) const MISSILE_RANGE: f64 = 2048.0;
 pub(super) const MAX_AIM_SLOPE: f64 = 100.0 / 160.0;
 /// Height of a hitscan's origin above the shooter's middle.
 pub(super) const SHOT_ABOVE_MIDDLE: f64 = 8.0;
+/// How far beyond a floor or ceiling rounding can put a bullet that enters a
+/// sector right at it.
+const PLANE_TOLERANCE: f64 = 1.0 / 65536.0;
 /// Bullet spread per unit of random difference: 2^20 of a 2^32 turn.
 const SPREAD_STEP_DEGREES: f64 = 360.0 / 4096.0;
 /// Aim error against a shadow per unit of random difference: 2^21 of a
@@ -516,11 +519,17 @@ impl RuntimeLevel {
         // QUIRK: with the flag on, a bullet passes floors and ceilings, as in
         // `PTR_ShootTraverse`. Switched by `shots_pass_through_planes`.
         let stops_at_planes = !self.profile().flags.shots_pass_through_planes;
-        let plane_hit = |sector: Option<RuntimeSectorId>, fraction| {
+        let plane_hit = |sector: Option<RuntimeSectorId>, span| {
             let sector = sector.filter(|_| stops_at_planes)?;
-            self.plane_hit(path, sector, fraction)
+            self.plane_hit(path, sector, span)
         };
-        let mut sector = self.point_sector(start.position).ok();
+        // The lines' own sides do not tell which sector the bullet is in: those
+        // of a self-referencing sector name one that may not be there.
+        let sector_between = |entered: f64, left: f64| {
+            let middle = path.position_at(f64::midpoint(entered, left));
+            self.point_sector(middle).ok()
+        };
+        let mut entered = 0.0;
         for crossing in
             line_trace::line_crossings(self, start.position, end.position)
         {
@@ -533,7 +542,8 @@ impl RuntimeLevel {
             ) else {
                 continue;
             };
-            if let Some(plane) = plane_hit(sector, fraction) {
+            let sector = sector_between(entered, fraction);
+            if let Some(plane) = plane_hit(sector, (entered, fraction)) {
                 return Some(plane);
             }
             let stop = ShotStop::Wall(crossing.line);
@@ -552,36 +562,39 @@ impl RuntimeLevel {
             if below || above {
                 return Some(wall);
             }
-            sector = sector.and(if sector == line.front {
-                line.back
-            } else {
-                line.front
-            });
+            entered = fraction;
         }
-        plane_hit(sector, 1.0)
+        plane_hit(sector_between(entered, 1.0), (entered, 1.0))
     }
 
-    /// Where a bullet's path in `sector` meets its floor or ceiling before
-    /// `fraction`, the fraction where it leaves the sector.
+    /// Where a bullet's path meets the floor or ceiling of `sector` between
+    /// the fractions where it enters and leaves it. A path that is already
+    /// beyond the plane when it enters goes on: no line there has a wall between
+    /// the two heights, as around self-referencing sectors.
     fn plane_hit(
         &self,
         path: ShotPath,
         sector: RuntimeSectorId,
-        fraction: f64,
+        (entered, left): (f64, f64),
     ) -> Option<WallHit> {
         let heights = self.sector(sector)?;
         let ShotPath { start, end } = path;
         let rise = end.z - start.z;
-        let z = path.z_at(fraction);
-        let (height, stop) = if z < heights.floor_height && rise < 0.0 {
-            (heights.floor_height, ShotStop::Floor)
-        } else if z > heights.ceiling_height && rise > 0.0 {
-            let sky = self.has_sky_ceiling(sector);
-            (heights.ceiling_height, ShotStop::Ceiling { sky })
-        } else {
-            return None;
-        };
-        let fraction = ((height - start.z) / rise).clamp(0.0, fraction);
+        let (first, z) = (path.z_at(entered), path.z_at(left));
+        let (floor, ceiling) = (heights.floor_height, heights.ceiling_height);
+        let (height, stop) =
+            if z < floor && rise < 0.0 && first >= floor - PLANE_TOLERANCE {
+                (floor, ShotStop::Floor)
+            } else if z > ceiling
+                && rise > 0.0
+                && first <= ceiling + PLANE_TOLERANCE
+            {
+                let sky = self.has_sky_ceiling(sector);
+                (ceiling, ShotStop::Ceiling { sky })
+            } else {
+                return None;
+            };
+        let fraction = ((height - start.z) / rise).clamp(entered, left);
         Some(WallHit { fraction, stop, sector: Some(sector) })
     }
 }
@@ -607,6 +620,15 @@ impl ShotPath {
             z: start.z + range * slope,
         };
         Self { start, end }
+    }
+
+    /// The place on the map of the path at `fraction` along it.
+    fn position_at(self, fraction: f64) -> MapPoint {
+        let (from, to) = (self.start.position, self.end.position);
+        MapPoint {
+            x: from.x + (to.x - from.x) * fraction,
+            y: from.y + (to.y - from.y) * fraction,
+        }
     }
 
     /// The height of the path at `fraction` along it.

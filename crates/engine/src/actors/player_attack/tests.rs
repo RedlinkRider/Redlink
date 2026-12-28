@@ -50,6 +50,35 @@ fn walls_stop_the_players_bullets() {
     assert_eq!(health_lost(&level, id), 0);
 }
 
+/// A fence whose lines have another, higher sector on both sides than the room
+/// it stands in, as maps do for bridges.
+#[test]
+fn bullets_pass_a_fence_of_a_sector_that_is_not_there() {
+    let wall = |from, to| (from, to, Some(0), None, 0);
+    let two_sided = crate::level::TWO_SIDED;
+    let lines = [
+        wall(point(-512., -512.), point(512., -512.)),
+        wall(point(512., -512.), point(512., 512.)),
+        wall(point(512., 512.), point(-512., 512.)),
+        wall(point(-512., 512.), point(-512., -512.)),
+        (point(128., -64.), point(128., 64.), Some(1), Some(1), two_sided),
+    ];
+    // The bullet passes the first floor below it and the second above it.
+    for (floor, slope, passes_planes) in
+        [(50., 0., false), (50., 0., true), (25., -0.05, false)]
+    {
+        let bounds = [(0., 256.), (floor, 256.)];
+        let mut level =
+            RuntimeLevel::test_level(&bounds, &lines, point(0., 0.));
+        let id = level.add_test_monster(point(300., 0.), ZOMBIEMAN);
+        let mut flags = level.profile().flags;
+        flags.shots_pass_through_planes = passes_planes;
+        level.set_compatibility_flags(flags);
+        level.fire_player_bullets(player(), (0., slope), 1, true);
+        assert!(health_lost(&level, id) > 0);
+    }
+}
+
 #[test]
 fn a_wall_in_front_of_the_thing_diagonal_stops_hitscan_and_autoaim() {
     let start =

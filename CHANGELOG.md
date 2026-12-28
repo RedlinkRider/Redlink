@@ -70,6 +70,9 @@
 - Voodoo dolls glide on over a floor at -32768 and keep pushing against an object until it is gone,
   as in the original. KDiKDiZD's hidden machinery stopped without this, such as its first door.
 
+- Bullets no longer stop in the air at lines that belong to a sector of another height than the room
+  around them, as some fences and bridges have.
+
 - Decorations that a patch turns into monsters wait in ambush or are friends when the map says so,
   and have the delay before their first attack.
 
