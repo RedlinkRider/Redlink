@@ -37,7 +37,8 @@ fn an_older_game_lacks_nothing_its_own_content_refers_to() {
             ];
             let known = |it| it == SoundId(0) || game.sound_lump(it).is_some();
             assert!(sounds.into_iter().all(known), "{:?}", thing.class);
-            assert!(!thing.flags.bounces && !thing.flags.touchy);
+            let has_mbf_flags = thing.flags.bounces || thing.flags.touchy;
+            assert!(standard.includes(Mbf) || !has_mbf_flags);
         }
     }
 }

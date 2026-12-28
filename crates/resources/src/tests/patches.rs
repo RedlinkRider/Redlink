@@ -185,8 +185,11 @@ fn no_property_of_mbf21_gets_into_an_older_game() {
             assert!(problems[0].to_string().contains("is newer than"));
             assert_eq!(game, GameDefinitions::builtin_for(standard));
         }
+        // An argument its state has no use for is a problem of its own.
         let mut game = GameDefinitions::builtin_for(Mbf21);
-        assert!(patch.apply(&mut game).is_empty(), "{text}");
+        let problems = patch.apply(&mut game);
+        let mut texts = problems.iter().map(ToString::to_string);
+        assert!(texts.all(|it| !it.contains("is newer than")), "{text}");
     }
 }
 

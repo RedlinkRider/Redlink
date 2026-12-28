@@ -2,10 +2,10 @@ use redlink_definitions::actors::ActionFunction;
 use redlink_definitions::{GameDefinitions, State, StateId};
 
 use super::super::{PlayerWeapon, WeaponAttack, WeaponInput};
-use crate::AmmoType;
 use crate::level::ActorState;
 use crate::player::inventory::PlayerInventory;
 use crate::random::GameplayRandom;
+use crate::{AmmoType, WeaponType};
 
 /// Three states in a row, which tests change, and one a jump goes to.
 const FIRST: StateId = StateId(1);
@@ -113,11 +113,11 @@ fn refire_to_jumps_while_attack_is_held() {
             (ActionFunction::RefireTo, arguments),
         ]
     };
-    // Without ammunition the player changes to the fist, unless it is left
-    // unchecked.
+    // Without ammunition the player changes to the fist, at once as the weapon
+    // is still down, unless it is left unchecked.
     let trial = run(&empty(&[GOAL]), true);
     assert!(!jumped(&trial));
-    assert!(trial.inventory.pending_weapon().is_some());
+    assert_eq!(trial.inventory.ready_weapon(), WeaponType::Fist);
     assert!(jumped(&run(&empty(&[GOAL, 1]), true)));
 }
 

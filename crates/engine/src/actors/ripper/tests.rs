@@ -109,12 +109,12 @@ fn projectile_groups_replace_species() {
         (Some(4), Some(4), false, false),
         (Some(4), Some(5), false, true),
     ] {
-        let mut level = room(Mbf21Flag::Rip.bit());
         let group =
             |projectile| ThingGroups { projectile, ..ThingGroups::default() };
-        patch(&mut level, 12, |imp| imp.groups = group(imps));
-        patch(&mut level, 13, |demon| demon.groups = group(demons));
         for (number, hurt) in [(IMP, imp_hurt), (DEMON, demon_hurt)] {
+            let mut level = room(Mbf21Flag::Rip.bit());
+            patch(&mut level, 12, |imp| imp.groups = group(imps));
+            patch(&mut level, 13, |demon| demon.groups = group(demons));
             let id = level.add_test_monster(point(0., 0.), number);
             level.actor_mut(id).unwrap().health = 10_000;
             throw(&mut level, None);
