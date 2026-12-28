@@ -34,6 +34,11 @@ impl Sides {
         !self.friends.is_empty()
     }
 
+    /// Those on the side of `actor`, itself too.
+    pub(crate) fn with(&self, actor: &RuntimeActor) -> &[ActorId] {
+        if actor.flags().friend { &self.friends } else { &self.enemies }
+    }
+
     /// Those that `actor` fights.
     pub(crate) fn against(&self, actor: &RuntimeActor) -> &[ActorId] {
         if actor.flags().friend { &self.enemies } else { &self.friends }

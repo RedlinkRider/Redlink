@@ -20,6 +20,7 @@ mod momentum;
 mod noise;
 mod pain_elemental;
 mod player_attack;
+mod pursuit;
 mod respawn;
 mod revenant;
 mod skull;

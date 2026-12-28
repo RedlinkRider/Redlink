@@ -367,6 +367,11 @@ friends they see. What a friend spits, spawns or raises is a friend, too. The pl
 is nobody else to hit. Nobody looks for the other side while the level holds no friend. Two rules differ from MBF: as in
 Helion, a friend never turns on the player or on another friend that hits it.
 
+From Boom on, a monster that turns on another remembers its earlier enemy, the player before others
+(`remember_enemy`), and goes back to it when it finds nobody else. `changes_target` holds MBF's further thoughts in
+`Chase`: every 100 calls a monster that does not see its target looks for another. MBF21 turns that off for all but
+friends. Helion has neither rule.
+
 ## Special attacks and behavior
 
 Each follows the action function of the same name, with its classic numbers:

@@ -120,6 +120,7 @@ impl RuntimeLevel {
         actor.health = state.definition().health;
         actor.flags = state.definition().flags;
         actor.target = None;
+        actor.last_enemy = None;
         self.resize_actor(corpse, radius, height);
         self.monster_sound(corpse, "DSSLOP");
         self.enter_label(corpse, StateLabel::Raise, player);

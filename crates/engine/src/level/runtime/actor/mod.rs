@@ -165,6 +165,10 @@ pub struct RuntimeActor {
     pub(crate) angle_degrees: u16,
     pub(crate) state: Option<ActorState>,
     pub(crate) target: Option<ActorTarget>,
+    /// Whom the actor turned from, to go back to later. Source: Boom's
+    /// `lastenemy`.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub(crate) last_enemy: Option<ActorTarget>,
     /// `None` when no direction is open.
     pub(crate) move_direction: Option<MoveDirection>,
     /// Steps left before `Chase` picks a new direction.
@@ -178,7 +182,7 @@ pub struct RuntimeActor {
     /// `Chase` calls left before damage may switch the target. Source:
     /// `threshold`.
     pub(crate) threshold: u8,
-    /// `Chase` calls left before a friend thinks about its target again.
+    /// `Chase` calls left before a monster thinks about its target again.
     /// Source: MBF's `pursuecount`.
     #[serde(default, skip_serializing_if = "is_default")]
     pub(crate) pursuit: u8,

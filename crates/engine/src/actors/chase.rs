@@ -56,7 +56,7 @@ impl RuntimeLevel {
             return;
         }
         if self.chase_attack(id, target, player)
-            || self.friend_changes_target(id, target, player)
+            || self.changes_target(id, target, player)
         {
             return;
         }

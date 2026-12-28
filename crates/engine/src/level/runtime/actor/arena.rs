@@ -250,6 +250,7 @@ impl ActorArena {
             angle_degrees,
             state: None,
             target: None,
+            last_enemy: None,
             move_direction: Some(MoveDirection::East),
             move_count: 0,
             reaction_time: 0,

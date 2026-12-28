@@ -38,6 +38,9 @@
 - Things that a patch gives MBF's `BOUNCES` flag bounce off floors, ceilings and walls, and those
   with `TOUCHY`, such as mines, die when something touches them.
 - Monsters that a map or a patch makes friendly, as in MBF, fight for the player.
+- Under the rules of Boom and later, monsters go back to an earlier enemy when they lose the current
+  one. Under MBF's they look for another while they cannot see theirs. A WAD's `OPTIONS` can change
+  both, forbid infighting and have monsters help each other.
 - Maps can hold MBF's dogs, which need pictures from a WAD.
 - Patches cannot use what is newer than the level a WAD names in `COMPLVL`; the log lists it.
 

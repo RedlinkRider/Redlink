@@ -9,7 +9,7 @@ use redlink_definitions::actors::{ActorClass, StateLabel};
 
 /// `Chase` calls a damaged actor keeps its new target. Source:
 /// `BASETHRESHOLD`.
-const BASE_THRESHOLD: u8 = 100;
+pub(super) const BASE_THRESHOLD: u8 = 100;
 
 /// Who damaged an actor, and what hit it.
 #[derive(Clone, Copy, Debug)]
@@ -127,12 +127,18 @@ impl RuntimeLevel {
             .and_then(|source| source.attacker)
             .filter(|&attacker| attacker != ActorTarget::Actor(id))
             .filter(|&attacker| !self.is_archvile_target(attacker))
-            .filter(|&attacker| !self.are_friends(id, attacker));
+            .filter(|&attacker| !self.are_friends(id, attacker))
+            .filter(|&attacker| {
+                self.profile().monsters_infight()
+                    || self.are_enemies(id, attacker)
+            });
         let actor = self.actor_mut(id)?;
         actor.reaction_time = 0;
         if let Some(attacker) = attacker
             && (actor.threshold == 0 || is_class(actor, ActorClass::Archvile))
         {
+            self.remember_enemy(id, attacker, player);
+            let actor = self.actor_mut(id)?;
             actor.target = Some(attacker);
             actor.threshold = BASE_THRESHOLD;
             let idle = actor

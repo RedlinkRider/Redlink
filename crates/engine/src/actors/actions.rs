@@ -8,6 +8,9 @@ use crate::level::{
 use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
 use redlink_definitions::{ActorSounds, GameDefinitions, SoundEffect, SoundId};
 
+/// `Chase` calls a monster that found the player keeps after it, in MBF.
+/// Source: `P_LookForPlayers`.
+const PLAYER_THRESHOLD: u8 = 60;
 /// Distance within which a monster notices a player behind it, in map units.
 pub(super) const MELEE_RANGE: f64 = 64.0;
 
@@ -312,8 +315,12 @@ impl RuntimeLevel {
         {
             return false;
         }
+        let rethinks = self.profile().monsters_rethink_targets();
         if let Some(actor) = self.actor_mut(id) {
             actor.target = Some(ActorTarget::Player);
+            if rethinks {
+                actor.threshold = PLAYER_THRESHOLD;
+            }
         }
         true
     }

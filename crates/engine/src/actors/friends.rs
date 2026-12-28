@@ -14,9 +14,6 @@ use redlink_definitions::actors::StateLabel;
 
 /// How near a friend comes to the one it follows. Source: `distfriend`.
 const FRIEND_DISTANCE: f64 = 128.0;
-/// `Chase` calls between two thoughts about the target. Source:
-/// `BASETHRESHOLD`.
-const PURSUIT_CALLS: u8 = 100;
 /// How many blocks of the blockmap around it a monster searches first.
 const NEAR_BLOCKS: i32 = 4;
 /// Side of a block of the blockmap. Source: `MAPBLOCKUNITS`.
@@ -68,16 +65,18 @@ impl RuntimeLevel {
         all_around: bool,
     ) -> bool {
         if self.is_friend(id) {
-            self.look_for_monster(id, all_around)
+            self.return_to_last_enemy(id, player)
+                || self.look_for_monster(id, all_around)
                 || self.return_to_player(id, player)
         } else {
             self.look_for_player(id, player, all_around)
+                || self.return_to_last_enemy(id, player)
                 || self.look_for_monster(id, all_around)
         }
     }
 
     /// Lets friend `id` follow the player, seen or not.
-    fn return_to_player(
+    pub(super) fn return_to_player(
         &mut self,
         id: ActorId,
         player: Option<SightBody>,
@@ -128,7 +127,7 @@ impl RuntimeLevel {
     /// Whether actor `id` sees the living monster `other` and makes it its
     /// target. Often it leaves one to a healthy friend that fights it alone.
     /// Source: `PIT_FindTarget`.
-    fn targets_monster(
+    pub(super) fn targets_monster(
         &mut self,
         id: ActorId,
         other: ActorId,
@@ -162,42 +161,10 @@ impl RuntimeLevel {
             return false;
         }
         if let Some(actor) = self.actor_mut(id) {
+            actor.last_enemy = actor.target;
             actor.target = Some(ActorTarget::Actor(other));
         }
         true
-    }
-
-    /// Whether friend `id` turns from its `target` to another. From time to
-    /// time it looks for a new one, unless it sees an enemy that it fights. If
-    /// it only bites and has not lately, it goes back to the player. Source:
-    /// `A_Chase` in MBF.
-    pub(super) fn friend_changes_target(
-        &mut self,
-        id: ActorId,
-        target: SightBody,
-        player: Option<SightBody>,
-    ) -> bool {
-        let Some(actor) = self.actor(id) else { return false };
-        if !actor.flags().friend || actor.threshold != 0 {
-            return false;
-        }
-        let fights = !self.follows_friend(actor)
-            && self.check_sight(actor.sight_body(), target);
-        let only_bites =
-            !actor.state().is_some_and(|it| it.has(StateLabel::Missile));
-        let Some(actor) = self.actor_mut(id) else { return false };
-        if actor.pursuit > 0 {
-            actor.pursuit -= 1;
-            return false;
-        }
-        actor.pursuit = PURSUIT_CALLS;
-        if !fights && self.look_for_target(id, player, true) {
-            return true;
-        }
-        let Some(actor) = self.actor_mut(id) else { return false };
-        only_bites
-            && !std::mem::take(&mut actor.just_hit)
-            && self.return_to_player(id, player)
     }
 
     /// Notes that friend `id`, if it only bites, has just done so, and will
@@ -275,7 +242,7 @@ impl RuntimeLevel {
 }
 
 /// Whether `actor` has at least half of its first health.
-fn is_healthy(actor: &RuntimeActor) -> bool {
+pub(super) fn is_healthy(actor: &RuntimeActor) -> bool {
     let full = actor.state().map_or(0, |it| it.definition().health);
     actor.health().saturating_mul(2) >= full
 }
