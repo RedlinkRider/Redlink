@@ -433,6 +433,10 @@ BFG9000 wait for a new press. While ready, the weapon sways with the player's bo
 key, a new weapon or running out of ammo makes another weapon pending: the one in hand lowers and the new one rises. A
 dead player's weapon lowers out of view and stays there.
 
+While the player holds the chainsaw, or another weapon with `NOTHRUST` in
+[`weapons.txt`](../../crates/definitions/data/weapons.txt), nothing the player hurts is pushed, not even by a rocket
+fired before.
+
 The world tic resolves each attack the weapon reports (`WeaponAttack`): bullets of the pistol, shotgun and chaingun
 through `RuntimeLevel::fire_player_bullets`, the super shotgun's 20 wide pellets, the punch, the chainsaw's cut, or a
 missile. Autoaim (`P_BulletSlope`) traces 1024 units straight ahead, then 5.625 degrees to the left and to the right,

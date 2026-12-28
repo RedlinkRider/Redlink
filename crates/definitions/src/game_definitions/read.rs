@@ -18,6 +18,7 @@ use super::{
 use crate::LumpName;
 use crate::actors::{
     ActionFunction, ActorClass, ActorFlags, AmmoType, Mbf21Flag, Mbf21Flags,
+    WeaponFlag, WeaponFlags,
 };
 
 pub(super) const STATES: &str = include_str!("../../data/states.txt");
@@ -112,17 +113,24 @@ fn weapon(row: &str) -> Option<WeaponDefinition> {
         Err(_) => None,
     };
     let ammo_use = columns.next()?.parse().ok()?;
-    let mut states = columns.map(state_id);
+    let mut state = || columns.next().and_then(state_id);
+    let states = WeaponFirstStates {
+        select: state()?,
+        deselect: state()?,
+        ready: state()?,
+        fire: state()?,
+        flash: state()?,
+    };
+    let flags = columns.next().unwrap_or_default().split(',');
+    let bits = flags
+        .filter_map(WeaponFlag::from_name)
+        .fold(0, |bits, flag| bits | flag.bit());
+    let flags = WeaponFlags::from_bits(bits);
     Some(WeaponDefinition {
         ammo_type,
         ammo_use,
-        states: WeaponFirstStates {
-            select: states.next()??,
-            deselect: states.next()??,
-            ready: states.next()??,
-            fire: states.next()??,
-            flash: states.next()??,
-        },
+        flags,
+        states,
     })
 }
 

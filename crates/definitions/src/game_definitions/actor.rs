@@ -1,7 +1,7 @@
 //! The properties of one actor class.
 
 use super::{FirstStates, ThingGroups};
-use crate::actors::{ActorClass, ActorFlags, AmmoType};
+use crate::actors::{ActorClass, ActorFlags, AmmoType, WeaponFlags};
 
 /// The number of a sound effect, as in DeHackEd; 0 is none. See the
 /// [example](ActorDefinition).
@@ -271,6 +271,8 @@ pub struct WeaponDefinition {
     pub ammo_type: Option<AmmoType>,
     /// Ammunition used per attack.
     pub ammo_use: u16,
+    /// How it differs from other weapons, by the names of MBF21.
+    pub flags: WeaponFlags,
     /// Where each thing it can do starts in the states.
     pub states: super::WeaponFirstStates,
 }

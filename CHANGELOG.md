@@ -57,6 +57,9 @@
 
 ### Fixed bugs
 
+- Nothing the player hurts is pushed while the chainsaw is in hand, as in the original. Rockets fired
+  before the change still pushed.
+
 - Voodoo dolls glide on over a floor at -32768 and keep pushing against an object until it is gone,
   as in the original. KDiKDiZD's hidden machinery stopped without this, such as its first door.
 

@@ -5,7 +5,9 @@ use crate::level::{
     ActorId, ActorState, ActorTarget, RuntimeActor, RuntimeActorSpawn,
     RuntimeLevel, SightBody,
 };
-use redlink_definitions::actors::{ActorClass, Mbf21Flag, StateLabel};
+use redlink_definitions::actors::{
+    ActorClass, Mbf21Flag, StateLabel, WeaponFlag, WeaponFlags,
+};
 
 /// `Chase` calls a damaged actor keeps its new target. Source:
 /// `BASETHRESHOLD`.
@@ -18,9 +20,22 @@ pub(super) struct DamageSource {
     pub(super) attacker: Option<ActorTarget>,
     /// The attacker itself or its missile, which thrust pushes away from.
     pub(super) inflictor: SightBody,
-    /// Whether the damage pushes the victim. Source: the chainsaw case in
-    /// `P_DamageMobj`.
+    /// Whether the damage pushes the victim.
     pub(super) thrusts: bool,
+}
+
+impl DamageSource {
+    /// Whether the damage pushes the victim while the player holds a weapon
+    /// with the flags `player`.
+    ///
+    /// QUIRK: the original looks at the weapon the player holds now, not the
+    /// one that dealt the damage. A rocket pushes nobody if the player has
+    /// changed to the chainsaw before it hits. Source: `P_DamageMobj`.
+    pub(super) fn pushes(self, player: WeaponFlags) -> bool {
+        let held_back = self.attacker == Some(ActorTarget::Player)
+            && player.has(WeaponFlag::NoThrust);
+        self.thrusts && !held_back
+    }
 }
 
 impl RuntimeLevel {
@@ -58,21 +73,6 @@ impl RuntimeLevel {
         self.damage_by(id, amount, source, attacker)
     }
 
-    /// [`Self::damage_actor`] without the thrust, as the chainsaw cuts.
-    pub(super) fn damage_actor_unpushed(
-        &mut self,
-        id: ActorId,
-        amount: u16,
-        attacker: SightBody,
-    ) -> Option<u16> {
-        let source = DamageSource {
-            attacker: Some(ActorTarget::Player),
-            inflictor: attacker,
-            thrusts: false,
-        };
-        self.damage_by(id, amount, Some(source), Some(attacker))
-    }
-
     /// Classic `P_DamageMobj`: takes `amount` from a living shootable
     /// actor's health and returns the health lost. The damage thrusts the
     /// actor away from the source's inflictor. A survivor may enter its
@@ -100,7 +100,8 @@ impl RuntimeLevel {
         {
             actor.momentum = [0.0; 3];
         }
-        if let Some(source) = source.filter(|source| source.thrusts) {
+        let weapon = self.player_weapon();
+        if let Some(source) = source.filter(|it| it.pushes(weapon)) {
             self.thrust_actor(id, amount, source.inflictor);
         }
         let actor = self.actor_mut(id)?;

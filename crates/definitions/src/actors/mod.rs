@@ -26,7 +26,7 @@ pub use boss_death::{
 };
 pub use mbf21_flags::{Mbf21Flag, Mbf21Flags};
 pub use states::StateLabel;
-pub use weapons::{AmmoType, WEAPONS, WeaponType};
+pub use weapons::{AmmoType, WEAPONS, WeaponFlag, WeaponFlags, WeaponType};
 
 /// Actor classes, named by their community class names.
 ///

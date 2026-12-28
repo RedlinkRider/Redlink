@@ -54,10 +54,6 @@ impl SectorMovers {
         level.set_player_shadow(
             player.inventory().powers().invisibility_tics() > 0,
         );
-        level.set_player_fights_by_hand(matches!(
-            player.inventory().ready_weapon(),
-            WeaponType::Fist | WeaponType::Chainsaw
-        ));
     }
 
     /// Steps the player's weapon, alerts monsters that hear it start an
@@ -76,6 +72,7 @@ impl SectorMovers {
         if player.take_weapon_noise() {
             level.noise_alert(player.position());
         }
+        level.set_player_weapon(player.inventory().weapon_flags());
         let shooter = player.sight_body();
         let angle = player.yaw_radians().to_degrees();
         let aim = (angle, player.aim_slope());

@@ -13,6 +13,7 @@ use super::powers::{
     PlayerPowers, RADIATION_SUIT_TICS,
 };
 
+use redlink_definitions::actors::WeaponFlags;
 pub use redlink_definitions::actors::{AmmoType, WeaponType};
 
 /// Health, armor, ammunition, weapons and powers gained from pickups.
@@ -253,6 +254,11 @@ impl PlayerInventory {
         game: &'static GameDefinitions,
     ) {
         self.game = Definitions(game);
+    }
+
+    /// The flags of the weapon in hand.
+    pub(crate) fn weapon_flags(self) -> WeaponFlags {
+        self.game.0.weapon(self.ready_weapon).flags
     }
 
     /// The ammunition the weapon in hand uses; `None` if it uses none.

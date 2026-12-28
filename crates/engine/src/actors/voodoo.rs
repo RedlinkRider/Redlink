@@ -75,7 +75,8 @@ impl RuntimeLevel {
         player: Option<SightBody>,
     ) {
         let damage = self.player_damage(amount);
-        if let Some(source) = source.filter(|source| source.thrusts) {
+        let weapon = self.player_weapon();
+        if let Some(source) = source.filter(|it| it.pushes(weapon)) {
             self.thrust_actor(doll, damage, source.inflictor);
         }
         let attacker = source

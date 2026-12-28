@@ -63,7 +63,7 @@ impl RuntimeLevel {
                 angle += self.random_mut().difference() * SPREAD_STEP_DEGREES;
             }
             let path = ShotPath::new(start, angle, slope, MISSILE_RANGE);
-            self.player_line_attack(player, path, damage, None, true);
+            self.player_line_attack(player, path, damage, None);
         }
     }
 
@@ -87,7 +87,7 @@ impl RuntimeLevel {
                 slope + tilt,
                 MISSILE_RANGE,
             );
-            self.player_line_attack(player, path, damage, None, true);
+            self.player_line_attack(player, path, damage, None);
         }
     }
 
@@ -117,7 +117,6 @@ impl RuntimeLevel {
             path,
             damage,
             Some(StateId::PUNCH_PUFF),
-            true,
         );
         let target = self.actor(aim?.0)?.position();
         Some(angle_between(player.position, target))
@@ -144,7 +143,7 @@ impl RuntimeLevel {
         let aim = self.aim_line(start, angle, range);
         let slope = aim.map_or(0.0, |(_, slope)| slope);
         let path = ShotPath::new(start, angle, slope, range);
-        self.player_line_attack(player, path, damage, None, false);
+        self.player_line_attack(player, path, damage, None);
         let target = self.actor(aim?.0)?.position();
         let toward = angle_between(player.position, target);
         Some(saw_turn(angle_degrees, toward))
@@ -319,7 +318,6 @@ impl RuntimeLevel {
         path: ShotPath,
         damage: u16,
         puff_state: Option<StateId>,
-        thrusts: bool,
     ) {
         let wall_hit = self.bullet_wall_hit(path);
         let wall = wall_hit.map_or(1.0, |wall| wall.fraction);
@@ -335,11 +333,7 @@ impl RuntimeLevel {
                 damage,
                 puff_state,
             );
-            if thrusts {
-                self.damage_actor(hit.actor, damage, Some(player));
-            } else {
-                self.damage_actor_unpushed(hit.actor, damage, player);
-            }
+            self.damage_actor(hit.actor, damage, Some(player));
         } else if let Some(wall) = wall_hit {
             self.spawn_wall_puff(path, wall, puff_state);
         }

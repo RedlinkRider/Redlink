@@ -2,7 +2,8 @@ use super::*;
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{ActorTarget, MoveDirection};
 use crate::movers::tests::{corridor, door_sector, p};
-use redlink_definitions::{CompatOption, CompatOptions};
+use redlink_definitions::actors::WeaponType;
+use redlink_definitions::{CompatOption, CompatOptions, GameDefinitions};
 
 const ZOMBIEMAN: u16 = 3004;
 const TRIES: usize = 100;
@@ -86,7 +87,8 @@ fn monsters_that_shoot_back_away_from_those_that_bite() {
     );
     // The player's fist does, but not a gun.
     assert!(!level.backs_away(id, 100.));
-    level.set_player_fights_by_hand(true);
+    let fist = GameDefinitions::builtin().weapon(WeaponType::Fist);
+    level.set_player_weapon(fist.flags);
     assert!(level.backs_away(id, 191.) && !level.backs_away(id, 192.));
     // So does a friendly demon nearby, but not an imp.
     for (kind, expected) in [(DEMON, true), (IMP, false)] {

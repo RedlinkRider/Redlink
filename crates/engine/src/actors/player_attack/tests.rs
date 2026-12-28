@@ -1,5 +1,6 @@
 use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody};
-use redlink_definitions::actors::ActorClass;
+use redlink_definitions::GameDefinitions;
+use redlink_definitions::actors::{ActorClass, WeaponType};
 
 const ZOMBIEMAN: u16 = 3004;
 const WALL: usize = 4;
@@ -200,11 +201,16 @@ fn the_chainsaw_cuts_only_within_65_units_and_pulls_toward_its_victim() {
 }
 
 #[test]
-fn the_chainsaw_pushes_nothing_but_a_punch_does() {
+fn nothing_is_pushed_while_the_player_holds_the_chainsaw() {
+    let flags = |weapon| GameDefinitions::builtin().weapon(weapon).flags;
     let (mut level, id) = room(point(60., 0.), false);
     level.actor_mut(id).unwrap().health = 1000;
+    level.set_player_weapon(flags(WeaponType::Chainsaw));
     level.player_saw(player(), 0.);
+    // Whatever hits it, such as a rocket fired before.
+    level.damage_actor(id, 20, Some(player()));
     assert_eq!(level.actor(id).unwrap().momentum, [0.0; 3]);
+    level.set_player_weapon(flags(WeaponType::Fist));
     level.player_punch(player(), 0., false);
     assert_ne!(level.actor(id).unwrap().momentum, [0.0; 3]);
 }

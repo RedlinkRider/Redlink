@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
+use redlink_definitions::actors::WeaponFlags;
 use redlink_definitions::{GameDefinitions, GameMission};
 
 use super::super::deep_water::water_controls;
@@ -115,7 +116,7 @@ impl RuntimeLevel {
             level_tics: 0,
             player_angle_degrees: 0.0,
             player_shadow: false,
-            player_fights_by_hand: false,
+            player_weapon: WeaponFlags::default(),
             ghost_monsters: true,
             missing_weapons: &[],
             mission: GameMission::Doom,

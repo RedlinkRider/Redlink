@@ -5,7 +5,7 @@ use crate::level::{
     ActorId, ActorTarget, CeilingDirection, MapPoint, RuntimeActor,
     RuntimeLevel, SightBody,
 };
-use redlink_definitions::actors::{ActorClass, StateLabel};
+use redlink_definitions::actors::{ActorClass, StateLabel, WeaponFlag};
 
 /// The random byte below which a monster stops as it leaves the lift. Source:
 /// `P_SmartMove`.
@@ -90,7 +90,9 @@ impl RuntimeLevel {
             return false;
         };
         let keeps_off = match target {
-            ActorTarget::Player => self.player_fights_by_hand(),
+            ActorTarget::Player => {
+                self.player_weapon().has(WeaponFlag::FleeMelee)
+            }
             ActorTarget::Actor(other) => {
                 distance < MONSTER_REACH && shoots(other).is_none()
             }

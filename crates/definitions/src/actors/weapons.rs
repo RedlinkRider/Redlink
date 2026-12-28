@@ -104,3 +104,86 @@ pub const WEAPONS: [ActorClass; 9] = [
     ActorClass::Chainsaw,
     ActorClass::SuperShotgun,
 ];
+
+/// One of MBF21's flags of a weapon.
+///
+/// ```
+/// use redlink_definitions::actors::WeaponFlag;
+///
+/// assert_eq!(WeaponFlag::from_name("silent"), Some(WeaponFlag::Silent));
+/// assert_eq!(WeaponFlag::Silent.bit(), 2);
+/// ```
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum WeaponFlag {
+    /// Nothing the player hurts is pushed while this is in hand, as with the
+    /// chainsaw.
+    NoThrust = 0x1,
+    /// Firing it alerts no monsters.
+    Silent = 0x2,
+    /// Waits for a new press of attack after a change to it, as the rocket
+    /// launcher.
+    NoAutoFire = 0x4,
+    /// Monsters take it for a melee weapon and may keep away.
+    FleeMelee = 0x8,
+    /// Ammunition for another weapon may change it.
+    AutoSwitchFrom = 0x10,
+    /// No ammunition changes to it.
+    NoAutoSwitchTo = 0x20,
+}
+
+/// The names patches give the flags.
+const FLAG_NAMES: [(&str, WeaponFlag); 6] = [
+    ("NOTHRUST", WeaponFlag::NoThrust),
+    ("SILENT", WeaponFlag::Silent),
+    ("NOAUTOFIRE", WeaponFlag::NoAutoFire),
+    ("FLEEMELEE", WeaponFlag::FleeMelee),
+    ("AUTOSWITCHFROM", WeaponFlag::AutoSwitchFrom),
+    ("NOAUTOSWITCHTO", WeaponFlag::NoAutoSwitchTo),
+];
+
+impl WeaponFlag {
+    /// The flag a patch calls `name`, in any case. See the [example](Self).
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        FLAG_NAMES
+            .iter()
+            .find(|(known, _)| known.eq_ignore_ascii_case(name))
+            .map(|&(_, flag)| flag)
+    }
+
+    /// Its bit in a number that has them all. See the [example](Self).
+    #[must_use]
+    pub const fn bit(self) -> u32 {
+        self as u32
+    }
+}
+
+/// MBF21's flags of a weapon. The original keeps these rules for single
+/// weapons.
+///
+/// ```
+/// use redlink_definitions::GameDefinitions;
+/// use redlink_definitions::actors::{WeaponFlag, WeaponFlags, WeaponType};
+///
+/// let saw = GameDefinitions::builtin().weapon(WeaponType::Chainsaw);
+/// assert!(saw.flags.has(WeaponFlag::NoThrust));
+/// assert!(!saw.flags.has(WeaponFlag::Silent));
+/// assert_eq!(WeaponFlags::from_bits(0x29), saw.flags);
+/// ```
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct WeaponFlags(u32);
+
+impl WeaponFlags {
+    /// The flags with their bits in `bits`. See the [example](Self).
+    #[must_use]
+    pub const fn from_bits(bits: u32) -> Self {
+        Self(bits)
+    }
+
+    /// Whether `flag` is among them. See the [example](Self).
+    #[must_use]
+    pub const fn has(self, flag: WeaponFlag) -> bool {
+        self.0 & flag.bit() != 0
+    }
+}

@@ -7,7 +7,9 @@ use crate::random::GameplayRandom;
 use crate::specials::{
     KeyColor, KeyItem, LineSpecial, SectorSpecial, decode_line_special,
 };
-use redlink_definitions::actors::{ActorClass, BossDeathSpecial, WeaponType};
+use redlink_definitions::actors::{
+    ActorClass, BossDeathSpecial, WeaponFlags, WeaponType,
+};
 use redlink_definitions::{GameMission, LumpName, MapFormat, MapNodeChild};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -569,9 +571,8 @@ pub struct RuntimeLevel {
     /// Whether the player is invisible, which spoils monsters' aim.
     /// Source: `MF_SHADOW` on the player.
     player_shadow: bool,
-    /// Whether the player holds a fist or chainsaw, which reach no further
-    /// than a body.
-    player_fights_by_hand: bool,
+    /// The flags of the weapon in the player's hand.
+    player_weapon: WeaponFlags,
     /// Whether arch-viles raise crushed corpses as ghost monsters, as the
     /// original does. Source: Boom's `comp_vile`.
     ghost_monsters: bool,
@@ -897,13 +898,14 @@ impl RuntimeLevel {
         self.player_shadow = shadow;
     }
 
-    pub(crate) const fn player_fights_by_hand(&self) -> bool {
-        self.player_fights_by_hand
+    /// The flags of the weapon in the player's hand.
+    pub(crate) const fn player_weapon(&self) -> WeaponFlags {
+        self.player_weapon
     }
 
-    /// Sets whether the player holds a fist or chainsaw.
-    pub(crate) const fn set_player_fights_by_hand(&mut self, by_hand: bool) {
-        self.player_fights_by_hand = by_hand;
+    /// Sets the flags of the weapon in the player's hand.
+    pub(crate) const fn set_player_weapon(&mut self, flags: WeaponFlags) {
+        self.player_weapon = flags;
     }
 
     /// How many gameplay random numbers the level has drawn, across new games.
