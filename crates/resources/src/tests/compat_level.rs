@@ -74,6 +74,21 @@ fn a_declared_level_wins_over_the_maps() {
 }
 
 #[test]
+fn a_patch_of_version_2021_asks_for_mbf21_unless_the_wad_names_a_level() {
+    for (patch, expected) in [
+        ("Doom version = 2021\r\nPatch format = 6\r\n", CompatLevel::Mbf21),
+        ("doom version=2021", CompatLevel::Mbf21),
+        ("Doom version = 21\nPatch format = 6\n", CompatLevel::Boom),
+    ] {
+        let mut lumps = map("MAP01", 242, 0);
+        lumps.push(lump("DEHACKED", patch));
+        assert_eq!(level(&lumps), expected, "{patch}");
+        lumps.push(lump("COMPLVL", "mbf"));
+        assert_eq!(level(&lumps), CompatLevel::Mbf);
+    }
+}
+
+#[test]
 fn hexen_format_records_are_not_read_as_doom_ones() {
     let mut lumps = map("MAP01", 242, 0x80);
     lumps.push(lump("BEHAVIOR", ""));

@@ -66,7 +66,7 @@ profile, and hand the player their damage and the items they touch. The
 evidence in the records of [line specials](../architecture/line-specials.md#compatibility-status) and
 [sector movers](../architecture/sector-movers.md#compatibility-status):
 
-* choosing the rules from `COMPLVL` or the specials the maps use, and single rules by a WAD's `OPTIONS` lump: those
+* choosing the rules from `COMPLVL`, a patch of version 2021 or the specials the maps use, and single rules by a WAD's `OPTIONS` lump: those
   about telefrags, dead players, arch-viles, pain elementals, doors, floors, stairs, tag 0 and god mode;
 * `ANIMATED` and `SWITCHES` lumps;
 * generalized doors, locked ones included, when used, crossed or shot;

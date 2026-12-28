@@ -21,6 +21,9 @@ const LINEDEF_SPECIAL: usize = 6;
 const SECTOR_SIZE: usize = 26;
 const SECTOR_SPECIAL: usize = 22;
 
+/// The version that patches name to use MBF21's additions. Source: DECOHack.
+const MBF21_PATCH_VERSION: &str = "2021";
+
 /// The greatest value of `friend_distance`. Source: MBF's `defaults`.
 const MAX_FRIEND_DISTANCE: u16 = 999;
 
@@ -39,9 +42,10 @@ impl ResourceStore {
     ///
     /// 1. The base IWAD is Doom 1.9.
     /// 2. The WAD's own `COMPLVL` lump names the level.
-    /// 3. Any line or sector special in its maps that exists only from Boom
+    /// 3. Its own `DEHACKED` lump names version 2021, which means MBF21.
+    /// 4. Any line or sector special in its maps that exists only from Boom
     ///    on gives Boom.
-    /// 4. Everything else is Doom 1.9.
+    /// 5. Everything else is Doom 1.9.
     ///
     /// ```
     /// use redlink_definitions::CompatLevel;
@@ -64,6 +68,13 @@ impl ResourceStore {
         }
         if let Some(level) = self.declared_level(mount) {
             return level;
+        }
+        if self.has_mbf21_patch(mount) {
+            info!(
+                wad = self.mount_source(mount),
+                "using MBF21 rules for this WAD, whose patch names version 2021"
+            );
+            return CompatLevel::Mbf21;
         }
         let Some(found) = first_boom_special(wad) else {
             return CompatLevel::Doom19;
@@ -133,6 +144,18 @@ impl ResourceStore {
             })
             .last()?;
         Some(String::from_utf8_lossy(self.bytes(lump).ok()?))
+    }
+
+    /// Whether the WAD's own `DEHACKED` lump says that it needs MBF21.
+    fn has_mbf21_patch(&self, mount: MountId) -> bool {
+        self.own_text(mount, "DEHACKED").is_some_and(|text| {
+            text.lines().filter_map(|line| line.split_once('=')).any(
+                |(name, value)| {
+                    name.trim().eq_ignore_ascii_case("Doom version")
+                        && value.trim() == MBF21_PATCH_VERSION
+                },
+            )
+        })
     }
 
     /// The level named by the WAD's own `COMPLVL` lump, if it is a known one.
