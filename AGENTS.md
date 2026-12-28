@@ -176,6 +176,12 @@ Run the full `cargo xtask check` after the narrow check is green.
 
 [Verification methodology](docs/verification.md) describes which check proves which claim, and how to run and report it.
 
+## Temporary measures
+
+Debug switches, environment-variable hooks, dump code and scratch edits are for
+investigation only. Never stage or commit them. Keep them few and in known places, and
+remove them before staging. Search the diff for them before every `git add`.
+
 ## Resolving ambiguity
 
 Use the owner's instructions, architecture and coding rules to settle choices
