@@ -179,7 +179,8 @@ impl RuntimeLevel {
     }
 
     /// Where actor `id` walks to instead of `target`: a friend that is too
-    /// near to the one it follows turns away. Source: `P_NewChaseDir` in MBF.
+    /// near to the one it follows turns away, unless that one is on a lift,
+    /// where all crowd together. Source: `P_NewChaseDir` in MBF.
     pub(super) fn friend_keeps_distance(
         &self,
         id: ActorId,
@@ -191,7 +192,10 @@ impl RuntimeLevel {
         };
         let from = actor.position();
         let (dx, dy) = (target.x - from.x, target.y - from.y);
-        if approx_distance(dx, dy) >= FRIEND_DISTANCE {
+        if approx_distance(dx, dy) >= FRIEND_DISTANCE
+            || self.is_on_lift(target)
+            || self.ceiling_moves_over(id).is_some()
+        {
             return target;
         }
         MapPoint { x: from.x - dx, y: from.y - dy }

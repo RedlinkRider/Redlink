@@ -30,6 +30,8 @@ pub enum CompatOption {
     Skull,
     /// `comp_stairs`: stairs count busy sectors as steps.
     Stairs,
+    /// `comp_staylift`: monsters walk off a lift their target stands on.
+    StayLift,
     /// `comp_telefrag`: monsters telefrag on MAP30 alone, but all of them.
     Telefrag,
     /// `comp_vile`: arch-viles raise crushed corpses as ghosts.
@@ -40,6 +42,8 @@ pub enum CompatOption {
     Zombie,
     /// `help_friends`: monsters turn on those that hurt a friend badly.
     HelpFriends,
+    /// `monster_avoid_hazards`: monsters keep away from moving ceilings.
+    MonsterAvoidHazards,
     /// `monster_infighting`: monsters turn on others that hurt them.
     MonsterInfighting,
     /// `monsters_remember`: monsters go back to an earlier enemy.
@@ -83,11 +87,13 @@ const OPTIONS: &[Known] = &[
     known("comp_pursuit", CompatOption::Pursuit, Mbf, [1, 1, 0, 1]),
     known("comp_skull", CompatOption::Skull, Boom, [1, 0, 0, 0]),
     known("comp_stairs", CompatOption::Stairs, Boom, [1, 0, 0, 0]),
+    known("comp_staylift", CompatOption::StayLift, Mbf, [1, 1, 0, 0]),
     known("comp_telefrag", CompatOption::Telefrag, Boom, [1, 1, 0, 0]),
     known("comp_vile", CompatOption::Vile, Boom, [1, 0, 0, 0]),
     known("comp_zerotags", CompatOption::ZeroTags, Boom, [1, 0, 0, 0]),
     known("comp_zombie", CompatOption::Zombie, Boom, [1, 1, 0, 1]),
     known("help_friends", CompatOption::HelpFriends, Mbf, [0, 0, 0, 0]),
+    known("monster_avoid_hazards", CompatOption::MonsterAvoidHazards, Mbf, [0, 0, 1, 1]),
     known("monster_infighting", CompatOption::MonsterInfighting, Mbf, [1, 1, 1, 1]),
     known("monsters_remember", CompatOption::MonstersRemember, Boom, [0, 1, 1, 1]),
 ];

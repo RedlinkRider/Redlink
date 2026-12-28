@@ -372,6 +372,10 @@ From Boom on, a monster that turns on another remembers its earlier enemy, the p
 `Chase`: every 100 calls a monster that does not see its target looks for another. MBF21 turns that off for all but
 friends. Helion has neither rule.
 
+`careful_step` wraps each step of MBF's monsters. One that gets below a moving ceiling turns back, always if it sinks
+and mostly if it rises, and one that shares a lift with its target mostly stays on it. The movers tell the level at the
+start of a tic what moves (`MovingSectors`).
+
 ## Special attacks and behavior
 
 Each follows the action function of the same name, with its classic numbers:

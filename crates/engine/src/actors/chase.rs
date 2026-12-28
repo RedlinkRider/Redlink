@@ -62,7 +62,7 @@ impl RuntimeLevel {
         }
         let Some(actor) = self.actor_mut(id) else { return };
         actor.move_count = actor.move_count.saturating_sub(1);
-        if actor.move_count < 0 || !self.move_actor(id, player) {
+        if actor.move_count < 0 || !self.careful_step(id, player) {
             self.new_chase_direction(id, target.position, player);
         }
         let game = self.definitions();
@@ -204,7 +204,7 @@ impl RuntimeLevel {
         if let Some(actor) = self.actor_mut(id) {
             actor.move_direction = Some(direction);
         }
-        if !self.move_actor(id, player) {
+        if !self.careful_step(id, player) {
             return false;
         }
         let count = self.random_mut().byte() & 15;
@@ -221,7 +221,11 @@ impl RuntimeLevel {
     /// counts as a successful move; the doors among them are queued for the
     /// sector movers to open. In mud the step is shorter. On ice the actor
     /// pushes off instead, and its momentum carries it.
-    fn move_actor(&mut self, id: ActorId, player: Option<SightBody>) -> bool {
+    pub(super) fn move_actor(
+        &mut self,
+        id: ActorId,
+        player: Option<SightBody>,
+    ) -> bool {
         let Some(actor) = self.actor(id) else { return false };
         let (Some(direction), Some(state)) =
             (actor.move_direction, actor.state)

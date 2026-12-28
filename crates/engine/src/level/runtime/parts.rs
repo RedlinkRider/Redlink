@@ -9,6 +9,7 @@ use super::super::deep_water::water_controls;
 use super::super::friction::sector_friction;
 use super::super::light_transfer::borrowed_lights;
 use super::grid::{build_line_grid, build_thing_grid};
+use super::moving::{MovingSectors, lift_tags};
 use super::sides::Sides;
 use super::spatial::sector_boxes;
 use super::{
@@ -67,6 +68,7 @@ impl RuntimeLevel {
         let sector_friction = sector_friction(&lines, &sectors);
         let borrowed_lights = borrowed_lights(&lines, &sectors);
         let water_controls = water_controls(&lines, &sectors);
+        let lift_tags = lift_tags(&lines);
         Self {
             sector_friction,
             borrowed_lights,
@@ -118,6 +120,8 @@ impl RuntimeLevel {
             step_ids: Vec::new(),
             any_touchy: true,
             sides: Sides::default(),
+            moving: MovingSectors::default(),
+            lift_tags,
             events: TicEvents::default(),
             brain: BossBrain::default(),
         }

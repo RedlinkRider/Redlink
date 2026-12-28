@@ -1,6 +1,7 @@
 use redlink_resources::MapNodeChild;
 
 use super::super::grid::build_thing_grid;
+use super::super::moving::lift_tags;
 use super::super::parts::{LevelParts, RuntimeSubsectors};
 use super::super::{
     BossDeathSpecial, CompatibilityProfile, Definitions, KeyPickup,
@@ -297,6 +298,7 @@ impl RuntimeLevel {
         self.sector_friction = sector_friction(&self.lines, &self.sectors);
         self.borrowed_lights = borrowed_lights(&self.lines, &self.sectors);
         self.water_controls = water_controls(&self.lines, &self.sectors);
+        self.lift_tags = lift_tags(&self.lines);
     }
 
     /// Puts a switch texture on the front side of a test line.

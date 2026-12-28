@@ -46,8 +46,9 @@ pub use runtime::{
     SkillLevel, SoundEvent, SoundOrigin,
 };
 pub(crate) use runtime::{
-    Definitions, DollHit, LineCandidates, LineEffect, MoveDirection, Opening,
-    PlayerHit, SavedLevel, StateTic, spawn_angle_degrees,
+    CeilingDirection, Definitions, DollHit, LineCandidates, LineEffect,
+    MoveDirection, Opening, PlayerHit, SavedLevel, StateTic,
+    spawn_angle_degrees,
 };
 pub use sky_transfer::{SkyTransfer, sky_transfers};
 pub(crate) use teleport::SilentArrival;

@@ -8,7 +8,7 @@ use super::occupants::{
 };
 use super::{SectorMovers, UseOutcome, stone_move_tic, target_sectors};
 use crate::clock::SimulationRate;
-use crate::level::{RuntimeLevel, RuntimeSectorId};
+use crate::level::{CeilingDirection, RuntimeLevel, RuntimeSectorId};
 use crate::specials::{
     CeilingAction, CeilingMove, CeilingTarget, CrusherAction, CrusherSound,
     FloorAction, FloorTarget, PlaneDirection,
@@ -117,6 +117,16 @@ impl SectorMovers {
 }
 
 impl CeilingMover {
+    /// Which way it goes, unless it is stopped.
+    pub(super) fn direction(&self) -> Option<CeilingDirection> {
+        let direction = if self.going_up {
+            CeilingDirection::Up
+        } else {
+            CeilingDirection::Down
+        };
+        (!self.stopped).then_some(direction)
+    }
+
     /// `front` is the sector in front of the activating line, for actions
     /// that copy it.
     fn start(

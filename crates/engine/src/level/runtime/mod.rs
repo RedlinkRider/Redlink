@@ -22,6 +22,7 @@ mod grid;
 mod line_candidates;
 mod line_effect;
 mod map_data;
+mod moving;
 mod parts;
 mod saved;
 mod sides;
@@ -46,6 +47,8 @@ pub use actor::{
 pub(crate) use actor::{MoveDirection, StateTic, spawn_angle_degrees};
 use events::TicEvents;
 pub(crate) use events::{DollHit, PlayerHit};
+pub(crate) use moving::CeilingDirection;
+use moving::MovingSectors;
 use redlink_definitions::GameDefinitions;
 use sides::Sides;
 pub use sight::SightBody;
@@ -566,6 +569,10 @@ pub struct RuntimeLevel {
     pub(crate) any_touchy: bool,
     /// Who can be on either side of a fight between monsters.
     pub(crate) sides: Sides,
+    /// What moves, for monsters to watch out for.
+    pub(crate) moving: MovingSectors,
+    /// The tags whose sectors a line makes a lift.
+    pub(crate) lift_tags: BTreeSet<i32>,
     brain: BossBrain,
 }
 

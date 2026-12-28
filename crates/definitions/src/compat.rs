@@ -291,6 +291,10 @@ impl Default for CompatibilityFlags {
 /// assert!(!boom.monsters_rethink_targets() && mbf.monsters_rethink_targets());
 /// assert!(mbf.monsters_infight() && !mbf.monsters_help_friends());
 ///
+/// // MBF's monsters watch out for crushers, and ride lifts with their target.
+/// assert!(!boom.monsters_avoid_moving_ceilings() && !boom.monsters_stay_on_lifts());
+/// assert!(mbf.monsters_avoid_moving_ceilings() && mbf.monsters_stay_on_lifts());
+///
 /// // A map cannot run by ID24's rules yet.
 /// let id24 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Id24);
 /// assert_eq!(id24.unsupported_standard(), Some(CompatibilityStandard::Id24));
@@ -597,6 +601,20 @@ impl CompatibilityProfile {
     #[must_use]
     pub fn monsters_rethink_targets(self) -> bool {
         !self.turns_on(CompatOption::Pursuit)
+    }
+
+    /// Whether monsters turn back from ceilings that move, such as crushers.
+    /// Source: `monster_avoid_hazards`. See the [example](Self).
+    #[must_use]
+    pub fn monsters_avoid_moving_ceilings(self) -> bool {
+        self.turns_on(CompatOption::MonsterAvoidHazards)
+    }
+
+    /// Whether monsters mostly stay on a lift that their target is on, too.
+    /// Source: `comp_staylift`. See the [example](Self).
+    #[must_use]
+    pub fn monsters_stay_on_lifts(self) -> bool {
+        !self.turns_on(CompatOption::StayLift)
     }
 
     /// Whether monsters turn on those that hurt a friend of theirs badly.

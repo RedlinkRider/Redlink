@@ -9,6 +9,7 @@ mod attack;
 mod boss_death;
 mod bounce;
 mod brain;
+mod caution;
 mod chase;
 mod crush;
 mod damage;

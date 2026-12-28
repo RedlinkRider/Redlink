@@ -25,6 +25,7 @@ impl SectorMovers {
         }
         let target = player.as_deref().filter(|player| player.is_alive());
         let target = target.map(PlayerBody::sight_body);
+        self.warn_monsters(level);
         level.step_actors(target);
         self.run_monster_actions(level, target);
         self.run_doll_crossings(level, player.as_deref());

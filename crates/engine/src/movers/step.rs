@@ -23,6 +23,22 @@ impl SectorMovers {
         self.previous_planes.extend(level.sectors().map(plane_heights));
     }
 
+    /// Tells the monsters of `level` which ceilings and lifts move, if its
+    /// rules have them watch out.
+    pub(crate) fn warn_monsters(&self, level: &mut RuntimeLevel) {
+        let profile = level.profile();
+        if !profile.monsters_avoid_moving_ceilings()
+            && !profile.monsters_stay_on_lifts()
+        {
+            return;
+        }
+        let ceilings = self
+            .ceilings
+            .iter()
+            .filter_map(|(&id, mover)| Some((id, mover.direction()?)));
+        level.moving.refresh(ceilings, self.platforms.keys().copied());
+    }
+
     /// Scrolls every surface that does, and carries what stands on floors
     /// that do.
     pub(crate) fn scroll(
