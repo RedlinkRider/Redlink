@@ -11,6 +11,7 @@ pub use actor::{
     WeaponDefinition,
 };
 
+pub use arguments::StateArguments;
 pub use cheat::Cheat;
 pub use groups::ThingGroups;
 pub use names::NameTable;
@@ -24,6 +25,7 @@ use crate::{
 };
 
 mod actor;
+mod arguments;
 mod cheat;
 mod groups;
 mod names;
@@ -104,6 +106,8 @@ pub struct State {
     /// work with. Source: `misc1` and `misc2`, DeHackEd's `Unknown 1` and
     /// `Unknown 2`.
     pub misc: [i32; 2],
+    /// What its action function takes, if that is one of MBF21's.
+    pub arguments: StateArguments,
 }
 
 impl State {
@@ -750,7 +754,8 @@ impl GameDefinitions {
         (id != StateId::NULL).then_some(id)
     }
 
-    /// The state that [`ActionFunction::RandomJump`] in state `id` may go to.
+    /// The state besides the next that the action function in state `id` may go
+    /// to, as [`ActionFunction::RandomJump`] does.
     ///
     /// ```
     /// use redlink_definitions::actors::ActionFunction;
@@ -768,14 +773,19 @@ impl GameDefinitions {
     #[must_use]
     pub fn jump_from(&self, id: StateId) -> Option<StateId> {
         let state = self.state(id)?;
-        if state.action != Some(ActionFunction::RandomJump) {
+        let action = state.action?;
+        let number = if action == ActionFunction::RandomJump {
+            state.misc[0]
+        } else if action.names_a_state() {
+            state.arguments.get(0)?
+        } else {
             return None;
-        }
-        let target = StateId(u32::try_from(state.misc[0]).ok()?);
+        };
+        let target = StateId(u32::try_from(number).ok()?);
         self.state(target).map(|_| target)
     }
 
-    /// The states that follow from `first`, or that a random jump reaches,
+    /// The states that follow from `first`, or that a jump reaches,
     /// each once, in the order they follow. [`StateId::NULL`] ends a row of
     /// states and is no part of it.
     ///

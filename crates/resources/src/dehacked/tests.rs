@@ -328,6 +328,33 @@ fn a_state_can_be_fast_on_nightmare() {
 }
 
 #[test]
+fn states_have_arguments_for_their_action_functions() {
+    let (game, problems) = applied(
+        b"Frame 442\n\
+          Args1 = 40\n\
+          Args2 = 0\n\
+          Args3 = 7\n\
+          Args9 = 1\n\
+          Frame 443\n\
+          Args1 = 1\n\
+          [CODEPTR]\n\
+          Frame 442 = RadiusDamage\n",
+    );
+    assert_eq!(
+        problems,
+        [
+            "line 5: `Args9` is not supported yet",
+            "line 4: the action function of this frame takes no `Args3`",
+            "line 7: the action function of this frame takes no `Args1`",
+        ]
+    );
+    let state = game.state(StateId(442)).unwrap();
+    assert_eq!(state.action, Some(ActionFunction::RadiusDamage));
+    let arguments = [0, 1, 3].map(|it| state.arguments.get(it));
+    assert_eq!(arguments, [Some(40), Some(0), None]);
+}
+
+#[test]
 fn states_change_for_every_actor_that_shares_them() {
     // The demon and the spectre share state 477.
     let (game, problems) = applied(

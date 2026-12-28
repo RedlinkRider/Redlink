@@ -200,6 +200,31 @@ pub enum ActionFunction {
     /// `misc2` how much of their speed they keep, in 65536ths; 4 and a half
     /// unless above 0.
     Mushroom,
+    /// Hit the target in melee range: damage, sides of the die it is rolled
+    /// with, sound and reach.
+    MonsterMeleeAttack,
+    /// Fire bullets at the target: spread sideways and up and down, number,
+    /// damage and sides of the die it is rolled with.
+    MonsterBulletAttack,
+    /// Explode: damage and radius.
+    RadiusDamage,
+    /// Let monsters hear the target.
+    NoiseAlert,
+    /// Chase and raise corpses, as the arch-vile: the state to enter then and
+    /// the sound.
+    HealChase,
+    /// Go to a state if the health is below a number.
+    JumpIfHealthBelow,
+    /// Go to a state if the target is in sight, within a field of view.
+    JumpIfTargetInSight,
+    /// Go to a state if the target is nearer than a distance.
+    JumpIfTargetCloser,
+    /// Go to a state if all these flags are set: the original's and MBF21's.
+    JumpIfFlagsSet,
+    /// Set flags: the original's and MBF21's.
+    AddFlags,
+    /// Clear flags: the original's and MBF21's.
+    RemoveFlags,
 }
 
 /// The monsters `A_SpawnFly` can bring at a boss target. Source: the
@@ -334,7 +359,65 @@ impl ActionFunction {
             | Self::Die
             | Self::LineEffect
             | Self::Mushroom => CompatibilityStandard::Mbf,
+            Self::MonsterMeleeAttack
+            | Self::MonsterBulletAttack
+            | Self::RadiusDamage
+            | Self::NoiseAlert
+            | Self::HealChase
+            | Self::JumpIfHealthBelow
+            | Self::JumpIfTargetInSight
+            | Self::JumpIfTargetCloser
+            | Self::JumpIfFlagsSet
+            | Self::AddFlags
+            | Self::RemoveFlags => CompatibilityStandard::Mbf21,
         }
+    }
+
+    /// How many [arguments](crate::StateArguments) this action function takes
+    /// from its state.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::ActionFunction;
+    ///
+    /// assert_eq!(ActionFunction::RadiusDamage.argument_count(), 2);
+    /// // Those of MBF use other numbers of the state.
+    /// assert_eq!(ActionFunction::Mushroom.argument_count(), 0);
+    /// ```
+    #[must_use]
+    pub const fn argument_count(self) -> usize {
+        match self {
+            Self::MonsterBulletAttack => 5,
+            Self::MonsterMeleeAttack => 4,
+            Self::JumpIfFlagsSet => 3,
+            Self::RadiusDamage
+            | Self::HealChase
+            | Self::JumpIfHealthBelow
+            | Self::JumpIfTargetInSight
+            | Self::JumpIfTargetCloser
+            | Self::AddFlags
+            | Self::RemoveFlags => 2,
+            _ => 0,
+        }
+    }
+
+    /// Whether the first argument is the number of a state to go to.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::ActionFunction;
+    ///
+    /// assert!(ActionFunction::JumpIfHealthBelow.names_a_state());
+    /// assert!(!ActionFunction::RadiusDamage.names_a_state());
+    /// ```
+    #[must_use]
+    pub const fn names_a_state(self) -> bool {
+        matches!(
+            self,
+            Self::HealChase
+                | Self::JumpIfHealthBelow
+                | Self::JumpIfTargetInSight
+                | Self::JumpIfTargetCloser
+                | Self::JumpIfFlagsSet
+        )
     }
 
     /// The missile class this action function fires, if any.
@@ -366,6 +449,7 @@ impl ActionFunction {
             Self::PosAttack
                 | Self::SPosAttack
                 | Self::CPosAttack
+                | Self::MonsterBulletAttack
                 | Self::FirePistol
                 | Self::FireShotgun
                 | Self::FireShotgun2

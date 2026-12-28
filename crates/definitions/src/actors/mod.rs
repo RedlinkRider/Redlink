@@ -359,6 +359,19 @@ impl ActorFlags {
         }
     }
 
+    /// The bits of the original's flags, as [`Self::with_bits`] takes them.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::ActorFlags;
+    ///
+    /// let flags = ActorFlags::default().with_bits(0x2 | 0x4);
+    /// assert_eq!(flags.bits(), 0x6);
+    /// ```
+    #[must_use]
+    pub fn bits(self) -> u32 {
+        low_word(u64::from(self))
+    }
+
     /// The bit of the flag with this name, for [`Self::with_bits`]. Source:
     /// the names of Boom's extended DeHackEd patches, with MBF's flags.
     ///
@@ -407,6 +420,10 @@ impl ActorFlags {
 /// the original.
 const MBF21_SHIFT: u32 = 32;
 
+fn low_word(bits: u64) -> u32 {
+    u32::try_from(bits & u64::from(u32::MAX)).unwrap_or_default()
+}
+
 impl From<ActorFlags> for u64 {
     fn from(flags: ActorFlags) -> Self {
         [
@@ -438,11 +455,8 @@ impl From<ActorFlags> for u64 {
 
 impl From<u64> for ActorFlags {
     fn from(bits: u64) -> Self {
-        let word = |bits: u64| {
-            u32::try_from(bits & u64::from(u32::MAX)).unwrap_or_default()
-        };
-        let mbf21 = Mbf21Flags::from_bits(word(bits >> MBF21_SHIFT));
-        Self { mbf21, ..Self::default() }.with_bits(word(bits))
+        let mbf21 = Mbf21Flags::from_bits(low_word(bits >> MBF21_SHIFT));
+        Self { mbf21, ..Self::default() }.with_bits(low_word(bits))
     }
 }
 

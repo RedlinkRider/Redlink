@@ -168,6 +168,7 @@ fn no_property_of_mbf21_gets_into_an_older_game() {
         "Thing 2\nMBF21 Bits = RIP",
         "Thing 2\nMelee range = 6553600",
         "Frame 5\nMBF21 Bits = 1",
+        "Frame 5\nArgs1 = 1",
         "Weapon 1\nMBF21 Bits = SILENT",
         "Weapon 1\nAmmo per shot = 3",
     ] {

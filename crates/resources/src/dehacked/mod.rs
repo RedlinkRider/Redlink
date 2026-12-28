@@ -214,6 +214,10 @@ pub enum ProblemKind {
     /// `COMPLVL` lump.
     #[error("{0} is newer than the WAD's compatibility level")]
     TooNew(String),
+    /// The state's action function takes fewer arguments. Source: the MBF21
+    /// specification, which has the game stop then.
+    #[error("the action function of this frame takes no `{0}`")]
+    SurplusArgument(String),
     /// The game's tables have nothing with this number.
     #[error("there is no {0}")]
     Missing(String),

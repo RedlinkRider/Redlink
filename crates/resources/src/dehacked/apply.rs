@@ -6,8 +6,8 @@ use redlink_definitions::actors::{
 };
 use redlink_definitions::{
     ActorDefinition, AmmoDefinition, CompatibilityStandard, GameDefinitions,
-    NameTable, SoundId, SpriteId, State, StateId, WeaponDefinition,
-    is_string_name,
+    NameTable, SoundId, SpriteId, State, StateArguments, StateId,
+    WeaponDefinition, is_string_name,
 };
 
 use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property};
@@ -64,7 +64,39 @@ impl Patch {
                 report(block.line, kind);
             }
         }
+        for (line, name) in self.surplus_arguments(game) {
+            let kind = ProblemKind::SurplusArgument(name.to_owned());
+            problems.push(Problem { line, kind });
+        }
         problems
+    }
+
+    /// The lines and names of the arguments past those that the action
+    /// function of their state takes, which may come later in the patch.
+    fn surplus_arguments<'a>(
+        &'a self,
+        game: &'a GameDefinitions,
+    ) -> impl Iterator<Item = (usize, &'a str)> {
+        let taken = |frame| {
+            let action = game.state(StateId(frame)).and_then(|it| it.action);
+            action.map_or(0, ActionFunction::argument_count)
+        };
+        self.blocks
+            .iter()
+            .filter(|_| {
+                game.newest_standard().includes(CompatibilityStandard::Mbf21)
+            })
+            .filter_map(move |block| match block.kind {
+                BlockKind::Frame(frame) => Some((block, taken(frame))),
+                _ => None,
+            })
+            .flat_map(|(block, taken)| {
+                block.properties.iter().filter_map(move |property| {
+                    argument_index(&property.name)
+                        .filter(|&index| index >= taken)
+                        .map(|_| (property.line, property.name.as_str()))
+                })
+            })
     }
 }
 
@@ -171,7 +203,8 @@ impl BlockKind {
         let name = property.name.to_ascii_lowercase();
         let added =
             matches!(self, Self::Thing(_) | Self::Frame(_) | Self::Weapon(_))
-                && MBF21_PROPERTIES.contains(&name.as_str());
+                && (MBF21_PROPERTIES.contains(&name.as_str())
+                    || argument_index(&name).is_some());
         if added && !standard.includes(CompatibilityStandard::Mbf21) {
             return Err(ProblemKind::TooNew(format!("`{}`", property.name)));
         }
@@ -311,6 +344,10 @@ fn change_state(
     property: &Property,
     game: &GameDefinitions,
 ) -> Change {
+    if let Some(index) = argument_index(&property.name) {
+        changed.arguments.set(index, number(property)?);
+        return Ok(());
+    }
     match property.name.to_ascii_lowercase().as_str() {
         "sprite number" => {
             let sprite = u32::try_from(number(property)?).map(SpriteId);
@@ -343,6 +380,13 @@ fn change_state(
         _ => return Err(unsupported(&property.name)),
     }
     Ok(())
+}
+
+/// Which argument of a state `name` stands for: 0 for `Args1`.
+fn argument_index(name: &str) -> Option<usize> {
+    let name = name.to_ascii_lowercase();
+    let number: usize = name.strip_prefix("args")?.parse().ok()?;
+    (1..=StateArguments::COUNT).contains(&number).then(|| number - 1)
 }
 
 fn change_action(

@@ -12,8 +12,8 @@ use serde::de::value::Error;
 use super::cheat::codes_and_names;
 use super::{
     ActorDefinition, ActorSounds, AmmoDefinition, FirstStates, GameDefinitions,
-    MiscDefinition, SoundId, SpriteId, State, StateId, WeaponDefinition,
-    WeaponFirstStates,
+    MiscDefinition, SoundId, SpriteId, State, StateArguments, StateId,
+    WeaponDefinition, WeaponFirstStates,
 };
 use crate::LumpName;
 use crate::actors::{
@@ -81,6 +81,7 @@ fn state(row: &str, sprites: &[LumpName]) -> Option<State> {
         next: state_id(columns.next()?)?,
         // The original's are all 0.
         misc: [0; 2],
+        arguments: StateArguments::default(),
     })
 }
 
