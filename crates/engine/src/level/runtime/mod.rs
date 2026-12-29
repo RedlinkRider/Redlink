@@ -661,16 +661,6 @@ pub enum RuntimeMapError {
         /// Game whose action rules were requested.
         game: crate::compat::GameFamily,
     },
-    #[error(
-        "map {map} selects unsupported compatibility standard {standard:?} (no action parameters configured)"
-    )]
-    /// Map requests an unsupported compatibility standard.
-    UnsupportedCompatibilityStandard {
-        /// Name of the affected map.
-        map: String,
-        /// Compatibility standard requested by the map.
-        standard: crate::compat::CompatibilityStandard,
-    },
     #[error("linedef {line} references missing {role} vertex {vertex}")]
     /// A linedef references a vertex index that does not exist.
     MissingLineVertex {

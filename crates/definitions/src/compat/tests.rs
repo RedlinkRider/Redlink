@@ -26,10 +26,13 @@ fn later_feature_standards_remain_distinct() {
 }
 
 #[test]
-fn only_id24_has_no_runtime_parameters_yet() {
-    assert!(CompatLevel::Mbf.has_parameters());
-    assert!(CompatLevel::Mbf21.has_parameters());
-    assert!(!CompatLevel::Id24.has_parameters());
+fn id24_has_everything_of_the_standards_before_it() {
+    let profile =
+        CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Id24);
+    assert!(profile.has_doom_1666_specials());
+    assert!(profile.has_generalized_specials());
+    assert!(profile.has_texture_definition_lumps());
+    assert!(profile.has_mbf21_specials());
 }
 
 #[test]

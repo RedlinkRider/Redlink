@@ -37,8 +37,7 @@ pub enum GameFamily {
 ///
 /// let level = CompatLevel::FinalDoom;
 /// assert_eq!(level.standard(), CompatibilityStandard::Vanilla);
-/// assert!(level.has_parameters());
-/// assert!(!CompatLevel::Id24.has_parameters());
+/// assert_eq!(CompatLevel::Id24.standard(), CompatibilityStandard::Id24);
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CompatLevel {
@@ -114,15 +113,6 @@ impl CompatLevel {
             Self::Mbf21 => CompatibilityStandard::Mbf21,
             Self::Id24 => CompatibilityStandard::Id24,
         }
-    }
-
-    /// Whether Redlink has any parameter set for the selected standard. This is
-    /// deliberately separate from partial action coverage within a configured
-    /// standard. ID24 remains a named standard but cannot yet configure a
-    /// runtime map. See the [example](Self).
-    #[must_use]
-    pub const fn has_parameters(self) -> bool {
-        !matches!(self, Self::Id24)
     }
 }
 
@@ -327,10 +317,9 @@ impl Default for CompatibilityFlags {
 /// }
 /// assert!(mbf21.spawned_things_take_sides());
 ///
-/// // A map cannot run by ID24's rules yet.
+/// // ID24 keeps the rules of MBF21.
 /// let id24 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Id24);
-/// assert_eq!(id24.unsupported_standard(), Some(CompatibilityStandard::Id24));
-/// assert_eq!(boom.unsupported_standard(), None);
+/// assert!(id24.has_mbf21_specials() && id24.spawned_monsters_respawn());
 ///
 /// // The log shows the level a map runs at.
 /// assert_eq!(mbf.to_string(), "Mbf");
@@ -378,14 +367,6 @@ impl CompatibilityProfile {
         Self { options, ..self }
     }
 
-    /// The standard this profile asks for, if Redlink has no
-    /// [parameters](CompatLevel::has_parameters) for it.
-    /// See the [example](Self).
-    #[must_use]
-    pub fn unsupported_standard(self) -> Option<CompatibilityStandard> {
-        (!self.level.has_parameters()).then(|| self.level.standard())
-    }
-
     /// Whether `option` is on: as the WAD says, or else as its level has it.
     /// A level older than the option does not let the WAD set it.
     fn turns_on(self, option: CompatOption) -> bool {
@@ -400,16 +381,7 @@ impl CompatibilityProfile {
     /// Whether classic line specials 99–141 exist. See the [example](Self).
     #[must_use]
     pub fn has_doom_1666_specials(self) -> bool {
-        matches!(
-            self.level,
-            CompatLevel::Doom1666
-                | CompatLevel::Doom19
-                | CompatLevel::UltimateDoom
-                | CompatLevel::FinalDoom
-                | CompatLevel::Boom
-                | CompatLevel::Mbf
-                | CompatLevel::Mbf21
-        )
+        self.level != CompatLevel::Doom12
     }
 
     /// Whether a tagged action on a line with tag 0 selects every sector whose
@@ -432,10 +404,7 @@ impl CompatibilityProfile {
     /// the built-in animated ranges and switch pairs. See the [example](Self).
     #[must_use]
     pub fn has_texture_definition_lumps(self) -> bool {
-        matches!(
-            self.level,
-            CompatLevel::Boom | CompatLevel::Mbf | CompatLevel::Mbf21
-        )
+        self.level.standard().includes(CompatibilityStandard::Boom)
     }
 
     /// Whether a once-only line that is walked over or shot is used up even
@@ -788,10 +757,7 @@ impl CompatibilityProfile {
     /// See the [example](Self).
     #[must_use]
     pub fn has_generalized_specials(self) -> bool {
-        matches!(
-            self.level,
-            CompatLevel::Boom | CompatLevel::Mbf | CompatLevel::Mbf21
-        )
+        self.level.standard().includes(CompatibilityStandard::Boom)
     }
 }
 

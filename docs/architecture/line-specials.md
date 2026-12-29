@@ -119,7 +119,7 @@ at the call site. Implemented predicates are:
 The default is Doom 1.9 in the Vanilla standard. This controls action behavior only: Redlink does not impose original
 vanilla map-size limits. The engine's `compatibility_for_map` switches the profile's family to Strife when the decoded
 map identifies Strife data. Runtime conversion rejects unsupported encodings, including Hexen binary and UDMF. ID24
-remains a named standard without configured action parameters, so runtime conversion rejects that profile.
+has the rules of MBF21 for now; its own line specials do nothing yet.
 
 `ResourceStore::compat_level` chooses the level, once for the whole WAD that holds the map. The base IWAD is Doom 1.9.
 For an add-on, its own `COMPLVL` lump decides (`vanilla`, `boom`, `mbf` or `mbf21`). Without one, a

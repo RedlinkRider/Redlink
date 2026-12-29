@@ -73,12 +73,11 @@ different binary format from an `E1M1` campaign.
   retains a UDMF namespace when one exists.
 * `GameFamily` and `CompatibilityProfile` in `redlink-definitions` describe the game action family and compatibility
   level used by existing action translation. `CompatibilityStandard` groups the historical vanilla release variants
-  under Vanilla and keeps Boom, MBF, MBF21 and ID24 distinct. ID24 is named but has no configured runtime
-  parameters. The runtime rejects that profile if selected directly. For add-on WADs,
-  [`ResourceStore::compat_level`](../../crates/resources/src/compat_level.rs) checks the WAD's own `COMPLVL`
-  first. Without a recognized level, a patch of version 2021 selects MBF21, or else Boom-only line or sector
-  specials select Boom. Otherwise Doom 1.9 applies. The engine applies decoded map evidence
-  through `compatibility_for_map`, which adjusts the game family when the map identifies Strife.
+  under Vanilla and keeps Boom, MBF, MBF21 and ID24 distinct. ID24 has the rules of MBF21 for now, without what it adds
+  itself. For add-on WADs, [`ResourceStore::compat_level`](../../crates/resources/src/compat_level.rs) checks the WAD's
+  own `COMPLVL` first. Without a recognized level, a patch of version 2021 selects MBF21, or else Boom-only line or
+  sector specials select Boom. Otherwise Doom 1.9 applies. The engine applies decoded map evidence through
+  `compatibility_for_map`, which adjusts the game family when the map identifies Strife.
 * The action dialect is the combined interpretation selected from map encoding, action game family, UDMF namespace when
   present, and compatibility level. It is a design term, not yet a standalone Rust type.
 
