@@ -39,6 +39,7 @@ mod graphics;
 mod iwad;
 mod launch;
 mod map;
+mod map_text;
 mod map_titles;
 mod midi;
 mod music;

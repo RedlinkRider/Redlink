@@ -1,10 +1,8 @@
 //! Resolution of text titles for mounted maps.
 
-use std::iter::Peekable;
-use std::str::Chars;
-
 use redlink_definitions::{GameMission, classic_map_title};
 
+use crate::map_text::{Token, tokens};
 use crate::{LumpName, Namespace, ResourceStore};
 
 impl ResourceStore {
@@ -85,95 +83,53 @@ struct TitleSource {
 fn mapinfo_title_source(source: &str, marker: &str) -> Option<TitleSource> {
     let tokens = mapinfo_tokens(source);
     let (header, block) = map_entry(&tokens, marker)?;
+    let text = |token: &Token| token.clone().into_text();
     let mut found = match header {
-        [keyword, rest @ ..] if keyword.eq_ignore_ascii_case("lookup") => {
-            TitleSource { title: None, lookup_key: rest.first().cloned() }
+        [keyword, rest @ ..] if keyword.is_word("lookup") => {
+            TitleSource { title: None, lookup_key: rest.first().map(text) }
         }
-        _ => TitleSource { title: header.first().cloned(), lookup_key: None },
+        _ => TitleSource { title: header.first().map(text), lookup_key: None },
     };
     for pair in block.windows(2) {
         let [keyword, value] = pair else { continue };
-        if keyword.eq_ignore_ascii_case("name") {
-            found.title = Some(value.clone());
+        if keyword.is_word("name") {
+            found.title = Some(text(value));
             break;
         }
-        if keyword.eq_ignore_ascii_case("lookup") {
-            found.lookup_key.get_or_insert_with(|| value.clone());
+        if keyword.is_word("lookup") {
+            found.lookup_key.get_or_insert_with(|| text(value));
         }
     }
     Some(found)
 }
 
+/// The words, texts and braces of a `MAPINFO` or `UMAPINFO` lump.
+pub(crate) fn mapinfo_tokens(source: &str) -> Vec<Token> {
+    tokens(source)
+        .into_iter()
+        .map(|(_, token)| token)
+        .filter(|token| !matches!(token, Token::Mark('=' | ',')))
+        .collect()
+}
+
 /// The last entry for this map: what follows its name, and its block.
 pub(crate) fn map_entry<'a>(
-    tokens: &'a [String],
+    tokens: &'a [Token],
     marker: &str,
-) -> Option<(&'a [String], &'a [String])> {
+) -> Option<(&'a [Token], &'a [Token])> {
     let keyword = tokens.windows(2).rposition(|pair| {
         matches!(pair, [keyword, name]
-            if keyword.eq_ignore_ascii_case("map")
-                && name.eq_ignore_ascii_case(marker))
+            if keyword.is_word("map") && name.reads(marker))
     })?;
-    let (header, rest) = split_at_token(tokens.get(keyword + 2..)?, "{")?;
-    let (block, _) = split_at_token(rest, "}")?;
+    let (header, rest) = split_at_mark(tokens.get(keyword + 2..)?, '{')?;
+    let (block, _) = split_at_mark(rest, '}')?;
     Some((header, block))
 }
 
-/// Splits around the first `token`, leaving it out of both parts.
-fn split_at_token<'a>(
-    tokens: &'a [String],
-    token: &str,
-) -> Option<(&'a [String], &'a [String])> {
-    let at = tokens.iter().position(|candidate| candidate == token)?;
+/// Splits around the first `mark`, leaving it out of both parts.
+fn split_at_mark(tokens: &[Token], mark: char) -> Option<(&[Token], &[Token])> {
+    let at = tokens.iter().position(|it| *it == Token::Mark(mark))?;
     Some((tokens.get(..at)?, tokens.get(at + 1..)?))
-}
-
-/// The words, texts and braces of a `MAPINFO` or `UMAPINFO` lump.
-pub(crate) fn mapinfo_tokens(source: &str) -> Vec<String> {
-    let mut tokens = Vec::new();
-    let mut chars = source.chars().peekable();
-    while let Some(character) = chars.next() {
-        match character {
-            '=' => {}
-            _ if character.is_whitespace() => {}
-            '/' if chars.peek() == Some(&'/') => skip_line(&mut chars),
-            '{' | '}' => tokens.push(character.to_string()),
-            '"' => tokens.push(quoted_text(&mut chars)),
-            _ => tokens.push(bare_word(character, &mut chars)),
-        }
-    }
-    tokens
-}
-
-fn skip_line(chars: &mut Peekable<Chars<'_>>) {
-    for character in chars {
-        if character == '\n' {
-            break;
-        }
-    }
-}
-
-/// Reads up to the closing quote; a backslash keeps the next character.
-fn quoted_text(chars: &mut Peekable<Chars<'_>>) -> String {
-    let mut text = String::new();
-    while let Some(character) = chars.next() {
-        match character {
-            '"' => break,
-            '\\' => text.extend(chars.next()),
-            _ => text.push(character),
-        }
-    }
-    text
-}
-
-fn bare_word(first: char, chars: &mut Peekable<Chars<'_>>) -> String {
-    let mut word = String::from(first);
-    while let Some(character) = chars.next_if(|next| {
-        !next.is_whitespace() && !matches!(next, '=' | '{' | '}')
-    }) {
-        word.push(character);
-    }
-    word
 }
 
 fn language_value(source: &str, key: &str) -> Option<String> {

@@ -1,5 +1,6 @@
 //! What `UMAPINFO` lumps say about maps. Only their skies are read yet.
 
+use crate::map_text::Token;
 use crate::map_titles::{map_entry, mapinfo_tokens};
 use crate::{LumpName, ResourceStore};
 
@@ -29,9 +30,7 @@ impl ResourceStore {
 }
 
 /// The last `skytexture` in a map's block.
-fn sky_in(block: &[String]) -> Option<LumpName> {
-    let at = block
-        .iter()
-        .rposition(|word| word.eq_ignore_ascii_case("skytexture"))?;
-    LumpName::parse(block.get(at + 1)?).ok()
+fn sky_in(block: &[Token]) -> Option<LumpName> {
+    let at = block.iter().rposition(|word| word.is_word("skytexture"))?;
+    LumpName::parse(&block.get(at + 1)?.clone().into_text()).ok()
 }
