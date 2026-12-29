@@ -1884,6 +1884,7 @@ dependencies = [
  "png",
  "proptest",
  "redlink-definitions",
+ "serde_json",
  "thiserror 2.0.21",
  "tracing",
 ]

@@ -1,0 +1,119 @@
+//! The frame that all JSON lumps of ID24 share: what kind of data a lump
+//! holds, in which version, and the data itself. Follows the JSON lump
+//! specification 0.9.2:
+//! <https://github.com/doom-cross-port-collab/id24>.
+
+use serde_json::{Map, Value};
+
+/// A lump whose frame is sound, with its data not yet looked at.
+#[derive(Debug)]
+pub(crate) struct JsonLump {
+    pub(crate) data: Map<String, Value>,
+    text: String,
+}
+
+/// Why nothing in a JSON lump can be used.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum JsonLumpError {
+    #[error("it is not valid JSON: {0}")]
+    Syntax(#[from] serde_json::Error),
+    #[error("its `type` is not `{0}`")]
+    OtherType(&'static str),
+    #[error("Redlink cannot read version {0}")]
+    Version(String),
+    #[error("it has no `data`")]
+    NoData,
+}
+
+impl JsonLump {
+    /// Reads a lump of the given `type`, up to the version `newest`.
+    pub(crate) fn read(
+        bytes: &[u8],
+        kind: &'static str,
+        newest: [u32; 3],
+    ) -> Result<Self, JsonLumpError> {
+        let text = String::from_utf8_lossy(bytes);
+        let text = text.trim_start_matches('\u{feff}').trim_end_matches('\0');
+        let mut root: Value = serde_json::from_str(text)?;
+        if root.get("type").and_then(Value::as_str) != Some(kind) {
+            return Err(JsonLumpError::OtherType(kind));
+        }
+        let version = root.get("version").and_then(Value::as_str);
+        let version = version.unwrap_or_default();
+        if parse_version(version).is_none_or(|it| it > newest) {
+            return Err(JsonLumpError::Version(format!("`{version}`")));
+        }
+        let data = root.get_mut("data").map(Value::take);
+        let Some(Value::Object(data)) = data else {
+            return Err(JsonLumpError::NoData);
+        };
+        Ok(Self { data, text: text.to_owned() })
+    }
+
+    /// The line on which `key` is first named; the first line is 1. Values
+    /// do not remember where they stood, so this looks for the name.
+    pub(crate) fn line_of(&self, key: &str) -> usize {
+        let start = self.text.find("\"data\"").unwrap_or_default();
+        let name = format!("\"{key}\"");
+        let place = self.text.get(start..).and_then(|it| it.find(&name));
+        let before = self.text.get(..start + place.unwrap_or_default());
+        1 + before.unwrap_or_default().matches('\n').count()
+    }
+}
+
+/// The three numbers of a version such as `1.0.0`.
+fn parse_version(text: &str) -> Option<[u32; 3]> {
+    let mut numbers = text.split('.').map(|it| it.parse().ok());
+    let version = [numbers.next()??, numbers.next()??, numbers.next()??];
+    numbers.next().is_none().then_some(version)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::JsonLump;
+
+    fn read(text: &str) -> Result<JsonLump, String> {
+        JsonLump::read(text.as_bytes(), "test", [1, 2, 0])
+            .map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn a_sound_frame_gives_its_data_and_the_lines_of_its_keys() {
+        let lump = read(
+            "\u{feff}{\"type\": \"test\", \"version\": \"1.1.9\",\n\
+             \"metadata\": {\"b\": 0},\n\"data\": {\"a\": 1,\n\"b\": 2}}\n\0",
+        )
+        .unwrap();
+        assert_eq!(lump.data["b"], 2);
+        assert_eq!((lump.line_of("a"), lump.line_of("b")), (3, 4));
+    }
+
+    #[test]
+    fn a_broken_frame_says_what_is_wrong() {
+        let frame = |kind: &str, version: &str, data: &str| {
+            format!(
+                r#"{{"type": {kind}, "version": {version}, "data": {data}}}"#
+            )
+        };
+        let good = (r#""test""#, r#""1.0.0""#, "{}");
+        for (text, expected) in [
+            (frame(r#""other""#, good.1, good.2), "its `type` is not `test`"),
+            (frame("7", good.1, good.2), "its `type` is not `test`"),
+            (
+                frame(good.0, r#""1.2.1""#, good.2),
+                "Redlink cannot read version `1.2.1`",
+            ),
+            (
+                frame(good.0, r#""1.0""#, good.2),
+                "Redlink cannot read version `1.0`",
+            ),
+            (frame(good.0, good.1, "null"), "it has no `data`"),
+            ("[]".to_owned(), "its `type` is not `test`"),
+        ] {
+            assert_eq!(read(&text).unwrap_err(), expected, "{text}");
+        }
+        let error = read("{\n\"type\": \"test\",\n}").unwrap_err();
+        assert!(error.starts_with("it is not valid JSON"), "{error}");
+        assert!(error.contains("line 3"), "{error}");
+    }
+}

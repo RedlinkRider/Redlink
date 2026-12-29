@@ -205,6 +205,18 @@ key may be left out or cleared, `MapEntry` keeps the two apart, as only the firs
 The New Game menu's episodes are an exception: they add up over all WADs in an `EpisodeList`, until an entry clears it.
 An episode whose map no WAD has is left out and logged.
 
+### GAMECONF and JSON lumps
+
+`GameConf::read` reads a WAD's `GAMECONF` lump as [ID24](https://github.com/doom-cross-port-collab/id24) 0.99.2
+describes it, and `GameConf::add` puts those of several WADs together: later WADs replace texts and the main game, while
+WADs and options add up, and the greatest feature set counts. As with `UMAPINFO`, a mistake costs its own field and is
+logged with its line. A field that is `null` says nothing, whatever its name. The colors of players and WADs are kept,
+but nothing uses them yet.
+
+All of ID24's JSON lumps share a frame of `type`, `version` and `data`, which `json_lump.rs` checks. A lump of another
+type or a newer version is ignored as a whole, as the specification asks. Unlike there, a missing `metadata` or an extra
+field beside the four is no error, since the game does not need to know.
+
 ### Map display titles
 
 `ResourceStore::map_title` takes the `levelname` of the map's `UMAPINFO` entry, behind its `label` or else the map's

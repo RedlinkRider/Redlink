@@ -509,6 +509,9 @@ for a classic or community concept.
   Code: `Mbf21Flags`, `WeaponFlags`.
 * **UMAPINFO.** A lump that describes maps, their order and their
   intermissions, shared by several source ports. Doom Wiki usage.
+* **GAMECONF.** ID24's lump in which a WAD names its main game, the WADs it
+  needs and the feature set it was made for. Source: the ID24 specification.
+  Code: `GameConf`.
 * **UDMF.** The Universal Doom Map Format, which stores a map as text with
   named fields. Doom Wiki usage.
 * **ACS.** The Action Code Script language for map scripts, introduced by

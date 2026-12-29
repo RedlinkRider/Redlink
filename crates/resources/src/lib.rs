@@ -34,9 +34,11 @@ mod checksum;
 mod compat_level;
 mod definitions;
 pub mod dehacked;
+mod gameconf;
 mod genmidi;
 mod graphics;
 mod iwad;
+mod json_lump;
 mod launch;
 mod map;
 mod map_text;
@@ -51,6 +53,7 @@ mod umapinfo;
 pub use audio::{DmxSound, MusEvent, MusEventKind, MusScore};
 pub use checksum::WadIdentity;
 pub use definitions::{AnimatedDefinition, SwitchDefinition};
+pub use gameconf::{Executable, GameConf, GameMode};
 pub use genmidi::{
     GenmidiBank, GenmidiInstrument, GenmidiOperator, GenmidiVoice,
 };
