@@ -23,7 +23,8 @@ use crate::actors::{
 };
 use crate::language::{GameMission, names_of};
 use crate::{
-    CompatibilityStandard, LumpName, SoundEffect, common_string, par_seconds,
+    CompatibilityStandard, LumpName, MapEntry, SoundEffect, common_string,
+    par_seconds,
 };
 
 mod actor;
@@ -225,6 +226,8 @@ pub struct GameDefinitions {
     strings: HashMap<String, String>,
     /// The par times that differ from the original's, by map name.
     par_seconds: HashMap<String, u16>,
+    /// What WADs say about maps, by map name.
+    map_entries: HashMap<LumpName, MapEntry>,
     /// The codes of [`Cheat::ALL`].
     cheats: Vec<String>,
 }
@@ -676,6 +679,19 @@ impl GameDefinitions {
     /// [example](Self::par_seconds).
     pub fn replace_par_seconds(&mut self, map: &str, seconds: u16) {
         self.par_seconds.insert(map.to_ascii_uppercase(), seconds);
+    }
+
+    /// What a WAD says about a map, if any does. See the
+    /// [example](MapEntry).
+    #[must_use]
+    pub fn map_entry(&self, map: &str) -> Option<&MapEntry> {
+        self.map_entries.get(&LumpName::parse(map).ok()?)
+    }
+
+    /// Changes all that a WAD says about a map. See the
+    /// [example](MapEntry).
+    pub fn replace_map_entry(&mut self, map: LumpName, entry: MapEntry) {
+        self.map_entries.insert(map, entry);
     }
 
     /// How much there is of a kind of ammunition. See the

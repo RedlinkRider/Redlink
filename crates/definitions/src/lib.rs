@@ -36,6 +36,7 @@ mod intermission_maps;
 mod language;
 mod lump_name;
 mod map;
+mod map_entries;
 mod map_titles;
 pub mod menu_text;
 mod music;
@@ -69,7 +70,7 @@ pub use map::{
     MapSidedef, MapSubsector, MapThing, MapVertex,
     resolve_base_subsector_sector,
 };
-
+pub use map_entries::{Ending, MapEntry, MapEpisode, Permission, Setting};
 pub use map_titles::classic_map_title;
 pub use music::{classic_cheat_music, classic_level_music};
 pub use par_times::par_seconds;
