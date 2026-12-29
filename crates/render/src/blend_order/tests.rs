@@ -59,7 +59,7 @@ fn only_partitions_between_batches_are_kept() {
     assert_eq!(seen_from(&one, 0.0), [2]);
     let none = BlendOrder::new(&row(), &BTreeMap::new());
     assert!(none.is_empty());
-    assert_eq!(seen_from(&none, 0.0), []);
+    assert!(seen_from(&none, 0.0).is_empty());
 }
 
 #[test]
