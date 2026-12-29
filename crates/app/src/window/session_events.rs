@@ -496,9 +496,9 @@ impl WindowSession {
                 self.session.show_binding_capture(Some(action));
             }
             MenuAction::Resume => self.close_menu_and_resume(),
-            MenuAction::NewGame { episode, skill } => {
+            MenuAction::NewGame { map, skill } => {
                 self.close_menu_and_release_mouse();
-                self.pending_new_game = Some((episode, skill));
+                self.pending_new_game = Some((map, skill));
             }
             MenuAction::EndGame => {
                 self.close_menu_and_release_mouse();

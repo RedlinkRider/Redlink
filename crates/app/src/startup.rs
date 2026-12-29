@@ -332,18 +332,16 @@ pub(super) fn load_startup_scene_from_bytes(
 #[cfg(target_arch = "wasm32")]
 pub(super) fn load_new_game_from_resources(
     resources: &Arc<ResourceStore>,
-    episode: Option<u8>,
+    map: LumpName,
     skill: SkillLevel,
     phases: &mut StartupPhases,
 ) -> Result<StartupScene, AppError> {
-    let warp = new_game_warp(episode);
     let profile =
         resources.base_iwad_profile().ok_or(AppError::MissingStartupScene)?;
-    let map_name = select_map_name(resources, &warp)?;
     load_mounted_startup_scene(
         resources,
         profile,
-        map_name,
+        map,
         StartupGameOptions {
             level: LevelOptions { skill, ..LevelOptions::default() },
             ..StartupGameOptions::default()
@@ -625,14 +623,6 @@ fn available_episodes(resources: &ResourceStore) -> Vec<u8> {
                 .is_some_and(|name| resources.find_map(name).is_some())
         })
         .collect()
-}
-
-/// The warp arguments of a new game's first map in `episode`.
-pub(super) fn new_game_warp(episode: Option<u8>) -> Vec<String> {
-    episode.map_or_else(
-        || vec!["1".to_owned()],
-        |episode| vec![episode.to_string(), "1".to_owned()],
-    )
 }
 
 pub(super) fn select_map_name(

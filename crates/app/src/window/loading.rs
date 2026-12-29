@@ -1,6 +1,7 @@
 //! Starts map loads and swaps in the finished session.
 
 use redlink_engine::SkillLevel;
+use redlink_resources::LumpName;
 use web_time::Instant;
 #[cfg(not(target_arch = "wasm32"))]
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
@@ -267,13 +268,13 @@ impl WindowLoop {
 
     pub(super) fn start_new_game_loader(
         &mut self,
-        episode: Option<u8>,
+        map: LumpName,
         skill: SkillLevel,
     ) -> Result<(), AppError> {
         let Some(mut request) = self.new_game_request.clone() else {
             return Ok(());
         };
-        request.warp = crate::startup::new_game_warp(episode);
+        request.warp = vec![map.to_string()];
         request.skill = Some(skill.number());
         request.load_game = None;
         let Some(sender) = self.load_sender.as_ref().cloned() else {
@@ -285,7 +286,7 @@ impl WindowLoop {
         let Some(session) = self.session.as_mut() else {
             return Ok(());
         };
-        let composed = session.begin_loading(episode)?;
+        let composed = session.begin_loading(map)?;
         let mut phases = StartupPhases::new(Instant::now());
         let artwork_sender = sender.clone();
         let artwork_proxy = proxy.clone();
@@ -327,7 +328,7 @@ impl WindowLoop {
 impl WindowLoop {
     pub(super) fn start_new_game_loader(
         &mut self,
-        episode: Option<u8>,
+        map: LumpName,
         skill: SkillLevel,
     ) -> Result<(), AppError> {
         let proxy = self.proxy.as_ref().cloned().ok_or_else(|| {
@@ -342,7 +343,7 @@ impl WindowLoop {
                 "window session is unavailable",
             ));
         };
-        session.begin_loading(episode)?;
+        session.begin_loading(map)?;
         session.window.request_redraw();
 
         let resources = Arc::clone(&self.resources);
@@ -355,7 +356,7 @@ impl WindowLoop {
             let mut phases = StartupPhases::new(Instant::now());
             let result = crate::startup::load_new_game_from_resources(
                 &resources,
-                episode,
+                map,
                 skill,
                 &mut phases,
             )

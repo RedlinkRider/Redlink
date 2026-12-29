@@ -263,15 +263,13 @@ impl Session {
         }
     }
 
-    /// The loading screen of a new game in `episode`, built from the
-    /// mounted resources.
+    /// The loading screen of a new game on `map`, built from the mounted
+    /// resources.
     pub(super) fn new_game_loading_art(
         &self,
-        episode: Option<u8>,
+        map: LumpName,
     ) -> Option<crate::loading::LoadingComposition> {
         let resources = self.resources.as_deref()?;
-        let warp = crate::startup::new_game_warp(episode);
-        let map = crate::startup::select_map_name(resources, &warp).ok()?;
         resources.find_map(map)?;
         let mission = crate::map_progression::game_mission(
             resources,

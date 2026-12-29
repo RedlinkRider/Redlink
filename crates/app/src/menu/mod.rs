@@ -110,7 +110,8 @@ impl SaveMessage {
 pub(super) enum MenuAction {
     Resume,
     NewGame {
-        episode: Option<u8>,
+        /// The map it starts on.
+        map: LumpName,
         skill: SkillLevel,
     },
     ToggleNoclip,
@@ -547,6 +548,13 @@ fn listed_episodes(available: &[u8]) -> Vec<u8> {
         None => Vec::new(),
         Some(&last) => (1..=last.max(3)).collect(),
     }
+}
+
+/// The map a new game starts on, in `episode` if the game has episodes.
+fn first_map(episode: Option<u8>) -> Option<LumpName> {
+    let name = episode
+        .map_or_else(|| "MAP01".to_owned(), |number| format!("E{number}M1"));
+    LumpName::parse(&name).ok()
 }
 
 /// The main menu's items; only Doom has Read This.
@@ -1091,7 +1099,8 @@ impl DoomMenu {
 
     fn begin_new_game(&mut self, skill: SkillLevel) -> Option<MenuAction> {
         self.page = DoomMenuPage::Main;
-        Some(MenuAction::NewGame { episode: self.chosen_episode, skill })
+        let map = first_map(self.chosen_episode)?;
+        Some(MenuAction::NewGame { map, skill })
     }
 
     fn reset_page(&mut self) {

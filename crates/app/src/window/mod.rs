@@ -8,6 +8,7 @@ use redlink_input::Action;
 use redlink_render::{
     FrameStatus, Renderer, RendererSelection, ScreenFlash, SurfaceSize,
 };
+use redlink_resources::LumpName;
 use tracing::{debug, info, warn};
 use web_time::Instant;
 use winit::application::ApplicationHandler;
@@ -388,16 +389,16 @@ impl ApplicationHandler for WindowLoop {
             }
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some((episode, skill)) = pending_new_game
-            && let Err(error) = self.start_new_game_loader(episode, skill)
+        if let Some((map, skill)) = pending_new_game
+            && let Err(error) = self.start_new_game_loader(map, skill)
         {
             self.error = Some(error);
             event_loop.exit();
             return;
         }
         #[cfg(target_arch = "wasm32")]
-        if let Some((episode, skill)) = pending_new_game
-            && let Err(error) = self.start_new_game_loader(episode, skill)
+        if let Some((map, skill)) = pending_new_game
+            && let Err(error) = self.start_new_game_loader(map, skill)
         {
             if let Some(session) = self.session.as_mut() {
                 if session.loading_for_new_game {
@@ -511,7 +512,8 @@ struct WindowSession {
     #[cfg(feature = "devtools")]
     frame_report: Option<frame_report::FrameReport>,
     fps_counter: FpsCounter,
-    pending_new_game: Option<(Option<u8>, SkillLevel)>,
+    /// The map and the skill of the game to start.
+    pending_new_game: Option<(LumpName, SkillLevel)>,
     loading_for_new_game: bool,
     loading_started_at: Option<Instant>,
     ghost_monsters: bool,
@@ -839,9 +841,9 @@ impl WindowSession {
         Ok(())
     }
 
-    /// Prepares a new game in `episode` and returns whether the worker can
+    /// Prepares a new game on `map` and returns whether the worker can
     /// skip sending its own copy of the artwork.
-    fn begin_loading(&mut self, episode: Option<u8>) -> Result<bool, AppError> {
+    fn begin_loading(&mut self, map: LumpName) -> Result<bool, AppError> {
         self.carried_did_secret = false;
         self.renderer.capture_wipe_start();
         // Hide the previous screen behind the loading artwork.
@@ -854,7 +856,7 @@ impl WindowSession {
         let mut loading = LoadingScreen::new();
         // Compose from the mounted resources, so no blank frame shows while
         // the loader mounts them again.
-        let art = self.session.new_game_loading_art(episode);
+        let art = self.session.new_game_loading_art(map);
         #[cfg(not(target_arch = "wasm32"))]
         let composed = {
             loading.pending = art;

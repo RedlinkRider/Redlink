@@ -12,7 +12,7 @@ use crate::window::input::WindowInput;
 use glam::Vec3;
 use redlink_definitions::{GameDefinitions, MapNamingScheme};
 use redlink_input::{Action, CameraInput, HeldMovement};
-use redlink_resources::ResourceStore;
+use redlink_resources::{LumpName, ResourceStore};
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
@@ -345,7 +345,7 @@ fn new_game_menu_selects_a_skill_and_escape_returns_to_main_menu() {
     assert_eq!(
         menu.key(KeyCode::Enter),
         Some(MenuAction::NewGame {
-            episode: Some(2),
+            map: LumpName::parse("E2M1").unwrap(),
             skill: redlink_engine::SkillLevel::Hard,
         }),
     );
@@ -375,7 +375,7 @@ fn nightmare_requires_confirmation_and_can_be_cancelled() {
     assert_eq!(
         menu.key(KeyCode::KeyY),
         Some(MenuAction::NewGame {
-            episode: Some(1),
+            map: LumpName::parse("E1M1").unwrap(),
             skill: redlink_engine::SkillLevel::Nightmare,
         })
     );
@@ -398,7 +398,7 @@ fn episode_hotkeys_match_doom_and_unavailable_shareware_episodes_are_blocked() {
     assert_eq!(
         menu.key(KeyCode::Enter),
         Some(MenuAction::NewGame {
-            episode: Some(1),
+            map: LumpName::parse("E1M1").unwrap(),
             skill: redlink_engine::SkillLevel::Medium,
         }),
     );
@@ -419,7 +419,7 @@ fn new_game_and_skill_hotkeys_match_the_original_menu() {
     assert_eq!(
         menu.key(KeyCode::KeyU),
         Some(MenuAction::NewGame {
-            episode: Some(1),
+            map: LumpName::parse("E1M1").unwrap(),
             skill: redlink_engine::SkillLevel::Hard,
         }),
     );
@@ -449,7 +449,7 @@ fn the_menu_lists_episode_four_only_when_it_is_there() {
         assert_eq!(
             menu.key(KeyCode::Enter),
             Some(MenuAction::NewGame {
-                episode: Some(chosen),
+                map: LumpName::parse(&format!("E{chosen}M1")).unwrap(),
                 skill: redlink_engine::SkillLevel::Medium,
             }),
         );
