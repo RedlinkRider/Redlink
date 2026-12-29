@@ -3,7 +3,7 @@
 mod cast;
 
 use redlink_definitions::{
-    GameDefinitions, GameMission, MapNamingScheme, Setting, finale_text,
+    Ending, GameDefinitions, GameMission, MapNamingScheme, Setting, finale_text,
 };
 
 use crate::MapExitRoute;
@@ -29,8 +29,6 @@ const END_LAST_LETTER: u32 = 6;
 
 /// The map whose finale goes on to the cast call. Source: `F_Ticker`.
 pub const CAST_MAP: &str = "MAP30";
-/// The map whose finale scrolls to the bunny. Source: `F_Drawer`.
-pub const BUNNY_MAP: &str = "E3M8";
 
 /// Runs a finale's text and what follows it.
 pub struct Finale {
@@ -57,7 +55,7 @@ enum Stage {
 pub enum FinalePage<'a> {
     /// The finale text typed so far.
     Text(&'a str),
-    /// Doom's end picture.
+    /// The picture at the end of the game or of an episode.
     Art,
     /// The bunny scroll, after running for this many tics.
     BunnyScroll(u32),
@@ -75,32 +73,34 @@ impl Finale {
         mission: GameMission,
         route: &MapExitRoute,
     ) -> Self {
-        let has_next_map = route.destination.is_some();
-        let after_text = match (naming_scheme, map) {
-            // Another map follows, also if a WAD puts it after the original's
-            // last.
-            _ if has_next_map => None,
-            (MapNamingScheme::Episodes, BUNNY_MAP) => Some(Stage::BunnyScroll),
-            (MapNamingScheme::Episodes, _) => Some(Stage::Art),
-            (MapNamingScheme::Numbered, CAST_MAP) => Some(
+        let after_text = match route.ending {
+            None => route.destination.is_none().then_some(Stage::TheEnd),
+            Some(Ending::Bunny) => Some(Stage::BunnyScroll),
+            Some(Ending::CastCall) => Some(
                 CastCall::new(game, mission).map_or(Stage::TheEnd, Stage::Cast),
             ),
-            (MapNamingScheme::Numbered, _) => Some(Stage::TheEnd),
+            Some(_) => Some(Stage::Art),
         };
-        let story = game
-            .map_entry(map)
-            .and_then(|entry| entry.story_after(route.secret_exit));
-        let (text, stage, after_text) = match story {
-            Some(Setting::Given(text)) => (text, Stage::Text, after_text),
-            Some(Setting::Cleared) => {
-                ("", after_text.unwrap_or(Stage::TheEnd), None)
-            }
+        let entry = game.map_entry(map);
+        let text = match entry
+            .and_then(|entry| entry.story_after(route.secret_exit))
+        {
+            Some(Setting::Given(text)) => Some(text),
+            Some(Setting::Cleared) => None,
             None => {
                 let text = finale_text(map, mission)
+                    .filter(|_| route.has_classic_story(map))
                     .and_then(|text| game.string(mission, &text.text));
-                (text.unwrap_or_default(), Stage::Text, after_text)
+                // Without an entry even an empty page stands its time.
+                text.or(entry.is_none().then_some(""))
             }
         };
+        let (stage, after_text) = if text.is_some() {
+            (Stage::Text, after_text)
+        } else {
+            (after_text.unwrap_or(Stage::TheEnd), None)
+        };
+        let text = text.unwrap_or_default();
         Self {
             text,
             stage,

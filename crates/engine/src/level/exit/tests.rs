@@ -1,5 +1,5 @@
 use redlink_definitions::MapNamingScheme::{self, Episodes, Numbered};
-use redlink_definitions::{MapEntry, Setting};
+use redlink_definitions::{Ending, MapEntry, Setting};
 use redlink_resources::LumpName;
 
 use super::MapExitRoute;
@@ -151,4 +151,82 @@ fn a_map_entry_adds_and_clears_stories() {
     assert!(!finale("MAP15", Secret, &None, &cleared));
     // The cast call still comes.
     assert!(finale("MAP30", Normal, &cleared, &None));
+}
+
+#[test]
+fn the_originals_endings_come_after_the_last_maps() {
+    for (scheme, map, exit, ending, tallies) in [
+        (Numbered, "MAP30", Normal, Some(Ending::CastCall), true),
+        (Numbered, "MAP30", Secret, None, true),
+        (Numbered, "MAP29", Normal, None, true),
+        (Episodes, "E1M8", Normal, Some(Ending::Classic), false),
+        (Episodes, "E1M8", Secret, Some(Ending::Classic), false),
+        (Episodes, "E3M8", Normal, Some(Ending::Bunny), false),
+        (Episodes, "E3M7", Normal, None, true),
+    ] {
+        let route = route(scheme, map, exit, true);
+        assert_eq!(route.ending, ending, "{map} {exit:?}");
+        assert_eq!(route.shows_tallies, tallies, "{map} {exit:?}");
+        assert!(route.shows_next_map);
+        assert!(ending.is_none() || route.destination.is_none());
+    }
+}
+
+#[test]
+fn a_map_entry_ends_the_game_or_lets_it_go_on() {
+    let credit = Ending::Picture(LumpName::parse("CREDIT").unwrap());
+    let leave = |scheme, map: &str, ending, next: Option<&str>, exit| {
+        let entry = MapEntry {
+            ending,
+            next: next.map(|it| LumpName::parse(it).unwrap()),
+            ..MapEntry::default()
+        };
+        let map = LumpName::parse(map).unwrap();
+        MapExitRoute::new(scheme, map, Some(&entry), exit, |_| true)
+    };
+    let given = |ending| Some(Setting::Given(ending));
+    for (scheme, map, wanted, ending) in [
+        (Numbered, "MAP07", Ending::Classic, Ending::CastCall),
+        (Numbered, "MAP07", credit, credit),
+        (Numbered, "MAP30", Ending::Bunny, Ending::Bunny),
+        (Episodes, "E3M5", Ending::Classic, Ending::Bunny),
+        (Episodes, "E2M5", Ending::Classic, Ending::Classic),
+    ] {
+        let route = leave(scheme, map, given(wanted), Some("MAP05"), Normal);
+        assert_eq!(route.ending, Some(ending), "{map} {wanted:?}");
+        assert_eq!(route.destination, None);
+        assert!(route.finale_before_destination);
+        assert!(!route.shows_next_map);
+        // A secret exit never ends the game.
+        let secret = leave(scheme, map, given(wanted), Some("MAP05"), Secret);
+        assert_eq!(secret.ending, None, "{map} {wanted:?}");
+        assert_eq!(secret.destination, LumpName::parse("MAP05").ok());
+    }
+    // Doom has no demon, so the original's ending stays.
+    let demon = leave(Numbered, "MAP30", given(Ending::Demon), None, Normal);
+    assert_eq!(demon.ending, Some(Ending::CastCall));
+    for (scheme, map, next) in
+        [(Numbered, "MAP30", "MAP31"), (Episodes, "E1M8", "E1M9")]
+    {
+        let route = leave(scheme, map, Some(Setting::Cleared), None, Normal);
+        assert_eq!(route.ending, None);
+        assert_eq!(route.destination, LumpName::parse(next).ok());
+        assert!(route.shows_tallies);
+    }
+}
+
+#[test]
+fn a_map_entry_decides_on_the_tallies_before_an_ending() {
+    let tallies = |scheme, map: &str, no_intermission, ending| {
+        let entry = MapEntry { no_intermission, ending, ..MapEntry::default() };
+        let map = LumpName::parse(map).unwrap();
+        MapExitRoute::new(scheme, map, Some(&entry), Normal, |_| true)
+            .shows_tallies
+    };
+    let ending = Some(Setting::Given(Ending::CastCall));
+    assert!(!tallies(Numbered, "MAP07", Some(true), ending));
+    assert!(tallies(Numbered, "MAP07", None, ending));
+    assert!(tallies(Numbered, "MAP07", Some(true), None));
+    assert!(!tallies(Episodes, "E1M8", None, None));
+    assert!(tallies(Episodes, "E1M8", Some(false), None));
 }

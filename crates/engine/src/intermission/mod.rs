@@ -90,6 +90,8 @@ pub struct Intermission {
     episode_map: Option<IntermissionMap>,
     /// The finale to show after the next location.
     pending_finale: Option<Finale>,
+    /// Whether the next location shows between the stats and the finale.
+    shows_next_map: bool,
     destination: Option<LumpName>,
     /// Whether the last page is done; it stays up while the next map loads.
     over: bool,
@@ -157,18 +159,13 @@ impl Intermission {
                 &input.route,
             )
         };
-        // An episode's last map has no intermission. Source: `ga_victory` in
-        // `G_DoCompleted`.
-        let episode_ends = input.naming_scheme == MapNamingScheme::Episodes
-            && map.ends_with("M8")
-            && (destination.is_none() || input.route.secret_exit);
         Self {
             clock: FixedStepClock::new(SimulationRate::DEFAULT),
             pressed: false,
-            stage: if episode_ends {
-                Stage::Finale(finale())
-            } else {
+            stage: if input.route.shows_tallies {
                 Stage::Stats
+            } else {
+                Stage::Finale(finale())
             },
             stage_tics: 0,
             stats: StatsCount::new(
@@ -186,9 +183,10 @@ impl Intermission {
                 input.did_secret,
                 u64::from(input.level_tics),
             ),
-            pending_finale: (!episode_ends
+            pending_finale: (input.route.shows_tallies
                 && input.route.finale_before_destination)
                 .then(finale),
+            shows_next_map: input.route.shows_next_map,
             destination,
             over: false,
         }
@@ -290,7 +288,12 @@ impl Intermission {
             if let Some(map) = &mut self.episode_map {
                 map.restart(false);
             }
-            self.enter(Stage::NextLocation);
+            let finale = if self.shows_next_map {
+                None
+            } else {
+                self.pending_finale.take()
+            };
+            self.enter(finale.map_or(Stage::NextLocation, Stage::Finale));
             *sound = Some(SoundEffect::ShotgunCock);
         }
         button | map_changed

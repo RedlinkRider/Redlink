@@ -194,13 +194,18 @@ impl Session {
                         StoryBackdrop::Picture(picture)
                     })
                 }),
-            finale_art: map_progression::finale_picture(
-                edition,
-                naming_scheme,
-                map,
-            )
-            .and_then(picture)
-            .or(background),
+            finale_art: route
+                .ending
+                .and_then(|ending| {
+                    map_progression::finale_picture(
+                        edition,
+                        naming_scheme,
+                        map,
+                        ending,
+                    )
+                })
+                .and_then(picture)
+                .or(background),
         };
         let Some(ui) = self.build_page_ui(&intermission, map, pictures) else {
             return;

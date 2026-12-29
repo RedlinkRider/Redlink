@@ -69,8 +69,8 @@ version 3 only (`GPL-3.0-only`) before.
 - Follow a WAD's `UMAPINFO` lump, revision 3.0 of the specification. The log names mistakes in it
   with their lines. So far it gives maps their titles, in the automap, on loading screens and on the
   screens between maps, there with the author, and says which maps their exits lead to. Their music and par times count too, and
-  so do their own pictures behind the screens between maps and the stories told after them, with
-  their backdrop and song.
+  so do their own pictures behind the screens between maps, the stories told after them, with their
+  backdrop and song, and how they end the game.
 
 ### Fixed bugs
 

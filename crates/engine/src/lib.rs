@@ -100,7 +100,7 @@ pub use compat::{
     CompatLevel, CompatibilityProfile, CompatibilityStandard, GameFamily,
     compatibility_for_map,
 };
-pub use finale::{BUNNY_MAP, CAST_MAP, CastCall, FinalePage};
+pub use finale::{CAST_MAP, CastCall, FinalePage};
 pub use intermission::{
     Intermission, IntermissionInput, IntermissionMap, IntermissionOutcome,
     IntermissionPage, StatsCount,

@@ -45,6 +45,12 @@ A `UMAPINFO` entry tells its own story after either exit (`intertext`, `intertex
 `intermusic`, which plays on over an end picture. Without a backdrop it uses the original's flat after that map, or else
 `FLOOR4_8`. The pictures decode with the level, so no page has to wait for them.
 
+`MapExitRoute` also holds how the game ends. The original's endings come after `MAP30` (the cast call), `E3M8` (the
+bunny) and the other `ExM8` maps (a picture). A `UMAPINFO` entry can ask for any of them after any map, or for a picture
+of its own, with `endgame`, `endpic`, `endcast` and `endbunny`; the last of these keys counts, and `false` lets the game
+go on. They only count for the normal exit, and the page that names a next map is left out. `nointermission` says
+whether the tallies show before an ending; without it only the `ExM8` maps leave them out.
+
 The definitions crate's `CAST_CALL` data names each actor class in `castorder`'s order; each walks its `See` states,
 attacks after twelve state changes, alternating melee and missile, and dies on Attack or Use, as `F_CastTicker` and
 `F_CastResponder` do. The original restarts the cast when Attack or Use is pressed and kills on other keys; Redlink

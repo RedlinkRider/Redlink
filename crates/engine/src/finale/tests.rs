@@ -10,6 +10,9 @@ fn last_map() -> MapExitRoute {
         destination: None,
         finale_before_destination: true,
         secret_exit: false,
+        ending: Some(Ending::CastCall),
+        shows_tallies: true,
+        shows_next_map: true,
     }
 }
 
@@ -17,7 +20,7 @@ fn last_map() -> MapExitRoute {
 fn the_bunny_scroll_fires_a_pistol_for_each_end_letter_after_the_first() {
     let mut finale = Finale::new(
         GameDefinitions::builtin(),
-        BUNNY_MAP,
+        "E3M8",
         MapNamingScheme::Episodes,
         GameMission::Doom,
         &last_map(),

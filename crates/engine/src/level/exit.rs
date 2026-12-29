@@ -2,10 +2,10 @@
 //! Source: `G_DoCompleted`, `G_WorldDone`.
 
 use redlink_definitions::{
-    LumpName, MapEntry, MapNamingScheme, Setting, parse_episode_map,
+    Ending, LumpName, MapEntry, MapNamingScheme, Setting, parse_episode_map,
 };
 
-use crate::ExitKind;
+use crate::{CAST_MAP, ExitKind};
 
 /// What follows a level once its exit is taken.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -17,6 +17,13 @@ pub struct MapExitRoute {
     pub finale_before_destination: bool,
     /// Whether the route was taken through the map's secret exit.
     pub secret_exit: bool,
+    /// How the game ends, if it does. The original's endings are resolved:
+    /// [`Ending::Classic`] only stands for the picture of an episode.
+    pub ending: Option<Ending>,
+    /// Whether the tallies show first.
+    pub shows_tallies: bool,
+    /// Whether the page that names the next map shows after the tallies.
+    pub shows_next_map: bool,
 }
 
 impl MapExitRoute {
@@ -65,23 +72,51 @@ impl MapExitRoute {
         let next = match entry {
             Some(entry) => entry_next(entry, exit)
                 .or_else(|| classic_next(ExitKind::Normal))
-                .or_else(|| next_in_order(naming_scheme, name)),
+                .or_else(|| {
+                    let goes_on = !ends_game(naming_scheme, name)
+                        || entry.ending == Some(Setting::Cleared);
+                    next_in_order(name).filter(|_| goes_on)
+                }),
             None => classic_next(exit),
         };
         let destination = next.filter(|&next| map_exists(next));
         let secret_exit = exit == ExitKind::Secret;
-        let story = entry.and_then(|entry| entry.story_after(secret_exit));
-        let finale_before_destination = match story {
-            Some(Setting::Given(_)) => true,
-            // Without its story, the last map still ends the game.
-            Some(Setting::Cleared) => {
-                classic_finale
-                    && destination.is_none()
-                    && ends_game(naming_scheme, name)
+        let own_ending =
+            entry.filter(|_| !secret_exit).and_then(|entry| entry.ending);
+        let ending = match own_ending {
+            // Only Heretic has the demon.
+            Some(Setting::Given(ending)) if ending != Ending::Demon => {
+                Some(ending)
             }
+            Some(Setting::Cleared) => None,
+            _ => classic_ending(naming_scheme, name, exit).filter(|_| {
+                entry.is_none() || (destination.is_none() && !secret_exit)
+            }),
+        }
+        .map(|ending| resolved(ending, naming_scheme, name));
+        let destination = destination.filter(|_| ending.is_none());
+        let story = entry.and_then(|entry| entry.story_after(secret_exit));
+        let has_story = match story {
+            Some(Setting::Given(_)) => true,
+            Some(Setting::Cleared) => false,
             None => classic_finale,
         };
-        Self { destination, finale_before_destination, secret_exit }
+        // An episode's last map has no tallies. Source: `ga_victory` in
+        // `G_DoCompleted`.
+        let skips_tallies = entry
+            .and_then(|entry| entry.no_intermission)
+            .unwrap_or_else(|| {
+                naming_scheme == MapNamingScheme::Episodes
+                    && ends_game(naming_scheme, name)
+            });
+        Self {
+            destination,
+            finale_before_destination: has_story || ending.is_some(),
+            secret_exit,
+            ending,
+            shows_tallies: ending.is_none() || !skips_tallies,
+            shows_next_map: ending.is_none() || own_ending.is_none(),
+        }
     }
 }
 
@@ -94,25 +129,61 @@ fn entry_next(entry: &MapEntry, exit: ExitKind) -> Option<LumpName> {
 }
 
 /// The map after one whose number the original does not have, such as
-/// `E5M1`, `MAP00` or `MAP100`; `None` after the last map of a game.
-fn next_in_order(
-    naming_scheme: MapNamingScheme,
-    current: &str,
-) -> Option<LumpName> {
+/// `E5M1`, `MAP00` or `MAP100`.
+fn next_in_order(current: &str) -> Option<LumpName> {
     let (start, number) = current.split_at(current.rfind('M')? + 1);
     let digits = number.trim_start_matches(|it: char| !it.is_ascii_digit());
     let start = format!("{start}{}", number.strip_suffix(digits)?);
     let next = digits.parse::<u32>().ok()?.checked_add(1)?;
     let next = format!("{start}{next:0width$}", width = digits.len());
-    let next = LumpName::parse(&next).ok();
-    next.filter(|_| !ends_game(naming_scheme, current))
+    LumpName::parse(&next).ok()
+}
+
+/// How the original ends the game after a map. An episode ends whichever
+/// exit its last map is left by.
+fn classic_ending(
+    naming_scheme: MapNamingScheme,
+    map: &str,
+    exit: ExitKind,
+) -> Option<Ending> {
+    let ends = ends_game(naming_scheme, map)
+        && (naming_scheme == MapNamingScheme::Episodes
+            || exit == ExitKind::Normal);
+    ends.then_some(Ending::Classic)
+}
+
+/// What the original's ending is for this map: Doom II's cast call, the
+/// bunny of episode 3 or the picture of another episode. Source:
+/// `F_StartFinale`, `F_Drawer`.
+fn resolved(
+    ending: Ending,
+    naming_scheme: MapNamingScheme,
+    map: &str,
+) -> Ending {
+    match (ending, naming_scheme) {
+        (Ending::Classic, MapNamingScheme::Numbered) => Ending::CastCall,
+        (Ending::Classic, _) if map.starts_with("E3M") => Ending::Bunny,
+        _ => ending,
+    }
 }
 
 /// Whether the original ends the game or the episode after this map.
 fn ends_game(naming_scheme: MapNamingScheme, map: &str) -> bool {
     match naming_scheme {
         MapNamingScheme::Episodes => map.ends_with("M8"),
-        MapNamingScheme::Numbered => map == "MAP30",
+        MapNamingScheme::Numbered => map == CAST_MAP,
+    }
+}
+
+impl MapExitRoute {
+    /// Whether the original's story for `map` comes on this route. An
+    /// episode's comes after its last map, or after any other where a WAD
+    /// asks for the episode's own ending.
+    pub(crate) fn has_classic_story(&self, map: &str) -> bool {
+        parse_episode_map(map).is_none_or(|(_, number)| {
+            let classic = [Ending::Classic, Ending::Bunny];
+            number == 8 || self.ending.is_some_and(|it| classic.contains(&it))
+        })
     }
 }
 

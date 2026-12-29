@@ -151,6 +151,8 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for UMAPINFO and 
 - [ ] Exercise DECORATE inheritance, property overrides and state-label resolution with one
   small actor definition. See [actor architecture](architecture/actors.md#preparing-for-mod-defined-behavior).
 - [ ] Evaluate `MUSINFO` for in-map music changes.
+- [ ] Keys of `UMAPINFO` that are read but do nothing yet: `freeaim = disallow` and `endpalette`.
+- [ ] Load maps whose nodes are compressed (`ZNOD`), such as Eviternity II's MAP36 and Afternoon's MAP09.
 - [ ] Let the player choose the compatibility level, automatic by default,
   in the menu and the configuration file, with an optional `-complevel`.
 - [ ] Weak spots of the automatic choice (`ResourceStore::compat_level`):

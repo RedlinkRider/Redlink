@@ -2,11 +2,9 @@
 //! screens need for it.
 
 use redlink_definitions::{
-    GameDefinitions, GameMission, MapNamingScheme, parse_episode_map,
+    Ending, GameDefinitions, GameMission, MapNamingScheme, parse_episode_map,
 };
-use redlink_engine::{
-    BUNNY_MAP, CAST_MAP, CheatAction, ExitKind, MapExitRoute,
-};
+use redlink_engine::{CheatAction, ExitKind, MapExitRoute};
 use redlink_resources::{LumpName, Namespace, ResourceStore};
 
 pub(super) fn picture_names(
@@ -33,33 +31,26 @@ pub(super) fn picture_names(
         (0..=9).map(|digit| LumpName::parse(&format!("WINUM{digit}")).ok()),
     );
     for exit in [ExitKind::Normal, ExitKind::Secret] {
-        if let Some(destination) =
-            map_exit_route(resources, naming_scheme, current, exit).destination
-        {
+        let route = map_exit_route(resources, naming_scheme, current, exit);
+        if let Some(ending) = route.ending {
+            names.extend(ending_picture_names(
+                game,
+                resources,
+                (edition, naming_scheme, current),
+                ending,
+            ));
+        }
+        if let Some(destination) = route.destination {
             names.push(map_title_picture(game, destination));
             names.push(enter_picture(game, current, destination));
         }
     }
-    names.push(finale_picture(edition, naming_scheme, current));
     let mission = game_mission(resources, naming_scheme);
     names.push(story_backdrop(game, mission, current));
-    if current.as_str() == BUNNY_MAP {
-        names.extend(
-            std::iter::once("PFUB2".to_owned())
-                .chain((0..=6).map(|stage| format!("END{stage}")))
-                .map(|name| LumpName::parse(&name).ok()),
-        );
-    }
     names.extend(
         episode_map_picture_names(current)
             .map(|name| LumpName::parse(&name).ok()),
     );
-    if naming_scheme == MapNamingScheme::Numbered
-        && current.as_str() == CAST_MAP
-    {
-        names.push(cast_background(game));
-        names.extend(cast_picture_names(game, resources).map(Some));
-    }
     let mut names: Vec<_> = names
         .into_iter()
         .flatten()
@@ -71,6 +62,31 @@ pub(super) fn picture_names(
         .collect();
     let mut seen = std::collections::HashSet::new();
     names.retain(|name| seen.insert(*name));
+    names
+}
+
+/// The pictures of an ending after `map`.
+fn ending_picture_names(
+    game: &GameDefinitions,
+    resources: &ResourceStore,
+    (edition, naming_scheme, map): (&str, MapNamingScheme, LumpName),
+    ending: Ending,
+) -> Vec<Option<LumpName>> {
+    let mut names = vec![finale_picture(edition, naming_scheme, map, ending)];
+    match ending {
+        Ending::Bunny => names.extend(
+            ["PFUB1", "PFUB2"]
+                .map(str::to_owned)
+                .into_iter()
+                .chain((0..=6).map(|stage| format!("END{stage}")))
+                .map(|name| LumpName::parse(&name).ok()),
+        ),
+        Ending::CastCall => {
+            names.push(cast_background(game));
+            names.extend(cast_picture_names(game, resources).map(Some));
+        }
+        Ending::Classic | Ending::Picture(_) | Ending::Demon => {}
+    }
     names
 }
 
@@ -99,22 +115,27 @@ fn episode_map_picture_names(map: LumpName) -> impl Iterator<Item = String> {
     frames.chain(markers)
 }
 
+/// The picture that ends the game after `map`: a WAD's own or that of the
+/// episode. Source: `F_Drawer`.
 pub(super) fn finale_picture(
     edition: &str,
     naming_scheme: MapNamingScheme,
     map: LumpName,
+    ending: Ending,
 ) -> Option<LumpName> {
-    if naming_scheme == MapNamingScheme::Numbered && map.as_str() == "MAP30" {
-        return LumpName::parse("ENDPIC").ok();
+    if let Ending::Picture(picture) = ending {
+        return Some(picture);
     }
-    match (edition, map.as_str()) {
-        ("doom-shareware", "E1M8") => LumpName::parse("HELP2").ok(),
-        (_, "E1M8") => LumpName::parse("CREDIT").ok(),
-        (_, "E2M8") => LumpName::parse("VICTORY2").ok(),
-        (_, "E3M8") => LumpName::parse("PFUB1").ok(),
-        (_, "E4M8") => LumpName::parse("ENDPIC").ok(),
-        _ => None,
-    }
+    let name = match (naming_scheme, map.as_str().get(..2)?) {
+        (MapNamingScheme::Numbered, _) => "ENDPIC",
+        (_, "E1") if edition == "doom-shareware" => "HELP2",
+        (_, "E1") => "CREDIT",
+        (_, "E2") => "VICTORY2",
+        (_, "E3") => "PFUB1",
+        (_, "E4") => "ENDPIC",
+        _ => return None,
+    };
+    LumpName::parse(name).ok()
 }
 
 pub(super) fn intermission_background(
