@@ -225,6 +225,8 @@ but nothing uses them yet.
 Files are looked for beside the WAD that names them, then beside the player's main game, in upper or lower case. What is
 missing is logged, and the game starts without it.
 
+The feature set and the options also decide [the rules of the maps](line-specials.md#compatibility-profiles).
+
 All of ID24's JSON lumps share a frame of `type`, `version` and `data`, which `json_lump.rs` checks. A lump of another
 type or a newer version is ignored as a whole, as the specification asks. Unlike there, a missing `metadata` or an extra
 field beside the four is no error, since the game does not need to know.

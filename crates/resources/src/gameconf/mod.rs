@@ -142,7 +142,12 @@ impl GameConf {
     pub fn read(source: &str, lump: &[u8]) -> Self {
         match Self::parse(lump) {
             Ok((conf, problems)) => {
-                info!(source, title = conf.title, "read a GAMECONF lump");
+                info!(
+                    source,
+                    title = conf.title,
+                    executable = ?conf.executable,
+                    "read a GAMECONF lump"
+                );
                 for problem in problems {
                     warn!(source, "GAMECONF: {problem}");
                 }

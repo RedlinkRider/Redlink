@@ -110,6 +110,10 @@ impl LoadList {
             list.files.push(file);
         }
         if list.conf.executable == Some(Executable::Id24) {
+            warn!(
+                "a WAD asks for ID24, whose skies, things, weapons, line \
+                 specials, status bars and screens do not work yet"
+            );
             list.add_shared_file(&folders);
         }
         list

@@ -512,6 +512,10 @@ for a classic or community concept.
 * **GAMECONF.** ID24's lump in which a WAD names its main game, the WADs it
   needs and the feature set it was made for. Source: the ID24 specification.
   Code: `GameConf`.
+* **Compatibility level.** The engine or standard whose rules a WAD was made
+  for. Players and ports of PrBoom's line shorten it to complevel and number
+  the levels, such as 9 for Boom and 21 for MBF21; ID24 has no number. Lump:
+  `COMPLVL`. Code: `CompatLevel`.
 * **UDMF.** The Universal Doom Map Format, which stores a map as text with
   named fields. Doom Wiki usage.
 * **ACS.** The Action Code Script language for map scripts, introduced by

@@ -28,8 +28,9 @@ from leaking into another:
    where a standard ends. The [patch reader](../../crates/resources/src/dehacked/apply.rs) lists the properties that
    MBF21 added to patches.
 2. **One gate lets content in.** `ResourceStore::definitions_for` applies the patches for the level that the map's WAD
-   names in `COMPLVL`. What is newer is left out and logged with its line, so the engine never sees it and needs no check of
-   its own. A WAD that names no level gets everything, because many use MBF's additions without saying so.
+   names in `COMPLVL` or `GAMECONF`. What is newer is left out and logged with its line, so the engine never sees it and
+   needs no check of its own. A WAD that names no level gets everything, because many use MBF's additions without saying
+   so.
 3. **Rules are asked for by name.** Where a level changes how older content works, the engine asks
    `CompatibilityProfile` a question such as `dead_players_exit`. It cannot compare levels itself: the profile keeps its
    level private.
@@ -75,9 +76,9 @@ different binary format from an `E1M1` campaign.
   level used by existing action translation. `CompatibilityStandard` groups the historical vanilla release variants
   under Vanilla and keeps Boom, MBF, MBF21 and ID24 distinct. ID24 has the rules of MBF21 for now, without what it adds
   itself. For add-on WADs, [`ResourceStore::compat_level`](../../crates/resources/src/compat_level.rs) checks the WAD's
-  own `COMPLVL` first. Without a recognized level, a patch of version 2021 selects MBF21, or else Boom-only line or
-  sector specials select Boom. Otherwise Doom 1.9 applies. The engine applies decoded map evidence through
-  `compatibility_for_map`, which adjusts the game family when the map identifies Strife.
+  own `COMPLVL` and the `GAMECONF` lumps of the launch first. Without a recognized level, a patch of version 2021
+  selects MBF21, or else Boom-only line or sector specials select Boom. Otherwise Doom 1.9 applies. The engine applies
+  decoded map evidence through `compatibility_for_map`, which adjusts the game family when the map identifies Strife.
 * The action dialect is the combined interpretation selected from map encoding, action game family, UDMF namespace when
   present, and compatibility level. It is a design term, not yet a standalone Rust type.
 

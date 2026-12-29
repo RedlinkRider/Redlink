@@ -66,7 +66,7 @@ profile, and hand the player their damage and the items they touch. The
 evidence in the records of [line specials](../architecture/line-specials.md#compatibility-status) and
 [sector movers](../architecture/sector-movers.md#compatibility-status):
 
-* choosing the rules from `COMPLVL`, a patch of version 2021 or the specials the maps use, and single rules by a WAD's `OPTIONS` lump: those
+* choosing the rules from `COMPLVL`, `GAMECONF`, a patch of version 2021 or the specials the maps use, and single rules by a WAD's `OPTIONS` lump: those
   about telefrags, dead players, arch-viles, pain elementals, doors, floors, stairs, tag 0 and god mode;
 * `ANIMATED` and `SWITCHES` lumps;
 * generalized doors, locked ones included, when used, crossed or shot;
@@ -132,7 +132,7 @@ Boom's extension applies: `[CODEPTR]`, `[STRINGS]`, `[PARS]` and the names of fl
 
 MBF's action functions `Detonate`, `Spawn`, `Turn`, `Face`, `Scratch`, `PlaySound`, `RandomJump`, `Die`,
 `Mushroom` and `LineEffect` work in any patch, and so do its flags `BOUNCES` and `TOUCHY`. Only a WAD
-whose `COMPLVL` asks for Doom's or Boom's rules gets [nothing newer](../architecture/game-content.md#keeping-feature-sets-apart).
+whose `COMPLVL` or `GAMECONF` asks for Doom's or Boom's rules gets [nothing newer](../architecture/game-content.md#keeping-feature-sets-apart).
 
 Maps can hold MBF's dogs (888) and the sceptre and bible of its beta emulation (2016 and 2017). Redlink brings no
 pictures or sounds for them, so a WAD must have its own; without them they cannot be seen or heard. Monsters with the
@@ -144,7 +144,7 @@ Monsters behave as [each level's rules](../architecture/actors.md) say, with the
 the log names: `BetaSkullAttack`, `FireOldBFG` and `Stop`. MBF has them for its beta emulation.
 
 MBF21's properties of things (groups, `MBF21 Bits`, rip sound, fast speed and melee range), states and weapons work,
-except in a WAD whose `COMPLVL` asks for an older level.
+except in a WAD whose `COMPLVL` or `GAMECONF` asks for an older level.
 
 Patches can give MBF21's `Args1` to `Args8` to states, for `MonsterMeleeAttack`, `MonsterBulletAttack`, `RadiusDamage`,
 `NoiseAlert`, `HealChase`, `JumpIfHealthBelow`, `JumpIfTargetInSight`, `JumpIfTargetCloser`, `JumpIfFlagsSet`, `AddFlags`,

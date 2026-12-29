@@ -164,7 +164,7 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for UMAPINFO and 
     Doom 1.9, so its `ANIMATED` and `SWITCHES` lumps are ignored.
   - [ ] Each WAD is judged alone: a `COMPLVL` lump or Boom maps in one
     add-on do not affect maps in another.
-  - [ ] Only `COMPLVL` selects the rules of MBF.
+  - [ ] Only `COMPLVL` and `GAMECONF` select the rules of MBF.
   - [ ] UMAPINFO is not considered.
 - [ ] Translucency (not fuzz!!), in a way it will be applicable to everything
       in the future, any sprite, not only walls.

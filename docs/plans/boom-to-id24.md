@@ -57,15 +57,32 @@ No known mapset uses `endbunny`; the specification's own Doom template does. Her
 
 ### ID24
 
-The [specification](https://github.com/doom-cross-port-collab/id24) is the reference, and *Legacy of Rust* the target.
+The [specification](https://github.com/doom-cross-port-collab/id24) is the reference: version 0.99.2, commit
+`ccd12ca65414769dee682ec2285c716fd08ba3f2` (2026-11-09). *Legacy of Rust* is not at hand, so free WADs are the target.
+What they use comes first, the rest of the specification after it:
 
-- [ ] **6. `GAMECONF`.** The game, its WADs and its options.
-- [ ] **7. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.
-- [ ] **8. Screens.** `SBARDEF` status bars, and intermission and finale definitions.
-- [ ] **9. `ID24HACKED` and the map additions.** Extends the [patch reader](../architecture/resources.md#redlink-resources).
+| Test WAD | What it exercises |
+|---|---|
+| `DominusD-BethesdaEdition.wad` | `GAMECONF` with ID24's level, both new weapons and their fuel on 15 maps, `DEMOLOOP`, a finale lump |
+| `Eye Juice Mixtape.wad` | Line specials 2048, 2051, 2057, 2075 and 2077 on 14 maps, at the level of MBF21 and without `GAMECONF` |
+| `rum-and-raisin-id24test.wad`, from the specification | `SKYDEFS`, a translation, a finale lump, over 50 new things, eight line specials |
 
-**Done when** the UMAPINFO test WADs follow their own routes, skies, music and endings, and *Legacy of Rust* can be
-played through, with gaps recorded.
+- [x] **6. `GAMECONF`.** The main game, the WADs, the level and the options, with ID24's shared file.
+- [ ] **7. Line specials and mixed pictures.** Offsets and rotation of flats, music and colormaps of sectors first,
+  then the others. ID24 also allows any wall texture on a floor and any flat on a wall. Redlink refuses a map with a
+  floor name that is not a flat: MAP04, MAP22 and MAP33 of Eye Juice Mixtape and the specification's test map. On MAP04
+  and MAP33 the name is found nowhere at all.
+- [ ] **8. `ID24HACKED`.** The new weapons and ammunition first, then the new things and fields. Extends the [patch
+  reader](../architecture/resources.md#redlink-resources).
+- [ ] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.
+- [ ] **10. Screens.** Finales, `DEMOLOOP`, translations, `SBARDEF` status bars and interlevel lumps.
+
+Helion shows the way for `GAMECONF`, `SKYDEFS`, `SBARDEF`, translations, the weapons and some of the line specials. It
+has nothing for the new monsters, interlevel and finale lumps and `DEMOLOOP`: these follow the specification and its
+reference tables, with *Rum and Raisin Doom* and Woof for ideas.
+
+**Done when** the UMAPINFO test WADs follow their own routes, skies, music and endings, and the ID24 test WADs can
+be played through, with gaps recorded.
 
 ## Left out
 

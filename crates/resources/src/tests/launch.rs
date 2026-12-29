@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use redlink_definitions::GameMission;
+use redlink_definitions::{CompatLevel, CompatOption, GameMission};
 
 use super::*;
 
@@ -124,4 +124,44 @@ fn id24s_shared_file_lies_under_the_main_game_which_stays_the_base() {
     );
     folder.write("ID24RES.WAD", &wad(&[]));
     assert_eq!(mounted(&load(&[&main]))[0], "ID24RES.WAD");
+}
+
+#[test]
+fn gameconf_gives_the_level_and_options_of_every_add_on() {
+    let map = |name, rest: &[(&str, &[u8])]| {
+        let parts = ["THINGS", "LINEDEFS", "SIDEDEFS", "VERTEXES", "SECTORS"];
+        let mut lumps = vec![(name, &b""[..])];
+        lumps.extend(parts.map(|it| (it, &b""[..])));
+        lumps.extend_from_slice(rest);
+        wad(&lumps)
+    };
+    let conf: &[u8] = br#"{"type": "gameconf", "version": "1.0.0", "data": {
+        "executable": "id24", "options": "comp_vile 1\ncomp_pain 1"}}"#;
+    let folder = Folder::new("level");
+    let mut base = map("MAP01", &[]);
+    base[..4].copy_from_slice(b"IWAD");
+    let start = folder.write("doom2.wad", &base);
+    let files = [
+        ("a.wad", map("MAP02", &[("GAMECONF", conf), ("COMPLVL", b"mbf")])),
+        ("b.wad", map("MAP03", &[("OPTIONS", b"comp_pain 0")])),
+        ("c.wad", map("MAP04", &[("COMPLVL", b"boom")])),
+    ]
+    .map(|(name, bytes)| folder.write(name, &bytes));
+    let (store, _) = ResourceStore::mount_game(&start, &files).unwrap();
+    let marker = |name| store.find_map(LumpName::parse(name).unwrap()).unwrap();
+    let vile = CompatOption::from_name("comp_vile").unwrap();
+    let found = ["MAP01", "MAP02", "MAP03", "MAP04"].map(|name| {
+        let options = store.compat_options(marker(name));
+        let level = store.compat_level(marker(name));
+        (level, options.get(vile), options.get(CompatOption::Pain))
+    });
+    assert_eq!(
+        found,
+        [
+            (CompatLevel::Doom19, None, None),
+            (CompatLevel::Id24, Some(true), Some(true)),
+            (CompatLevel::Id24, Some(true), Some(false)),
+            (CompatLevel::Boom, Some(true), Some(true)),
+        ]
+    );
 }

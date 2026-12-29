@@ -9,7 +9,7 @@ use redlink_definitions::{
 };
 use tracing::{info, warn};
 
-use crate::{MountId, ResourceId, ResourceStore};
+use crate::{Executable, MountId, ResourceId, ResourceStore};
 
 /// Lumps found only in map formats that store lines and sectors differently.
 const OTHER_FORMAT_LUMPS: [&str; 3] = ["BEHAVIOR", "TEXTMAP", "LEAFS"];
@@ -41,7 +41,9 @@ impl ResourceStore {
     /// The level belongs to the whole WAD, so its maps never differ:
     ///
     /// 1. The base IWAD is Doom 1.9.
-    /// 2. The WAD's own `COMPLVL` lump names the level.
+    /// 2. The WAD's own `COMPLVL` lump names the level, or else the
+    ///    [`GAMECONF`](Self::game_conf) lumps the game launched with do. If the
+    ///    WAD has both itself, the newer level counts.
     /// 3. Its own `DEHACKED` lump names version 2021, which means MBF21.
     /// 4. Any line or sector special in its maps that exists only from Boom
     ///    on gives Boom.
@@ -91,7 +93,9 @@ impl ResourceStore {
     }
 
     /// What the `OPTIONS` lump says in the WAD of the map at marker `map`, and
-    /// whether that WAD leaves its level open.
+    /// whether that WAD leaves its level open. The options of
+    /// [`GAMECONF`](Self::game_conf) lumps count too, for every WAD but the
+    /// base IWAD; the lump can change them again.
     ///
     /// Each line holds a name and a value, 0 or 1 for all but
     /// `friend_distance`. Lines that start with
@@ -112,12 +116,17 @@ impl ResourceStore {
     pub fn compat_options(&self, map: ResourceId) -> CompatOptions {
         let mount = map.mount();
         let mut options = CompatOptions::default();
-        if !self.is_base_iwad(mount) && self.declared_level(mount).is_none() {
-            options = options.with_open_level();
+        let mut text = String::new();
+        if !self.is_base_iwad(mount) {
+            if self.declared_level(mount).is_none() {
+                options = options.with_open_level();
+            }
+            text.push_str(&self.game_conf.options);
+            text.push('\n');
         }
-        let Some(text) = self.own_text(mount, "OPTIONS") else {
-            return options;
-        };
+        if let Some(own) = self.own_text(mount, "OPTIONS") {
+            text.push_str(&own);
+        }
         let mut names = Vec::new();
         for (name, option, on) in text.lines().filter_map(parse_option) {
             options = options.with(option, on);
@@ -133,7 +142,7 @@ impl ResourceStore {
             info!(
                 wad = self.mount_source(mount),
                 options = names.join(" "),
-                "rules set by OPTIONS, which count from Boom's level on"
+                "rules set by OPTIONS or GAMECONF, which count from Boom's level on"
             );
         }
         options
@@ -166,8 +175,21 @@ impl ResourceStore {
         })
     }
 
-    /// The level named by the WAD's own `COMPLVL` lump, if it is a known one.
+    /// The level that an add-on's own `COMPLVL` lump names, or else the
+    /// `GAMECONF` lumps of the launch. If the WAD has both, the newer counts.
     pub(crate) fn declared_level(&self, mount: MountId) -> Option<CompatLevel> {
+        let own = self.complvl(mount);
+        let asked = self.game_conf.executable.map(Executable::level);
+        let (Some(level), Some(newer)) = (own, asked) else {
+            return own.or(asked);
+        };
+        let counts = self.own_text(mount, "GAMECONF").is_some()
+            && newer.standard().includes(level.standard());
+        Some(if counts { newer } else { level })
+    }
+
+    /// The level named by the WAD's own `COMPLVL` lump, if it is a known one.
+    fn complvl(&self, mount: MountId) -> Option<CompatLevel> {
         let text = self.own_text(mount, "COMPLVL")?;
         let wad = self.mount_source(mount);
         let name = text.trim().to_ascii_lowercase();
