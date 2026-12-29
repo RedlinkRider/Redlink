@@ -415,7 +415,8 @@ Each follows the action function of the same name, with its classic numbers:
 * **Splash damage** (`Explode`): 128 at the centre, less with distance, to every shootable body in sight. What has
   the `NORADIUSDMG` or `BOSS` flag, such as cyberdemons, takes none.
 * **Boss death** (`BossDeath`, `KeenDie`): when no other actor of the class lives, starts what the map expects of its
-  boss flags, such as lowering the floor tagged 666. The definitions crate holds the list by map.
+  boss flags, such as lowering the floor tagged 666. The definitions crate holds the list by map. A `UMAPINFO` entry's
+  boss actions replace it: they name the class themselves and do what a line of their special and tag does.
 * **MBF21 groups** (`ThingGroups`): things of one group do not turn on each other, hurt each other with missiles or hurt
   each other with splash damage. A projectile group takes the place of the species.
 * **Rippers** (`rip_bodies`): a missile with the `RIP` flag hurts every body it passes through after each move, without

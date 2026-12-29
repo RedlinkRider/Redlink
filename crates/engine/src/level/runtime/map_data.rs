@@ -69,8 +69,12 @@ impl RuntimeLevel {
         });
         level.reject.clone_from(&map.reject);
         level.map30 = map.name.eq_ignore_ascii_case("MAP30");
-        level.boss_deaths = boss_death_specials(&map.name);
         level.map_format = Some(map.format);
+        let entry = definitions.map_entry(&map.name);
+        match entry.and_then(|entry| entry.boss_actions.as_ref()) {
+            Some(actions) => level.set_boss_actions(&map.name, actions),
+            None => level.boss_deaths = boss_death_specials(&map.name),
+        }
         level.switch_lines = switch_lines(map, switch_pairs);
         Ok(level)
     }

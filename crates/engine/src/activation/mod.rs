@@ -269,12 +269,7 @@ impl SectorMovers {
     ) {
         let Some(line) = level.effect_line(effect) else { return };
         let special = line.special;
-        let accepted = special.trigger.is_some_and(|trigger| {
-            let activation = trigger.activation;
-            let set_off = activation.by_use() || activation == Activation::Walk;
-            set_off && trigger.players
-        });
-        if !accepted || refusing_lock(special, None).is_some() {
+        if !line.works_by_itself() {
             return;
         }
         let Some(first) = level.replace_first_line(line) else { return };

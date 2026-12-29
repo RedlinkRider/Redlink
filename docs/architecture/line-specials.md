@@ -84,7 +84,8 @@ returns an error naming the map and missing support. It does not silently treat 
 * **`GameFamily`**: Doom, Heretic, Hexen or Strife. This decides which numbering exists at all. Doom, Doom II, Final
   Doom, Freedoom and Chex Quest share one line-special numbering, so IWAD differences inside the Doom family are not
   special-table differences. Map-specific behavior, such as the boss deaths that move the sectors tagged 666 and 667,
-  comes from the definitions crate's boss death data, not from the special tables.
+  comes from the definitions crate's boss death data, not from the special tables. A `UMAPINFO` entry can replace it with
+  boss actions, which run any special of the tables but shots, teleports and locked doors, as if on the map's first line.
 * **`CompatLevel`**: a named behavior profile. Historical Doom releases (Doom 1.2, 1.666, 1.9, Ultimate Doom, Final
   Doom) are variants of the Vanilla standard; Boom 2.02, MBF, MBF21 and ID24 remain distinct standards. Complevel
   numbers are port-specific aliases, not the identity of a standard.
@@ -124,7 +125,7 @@ remains a named standard without configured action parameters, so runtime conver
 For an add-on, its own `COMPLVL` lump decides (`vanilla`, `boom`, `mbf` or `mbf21`). Without one, a
 `DEHACKED` lump that says `Doom version = 2021`, as those for MBF21 do, gives MBF21. Otherwise any line or sector
 special that exists only from Boom on, in any of the WAD's maps, gives Boom, and the log names the first one found.
-Everything else is Doom 1.9. The player cannot override the choice yet, and UMAPINFO does not affect it.
+Everything else is Doom 1.9. The player cannot override the choice yet, and `UMAPINFO` does not affect it.
 
 `ResourceStore::compat_options` reads the WAD's own `OPTIONS` lump. Each of its `comp_*` entries turns a behavior of the
 original on or off, whatever the level says, and the predicates take it into account. `CompatOption` lists those that

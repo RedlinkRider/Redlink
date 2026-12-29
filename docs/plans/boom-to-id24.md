@@ -39,7 +39,7 @@ Steps:
 - [x] **2. Sky, music and par times.** `skytexture`, `music` and `partime`.
 - [x] **3. Intermissions and endings.** `exitpic` and `enterpic`; stories with their backdrop, a flat or a picture, and
   music; `endgame`, `endpic`, `endcast`, `endbunny` and `nointermission`; texts too long for their page.
-- [ ] **4. Boss actions.** They name things by type, also types that a patch adds, and run any action but shots,
+- [x] **4. Boss actions.** They name things by type, also types that a patch adds, and run any action but shots,
   teleports and locked doors. `clear` drops the actions before it.
 - [ ] **5. Episodes.** The New Game menu's list, up to ten, for Doom II too, as pictures or as text.
 

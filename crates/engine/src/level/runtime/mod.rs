@@ -10,7 +10,9 @@ use crate::specials::{
 use redlink_definitions::actors::{
     ActorClass, BossDeathSpecial, WeaponFlags, WeaponType,
 };
-use redlink_definitions::{GameMission, LumpName, MapFormat, MapNodeChild};
+use redlink_definitions::{
+    BossAction, GameMission, LumpName, MapFormat, MapNodeChild,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -585,6 +587,8 @@ pub struct RuntimeLevel {
     pub(super) missing_things: &'static [u16],
     /// This map's boss death specials.
     boss_deaths: &'static [BossDeathSpecial],
+    /// What a WAD has instead of them, but for what cannot work.
+    pub(crate) boss_actions: Vec<BossAction>,
     /// The actors a tic steps, kept between tics so stepping allocates
     /// nothing.
     step_ids: Vec<ActorId>,

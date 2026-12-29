@@ -122,6 +122,7 @@ impl RuntimeLevel {
             mission: GameMission::Doom,
             missing_things: &[],
             boss_deaths: &[],
+            boss_actions: Vec::new(),
             step_ids: Vec::new(),
             any_touchy: true,
             sides: Sides::default(),

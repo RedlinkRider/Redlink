@@ -4,11 +4,12 @@ use crate::level::{ActorId, RuntimeActor, RuntimeLevel, SightBody};
 use redlink_definitions::actors::{
     ActorClass, BossDeathEffect, KEEN_DEATH_EFFECT,
 };
+use redlink_definitions::{Boss, BossAction};
 
 impl RuntimeLevel {
     /// `BossDeath`: once no other actor of the dying boss's class lives,
-    /// queues the map's boss death effects for its flags, while the player
-    /// lives.
+    /// queues the map's boss death effects for its flags, or the boss actions
+    /// that the WAD has instead, while the player lives.
     pub(super) fn boss_death(
         &mut self,
         id: ActorId,
@@ -26,6 +27,9 @@ impl RuntimeLevel {
             if flags.has(special.flag) {
                 self.queue_boss_death_effect(special.effect);
             }
+        }
+        for action in self.boss_actions_for(id) {
+            self.queue_line_effect(id, action.into());
         }
     }
 
@@ -54,6 +58,23 @@ impl RuntimeLevel {
             .chain(keen)
             .filter_map(BossDeathEffect::tag)
             .collect()
+    }
+
+    /// The WAD's boss actions for the class of actor `id`.
+    fn boss_actions_for(&self, id: ActorId) -> Vec<BossAction> {
+        let state = self.actor(id).and_then(RuntimeActor::state);
+        let Some(class) = state.map(|state| state.class()) else {
+            return Vec::new();
+        };
+        let is_class = |boss| match boss {
+            Boss::Thing(number) => class.thing_number() == Some(number),
+            Boss::EditorNumber(number) => self
+                .definitions()
+                .map_thing(number)
+                .is_some_and(|thing| thing.class == class),
+        };
+        let actions = self.boss_actions.iter().copied();
+        actions.filter(|action| is_class(action.boss)).collect()
     }
 
     /// Whether no other actor of the class of actor `id` lives.

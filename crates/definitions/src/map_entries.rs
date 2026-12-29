@@ -1,6 +1,7 @@
 //! What a WAD may say about its maps: the keys of `UMAPINFO` entries.
 
 use crate::LumpName;
+use crate::game_definitions::thing_number_by_name;
 
 /// What a WAD says about one map, from its `UMAPINFO` entry. Whatever it
 /// leaves out is as in the original.
@@ -61,6 +62,9 @@ pub struct MapEntry {
     pub story_backdrop: Option<LumpName>,
     /// The song of the stories. Source: `intermusic`.
     pub story_music: Option<LumpName>,
+    /// What the deaths of bosses start instead of what the original has on
+    /// this map; empty for nothing. Source: `bossaction`.
+    pub boss_actions: Option<Vec<BossAction>>,
     /// Whether the menu loses the episodes listed before this map's. Source:
     /// `episode = clear`.
     pub clears_episodes: bool,
@@ -119,6 +123,58 @@ pub enum Ending {
     CastCall,
     /// With Heretic's demon scrolling by. Source: `enddemon`.
     Demon,
+}
+
+/// What happens once the last boss of a kind is dead: what a line with this
+/// special and tag does. See the [example](Boss::from_name).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BossAction {
+    /// Whose death it is.
+    pub boss: Boss,
+    /// The number of the line special.
+    pub special: u16,
+    /// The tag of the sectors it acts on.
+    pub tag: u16,
+}
+
+/// The kind of actor that is a boss. See the [example](Self::from_name).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Boss {
+    /// The thing with this number, as in DeHackEd's `Thing` blocks.
+    Thing(u16),
+    /// What a map places by this editor number. Source:
+    /// `bossactionednum`, of other ports.
+    EditorNumber(u16),
+}
+
+impl Boss {
+    /// The thing with a name of the `UMAPINFO` specification, in any case. A
+    /// thing that a patch adds is `Deh_Actor_` with a number that counts from
+    /// 0, so one less than its `Thing` block has.
+    ///
+    /// ```
+    /// use redlink_definitions::Boss;
+    ///
+    /// assert_eq!(Boss::from_name("Cyberdemon"), Some(Boss::Thing(22)));
+    /// assert_eq!(Boss::from_name("deh_actor_150"), Some(Boss::Thing(151)));
+    /// assert_eq!(Boss::from_name("Nobody"), None);
+    /// ```
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        let name = name.to_ascii_lowercase();
+        let number = match name.strip_prefix("deh_actor_") {
+            Some(index) => {
+                index.parse().ok().and_then(|it: u16| it.checked_add(1))
+            }
+            None => match name.as_str() {
+                "bosseye" => Some(27),
+                "gibbedmarine" => Some(119),
+                "musicchanger" => Some(145),
+                _ => thing_number_by_name(&name),
+            },
+        };
+        number.map(Self::Thing)
+    }
 }
 
 /// One row of the New Game menu. See the [example](MapEntry).

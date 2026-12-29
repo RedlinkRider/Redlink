@@ -1,5 +1,6 @@
 use redlink_definitions::{
-    Ending, LumpName, MapEntry, MapEpisode, Permission, Setting,
+    Boss, BossAction, Ending, LumpName, MapEntry, MapEpisode, Permission,
+    Setting,
 };
 
 use super::read::MapEntries;
@@ -34,6 +35,8 @@ fn every_key_of_an_entry_is_read() {
             "two }"
         intertextsecret = clear
         interbackdrop = "FLAT"  intermusic = "D_STORY"
+        bossaction = FatSo, 23, 666
+        bossactionednum = 3003, 11, 0
         episode = clear
         episode = "PIC1", "First", "f"
         episode = "PIC2", "Second"
@@ -65,6 +68,10 @@ fn every_key_of_an_entry_is_read() {
         secret_story: Some(Setting::Cleared),
         story_backdrop: Some(lump("FLAT")),
         story_music: Some(lump("D_STORY")),
+        boss_actions: Some(vec![
+            BossAction { boss: Boss::Thing(9), special: 23, tag: 666 },
+            BossAction { boss: Boss::EditorNumber(3003), special: 11, tag: 0 },
+        ]),
         clears_episodes: true,
         episodes: vec![
             episode("PIC1", "First", Some('f')),
@@ -106,6 +113,35 @@ fn a_cleared_value_is_not_one_left_out() {
     let given = Setting::Given("clear".to_owned());
     assert_eq!(label("label = \"clear\""), Some(given));
     assert_eq!(entry("next = \"\"").0, MapEntry::default());
+}
+
+#[test]
+fn clearing_boss_actions_drops_only_those_before_it() {
+    let actions = |keys| entry(keys).0.boss_actions;
+    assert_eq!(actions(""), None);
+    assert_eq!(actions("bossaction = clear"), Some(Vec::new()));
+    let boss = Boss::Thing(151);
+    let action = BossAction { boss, special: 24_792, tag: 90 };
+    let keys = "bossaction = Cyberdemon, 23, 5\n\
+                bossaction = clear\n\
+                bossaction = Deh_Actor_150, 24792, 90";
+    assert_eq!(actions(keys), Some(vec![action]));
+
+    let (entry, problems) = entry(
+        "bossaction = Nobody, 23, 5\n\
+         bossaction = Cyberdemon, 23\n\
+         bossactionednum = Cyberdemon, 23, 5",
+    );
+    assert_eq!(entry.boss_actions, None);
+    let needs = "needs a thing, a line special and a tag";
+    assert_eq!(
+        problems,
+        [
+            format!("line 2: `bossaction` {needs}"),
+            format!("line 3: `bossaction` {needs}"),
+            format!("line 4: `bossactionednum` {needs}"),
+        ]
+    );
 }
 
 #[test]

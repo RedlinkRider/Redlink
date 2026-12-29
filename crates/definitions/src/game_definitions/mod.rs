@@ -15,6 +15,7 @@ pub use arguments::StateArguments;
 pub use cheat::Cheat;
 pub use groups::ThingGroups;
 pub use names::NameTable;
+pub(crate) use read::thing_number_by_name;
 
 use slots::Slots;
 

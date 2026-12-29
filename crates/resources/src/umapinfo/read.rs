@@ -3,7 +3,8 @@
 use std::iter::Peekable;
 
 use redlink_definitions::{
-    Ending, LumpName, MapEntry, MapEpisode, Permission, Setting,
+    Boss, BossAction, Ending, LumpName, MapEntry, MapEpisode, Permission,
+    Setting,
 };
 
 use super::{Problem, ProblemKind};
@@ -208,6 +209,19 @@ fn set(
         "intertextsecret" => entry.secret_story = Some(story()?),
         "interbackdrop" => entry.story_backdrop = lump()?,
         "intermusic" => entry.story_music = lump()?,
+        "bossaction" | "bossactionednum" => {
+            let clears = matches!(values, [word] if word.is_word("clear"));
+            let actions = if clears {
+                Vec::new()
+            } else {
+                let by_number = key.eq_ignore_ascii_case("bossactionednum");
+                let action = boss_action(values, by_number)
+                    .ok_or(needs("a thing, a line special and a tag"))?;
+                let before = entry.boss_actions.take().unwrap_or_default();
+                before.into_iter().chain([action]).collect()
+            };
+            entry.boss_actions = Some(actions);
+        }
         "episode" => match episode(values)
             .ok_or(needs("a picture, a name and a key, or `clear`"))?
         {
@@ -268,6 +282,20 @@ fn story(values: &[Token]) -> Option<Setting<String>> {
         })
         .collect();
     Some(Setting::Given(lines?.join("\n")))
+}
+
+fn boss_action(values: &[Token], by_number: bool) -> Option<BossAction> {
+    let [boss, special, tag] = values else { return None };
+    let text = |token: &Token| token.clone().into_text();
+    Some(BossAction {
+        boss: if by_number {
+            Boss::EditorNumber(text(boss).parse().ok()?)
+        } else {
+            Boss::from_name(&text(boss))?
+        },
+        special: text(special).parse().ok()?,
+        tag: text(tag).parse().ok()?,
+    })
 }
 
 fn episode(values: &[Token]) -> Option<Setting<MapEpisode>> {

@@ -1,5 +1,9 @@
+use crate::SimulationRate;
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody};
+use crate::movers::{SectorMovers, movable_sectors};
 use redlink_definitions::actors::{BossDeathEffect, boss_death_specials};
+use redlink_definitions::{Boss, BossAction};
 
 const BARON: u16 = 3003;
 /// Long enough for a baron's death states to finish.
@@ -141,11 +145,107 @@ fn only_classic_boss_maps_have_boss_death_specials() {
 fn sectors_a_boss_death_lowers_keep_their_walls_in_the_scene() {
     let (mut level, _) = e1m8_room(&[point(0., 0.)]);
     level.set_test_sector_tag(0, 666);
-    assert_eq!(crate::movers::movable_sectors(&level), [0].into());
+    assert_eq!(movable_sectors(&level), [0].into());
 
     let (mut level, _) = boss_room("MAP01", &[]);
     level.set_test_sector_tag(0, 666);
-    assert!(crate::movers::movable_sectors(&level).is_empty());
+    assert!(movable_sectors(&level).is_empty());
     level.add_test_monster(point(0., 0.), 72);
-    assert_eq!(crate::movers::movable_sectors(&level), [0].into());
+    assert_eq!(movable_sectors(&level), [0].into());
+}
+
+/// The special that lowers floors to the lowest one around.
+const LOWER_FLOOR: u16 = 23;
+const EXIT: u16 = 11;
+
+const fn action(boss: Boss, special: u16, tag: u16) -> BossAction {
+    BossAction { boss, special, tag }
+}
+
+/// The specials and tags of the boss actions due after a death.
+fn actions_after_death(
+    level: &mut RuntimeLevel,
+    player: Option<SightBody>,
+) -> Vec<[i32; 2]> {
+    let mut actions = Vec::new();
+    for _ in 0..DEATH_TICS {
+        level.step_actors(player);
+        let due = level.take_line_effects();
+        actions.extend(due.into_iter().map(|(_, it)| [it.raw, it.tag]));
+        assert!(level.take_boss_death_effects().is_empty());
+    }
+    actions
+}
+
+#[test]
+fn a_wads_boss_action_waits_for_the_last_of_its_thing() {
+    const DEMON: u16 = 3002;
+    const CYBERDEMON: u16 = 16;
+    let monsters = [
+        (point(0., 0.), CYBERDEMON),
+        (point(300., 300.), CYBERDEMON),
+        (point(-300., 300.), DEMON),
+    ];
+    let actions = [
+        action(Boss::Thing(22), LOWER_FLOOR, 7),
+        action(Boss::EditorNumber(CYBERDEMON), EXIT, 0),
+        action(Boss::Thing(16), LOWER_FLOOR, 8),
+    ];
+    let (mut level, ids) = boss_room("MAP01", &monsters);
+    level.set_boss_actions("MAP01", &actions);
+    let [first, last, _] = ids[..] else { panic!() };
+    level.damage_actor(first, 10_000, player());
+    assert!(actions_after_death(&mut level, player()).is_empty());
+    level.damage_actor(last, 10_000, player());
+    assert_eq!(actions_after_death(&mut level, player()), [[23, 7], [11, 0]]);
+
+    // A dead player wins nothing.
+    let (mut level, ids) = boss_room("MAP01", &monsters[..1]);
+    level.set_boss_actions("MAP01", &actions);
+    level.damage_actor(ids[0], 10_000, None);
+    assert!(actions_after_death(&mut level, None).is_empty());
+}
+
+#[test]
+fn boss_actions_that_cannot_work_are_left_out() {
+    let boom = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Boom);
+    let kept = |special, tag| {
+        let (mut level, _) = boss_room("MAP01", &[]);
+        level.set_test_profile(boom);
+        let action = action(Boss::Thing(22), special, tag);
+        level.set_boss_actions("MAP01", &[action]);
+        level.boss_actions == [action]
+    };
+    // Used, crossed and generalized lines work.
+    for special in [LOWER_FLOOR, 38, 24_792] {
+        assert!(kept(special, 5), "{special}");
+        assert!(!kept(special, 0), "{special}");
+    }
+    for exit in [EXIT, 51, 52, 124] {
+        assert!(kept(exit, 0), "{exit}");
+    }
+    // Nothing, a door that is shot, a teleport and a blue door.
+    for special in [0, 46, 97, 133] {
+        assert!(!kept(special, 5), "{special}");
+    }
+}
+
+#[test]
+fn a_boss_action_moves_its_sectors_and_leaves_the_first_line_alone() {
+    let (mut level, _) = boss_room("MAP01", &[]);
+    level.set_test_sector_tag(0, 5);
+    assert!(movable_sectors(&level).is_empty());
+    let boss = action(Boss::Thing(22), LOWER_FLOOR, 5);
+    level.set_boss_actions("MAP01", &[boss]);
+    assert_eq!(movable_sectors(&level), [0].into());
+
+    let exit = action(Boss::Thing(22), EXIT, 0);
+    let monster = level.add_test_monster(point(0., 0.), 16);
+    let first = level.line(0).cloned();
+    let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
+    movers.run_line_effect(&mut level, monster, boss.into(), player());
+    assert_eq!(movers.active_count(), 1);
+    movers.run_line_effect(&mut level, monster, exit.into(), player());
+    assert!(movers.is_exit_requested());
+    assert_eq!(level.line(0).cloned(), first);
 }

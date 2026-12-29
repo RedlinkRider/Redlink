@@ -220,6 +220,9 @@ for a classic or community concept.
 * **Boss death.** What the death of a map's last boss of a class starts on
   the maps that expect it, such as E1M8's floor lowering once both barons
   die. Source: `A_BossDeath`.
+* **Boss action.** What a WAD makes the death of a map's last thing of a
+  kind start instead: any line special with a tag. Source: the UMAPINFO
+  specification's `bossaction`; community: boss action.
 * **Boss brain.** The brain on Doom II's MAP30 that flinches when hurt and,
   when it dies, fills its room with explosions until the level ends. Source:
   `MT_BOSSBRAIN`; community: boss brain.
