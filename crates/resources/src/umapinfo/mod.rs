@@ -7,7 +7,7 @@ use std::fmt;
 use redlink_definitions::GameDefinitions;
 use tracing::{info, warn};
 
-use crate::{LumpName, ResourceStore};
+use crate::{LumpName, MountId, ResourceStore};
 use read::MapEntries;
 
 mod read;
@@ -29,6 +29,19 @@ impl ResourceStore {
     #[must_use]
     pub fn map_sky(&self, marker: &str) -> Option<LumpName> {
         self.game_definitions().map_entry(marker)?.sky
+    }
+
+    /// The WAD whose entry for this map counts.
+    pub(crate) fn map_entry_mount(&self, marker: &str) -> Option<MountId> {
+        let map = LumpName::parse(marker).ok()?;
+        self.mount_ids()
+            .filter(|&mount| {
+                self.own_text(mount, "UMAPINFO").is_some_and(|text| {
+                    let read = MapEntries::read(&text);
+                    read.entries.iter().any(|(it, _)| *it == map)
+                })
+            })
+            .last()
     }
 
     /// The `UMAPINFO` lump of each WAD that has one, with the WAD's name, in

@@ -205,12 +205,14 @@ to ID24 plan](../plans/boom-to-id24.md#umapinfo) says which keys the game follow
 
 ### Map display titles
 
-`ResourceStore::map_title` checks the resolved `MAPINFO` lump for a direct title or lookup key. It uses that key or the
-edition's classic key (`HUSTR_*`, TNT's `THUSTR_*` or Plutonia's `PHUSTR_*`, from the profile's `map_title_prefix`) to
-check `LANGUAGE` and then a matching text lump in the global namespace. The [language
-data](../../crates/definitions/language/) supplies the original titles when mounted text is absent, verbatim with their
-level prefix, such as `E1M1: Hangar` and `level 1: entryway`, as the automap shows them. Classic title graphics such as
-`WILV00` are pictures. Title lookup reads text and leaves picture rendering to its consumers.
+`ResourceStore::map_title` takes the `levelname` of the map's `UMAPINFO` entry, behind its `label` or else the map's
+lump name, unless a later WAD's `MAPINFO` names the map. Otherwise it checks the resolved `MAPINFO` lump for a direct
+title or lookup key. It uses that key or the edition's classic key (`HUSTR_*`, TNT's `THUSTR_*` or Plutonia's
+`PHUSTR_*`, from the profile's `map_title_prefix`) to check `LANGUAGE` and then a matching text lump in the global
+namespace. The [language data](../../crates/definitions/language/) supplies the original titles when mounted text is
+absent, verbatim with their level prefix, such as `E1M1: Hangar` and `level 1: entryway`, as the automap shows them.
+Classic title graphics such as `WILV00` are pictures. Title lookup reads text and leaves picture rendering to its
+consumers.
 
 ## Responsibilities
 

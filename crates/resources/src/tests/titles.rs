@@ -93,3 +93,34 @@ fn umapinfo_names_the_sky_of_a_map() {
     assert_eq!(sky(&store, "MAP01"), None);
     assert_eq!(sky(&store, "MAP02").as_deref(), Some("OSKY51"));
 }
+
+#[test]
+fn umapinfo_names_maps_with_their_label() {
+    let mut store = ResourceStore::new();
+    let maps = br#"
+        map map01 { levelname = "Elysium" }
+        map MAP02 { levelname = "Bad Dream" label = "02" }
+        map MAP03 { levelname = "Alone" label = clear }
+        map MAP04 { label = clear }
+    "#;
+    let mapinfo = b"map MAP01 \"Hidden\" {} map MAP05 \"Shown\" {}";
+    let lumps: [(&str, &[u8]); 2] = [("UMAPINFO", maps), ("MAPINFO", mapinfo)];
+    store.mount_wad_bytes("first", wad(&lumps)).unwrap();
+    let titles = |store: &ResourceStore| {
+        ["map01", "MAP02", "MAP03", "MAP04", "MAP05"]
+            .map(|map| store.map_title(map).unwrap_or_default())
+    };
+    let level_4 = "level 4: the focus";
+    assert_eq!(
+        titles(&store),
+        ["MAP01: Elysium", "02: Bad Dream", "Alone", level_4, "Shown"]
+    );
+
+    // A later WAD wins, whichever lump it has.
+    let second = b"map MAP01 \"Newer\" {} map MAP06 \"Other\" {}";
+    store.mount_wad_bytes("second", wad(&[("MAPINFO", second)])).unwrap();
+    assert_eq!(titles(&store)[..2], ["Newer", "02: Bad Dream"]);
+    let third = br#"map MAP01 { levelname = "Newest" }"#;
+    store.mount_wad_bytes("third", wad(&[("UMAPINFO", third)])).unwrap();
+    assert_eq!(titles(&store)[0], "MAP01: Newest");
+}

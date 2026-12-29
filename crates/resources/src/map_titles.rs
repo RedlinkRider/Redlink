@@ -1,21 +1,30 @@
 //! Resolution of text titles for mounted maps.
 
-use redlink_definitions::{GameMission, classic_map_title};
+use redlink_definitions::{GameMission, Setting, classic_map_title};
 
 use crate::map_text::{Token, tokens};
-use crate::{LumpName, Namespace, ResourceStore};
+use crate::{LumpName, Namespace, ResourceId, ResourceStore};
 
 impl ResourceStore {
-    /// Resolves a map title from mounted metadata or the classic title table.
-    /// Returns `None` if the caller should display the map marker alone.
-    /// See the [example](Self::mount_game).
+    /// Resolves a map title from mounted metadata or the classic title table,
+    /// as the automap shows it. Returns `None` if the caller should display
+    /// the map marker alone. See the [example](Self::mount_game).
+    ///
+    /// A `levelname` of `UMAPINFO` follows its `label`, or else the marker.
+    /// It wins over the `MAPINFO` of the same WAD and of earlier ones.
     #[must_use]
     pub fn map_title(&self, marker: &str) -> Option<String> {
         let source = lump_text(self, "MAPINFO")
             .and_then(|mapinfo| mapinfo_title_source(mapinfo, marker))
             .unwrap_or_default();
-        if source.title.is_some() {
+        let entry_title = self.entry_title(marker);
+        if source.title.is_some()
+            && (entry_title.is_none() || self.mapinfo_is_newer(marker))
+        {
             return source.title;
+        }
+        if entry_title.is_some() {
+            return entry_title;
         }
         let profile = self.base_iwad_profile();
         let prefix =
@@ -44,6 +53,28 @@ impl ResourceStore {
                     })
                     .map(str::to_owned)
             })
+    }
+}
+
+impl ResourceStore {
+    /// The title from a map's `UMAPINFO` entry, with its label.
+    fn entry_title(&self, marker: &str) -> Option<String> {
+        let entry = self.game_definitions().map_entry(marker)?;
+        let title = entry.title.as_deref()?;
+        Some(match &entry.label {
+            Some(Setting::Cleared) => title.to_owned(),
+            Some(Setting::Given(label)) => format!("{label}: {title}"),
+            None => format!("{}: {title}", marker.to_ascii_uppercase()),
+        })
+    }
+
+    /// Whether the `MAPINFO` in use is from a later WAD than the map's
+    /// `UMAPINFO` entry.
+    fn mapinfo_is_newer(&self, marker: &str) -> bool {
+        let mapinfo = LumpName::parse("MAPINFO")
+            .ok()
+            .and_then(|name| self.find(Namespace::Global, name));
+        mapinfo.map(ResourceId::mount) > self.map_entry_mount(marker)
     }
 }
 

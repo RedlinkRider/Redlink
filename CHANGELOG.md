@@ -66,8 +66,8 @@ version 3 only (`GPL-3.0-only`) before.
   lines 1024 to 1026 scroll walls, and floors can kill at once.
 - Patches can add states, things, sprites and sounds, by DEHEXTRA's names or under any number.
 - Patches cannot use what is newer than the level a WAD names in `COMPLVL`; the log lists it.
-- Read a WAD's `UMAPINFO` lump in full, revision 3.0 of the specification. The log names mistakes in
-  it with their lines.
+- Follow a WAD's `UMAPINFO` lump, revision 3.0 of the specification. The log names mistakes in it
+  with their lines. So far it gives maps their titles in the automap and on loading screens.
 
 ### Fixed bugs
 
