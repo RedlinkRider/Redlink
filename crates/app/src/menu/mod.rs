@@ -11,19 +11,20 @@ use options::OptionsMenu;
 #[cfg(test)]
 pub(super) use options::listed_keys;
 use redlink_definitions::menu_text::{
-    MAIN_ITEM_LABELS, end_game_message, nightmare_message, quit_messages,
-    quit_sounds, unavailable_episode_message,
+    EPISODE_NAMES, MAIN_ITEM_LABELS, end_game_message, nightmare_message,
+    quit_messages, quit_sounds, unavailable_episode_message,
 };
 use redlink_definitions::{
-    GameDefinitions, GameMission, IwadProfile, MapNamingScheme, SoundEffect,
+    EpisodeList, GameDefinitions, GameMission, IwadProfile, MapNamingScheme,
+    SoundEffect,
 };
 use redlink_engine::SkillLevel;
 use redlink_input::Action;
 use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
 use redlink_ui::{
-    MainMenu, MainMenuContents, MainMenuItem, MenuMessage, MenuPage,
-    MessageText, SkullCursor, message_hit,
+    EpisodeRow, MainMenu, MainMenuContents, MainMenuItem, MenuMessage,
+    MenuPage, MessageText, SkullCursor, message_hit,
 };
 use winit::keyboard::KeyCode;
 
@@ -33,6 +34,7 @@ use crate::screen::{ScreenFont, ScreenPictures};
 #[cfg(feature = "devtools")]
 use crate::settings::DevOption;
 use crate::settings::{RedlinkSettings, TextOption};
+use crate::window::input::typed_character;
 
 const MAIN_ITEM_NAMES: [&str; 6] =
     ["M_NGAME", "M_OPTION", "M_LOADG", "M_SAVEG", "M_RDTHIS", "M_QUITG"];
@@ -43,6 +45,8 @@ const QUIT_ITEM: usize = 5;
 /// Doom II drops Read This and lowers the rest by half an item. Source:
 /// `M_Init`.
 const MAIN_ITEM_Y_WITHOUT_READ_THIS: f32 = MAIN_ITEM_Y + 8.0;
+/// The keys of the original's first three episodes. Source: `EpisodeMenu`.
+const ORIGINAL_KEYS: [char; 3] = ['k', 't', 'i'];
 /// Each help page and the origin its menu gives the skull cursor, as the 1.9
 /// executables draw them. Source: `M_DrawReadThis1`, `M_DrawReadThis2`.
 const DOOM_HELP_PAGES: [(&str, [f32; 2]); 2] =
@@ -51,14 +55,19 @@ const DOOM_II_HELP_PAGES: [(&str, [f32; 2]); 1] = [("HELP", [330.0, 165.0])];
 /// One turn through the eight quit messages, one per tic.
 const QUIT_CYCLE: f32 = 8.0 / 35.0;
 /// All optional WAD pictures used by the Doom menu and its cursor.
-pub(super) fn picture_names(profile: IwadProfile) -> Vec<LumpName> {
+pub(super) fn picture_names(
+    game: &GameDefinitions,
+    profile: IwadProfile,
+) -> Vec<LumpName> {
+    let added = game.episodes().added.iter();
+    let added = added.map(|(_, episode)| episode.picture);
     let names = redlink_ui::main_menu_picture_names()
         .chain(MAIN_ITEM_NAMES)
         .chain(["M_LSLEFT", "M_LSCNTR", "M_LSRGHT"])
         .chain(["HELP", "HELP1", "HELP2"])
         .chain(options::PICTURE_NAMES)
         .chain(profile.episode_title_pictures.iter().copied());
-    names.filter_map(|name| LumpName::parse(name).ok()).collect()
+    names.filter_map(|name| LumpName::parse(name).ok()).chain(added).collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -495,9 +504,9 @@ struct DoomMenu {
     help_page: usize,
     viewport_width: f32,
     options: OptionsMenu,
-    episodes: Vec<u8>,
-    available_episodes: Vec<u8>,
-    chosen_episode: Option<u8>,
+    episodes: Vec<Episode>,
+    /// The map a new game starts on: the chosen episode's.
+    first_map: Option<LumpName>,
     episode_selected: usize,
     selected: usize,
     skill_selected: usize,
@@ -540,21 +549,65 @@ enum DoomMenuPage {
     Options,
 }
 
-/// The episodes the menu lists: the first three even when they are missing,
-/// since the shareware refuses them with a message, and the fourth only when
-/// it is there. Source: `M_Init`.
-fn listed_episodes(available: &[u8]) -> Vec<u8> {
-    match available.last() {
-        None => Vec::new(),
-        Some(&last) => (1..=last.max(3)).collect(),
-    }
+/// A row of the episode page.
+struct Episode {
+    row: EpisodeRow,
+    /// Where it starts; `None` if the game lacks the episode.
+    map: Option<LumpName>,
+    /// The letter or digit that chooses it.
+    key: Option<char>,
 }
 
-/// The map a new game starts on, in `episode` if the game has episodes.
-fn first_map(episode: Option<u8>) -> Option<LumpName> {
-    let name = episode
-        .map_or_else(|| "MAP01".to_owned(), |number| format!("E{number}M1"));
-    LumpName::parse(&name).ok()
+/// The episodes the menu lists. The original's first three are there even
+/// when they are missing, since the shareware refuses them with a message, and
+/// the fourth only when it is `available`. Source: `M_Init`. Those of WADs
+/// come after them or instead of them.
+///
+/// Once a WAD adds some, they show their pictures only if all have one.
+fn listed_episodes(
+    game: &GameDefinitions,
+    pictures: &ScreenPictures,
+    available: &[u8],
+) -> Vec<Episode> {
+    let list = game.episodes();
+    let last = available.last().filter(|_| !list.drops_original);
+    let count = last.map_or(0, |&last| last.max(3));
+    let original =
+        (1..=count).zip(EPISODE_NAMES).map(|(number, name)| Episode {
+            row: EpisodeRow {
+                picture: LumpName::parse(&format!("M_EPI{number}")).ok(),
+                label: if list.added.is_empty() {
+                    format!("Episode {number}")
+                } else {
+                    name.to_owned()
+                },
+            },
+            map: first_map(number).filter(|_| available.contains(&number)),
+            key: ORIGINAL_KEYS.get(usize::from(number - 1)).copied(),
+        });
+    let added = list.added.iter().map(|(map, episode)| Episode {
+        row: EpisodeRow {
+            picture: Some(episode.picture),
+            label: episode.name.clone(),
+        },
+        map: Some(*map),
+        key: episode.key,
+    });
+    let mut episodes: Vec<_> =
+        original.chain(added).take(EpisodeList::MOST).collect();
+    let has_picture =
+        |it: &Episode| it.row.picture.and_then(|it| pictures.get(it)).is_some();
+    if !list.added.is_empty() && !episodes.iter().all(has_picture) {
+        for episode in &mut episodes {
+            episode.row.picture = None;
+        }
+    }
+    episodes
+}
+
+/// The map that one of the original's episodes starts on.
+fn first_map(episode: u8) -> Option<LumpName> {
+    LumpName::parse(&format!("E{episode}M1")).ok()
 }
 
 /// The main menu's items; only Doom has Read This.
@@ -572,6 +625,7 @@ fn main_menu(
     font: ScreenFont,
     scheme: MapNamingScheme,
     items: &[usize],
+    episodes: &[Episode],
 ) -> MainMenu {
     let items = MAIN_ITEM_NAMES
         .into_iter()
@@ -586,9 +640,11 @@ fn main_menu(
             (MAIN_ITEM_Y_WITHOUT_READ_THIS, &DOOM_II_HELP_PAGES)
         }
     };
+    let episodes: Vec<_> = episodes.iter().map(|it| it.row.clone()).collect();
     let contents = MainMenuContents {
         items,
         top,
+        episodes: &episodes,
         help_pages,
         nightmare_message: nightmare_message(game),
         end_game_message: end_game_message(game),
@@ -608,6 +664,12 @@ impl DoomMenu {
     ) -> Self {
         let main_items = main_items(scheme);
         let mission = GameMission::for_scheme(scheme);
+        // Without episodes to choose from, the first map there is.
+        let first_map = match episodes.first() {
+            Some(&episode) => first_map(episode),
+            None => LumpName::parse("MAP01").ok(),
+        };
+        let episodes = listed_episodes(game, pictures, &episodes);
         Self {
             main_menu: main_menu(
                 game,
@@ -615,6 +677,7 @@ impl DoomMenu {
                 font.clone(),
                 scheme,
                 &main_items,
+                &episodes,
             ),
             skull: SkullCursor::new(pictures),
             options: OptionsMenu::new(pictures, font),
@@ -625,9 +688,8 @@ impl DoomMenu {
             main_items,
             help_page: 0,
             viewport_width: 320.0,
-            episodes: listed_episodes(&episodes),
-            available_episodes: episodes,
-            chosen_episode: None,
+            episodes,
+            first_map,
             episode_selected: 0,
             selected: 0,
             skill_selected: 2,
@@ -642,10 +704,9 @@ impl DoomMenu {
     fn shown_page(&self) -> Option<MenuPage<'_>> {
         Some(match self.page {
             DoomMenuPage::Main => MenuPage::Main { selected: self.selected },
-            DoomMenuPage::Episode => MenuPage::Episode {
-                episodes: &self.episodes,
-                selected: self.episode_selected,
-            },
+            DoomMenuPage::Episode => {
+                MenuPage::Episode { selected: self.episode_selected }
+            }
             DoomMenuPage::Skill => {
                 MenuPage::Skill { selected: self.skill_selected }
             }
@@ -928,7 +989,6 @@ impl DoomMenu {
                 self.episode_selected = 0;
                 self.page = DoomMenuPage::Episode;
             } else {
-                self.chosen_episode = self.episodes.first().copied();
                 self.skill_selected = 2;
                 self.page = DoomMenuPage::Skill;
             }
@@ -1046,31 +1106,28 @@ impl DoomMenu {
             KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
                 self.choose_episode()
             }
-            KeyCode::KeyK => self.choose_episode_at(0),
-            KeyCode::KeyT => self.choose_episode_at(1),
-            KeyCode::KeyI => self.choose_episode_at(2),
-            _ => None,
+            _ => {
+                let typed = typed_character(key)?;
+                self.episode_selected =
+                    self.episodes.iter().position(|it| {
+                        it.key
+                            .is_some_and(|key| key.eq_ignore_ascii_case(&typed))
+                    })?;
+                self.choose_episode()
+            }
         }
     }
 
     fn choose_episode(&mut self) -> Option<MenuAction> {
-        let episode = self.episodes.get(self.episode_selected).copied()?;
-        if self.available_episodes.contains(&episode) {
-            self.chosen_episode = Some(episode);
+        let episode = self.episodes.get(self.episode_selected)?;
+        if episode.map.is_some() {
+            self.first_map = episode.map;
             self.skill_selected = 2;
             self.page = DoomMenuPage::Skill;
         } else {
             self.page = DoomMenuPage::EpisodeUnavailable;
         }
         None
-    }
-
-    fn choose_episode_at(&mut self, index: usize) -> Option<MenuAction> {
-        if index >= self.episodes.len() {
-            return None;
-        }
-        self.episode_selected = index;
-        self.choose_episode()
     }
 
     fn choose_skill(&mut self) -> Option<MenuAction> {
@@ -1099,8 +1156,7 @@ impl DoomMenu {
 
     fn begin_new_game(&mut self, skill: SkillLevel) -> Option<MenuAction> {
         self.page = DoomMenuPage::Main;
-        let map = first_map(self.chosen_episode)?;
-        Some(MenuAction::NewGame { map, skill })
+        Some(MenuAction::NewGame { map: self.first_map?, skill })
     }
 
     fn reset_page(&mut self) {
@@ -1110,7 +1166,6 @@ impl DoomMenu {
         self.selected = 0;
         self.episode_selected = 0;
         self.skill_selected = 2;
-        self.chosen_episode = None;
     }
 
     fn select(&mut self, index: usize) {
@@ -1215,6 +1270,7 @@ mod recorded;
 mod tests {
     use super::*;
     use crate::screen::ScreenPicture;
+    use redlink_definitions::{MapEntry, MapEpisode};
 
     #[test]
     fn main_menu_hover_selects_the_item_under_the_pointer() {
@@ -1321,6 +1377,145 @@ mod tests {
             MapNamingScheme::Episodes,
             320.0,
         )
+    }
+
+    fn episode(map: &str, picture: &str, name: &str) -> (LumpName, MapEntry) {
+        let episode = MapEpisode {
+            picture: LumpName::parse(picture).unwrap(),
+            name: name.to_owned(),
+            key: name.chars().next(),
+        };
+        let episodes = vec![episode];
+        let entry = MapEntry { episodes, ..MapEntry::default() };
+        (LumpName::parse(map).unwrap(), entry)
+    }
+
+    fn game_with(entries: &[(LumpName, MapEntry)]) -> GameDefinitions {
+        let mut game = GameDefinitions::builtin().clone();
+        for (map, entry) in entries {
+            game.episodes_mut().add(*map, entry);
+        }
+        game
+    }
+
+    fn pictures_named(names: &[&str]) -> ScreenPictures {
+        let picture =
+            ScreenPicture { image: 0, width: 99, height: 12, offset: [0, 0] };
+        let named = |name: &&str| (LumpName::parse(name).unwrap(), picture);
+        ScreenPictures::new(names.iter().map(named).collect(), None)
+    }
+
+    /// The map that a game started with these keys starts on.
+    fn started(
+        game: &GameDefinitions,
+        available: &[u8],
+        keys: &[KeyCode],
+    ) -> Option<String> {
+        let mut menu = MenuController::new(
+            game,
+            &ScreenPictures::default(),
+            available.to_vec(),
+            MapNamingScheme::Numbered,
+            320.0,
+        );
+        menu.open(MenuKind::Doom);
+        match keys.iter().filter_map(|&key| menu.key(key)).last() {
+            Some(MenuAction::NewGame { map, .. }) => Some(map.to_string()),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn episodes_of_a_wad_start_on_their_maps() {
+        use KeyCode::{ArrowDown, Digit2, Enter, KeyT};
+        let one = episode("MAP01", "ONE", "1st");
+        let two = episode("MAP11", "TWO", "2nd");
+        let game = game_with(&[one.clone(), two]);
+        let start = |keys: &[_]| started(&game, &[], keys);
+        assert_eq!(start(&[Enter, Enter, Enter]).as_deref(), Some("MAP01"));
+        let down = start(&[Enter, ArrowDown, Enter, Enter]);
+        assert_eq!(down.as_deref(), Some("MAP11"));
+        assert_eq!(start(&[Enter, Digit2, Enter]).as_deref(), Some("MAP11"));
+        // The letters of the original's episodes choose nothing here.
+        assert_eq!(start(&[Enter, KeyT, Enter]), None);
+
+        // Without any, the skills follow at once.
+        let plain = GameDefinitions::builtin();
+        let map = started(plain, &[], &[Enter, Enter]);
+        assert_eq!(map.as_deref(), Some("MAP01"));
+
+        // Those of Doom stay in front, unless the WAD clears them.
+        let game = game_with(std::slice::from_ref(&one));
+        let last = [Enter, ArrowDown, ArrowDown, ArrowDown, Enter, Enter];
+        let map = started(&game, &[1, 2, 3], &last);
+        assert_eq!(map.as_deref(), Some("MAP01"));
+        let (map, entry) = one;
+        let clears = MapEntry { clears_episodes: true, ..entry };
+        let game = game_with(&[(map, clears.clone())]);
+        let map_name = started(&game, &[1, 2, 3], &[Enter, Enter, Enter]);
+        assert_eq!(map_name.as_deref(), Some("MAP01"));
+        let none = MapEntry { episodes: Vec::new(), ..clears };
+        let game = game_with(&[(map, none)]);
+        let map = started(&game, &[1, 2, 3], &[Enter, Enter]);
+        assert_eq!(map.as_deref(), Some("E1M1"));
+    }
+
+    #[test]
+    fn episodes_show_pictures_only_if_all_have_one() {
+        let rows = |game: &GameDefinitions, names: &[&str]| {
+            listed_episodes(game, &pictures_named(names), &[1, 2, 3])
+                .into_iter()
+                .map(|it| (it.row.picture.is_some(), it.row.label))
+                .collect::<Vec<_>>()
+        };
+        let all = ["M_EPI1", "M_EPI2", "M_EPI3", "ONE"];
+        let game = game_with(&[episode("E4M1", "ONE", "More")]);
+        assert!(rows(&game, &all).iter().all(|(picture, _)| *picture));
+        let texts = rows(&game, &all[..3]);
+        let labels: Vec<_> =
+            texts.iter().map(|(_, label)| label.as_str()).collect();
+        assert!(texts.iter().all(|(picture, _)| !picture));
+        assert_eq!(
+            labels,
+            ["Knee-Deep in the Dead", "The Shores of Hell", "Inferno", "More"]
+        );
+        // The original's stand in for each picture alone.
+        let plain = rows(GameDefinitions::builtin(), &all[..2]);
+        assert_eq!(plain[2], (true, "Episode 3".to_owned()));
+    }
+
+    #[test]
+    fn ten_episodes_fit_on_the_page() {
+        let long = "A name that is far too long to fit on one line of the page \
+                    at any size that can still be read by anybody at all";
+        let entries: Vec<_> = (1..=12)
+            .map(|number| episode(&format!("MAP{number:02}"), "NONE", long))
+            .collect();
+        for (count, listed, top) in [(8, 8, 63.0), (9, 9, 47.0), (12, 10, 31.0)]
+        {
+            let game = game_with(&entries[..count]);
+            let pictures = pictures_named(&["M_SKULL1", "M_EPISOD"]);
+            let mut menu = DoomMenu::new(
+                &game,
+                &pictures,
+                pictures.font(),
+                Vec::new(),
+                MapNamingScheme::Numbered,
+            );
+            menu.key(KeyCode::Enter);
+            assert_eq!(menu.episodes.len(), listed);
+            menu.cursor_moved([60.0, top + 1.0]);
+            assert_eq!(menu.episode_selected, 0);
+            let last = top + (listed - 1) as f32 * 16.0;
+            menu.cursor_moved([60.0, last + 1.0]);
+            assert_eq!(menu.episode_selected, listed - 1);
+            let mut sprites = Vec::new();
+            menu.append_sprites(0.0, &mut sprites);
+            assert!(sprites.iter().all(|it| {
+                let [x, y] = it.position;
+                (0.0..316.0).contains(&x) && (0.0..=192.0).contains(&y)
+            }));
+        }
     }
 
     #[test]

@@ -53,7 +53,8 @@ Without `--warp` or `--skill`, the game opens at the title screen, as the origin
 once. `redlink dev frame-stats` also starts a game, since it measures a map.
 
 `--skill` selects the classic Doom skill number when loading the initial map. The New Game menu offers the five classic
-labels and starts the first map of the chosen episode, or of the game without episodes, at the chosen skill. The skill
+labels and starts the first map of the chosen episode, or of the game without episodes, at the chosen skill. A `UMAPINFO`
+lump can add episodes to the menu, for any game, or replace them. The skill
 selects map things by their easy, medium, or hard spawn flag. `--no-monsters` leaves out lost souls and
 everything that counts as a kill, as in `P_SpawnMapThing`, and remains active across new-game restarts and campaign map
 transitions. `--fast` enables fast monsters and `--respawn` enables Nightmare respawn independently of the chosen skill.

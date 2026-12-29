@@ -67,11 +67,11 @@ version 3 only (`GPL-3.0-only`) before.
 - Patches can add states, things, sprites and sounds, by DEHEXTRA's names or under any number.
 - Patches cannot use what is newer than the level a WAD names in `COMPLVL`; the log lists it.
 - Follow a WAD's `UMAPINFO` lump, revision 3.0 of the specification. The log names mistakes in it
-  with their lines. So far it gives maps their titles, in the automap, on loading screens and on the
+  with their lines. It gives maps their titles, in the automap, on loading screens and on the
   screens between maps, there with the author, and says which maps their exits lead to. Their music
   and par times count too, and so do their own pictures behind the screens between maps, the stories
   told after them, with their backdrop and song, how they end the game, and what the deaths of their
-  bosses start.
+  bosses start. The New Game menu lists their episodes, for Doom II too.
 - Stories that do not fit the page shrink, and very long ones scroll as they are typed.
 
 ### Fixed bugs

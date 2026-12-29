@@ -458,7 +458,7 @@ fn screen_picture_names(
     names.extend(screen::font_glyph_names(resources));
     names.extend(redlink_ui::hud_picture_names(resources));
     names.extend(crate::weapon_sprite::picture_names(game, resources));
-    names.extend(crate::menu::picture_names(iwad_profile));
+    names.extend(crate::menu::picture_names(game, iwad_profile));
     Ok(names)
 }
 

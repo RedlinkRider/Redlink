@@ -272,6 +272,7 @@ fn a_message_made_while_playing_is_centred_line_by_line() {
     let contents = MainMenuContents {
         items: Vec::new(),
         top: 0.0,
+        episodes: &[],
         help_pages: &[],
         nightmare_message: "",
         end_game_message: "",

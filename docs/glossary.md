@@ -549,7 +549,8 @@ behavior](#monster-behavior).
   Source: `messageToPrint`, `M_StartMessage`.
 * **Skill.** The difficulty chosen for a new game, from "I'm Too Young To Die"
   to "Nightmare!". Source: `skill_t`, `NewDef`.
-* **Episode.** A group of nine maps in Doom, chosen before the skill. Source:
+* **Episode.** A group of nine maps in Doom, chosen before the skill; in
+  `UMAPINFO`, any map that the New Game menu can start on. Source:
   `gameepisode`, `EpiDef`.
 
 ## Sound

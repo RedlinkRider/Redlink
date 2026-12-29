@@ -41,7 +41,7 @@ Steps:
   music; `endgame`, `endpic`, `endcast`, `endbunny` and `nointermission`; texts too long for their page.
 - [x] **4. Boss actions.** They name things by type, also types that a patch adds, and run any action but shots,
   teleports and locked doors. `clear` drops the actions before it.
-- [ ] **5. Episodes.** The New Game menu's list, up to ten, for Doom II too, as pictures or as text.
+- [x] **5. Episodes.** The New Game menu's list, up to ten, for Doom II too, as pictures or as text.
 
 | Test WAD | What it exercises |
 |---|---|

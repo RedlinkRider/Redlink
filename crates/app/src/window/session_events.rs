@@ -16,7 +16,7 @@ use super::events::{
     KeyboardContext, KeyboardEvent, KeyboardRoute, classify_keyboard_route,
     focus_changed, set_mouse_capture,
 };
-use super::input::cheat_character;
+use super::input::typed_character;
 use super::{WindowSession, idle_frame_delay};
 use crate::AppError;
 use crate::audio;
@@ -194,7 +194,7 @@ impl WindowSession {
     /// Offers the key to the cheats, then the automap, then the player. The
     /// player gets every release, so no key stays held.
     fn forward_gameplay_key(&mut self, code: KeyCode, pressed: bool) {
-        if pressed && let Some(character) = cheat_character(code) {
+        if pressed && let Some(character) = typed_character(code) {
             self.session.cheat_character(character);
         }
         let handled = self

@@ -2,6 +2,7 @@
 //! messages and the help pages.
 
 use redlink_render::ScreenSprite;
+use redlink_resources::LumpName;
 
 use super::{ITEM_STEP, Label, Page, SkullCursor, picture};
 use crate::{ScreenFont, ScreenPicture, ScreenPictures};
@@ -14,7 +15,10 @@ const NEW_GAME: [f32; 2] = [96.0, 14.0];
 const CHOOSE: [f32; 2] = [54.0, 38.0];
 const SKILL_PICTURES: [&str; 5] =
     ["M_JKILL", "M_ROUGH", "M_HURT", "M_ULTRA", "M_NMARE"];
-const EPISODE_PICTURES: [&str; 4] = ["M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4"];
+/// The rows of a menu that fit below [`CHOICES`].
+const ROWS_BELOW: usize = 8;
+/// How wide the name of an episode can be; the rest of the page stays free.
+const EPISODE_WIDTH: f32 = 264.0;
 const MESSAGE_WIDTH: f32 = 272.0;
 
 /// The pictures the pages may draw, beside the main menu's items and the help
@@ -32,12 +36,21 @@ pub struct MainMenuItem {
     pub label: &'static str,
 }
 
+/// One row of the episode page: its picture, and the text without it.
+#[derive(Clone, Debug)]
+pub struct EpisodeRow {
+    pub picture: Option<LumpName>,
+    pub label: String,
+}
+
 /// What the game being played puts on the pages.
 #[derive(Clone, Debug)]
 pub struct MainMenuContents<'a> {
     /// The rows of the main menu, from `top` down.
     pub items: Vec<MainMenuItem>,
     pub top: f32,
+    /// The rows of the episode page, at most ten.
+    pub episodes: &'a [EpisodeRow],
     /// Each help page and where its menu puts the skull cursor. A page
     /// without its picture is left out.
     pub help_pages: &'a [(&'a str, [f32; 2])],
@@ -53,9 +66,7 @@ pub enum MenuPage<'a> {
     Main {
         selected: usize,
     },
-    /// The episodes listed, counted from 1.
     Episode {
-        episodes: &'a [u8],
         selected: usize,
     },
     Skill {
@@ -94,7 +105,7 @@ pub struct MainMenu {
     choose_skill: Label,
     skills: [Label; SKILL_PICTURES.len()],
     choose_episode: Label,
-    episodes: [Label; EPISODE_PICTURES.len()],
+    episodes: Vec<Label>,
     help_pages: Vec<(ScreenPicture, [f32; 2])>,
     nightmare: Lines,
     end_game: Lines,
@@ -111,7 +122,6 @@ impl MainMenu {
         let label = |name: &str, text: &str| Label::new(pictures, name, text);
         let message = |text: &str| centered_lines(&font, text);
         let mut skill = 0;
-        let mut episode = 0;
         Self {
             logo: label("M_DOOM", "DOOM"),
             items: contents
@@ -127,10 +137,14 @@ impl MainMenu {
                 label(name, &format!("Skill {skill}"))
             }),
             choose_episode: label("M_EPISOD", "CHOOSE EPISODE"),
-            episodes: EPISODE_PICTURES.map(|name| {
-                episode += 1;
-                label(name, &format!("Episode {episode}"))
-            }),
+            episodes: contents
+                .episodes
+                .iter()
+                .map(|row| Label {
+                    picture: row.picture.and_then(|it| pictures.get(it)),
+                    ..Label::fitted(&font, &row.label, EPISODE_WIDTH)
+                })
+                .collect(),
             help_pages: contents
                 .help_pages
                 .iter()
@@ -178,12 +192,19 @@ impl MainMenu {
                 }
                 skull.draw(&mut drawn, [MAIN_LEFT, self.top], selected);
             }
-            MenuPage::Episode { episodes, selected } => {
-                self.draw_episodes(&mut drawn, episodes, selected, skull);
+            MenuPage::Episode { selected } => {
+                let up = self.episodes_up();
+                self.draw_heading(&mut drawn, &self.choose_episode, up);
+                for (row, episode) in self.episodes.iter().enumerate() {
+                    let [x, y] = choice(row);
+                    episode.draw(&mut drawn, [x, y - up]);
+                }
+                let [x, y] = CHOICES;
+                skull.draw(&mut drawn, [x, y - up], selected);
             }
             MenuPage::Skill { selected } => {
                 self.new_game.draw(&mut drawn, NEW_GAME);
-                self.draw_heading(&mut drawn, &self.choose_skill);
+                self.draw_heading(&mut drawn, &self.choose_skill, 0.0);
                 for (row, skill) in self.skills.iter().enumerate() {
                     skill.draw(&mut drawn, choice(row));
                 }
@@ -206,31 +227,17 @@ impl MainMenu {
         drawn.finish();
     }
 
-    fn draw_episodes(
-        &self,
-        page: &mut Page<'_>,
-        episodes: &[u8],
-        selected: usize,
-        skull: &SkullCursor,
-    ) {
-        self.draw_heading(page, &self.choose_episode);
-        for &episode in episodes {
-            let row = usize::from(episode.saturating_sub(1));
-            if let Some(label) = self.episodes.get(row) {
-                label.draw(page, choice(row));
-            }
-        }
-        if let Some(&episode) = episodes.get(selected) {
-            let row = usize::from(episode.saturating_sub(1));
-            skull.draw(page, CHOICES, row);
-        }
+    /// How far the episode page moves up, so that all its rows fit.
+    fn episodes_up(&self) -> f32 {
+        self.episodes.len().saturating_sub(ROWS_BELOW) as f32 * ITEM_STEP
     }
 
-    /// Draws the title over the choices; its text is centred.
-    fn draw_heading(&self, page: &mut Page<'_>, heading: &Label) {
-        if !page.picture(heading.picture, CHOOSE) {
+    /// Draws the title over the choices, moved `up`; its text is centred.
+    fn draw_heading(&self, page: &mut Page<'_>, heading: &Label, up: f32) {
+        let [x, y] = [CHOOSE[0], CHOOSE[1] - up];
+        if !page.picture(heading.picture, [x, y]) {
             let width = self.font.measure_width(&heading.text);
-            page.text(&heading.text, [(320.0 - width) * 0.5, CHOOSE[1]]);
+            page.text(&heading.text, [(320.0 - width) * 0.5, y]);
         }
     }
 
@@ -261,12 +268,10 @@ impl MainMenu {
                     item.hit(point, self.item_y(row) - f32::from(offset))
                 })
             }
-            MenuPage::Episode { episodes, .. } => {
-                episodes.iter().position(|&episode| {
-                    let row = usize::from(episode.saturating_sub(1));
-                    self.episodes
-                        .get(row)
-                        .is_some_and(|label| label.hit(point, choice(row)[1]))
+            MenuPage::Episode { .. } => {
+                let up = self.episodes_up();
+                self.episodes.iter().enumerate().position(|(row, label)| {
+                    label.hit(point, choice(row)[1] - up)
                 })
             }
             MenuPage::Skill { .. } => self

@@ -158,6 +158,20 @@ Patches can add states, things, sprites and sounds under any number, as with DSD
 Those of DEHEXTRA have their names, such as `SP00` and `DSFRE000`, from the start. A WAD whose `COMPLVL` asks for an older
 level cannot use them.
 
+## UMAPINFO
+
+**Implemented**, by [revision 3.0](https://github.com/doom-cross-port-collab/umapinfo) of the shared specification and at
+every compatibility level: titles, labels, title pictures and authors; exits; skies, music and par times; the pictures,
+stories and endings between maps; boss actions; and the episodes of the New Game menu. The [resource
+record](../architecture/resources.md#map-entries) describes how it is read.
+
+**Known differences:**
+
+* `freeaim = disallow` and `endpalette` are read but do nothing yet.
+* Redlink cannot jump or crouch, so a map that requires either logs a warning.
+* `bossactionednum` of other ports works too. Keys that start with the name of a port are skipped.
+* Heretic's keys are read, but Redlink does not play Heretic.
+
 ## Status vocabulary
 
 Use one of these statuses in compatibility-facing documents and change descriptions:

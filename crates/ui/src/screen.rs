@@ -341,6 +341,23 @@ impl ScreenFont {
         self.glyphs.get(code).copied().flatten()
     }
 
+    /// As [`Self::layout`], with everything scaled by `size`.
+    pub(crate) fn layout_scaled(
+        &self,
+        text: &str,
+        position: [f32; 2],
+        size: f32,
+    ) -> Vec<ScreenSprite> {
+        let mut sprites = self.layout(text, [0.0, 0.0]);
+        for sprite in &mut sprites {
+            for (at, from) in sprite.position.iter_mut().zip(position) {
+                *at = *at * size + from;
+            }
+            sprite.scale = sprite.scale.map(|scale| scale * size);
+        }
+        sprites
+    }
+
     /// Lays out ASCII text as viewport-space sprites. Lowercase letters use
     /// Doom's uppercase glyphs; spaces, tabs and line breaks advance layout.
     #[must_use]

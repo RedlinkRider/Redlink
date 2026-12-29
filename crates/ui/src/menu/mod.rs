@@ -8,12 +8,12 @@ pub use classic_options::{
     ClassicOptionsContents, ClassicOptionsPage, ClassicOptionsRows, Thermometer,
 };
 pub use main_menu::{
-    MainMenu, MainMenuContents, MainMenuItem, MenuMessage, MenuPage,
-    MessageText, main_menu_picture_names,
+    EpisodeRow, MainMenu, MainMenuContents, MainMenuItem, MenuMessage,
+    MenuPage, MessageText, main_menu_picture_names,
 };
 pub use options::{OptionsContents, OptionsLayout, OptionsPage, OptionsRow};
 
-use crate::{ScreenFont, ScreenPicture, ScreenPictures};
+use crate::{FittedText, ScreenFont, ScreenPicture, ScreenPictures};
 use redlink_render::ScreenSprite;
 use redlink_resources::LumpName;
 
@@ -67,6 +67,8 @@ impl SkullCursor {
 struct Label {
     picture: Option<ScreenPicture>,
     text: String,
+    /// What the text is scaled by.
+    size: f32,
 }
 
 impl Label {
@@ -75,12 +77,21 @@ impl Label {
         name: &str,
         text: impl Into<String>,
     ) -> Self {
-        Self { picture: picture(pictures, name), text: text.into() }
+        Self { picture: picture(pictures, name), text: text.into(), size: 1.0 }
+    }
+
+    /// A text without a picture, on one line that shrinks to half its size at
+    /// most to fit `width`.
+    fn fitted(font: &ScreenFont, text: &str, width: f32) -> Self {
+        let row = f32::from(font.line_height());
+        let FittedText { lines, size } = font.fit(text, [width, row], row);
+        let text = lines.into_iter().next().unwrap_or_default();
+        Self { picture: None, text, size }
     }
 
     fn draw(&self, page: &mut Page<'_>, origin: [f32; 2]) {
         if !page.picture(self.picture, origin) {
-            page.text(&self.text, origin);
+            page.scaled_text(&self.text, origin, self.size);
         }
     }
 
@@ -119,6 +130,11 @@ impl<'a> Page<'a> {
 
     fn text(&mut self, text: &str, position: [f32; 2]) {
         self.text.extend(self.font.layout(text, position));
+    }
+
+    fn scaled_text(&mut self, text: &str, position: [f32; 2], size: f32) {
+        let sprites = self.font.layout_scaled(text, position, size);
+        self.text.extend(sprites);
     }
 
     fn finish(self) {

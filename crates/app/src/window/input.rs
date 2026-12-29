@@ -94,7 +94,8 @@ fn track_input<T: Copy + PartialEq>(
     }
 }
 
-pub(super) fn cheat_character(code: KeyCode) -> Option<char> {
+/// The letter or digit of a key, for cheats and menus.
+pub(crate) fn typed_character(code: KeyCode) -> Option<char> {
     let character = match code {
         KeyCode::KeyA => 'a',
         KeyCode::KeyB => 'b',

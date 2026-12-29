@@ -54,13 +54,7 @@ impl TextElement {
             TextAlignment::Center => width * 0.5,
             TextAlignment::Right => width,
         };
-        self.sprites = font.layout(&self.text, [0.0, 0.0]);
-        for sprite in &mut self.sprites {
-            for (at, from) in sprite.position.iter_mut().zip(position) {
-                *at = *at * self.size + from;
-            }
-            sprite.scale = sprite.scale.map(|scale| scale * self.size);
-        }
+        self.sprites = font.layout_scaled(&self.text, position, self.size);
         self.dirty = false;
     }
 }
