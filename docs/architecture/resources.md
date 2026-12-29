@@ -92,7 +92,7 @@ melodic and percussion records with raw operator register values and aligned nam
 and synthesis belong to the playback layer.
 
 Classic music identifiers are owned by `redlink-definitions`, separate from WAD lookup. Level
-selection prefers the map-specific `D_<map>` lump in the global namespace, then uses the classic
+selection prefers the `music` of the map's `UMAPINFO` entry, then the map-specific `D_<map>` lump in the global namespace, then uses the classic
 identifier fallback for that game edition. The fallback can reuse an earlier episode's track for
 original E4 music. A direct `D_E4M1` lump takes precedence when present, as in Freedoom Phase 1.
 `ResourceStore::find_music(name, opl_intro)` resolves the supplied lump name in the global

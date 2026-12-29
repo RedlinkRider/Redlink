@@ -659,7 +659,8 @@ impl GameDefinitions {
         found
     }
 
-    /// The par time of a map in seconds, if it has one.
+    /// The par time of a map in seconds, if it has one. A
+    /// [map entry](Self::map_entry) wins over a patch.
     ///
     /// ```
     /// use redlink_definitions::GameDefinitions;
@@ -671,8 +672,12 @@ impl GameDefinitions {
     /// ```
     #[must_use]
     pub fn par_seconds(&self, map: &str) -> Option<u16> {
-        let replaced = self.par_seconds.get(&map.to_ascii_uppercase());
-        replaced.copied().or_else(|| par_seconds(map))
+        let entry = self.map_entry(map).and_then(|entry| entry.par_seconds);
+        let patched = || self.par_seconds.get(&map.to_ascii_uppercase());
+        entry
+            .filter(|&seconds| seconds > 0)
+            .or_else(|| patched().copied())
+            .or_else(|| par_seconds(map))
     }
 
     /// Changes the par time of a map. See the

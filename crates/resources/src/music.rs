@@ -7,7 +7,8 @@ use crate::{LumpName, Namespace, ResourceId, ResourceStore};
 impl ResourceStore {
     /// Resolves the mounted music lump for a classic Doom level marker.
     ///
-    /// A map-specific `D_<marker>` wins when present. Otherwise the classic
+    /// The `music` of the map's `UMAPINFO` entry wins if that lump is there.
+    /// Then a map-specific `D_<marker>` wins when present. Otherwise the classic
     /// track for the marker is selected and resolved through the same mounted
     /// global namespace, including normal override precedence. A missing map or
     /// track returns `None`; decoding remains a separate caller operation.
@@ -28,6 +29,13 @@ impl ResourceStore {
     /// ```
     #[must_use]
     pub fn find_level_music(&self, map: LumpName) -> Option<ResourceId> {
+        let entry = self.game_definitions().map_entry(map.as_str());
+        if let Some(id) = entry
+            .and_then(|entry| entry.music)
+            .and_then(|name| self.find(Namespace::Global, name))
+        {
+            return Some(id);
+        }
         let mut direct = [0; 8];
         direct[..2].copy_from_slice(b"D_");
         if let Some(marker) = direct.get_mut(2..2 + map.as_str().len()) {

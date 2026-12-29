@@ -36,7 +36,7 @@ Steps:
 
 - [x] **1. Parser, titles and routes.** Every key of an entry; map titles, labels, title pictures and authors; the normal
   and secret next map, from `MAP00` to maps beyond the original's last.
-- [ ] **2. Sky, music and par times.** The sky (`skytexture`) is done.
+- [x] **2. Sky, music and par times.** `skytexture`, `music` and `partime`.
 - [ ] **3. Intermissions and endings.** `exitpic` and `enterpic`; stories with their backdrop, a flat or a picture, and
   music; `endgame`, `endpic`, `endcast`, `endbunny` and `nointermission`; texts too long for their page.
 - [ ] **4. Boss actions.** They name things by type, also types that a patch adds, and run any action but shots,

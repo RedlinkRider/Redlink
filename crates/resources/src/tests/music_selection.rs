@@ -145,3 +145,31 @@ fn chosen_music_override_is_returned_without_fallback_on_bad_content() {
     assert_eq!(store.original_name(selected), Some("D_E3M2"));
     assert_eq!(store.bytes(selected).unwrap(), b"broken replacement");
 }
+
+#[test]
+fn a_map_entry_gives_a_map_its_song_and_par_time() {
+    let mut store = ResourceStore::new();
+    let maps = br#"
+        map MAP01 { music = "A_SONG" partime = 90 }
+        map MAP02 { music = "MISSING" partime = 0 }
+    "#;
+    let lumps: [(&str, &[u8]); 5] = [
+        ("UMAPINFO", maps),
+        ("DEHACKED", b"[PARS]\npar 1 40\npar 2 50\n"),
+        ("D_MAP01", b"by its name"),
+        ("A_SONG", b"by its entry"),
+        ("D_STALKS", b"classic"),
+    ];
+    store.mount_wad_bytes("maps", wad(&lumps)).unwrap();
+    let song = |map| {
+        let id = store.find_level_music(LumpName::parse(map).unwrap());
+        store.bytes(id.unwrap()).unwrap()
+    };
+    assert_eq!(song("MAP01"), b"by its entry");
+    assert_eq!(song("MAP02"), b"classic");
+    let game = store.game_definitions();
+    assert_eq!(
+        ["MAP01", "MAP02", "MAP03"].map(|map| game.par_seconds(map)),
+        [Some(90), Some(50), Some(120)]
+    );
+}

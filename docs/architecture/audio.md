@@ -116,7 +116,8 @@ The timeline does not own an audio device or advance the game simulation. It dri
 music synthesizers independently of the world's 35 Hz tic.
 
 Classic level and cheat music identifiers are defined separately from playback. Resource lookup
-checks the map's direct `D_<map>` lump before applying edition-specific classic fallback names.
+takes the `music` of the map's `UMAPINFO` entry if that lump is there. Otherwise it checks the
+map's direct `D_<map>` lump before applying edition-specific classic fallback names.
 It also resolves `D_INTRO` to `D_INTROA` for OPL playback when that lump exists. These rules do not
 read `MAPINFO`. Application level and screen changes use these lookups. Every track loops except
 the title music and `D_BUNNY`, which play once, as `S_StartMusic` plays them; the title music
