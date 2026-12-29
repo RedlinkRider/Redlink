@@ -1,0 +1,97 @@
+//! What `UMAPINFO` lumps say about maps. Follows the specification that the
+//! source ports share, revision 3.0:
+//! <https://github.com/doom-cross-port-collab/umapinfo>.
+
+use std::fmt;
+
+use redlink_definitions::GameDefinitions;
+use tracing::{info, warn};
+
+use crate::{LumpName, ResourceStore};
+use read::MapEntries;
+
+mod read;
+#[cfg(test)]
+mod tests;
+
+impl ResourceStore {
+    /// The sky texture that `UMAPINFO` gives a map, its `skytexture`.
+    /// Returns `None` if the map has the sky its name selects.
+    ///
+    /// The entry of the WAD mounted last counts as a whole, so without a
+    /// sky it hides the one an earlier WAD gave.
+    ///
+    /// ```
+    /// use redlink_resources::ResourceStore;
+    ///
+    /// assert_eq!(ResourceStore::new().map_sky("MAP01"), None);
+    /// ```
+    #[must_use]
+    pub fn map_sky(&self, marker: &str) -> Option<LumpName> {
+        self.game_definitions().map_entry(marker)?.sky
+    }
+
+    /// The `UMAPINFO` lump of each WAD that has one, with the WAD's name, in
+    /// the order they were mounted.
+    pub(crate) fn map_entry_lumps(&self) -> Vec<(&str, MapEntries)> {
+        self.mount_ids()
+            .filter_map(|mount| {
+                let text = self.own_text(mount, "UMAPINFO")?;
+                Some((self.mount_source(mount)?, MapEntries::read(&text)))
+            })
+            .collect()
+    }
+}
+
+/// Gives `game` the entries of every lump; a later one replaces an earlier
+/// one for the same map.
+pub(crate) fn apply(
+    lumps: Vec<(&str, MapEntries)>,
+    game: &mut GameDefinitions,
+) {
+    for (map, entry) in lumps.into_iter().flat_map(|(_, it)| it.entries) {
+        game.replace_map_entry(map, entry);
+    }
+}
+
+/// Logs what was read, and what was left out.
+pub(crate) fn log(lumps: &[(&str, MapEntries)]) {
+    for (source, MapEntries { entries, problems }) in lumps {
+        info!(source, maps = entries.len(), "read a UMAPINFO lump");
+        for Problem { line, kind } in problems {
+            warn!(source, line, "UMAPINFO: {kind}");
+        }
+    }
+}
+
+/// Something in a lump that was left out or that Redlink cannot do.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Problem {
+    /// The line it is on; the first is 1.
+    line: usize,
+    kind: ProblemKind,
+}
+
+impl fmt::Display for Problem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "line {}: {}", self.line, self.kind)
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+enum ProblemKind {
+    #[error("unknown text `{0}`")]
+    UnknownText(String),
+    #[error("`{0}` cannot be the name of a map")]
+    NotAMap(String),
+    #[error("the entry of {0} does not end with a brace")]
+    Unclosed(LumpName),
+    #[error("`{0}` has no value")]
+    NoValue(String),
+    #[error("`{0}` is not supported")]
+    UnknownKey(String),
+    #[error("`{key}` needs {expected}")]
+    BadValue { key: String, expected: &'static str },
+    #[error("the map needs {0}, which Redlink lacks")]
+    Lacking(&'static str),
+}

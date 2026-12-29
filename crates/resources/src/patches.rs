@@ -1,4 +1,5 @@
-//! The DeHackEd patches a game launches with, and its definitions with them.
+//! The DeHackEd patches a game launches with, and its definitions with them
+//! and with the map entries of its WADs.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -11,7 +12,7 @@ use tracing::{info, warn};
 use crate::checksum::{WadIdentity, checksum};
 use crate::dehacked::{BlockKind, Patch, Problem, ProblemKind};
 use crate::store::file_name;
-use crate::{ResourceError, ResourceId, ResourceStore};
+use crate::{ResourceError, ResourceId, ResourceStore, umapinfo};
 
 /// A patch from a file of its own, not from a WAD.
 pub(crate) struct PatchFile {
@@ -97,10 +98,12 @@ impl ResourceStore {
 
     /// The actors, weapons and states of the game with every mounted patch:
     /// first the `DEHACKED` lumps of all WADs in the order they were mounted,
-    /// then the [patch files](Self::mount_patch_path).
+    /// then the [patch files](Self::mount_patch_path). Also what the
+    /// `UMAPINFO` lumps say about maps; for each map the entry of the WAD
+    /// mounted last counts.
     ///
-    /// The first call after a mount applies the patches and logs what they
-    /// ask for in vain. The patched definitions then stay in memory until the
+    /// The first call after a mount applies all this and logs what it asks
+    /// for in vain. The patched definitions then stay in memory until the
     /// program ends, as levels refer to them.
     ///
     /// ```
@@ -120,11 +123,16 @@ impl ResourceStore {
     #[must_use]
     pub fn game_definitions(&self) -> &'static GameDefinitions {
         self.game_definitions.get_or_init(|| {
-            if self.patch_lumps().is_empty() && self.patches.is_empty() {
+            let maps = self.map_entry_lumps();
+            let patched =
+                !self.patch_lumps().is_empty() || !self.patches.is_empty();
+            if !patched && maps.is_empty() {
                 return GameDefinitions::builtin();
             }
             let mut game = GameDefinitions::builtin().clone();
             self.apply_patches(&mut game, apply);
+            umapinfo::log(&maps);
+            umapinfo::apply(maps, &mut game);
             Box::leak(Box::new(game))
         })
     }
@@ -133,6 +141,7 @@ impl ResourceStore {
     ///
     /// If its WAD names its level in a `COMPLVL` lump, they hold nothing
     /// newer: patches cannot use it, and what they ask for in vain is logged.
+    /// The `UMAPINFO` entries count in full.
     /// Any other WAD gets everything, as many use MBF's additions without
     /// saying so.
     #[must_use]
@@ -151,6 +160,7 @@ impl ResourceStore {
         made.get_or_init(|| {
             let mut game = GameDefinitions::builtin_for(standard);
             self.apply_patches(&mut game, apply_older);
+            umapinfo::apply(self.map_entry_lumps(), &mut game);
             Box::leak(Box::new(game))
         })
     }

@@ -103,8 +103,8 @@ fn mapinfo_title_source(source: &str, marker: &str) -> Option<TitleSource> {
     Some(found)
 }
 
-/// The words, texts and braces of a `MAPINFO` or `UMAPINFO` lump.
-pub(crate) fn mapinfo_tokens(source: &str) -> Vec<Token> {
+/// The words, texts and braces of a lump.
+fn mapinfo_tokens(source: &str) -> Vec<Token> {
     tokens(source)
         .into_iter()
         .map(|(_, token)| token)
@@ -113,7 +113,7 @@ pub(crate) fn mapinfo_tokens(source: &str) -> Vec<Token> {
 }
 
 /// The last entry for this map: what follows its name, and its block.
-pub(crate) fn map_entry<'a>(
+fn map_entry<'a>(
     tokens: &'a [Token],
     marker: &str,
 ) -> Option<(&'a [Token], &'a [Token])> {

@@ -192,6 +192,17 @@ startup requires a single matching adapter. Inspection can report an unknown pro
 absent and ambiguous matches. Adapters also declare edition-specific episode title pictures used by the menu, so the app
 does not request known-absent art from another IWAD. Gameplay compatibility remains a separate decision.
 
+### Map entries
+
+`ResourceStore::game_definitions` reads the `UMAPINFO` lump of every WAD and keeps what each says about a map as a
+`MapEntry` of the game's definitions, so the app and the engine find it there. It follows [revision
+3.0](https://github.com/doom-cross-port-collab/umapinfo) of the specification, at every compatibility level.
+
+An entry replaces the one an earlier WAD has for the same map as a whole, as in PrBoom+ and dsda-doom. Reading never
+fails: a mistake costs its own key and is logged with its line, and keys of other ports (`port_key`) are skipped. Where a
+key may be left out or cleared, `MapEntry` keeps the two apart, as only the first means the original's value. The [Boom
+to ID24 plan](../plans/boom-to-id24.md#umapinfo) says which keys the game follows so far.
+
 ### Map display titles
 
 `ResourceStore::map_title` checks the resolved `MAPINFO` lump for a direct title or lookup key. It uses that key or the
