@@ -290,9 +290,11 @@ impl Session {
                 )
             }
             IntermissionPage::Finale(page) => match page {
-                FinalePage::Text(text) => {
-                    self.build_story_ui(story_backdrop, text)
-                }
+                FinalePage::Text(text) => self.build_story_ui(
+                    story_backdrop,
+                    intermission.story(),
+                    text,
+                ),
                 FinalePage::Art => self.build_finale_ui(finale_art, false),
                 FinalePage::BunnyScroll(tics) => self.build_bunny_ui(tics),
                 FinalePage::Cast(cast) => self.build_cast_ui(cast),

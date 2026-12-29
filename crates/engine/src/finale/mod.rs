@@ -126,6 +126,11 @@ impl Finale {
         }
     }
 
+    /// The whole story, of which the page shows what is typed.
+    pub(crate) const fn text(&self) -> &'static str {
+        self.text
+    }
+
     /// Runs one tic and returns whether the page changed. Source:
     /// `F_Ticker`.
     pub(crate) fn tic(

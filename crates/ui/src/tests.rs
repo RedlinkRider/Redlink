@@ -323,3 +323,31 @@ fn text_that_does_not_fit_wraps_and_shrinks_to_half_at_most() {
     assert!(last.ends_with("..."), "{last}");
     assert!(font.measure_width(last) * cut.size <= 80.0);
 }
+
+#[test]
+fn a_long_story_shrinks_and_then_breaks_its_lines_and_scrolls() {
+    // Every letter and space is 4 units wide.
+    let font = ScreenPictures::default().font();
+    let fit = |text: &str| font.fit_lines(text, [80.0, 40.0], 10.0);
+    let kept = fit("A LINE OF 20 LETTERS\n\nIN  FULL");
+    assert_eq!(kept.lines, ["A LINE OF 20 LETTERS", "", "IN  FULL"]);
+    assert_eq!(kept.size, 1.0);
+    // Too wide, then too tall.
+    assert_eq!(fit("A LINE OF NOT 20 BUT 32 LETTERS.").size, 0.625);
+    assert_eq!(fit("1\n2\n3\n4\n5").size, 0.75);
+
+    let long = "THIS LINE HAS MORE THAN THE 40 LETTERS THAT FIT\nEND";
+    let story = fit(long);
+    assert_eq!(
+        story.lines,
+        ["THIS LINE HAS MORE THAN THE 40 LETTERS", "THAT FIT", "END"]
+    );
+    assert_eq!(story.size, 0.5);
+    let typed = |count| story.typed(&long[..count]).lines;
+    assert_eq!(typed(0), [""; 0]);
+    assert_eq!(typed(8), ["THIS LIN"]);
+    assert_eq!(typed(40)[1..], ["T"]);
+    assert_eq!(typed(long.len()), story.lines);
+    let end = story.scrolled(10.0, 10.0);
+    assert_eq!(end.lines, ["THAT FIT", "END"]);
+}

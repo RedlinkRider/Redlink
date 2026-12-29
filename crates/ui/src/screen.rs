@@ -106,6 +106,38 @@ pub struct FittedText {
     pub size: f32,
 }
 
+impl FittedText {
+    /// The lines as far as `typed`, the start of the text they were made of,
+    /// goes. Spaces do not count, as breaking lines changes them.
+    #[must_use]
+    pub fn typed(&self, typed: &str) -> Self {
+        let printed = |letter: &char| !letter.is_whitespace();
+        let mut left = typed.chars().filter(printed).count();
+        let mut lines = Vec::new();
+        for line in &self.lines {
+            if left == 0 {
+                break;
+            }
+            let shown = line.chars().take_while(|letter| {
+                let shows = left > 0;
+                left -= usize::from(shows && printed(letter));
+                shows
+            });
+            lines.push(shown.collect());
+        }
+        Self { lines, size: self.size }
+    }
+
+    /// Drops the first lines until no more than `height` is left. `row` is
+    /// the height of a line at full size.
+    #[must_use]
+    pub fn scrolled(mut self, height: f32, row: f32) -> Self {
+        let rows = (height / (row * self.size)).floor().max(1.0) as usize;
+        self.lines.drain(..self.lines.len().saturating_sub(rows));
+        self
+    }
+}
+
 /// The sizes text may shrink to, from none to the smallest.
 const TEXT_SIZES: [f32; 5] = [1.0, 0.875, 0.75, 0.625, 0.5];
 
@@ -258,6 +290,39 @@ impl ScreenFont {
             }
         }
         fitted
+    }
+
+    /// Fits `text` into a box without breaking its lines, by shrinking it to
+    /// half its size at most. If that is not enough, lines that are too long
+    /// break between words, and the text is taller than the box.
+    #[must_use]
+    pub fn fit_lines(
+        &self,
+        text: &str,
+        [width, height]: [f32; 2],
+        row: f32,
+    ) -> FittedText {
+        let lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
+        let widest = self.measure_width(text);
+        let fits = |size: &f32| {
+            widest * size <= width && lines.len() as f32 * row * size <= height
+        };
+        if let Some(size) = TEXT_SIZES.into_iter().find(fits) {
+            return FittedText { lines, size };
+        }
+        let size = TEXT_SIZES.into_iter().fold(1.0, f32::min);
+        let width = width / size;
+        let lines = lines
+            .into_iter()
+            .flat_map(|line| {
+                if self.measure_width(&line) <= width {
+                    vec![line]
+                } else {
+                    self.wrap(&line, width)
+                }
+            })
+            .collect();
+        FittedText { lines, size }
     }
 
     fn advance(&self, character: char) -> f32 {

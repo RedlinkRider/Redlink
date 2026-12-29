@@ -71,6 +71,7 @@ version 3 only (`GPL-3.0-only`) before.
   screens between maps, there with the author, and says which maps their exits lead to. Their music and par times count too, and
   so do their own pictures behind the screens between maps, the stories told after them, with their
   backdrop and song, and how they end the game.
+- Stories that do not fit the page shrink, and very long ones scroll as they are typed.
 
 ### Fixed bugs
 

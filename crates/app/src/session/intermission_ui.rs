@@ -87,6 +87,13 @@ fn add_on_spot(
     }
 }
 
+/// Where a story starts, and the height of its lines. Source: `F_TextWrite`.
+const STORY_START: [f32; 2] = [10.0, 10.0];
+const STORY_LINE: f32 = 11.0;
+/// The room it has, to the edges of the page. All stories of the original
+/// fit.
+const STORY_SIZE: [f32; 2] = [310.0, 190.0];
+
 /// The height of a line of a level's title drawn as text.
 const TITLE_LINE: f32 = 9.0;
 
@@ -343,15 +350,17 @@ impl Session {
         Some(builder.build())
     }
 
-    /// The story text typed so far over its flat or picture. Source:
-    /// `F_TextWrite`.
+    /// The part `typed` of a story over its flat or picture. Source:
+    /// `F_TextWrite`. A story that does not fit the page shrinks, and if that
+    /// is not enough scrolls as it is typed.
     pub(super) fn build_story_ui(
         &self,
         backdrop: Option<StoryBackdrop>,
-        text: &str,
+        story: &str,
+        typed: &str,
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
-        let mut builder = ScreenUiBuilder::new(font);
+        let mut builder = ScreenUiBuilder::new(font.clone());
         match backdrop {
             Some(StoryBackdrop::Flat(flat)) => {
                 for origin in flat_tiles(flat.width, flat.height) {
@@ -363,9 +372,11 @@ impl Session {
             }
             None => {}
         }
-        for (line, text) in text.split('\n').enumerate() {
-            builder.text(text, [10.0, 10.0 + line as f32 * 11.0]);
-        }
+        let shown = font
+            .fit_lines(story, STORY_SIZE, STORY_LINE)
+            .typed(typed)
+            .scrolled(STORY_SIZE[1], STORY_LINE);
+        builder.text_lines(&shown, STORY_START, STORY_LINE);
         Some(builder.build())
     }
 

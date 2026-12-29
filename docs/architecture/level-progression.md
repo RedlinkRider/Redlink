@@ -40,6 +40,10 @@ data and the original strings. In Doom the text stands 250 tics once typed, then
 episode 3 to the bunny scroll and its spelled-out end, as `F_Ticker` and `F_BunnyScroll` do. In Doom II, Attack or Use
 after 50 tics moves on; after MAP30 it wipes to the cast call.
 
+A story that does not fit its page, whichever WAD or patch it is from, shrinks, to half size at most. If that is not
+enough, lines that are too long break between words and the page scrolls as it is typed. The original lets such a text
+run off the page; all of its own stories fit and stay as they are.
+
 A `UMAPINFO` entry tells its own story after either exit (`intertext`, `intertextsecret`) or takes the original's away
 (`clear`), over the flat or, if no flat has the name, the picture of its `interbackdrop`, and with the song of its
 `intermusic`, which plays on over an end picture. Without a backdrop it uses the original's flat after that map, or else

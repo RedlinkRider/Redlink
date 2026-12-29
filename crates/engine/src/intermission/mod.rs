@@ -229,6 +229,16 @@ impl Intermission {
         }
     }
 
+    /// The whole story of a finale, of which [`FinalePage::Text`] has what is
+    /// typed so far; empty on other pages. See the [example](Self).
+    #[must_use]
+    pub const fn story(&self) -> &'static str {
+        match &self.stage {
+            Stage::Finale(finale) => finale.text(),
+            _ => "",
+        }
+    }
+
     /// Doom's episode map, animated behind the stats and next location.
     /// See the [example](Self).
     #[must_use]

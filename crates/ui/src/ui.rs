@@ -136,6 +136,20 @@ impl ScreenUiBuilder {
         y
     }
 
+    /// As [`Self::centered_lines`], with every line starting at the left.
+    pub fn text_lines(
+        &mut self,
+        text: &FittedText,
+        [left, top]: [f32; 2],
+        row: f32,
+    ) {
+        for (index, line) in text.lines.iter().enumerate() {
+            let y = top + index as f32 * row * text.size;
+            let id = self.text(line, [left, y]);
+            self.ui.set_text_size(id, text.size);
+        }
+    }
+
     pub fn right_aligned_text(
         &mut self,
         text: &str,
