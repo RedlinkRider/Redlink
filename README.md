@@ -102,6 +102,9 @@ Add a mod or a patch:
 cargo run --release -p redlink -- --iwad /path/to/doom2.wad --file mod.wad --deh patch.deh
 ```
 
+Some mods name the IWAD they were made for, in a `GAMECONF` lump. If Redlink finds that IWAD beside the mod or beside
+yours, it starts it and ignores `--iwad`. The log says so.
+
 Run developer tools:
 ```
 cargo run --release -p redlink -- dev gpu

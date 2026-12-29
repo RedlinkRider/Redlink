@@ -96,8 +96,15 @@ would reject it. It reports the detected profile on standard output and can be c
 `--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, `--fast`, `--respawn`, `--config`, `--save-dir`
 and `--renderer` are active. `--warp` accepts an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate
 episode and map numbers. With `--skill` alone, Redlink prefers `E1M1` when present and otherwise selects `MAP01`. The
-shareware IWAD refuses `--file`, as the original does. A WAD's `GAMECONF` lump can [bring another main game and more
-WADs](resources.md#gameconf-and-json-lumps) than those named. `--no-sound` suppresses audio device output, `--no-sfx`
+shareware IWAD refuses `--file`, as the original does.
+
+A WAD's `GAMECONF` lump can [bring another main game and more WADs](resources.md#gameconf-and-json-lumps) than those
+named. **`--iwad` is then ignored**: if the lump names another main game, and that file lies beside the WAD or beside the
+IWAD given, Redlink starts it instead and logs `using the main game that GAMECONF names`. Even `freedoom2.wad` gives way
+to a `doom2.wad` in the same folder. If the file is missing or no known main game, `--iwad` counts and a warning is
+logged. No option turns this off.
+
+`--no-sound` suppresses audio device output, `--no-sfx`
 suppresses sound effects, and `--no-music` suppresses music. The Doom spellings `-nosound`, `-nosfx` and `-nomusic` are
 accepted. `--load-game FILE` goes on from a [saved game](saved-games.md) on the map it names, before `--warp` and
 `--skill`. The original's `-loadgame` takes a slot number instead. `--deh` applies one or more DeHackEd patches in the
