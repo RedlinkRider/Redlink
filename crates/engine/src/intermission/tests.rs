@@ -36,7 +36,9 @@ fn leave_with_maps(
         map,
         naming_scheme,
         mission,
-        route: MapExitRoute::new(naming_scheme, map, exit, |_| map_exists),
+        route: MapExitRoute::new(naming_scheme, map, None, exit, |_| {
+            map_exists
+        }),
         level: &level,
         level_tics: 35 * 60,
         did_secret: exit == ExitKind::Secret,

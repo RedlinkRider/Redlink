@@ -1,8 +1,9 @@
 //! Where an exit leads: the next map, and whether a finale comes first.
 //! Source: `G_DoCompleted`, `G_WorldDone`.
 
-use redlink_definitions::LumpName;
-use redlink_definitions::{MapNamingScheme, parse_episode_map};
+use redlink_definitions::{
+    LumpName, MapEntry, MapNamingScheme, parse_episode_map,
+};
 
 use crate::ExitKind;
 
@@ -18,8 +19,9 @@ pub struct MapExitRoute {
 }
 
 impl MapExitRoute {
-    /// The route for leaving `current` through `exit`. `map_exists` tells
-    /// whether the loaded archives hold a map.
+    /// The route for leaving `current` through `exit`. `entry` is what a WAD
+    /// says about the map, and `map_exists` tells whether the loaded archives
+    /// hold a map.
     ///
     /// ```
     /// use redlink_definitions::MapNamingScheme;
@@ -29,6 +31,7 @@ impl MapExitRoute {
     /// let route = MapExitRoute::new(
     ///     MapNamingScheme::Numbered,
     ///     map,
+    ///     None,
     ///     ExitKind::Secret,
     ///     |map| map == next,
     /// );
@@ -40,27 +43,62 @@ impl MapExitRoute {
     pub fn new(
         naming_scheme: MapNamingScheme,
         current: LumpName,
+        entry: Option<&MapEntry>,
         exit: ExitKind,
         map_exists: impl FnOnce(LumpName) -> bool,
     ) -> Self {
         let name = current.as_str();
-        let (next, finale_before_destination) = match naming_scheme {
-            MapNamingScheme::Episodes => (
-                next_episode_map(name, exit),
-                exit == ExitKind::Normal && name.ends_with("M8"),
-            ),
-            MapNamingScheme::Numbered => {
-                (next_numbered_map(name, exit), numbered_finale(name, exit))
+        let classic_next = |exit| {
+            let next = match naming_scheme {
+                MapNamingScheme::Episodes => next_episode_map(name, exit),
+                MapNamingScheme::Numbered => next_numbered_map(name, exit),
+            };
+            next.and_then(|next| LumpName::parse(&next).ok())
+        };
+        let finale_before_destination = match naming_scheme {
+            MapNamingScheme::Episodes => {
+                exit == ExitKind::Normal && name.ends_with("M8")
             }
+            MapNamingScheme::Numbered => numbered_finale(name, exit),
+        };
+        let next = match entry {
+            Some(entry) => entry_next(entry, exit)
+                .or_else(|| classic_next(ExitKind::Normal))
+                .or_else(|| next_in_order(naming_scheme, name)),
+            None => classic_next(exit),
         };
         Self {
-            destination: next
-                .and_then(|next| LumpName::parse(&next).ok())
-                .filter(|&next| map_exists(next)),
+            destination: next.filter(|&next| map_exists(next)),
             finale_before_destination,
             secret_exit: exit == ExitKind::Secret,
         }
     }
+}
+
+/// The map an entry sends the player to. Without a `nextsecret` the secret
+/// exit leads where the normal one does, even on maps whose secret exit the
+/// original sends elsewhere, as the specification of `UMAPINFO` has it.
+fn entry_next(entry: &MapEntry, exit: ExitKind) -> Option<LumpName> {
+    let secret = entry.next_secret.filter(|_| exit == ExitKind::Secret);
+    secret.or(entry.next)
+}
+
+/// The map after one whose number the original does not have, such as
+/// `E5M1`, `MAP00` or `MAP100`; `None` after the last map of a game.
+fn next_in_order(
+    naming_scheme: MapNamingScheme,
+    current: &str,
+) -> Option<LumpName> {
+    let last = match naming_scheme {
+        MapNamingScheme::Episodes => current.ends_with("M8"),
+        MapNamingScheme::Numbered => current == "MAP30",
+    };
+    let (start, number) = current.split_at(current.rfind('M')? + 1);
+    let digits = number.trim_start_matches(|it: char| !it.is_ascii_digit());
+    let start = format!("{start}{}", number.strip_suffix(digits)?);
+    let next = digits.parse::<u32>().ok()?.checked_add(1)?;
+    let next = format!("{start}{next:0width$}", width = digits.len());
+    LumpName::parse(&next).ok().filter(|_| !last)
 }
 
 fn next_episode_map(current: &str, exit: ExitKind) -> Option<String> {

@@ -81,10 +81,12 @@ pub(super) fn intermissions(probe: &Probe) -> Result<String, DevToolError> {
             let Ok(loaded) = game.load(map, LevelOptions::default()) else {
                 continue;
             };
+            let entry = loaded.level.definitions().map_entry(name);
             for exit in [ExitKind::Normal, ExitKind::Secret] {
-                let route = MapExitRoute::new(game.scheme, map, exit, |next| {
-                    game.store.find_map(next).is_some()
-                });
+                let route =
+                    MapExitRoute::new(game.scheme, map, entry, exit, |next| {
+                        game.store.find_map(next).is_some()
+                    });
                 for presses in [3, 37, 400] {
                     let mut intermission =
                         Intermission::new(&IntermissionInput {

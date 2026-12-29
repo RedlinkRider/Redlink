@@ -37,8 +37,11 @@ impl IntermissionMap {
     ) -> Option<Self> {
         let (episode, finished) = parse_episode_map(finished)?;
         let map = redlink_definitions::episode_map(episode)?;
-        let entering =
-            entering.and_then(parse_episode_map).map(|(_, map)| map - 1);
+        // A map of another episode is not on this one's picture.
+        let entering = entering
+            .and_then(parse_episode_map)
+            .filter(|&(other, _)| other == episode)
+            .map(|(_, map)| map - 1);
         let mut map = Self {
             episode,
             map,

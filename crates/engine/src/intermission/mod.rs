@@ -53,7 +53,7 @@ pub struct IntermissionInput<'a> {
 ///     map,
 ///     naming_scheme,
 ///     mission: GameMission::Doom,
-///     route: MapExitRoute::new(naming_scheme, map, ExitKind::Normal, |_| true),
+///     route: MapExitRoute::new(naming_scheme, map, None, ExitKind::Normal, |_| true),
 ///     level: &level,
 ///     level_tics: 60 * 35,
 ///     did_secret: false,
@@ -160,7 +160,8 @@ impl Intermission {
         // An episode's last map has no intermission. Source: `ga_victory` in
         // `G_DoCompleted`.
         let episode_ends = input.naming_scheme == MapNamingScheme::Episodes
-            && map.ends_with("M8");
+            && map.ends_with("M8")
+            && (destination.is_none() || input.route.secret_exit);
         Self {
             clock: FixedStepClock::new(SimulationRate::DEFAULT),
             pressed: false,

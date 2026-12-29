@@ -182,14 +182,17 @@ pub(super) fn cheat_destination(
     resources.find_map(destination).map(|_| destination)
 }
 
-/// The route for leaving `current`, among the maps the archives hold.
+/// The route for leaving `current`, among the maps the archives hold and by
+/// what their `UMAPINFO` says.
 pub(super) fn map_exit_route(
     resources: &ResourceStore,
     naming_scheme: MapNamingScheme,
     current: LumpName,
     exit: ExitKind,
 ) -> MapExitRoute {
-    MapExitRoute::new(naming_scheme, current, exit, |map| {
+    let game = resources.game_definitions();
+    let entry = game.map_entry(current.as_str());
+    MapExitRoute::new(naming_scheme, current, entry, exit, |map| {
         resources.find_map(map).is_some()
     })
 }

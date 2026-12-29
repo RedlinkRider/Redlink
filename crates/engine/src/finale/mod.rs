@@ -74,14 +74,15 @@ impl Finale {
         has_next_map: bool,
     ) -> Self {
         let after_text = match (naming_scheme, map) {
+            // Another map follows, also if a WAD puts it after the original's
+            // last.
+            _ if has_next_map => None,
             (MapNamingScheme::Episodes, BUNNY_MAP) => Some(Stage::BunnyScroll),
             (MapNamingScheme::Episodes, _) => Some(Stage::Art),
             (MapNamingScheme::Numbered, CAST_MAP) => Some(
                 CastCall::new(game, mission).map_or(Stage::TheEnd, Stage::Cast),
             ),
-            (MapNamingScheme::Numbered, _) => {
-                (!has_next_map).then_some(Stage::TheEnd)
-            }
+            (MapNamingScheme::Numbered, _) => Some(Stage::TheEnd),
         };
         Self {
             text: finale_text(map, mission)

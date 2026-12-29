@@ -29,7 +29,7 @@ const FOREVER_TICS: i32 = 15;
 ///     map,
 ///     naming_scheme,
 ///     mission: GameMission::DoomII,
-///     route: MapExitRoute::new(naming_scheme, map, ExitKind::Normal, |_| false),
+///     route: MapExitRoute::new(naming_scheme, map, None, ExitKind::Normal, |_| false),
 ///     level: &level,
 ///     level_tics: 35,
 ///     did_secret: false,

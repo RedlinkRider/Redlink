@@ -1,3 +1,4 @@
+use redlink_definitions::MapEntry;
 use redlink_definitions::MapNamingScheme::{self, Episodes, Numbered};
 use redlink_resources::LumpName;
 
@@ -11,7 +12,7 @@ fn route(
     map_exists: bool,
 ) -> MapExitRoute {
     let map = LumpName::parse(map).unwrap();
-    MapExitRoute::new(scheme, map, exit, |_| map_exists)
+    MapExitRoute::new(scheme, map, None, exit, |_| map_exists)
 }
 
 fn destination(
@@ -84,4 +85,44 @@ fn a_missing_next_map_leaves_no_destination() {
     let route = route(Episodes, "E1M3", Secret, false);
     assert_eq!(route.destination, None);
     assert!(route.secret_exit);
+}
+
+#[test]
+fn a_map_entry_leads_where_it_says() {
+    let lump = |name: &str| LumpName::parse(name).unwrap();
+    let next = |scheme, map, [next, secret]: [&str; 2], exit| {
+        let named = |name: &str| (!name.is_empty()).then(|| lump(name));
+        let entry = MapEntry {
+            next: named(next),
+            next_secret: named(secret),
+            ..MapEntry::default()
+        };
+        let entry = Some(&entry);
+        MapExitRoute::new(scheme, lump(map), entry, exit, |_| true)
+            .destination
+            .map(|next| next.as_str().to_owned())
+    };
+    for (scheme, map, keys, normal, secret) in [
+        (Numbered, "MAP11", ["MAP40", "MAP43"], "MAP40", "MAP43"),
+        (Numbered, "MAP30", ["MAP31", ""], "MAP31", "MAP31"),
+        (Episodes, "E1M8", ["E2M1", ""], "E2M1", "E2M1"),
+        // Without `nextsecret` both exits lead to the same map, even where
+        // the original has a secret one.
+        (Numbered, "MAP15", ["", ""], "MAP16", "MAP16"),
+        (Episodes, "E1M3", ["", "E5M1"], "E1M4", "E5M1"),
+        // Maps the original does not have follow each other.
+        (Numbered, "MAP00", ["", ""], "MAP01", "MAP01"),
+        (Numbered, "MAP100", ["", ""], "MAP101", "MAP101"),
+        (Episodes, "E5M1", ["", ""], "E5M2", "E5M2"),
+        (Episodes, "E1M10", ["", ""], "E1M11", "E1M11"),
+    ] {
+        let to = |exit| next(scheme, map, keys, exit);
+        assert_eq!(to(Normal).as_deref(), Some(normal), "{map}");
+        assert_eq!(to(Secret).as_deref(), Some(secret), "{map}");
+    }
+    for (scheme, map) in
+        [(Numbered, "MAP30"), (Episodes, "E1M8"), (Episodes, "E5M8")]
+    {
+        assert_eq!(next(scheme, map, ["", ""], Normal), None, "{map}");
+    }
 }

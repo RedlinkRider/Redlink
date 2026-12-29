@@ -17,6 +17,12 @@ first three episodes, the episode map animates behind both pages from the defini
 next-location page splats the finished levels, and the secret level once a secret exit was taken, and blinks the "you
 are here" pointer at the level entered.
 
+`MapExitRoute` holds where an exit leads. A `UMAPINFO` entry's `next` and `nextsecret` replace the original's maps. With
+an entry but no `nextsecret`, the secret exit leads where the normal one does, even on `MAP15` or `E1M3`; the
+specification asks for that, though Helion keeps the original's secret map. A `next` on the last map of a game or an
+episode cancels the ending there: its story still shows, and then the map loads. Maps the original does not number, such
+as `MAP00`, `MAP100` or `E5M1`, are followed by the next number if they have an entry.
+
 A level's title on these pages is the picture its `UMAPINFO` entry names (`levelpic`), or else the entry's `levelname`
 with the `author` below it, in the small font. Such a title breaks into lines and shrinks, to half size at most, until it
 leaves the tallies their place; what is still too long ends in `...`. Without either key the original's `WILV` and
