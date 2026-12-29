@@ -57,22 +57,32 @@ impl ResourceStore {
 }
 
 /// Gives `game` the entries of every lump; a later one replaces an earlier
-/// one for the same map.
+/// one for the same map. Their episodes add up instead, but for those that
+/// start on a map no WAD has.
 pub(crate) fn apply(
     lumps: Vec<(&str, MapEntries)>,
+    store: &ResourceStore,
     game: &mut GameDefinitions,
 ) {
     for (map, entry) in lumps.into_iter().flat_map(|(_, it)| it.entries) {
+        game.episodes_mut().add(map, &entry);
         game.replace_map_entry(map, entry);
     }
+    let added = &mut game.episodes_mut().added;
+    added.retain(|(map, _)| store.find_map(*map).is_some());
 }
 
 /// Logs what was read, and what was left out.
-pub(crate) fn log(lumps: &[(&str, MapEntries)]) {
+pub(crate) fn log(lumps: &[(&str, MapEntries)], store: &ResourceStore) {
     for (source, MapEntries { entries, problems }) in lumps {
         info!(source, maps = entries.len(), "read a UMAPINFO lump");
         for Problem { line, kind } in problems {
             warn!(source, line, "UMAPINFO: {kind}");
+        }
+        for (map, entry) in entries {
+            if !entry.episodes.is_empty() && store.find_map(*map).is_none() {
+                warn!(source, %map, "UMAPINFO: an episode's map is missing");
+            }
         }
     }
 }

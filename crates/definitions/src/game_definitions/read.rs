@@ -16,11 +16,11 @@ use super::{
     MiscDefinition, SoundId, SpriteId, State, StateArguments, StateId,
     WeaponDefinition, WeaponFirstStates,
 };
-use crate::LumpName;
 use crate::actors::{
     ActionFunction, ActorClass, ActorFlags, AmmoType, Mbf21Flag, Mbf21Flags,
     WeaponFlag, WeaponFlags,
 };
+use crate::{EpisodeList, LumpName};
 
 pub(super) const STATES: &str = include_str!("../../data/states.txt");
 pub(super) const SPRITES: &str = include_str!("../../data/sprites.txt");
@@ -52,6 +52,7 @@ pub(super) fn builtin() -> GameDefinitions {
         strings: HashMap::new(),
         par_seconds: HashMap::new(),
         map_entries: HashMap::new(),
+        episodes: EpisodeList::default(),
         cheats: codes_and_names().map(|(code, _)| code.to_owned()).collect(),
     }
 }

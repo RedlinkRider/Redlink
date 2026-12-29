@@ -131,8 +131,8 @@ impl ResourceStore {
             }
             let mut game = GameDefinitions::builtin().clone();
             self.apply_patches(&mut game, apply);
-            umapinfo::log(&maps);
-            umapinfo::apply(maps, &mut game);
+            umapinfo::log(&maps, self);
+            umapinfo::apply(maps, self, &mut game);
             Box::leak(Box::new(game))
         })
     }
@@ -160,7 +160,7 @@ impl ResourceStore {
         made.get_or_init(|| {
             let mut game = GameDefinitions::builtin_for(standard);
             self.apply_patches(&mut game, apply_older);
-            umapinfo::apply(self.map_entry_lumps(), &mut game);
+            umapinfo::apply(self.map_entry_lumps(), self, &mut game);
             Box::leak(Box::new(game))
         })
     }

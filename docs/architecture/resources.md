@@ -200,8 +200,10 @@ does not request known-absent art from another IWAD. Gameplay compatibility rema
 
 An entry replaces the one an earlier WAD has for the same map as a whole, as in PrBoom+ and dsda-doom. Reading never
 fails: a mistake costs its own key and is logged with its line, and keys of other ports (`port_key`) are skipped. Where a
-key may be left out or cleared, `MapEntry` keeps the two apart, as only the first means the original's value. The [Boom
-to ID24 plan](../plans/boom-to-id24.md#umapinfo) says which keys the game follows so far.
+key may be left out or cleared, `MapEntry` keeps the two apart, as only the first means the original's value.
+
+The New Game menu's episodes are an exception: they add up over all WADs in an `EpisodeList`, until an entry clears it.
+An episode whose map no WAD has is left out and logged.
 
 ### Map display titles
 

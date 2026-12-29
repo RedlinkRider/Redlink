@@ -188,6 +188,57 @@ pub struct MapEpisode {
     pub key: Option<char>,
 }
 
+/// What WADs make of the episodes in the New Game menu.
+///
+/// ```
+/// use redlink_definitions::{EpisodeList, LumpName, MapEntry, MapEpisode};
+///
+/// let episode = |name: &str| MapEpisode {
+///     picture: LumpName::default(),
+///     name: name.to_owned(),
+///     key: None,
+/// };
+/// let mut list = EpisodeList::default();
+/// let episodes = vec![episode("One")];
+/// list.add(
+///     LumpName::parse("MAP01")?,
+///     &MapEntry { episodes, ..MapEntry::default() },
+/// );
+/// assert!(!list.drops_original && list.added.len() == 1);
+///
+/// // A map that clears the list also drops what other maps added.
+/// let episodes = vec![episode("Two"), episode("Three")];
+/// list.add(
+///     LumpName::parse("MAP11")?,
+///     &MapEntry { clears_episodes: true, episodes, ..MapEntry::default() },
+/// );
+/// assert!(list.drops_original && list.added.len() == 2);
+/// # Ok::<(), redlink_definitions::LumpNameError>(())
+/// ```
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct EpisodeList {
+    /// Whether the original's episodes are gone.
+    pub drops_original: bool,
+    /// The WADs' own, each with the map it starts on.
+    pub added: Vec<(LumpName, MapEpisode)>,
+}
+
+impl EpisodeList {
+    /// The most rows the menu has. Source: the `UMAPINFO` specification.
+    pub const MOST: usize = 10;
+
+    /// Follows what the entry of `map` says about episodes. See the
+    /// [example](Self).
+    pub fn add(&mut self, map: LumpName, entry: &MapEntry) {
+        if entry.clears_episodes {
+            self.drops_original = true;
+            self.added.clear();
+        }
+        let own = entry.episodes.iter().map(|episode| (map, episode.clone()));
+        self.added.extend(own);
+    }
+}
+
 /// Whether a map lets the player do something. See the
 /// [example](MapEntry).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

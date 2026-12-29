@@ -22,6 +22,15 @@ use crate::language::GameMission;
 pub const MAIN_ITEM_LABELS: [&str; 6] =
     ["Start Game", "Settings", "Load Game", "Save Game", "Help", "Exit"];
 
+/// The names of Doom's episodes, which the original only has as pictures. They
+/// stand in when a WAD adds an episode without a picture.
+pub const EPISODE_NAMES: [&str; 4] = [
+    "Knee-Deep in the Dead",
+    "The Shores of Hell",
+    "Inferno",
+    "Thy Flesh Consumed",
+];
+
 /// The selectable classic Options rows.
 pub const OPTION_ITEM_LABELS: [&str; 6] =
     ["End Game", "Messages", "Detail", "Screen Size", "Mouse Speed", "Sound"];

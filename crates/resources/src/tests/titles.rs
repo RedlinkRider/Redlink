@@ -124,3 +124,48 @@ fn umapinfo_names_maps_with_their_label() {
     store.mount_wad_bytes("third", wad(&[("UMAPINFO", third)])).unwrap();
     assert_eq!(titles(&store)[0], "MAP01: Newest");
 }
+
+#[test]
+fn episodes_of_umapinfo_add_up_until_a_wad_clears_them() {
+    let with_maps = |maps: &[&str], umapinfo: &str| {
+        let mut lumps: Vec<(&str, &[u8])> = Vec::new();
+        for map in maps {
+            lumps.push((map, b""));
+            let data = ["THINGS", "LINEDEFS", "SIDEDEFS", "VERTEXES"];
+            lumps.extend(data.map(|name| (name, &b""[..])));
+            lumps.push(("SECTORS", b""));
+        }
+        lumps.push(("UMAPINFO", umapinfo.as_bytes()));
+        wad(&lumps)
+    };
+    let mut store = ResourceStore::new();
+    let mut mount = |name: &str, maps: &[&str], umapinfo: &str| {
+        store.mount_wad_bytes(name, with_maps(maps, umapinfo)).unwrap();
+        let list = store.game_definitions().episodes();
+        let names = list
+            .added
+            .iter()
+            .map(|(map, episode)| format!("{map} {}", episode.name));
+        (list.drops_original, names.collect::<Vec<_>>())
+    };
+    // No WAD has the map of the last one.
+    let first = r#"
+        map MAP01 { episode = "A", "One" }
+        map MAP02 { episode = "B", "Two" }
+        map MAP09 { episode = "C", "Lost" }
+    "#;
+    let (drops, names) = mount("first", &["MAP01", "MAP02"], first);
+    assert!(!drops);
+    assert_eq!(names, ["MAP01 One", "MAP02 Two"]);
+
+    // A new entry for a map keeps the row that an earlier one added.
+    let second = r#"map MAP01 { music = "D_ONE" }
+                    map MAP03 { episode = "D", "Three" }"#;
+    let (_, names) = mount("second", &["MAP03"], second);
+    assert_eq!(names, ["MAP01 One", "MAP02 Two", "MAP03 Three"]);
+
+    let third = r#"map MAP02 { episode = clear episode = "E", "New" }"#;
+    let (drops, names) = mount("third", &["MAP02"], third);
+    assert!(drops);
+    assert_eq!(names, ["MAP02 New"]);
+}

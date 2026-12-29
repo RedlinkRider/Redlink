@@ -71,7 +71,8 @@ pub use map::{
     resolve_base_subsector_sector,
 };
 pub use map_entries::{
-    Boss, BossAction, Ending, MapEntry, MapEpisode, Permission, Setting,
+    Boss, BossAction, Ending, EpisodeList, MapEntry, MapEpisode, Permission,
+    Setting,
 };
 pub use map_titles::classic_map_title;
 pub use music::{classic_cheat_music, classic_level_music};

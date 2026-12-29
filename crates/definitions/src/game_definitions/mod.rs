@@ -24,8 +24,8 @@ use crate::actors::{
 };
 use crate::language::{GameMission, names_of};
 use crate::{
-    CompatibilityStandard, LumpName, MapEntry, SoundEffect, common_string,
-    par_seconds,
+    CompatibilityStandard, EpisodeList, LumpName, MapEntry, SoundEffect,
+    common_string, par_seconds,
 };
 
 mod actor;
@@ -229,6 +229,7 @@ pub struct GameDefinitions {
     par_seconds: HashMap<String, u16>,
     /// What WADs say about maps, by map name.
     map_entries: HashMap<LumpName, MapEntry>,
+    episodes: EpisodeList,
     /// The codes of [`Cheat::ALL`].
     cheats: Vec<String>,
 }
@@ -698,6 +699,19 @@ impl GameDefinitions {
     /// [example](MapEntry).
     pub fn replace_map_entry(&mut self, map: LumpName, entry: MapEntry) {
         self.map_entries.insert(map, entry);
+    }
+
+    /// What WADs make of the episodes in the New Game menu. See the
+    /// [example](EpisodeList).
+    #[must_use]
+    pub const fn episodes(&self) -> &EpisodeList {
+        &self.episodes
+    }
+
+    /// Changes the episodes in the New Game menu. See the
+    /// [example](EpisodeList).
+    pub const fn episodes_mut(&mut self) -> &mut EpisodeList {
+        &mut self.episodes
     }
 
     /// How much there is of a kind of ammunition. See the
