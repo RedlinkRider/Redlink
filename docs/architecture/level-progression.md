@@ -23,6 +23,10 @@ specification asks for that, though Helion keeps the original's secret map. A `n
 episode cancels the ending there: its story still shows, and then the map loads. Maps the original does not number, such
 as `MAP00`, `MAP100` or `E5M1`, are followed by the next number if they have an entry.
 
+The `exitpic` of a level's `UMAPINFO` entry replaces the picture behind its tallies, and the next level's `enterpic` the
+one behind the page that names it; without an `enterpic` the last `exitpic` stays. Such a picture has no episode map
+with animations and marks on it.
+
 A level's title on these pages is the picture its `UMAPINFO` entry names (`levelpic`), or else the entry's `levelname`
 with the `author` below it, in the small font. Such a title breaks into lines and shrinks, to half size at most, until it
 leaves the tallies their place; what is still too long ends in `...`. Without either key the original's `WILV` and

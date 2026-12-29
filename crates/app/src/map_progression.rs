@@ -18,6 +18,7 @@ pub(super) fn picture_names(
 ) -> Vec<LumpName> {
     let mut names = vec![
         intermission_background(naming_scheme, current),
+        exit_picture(game, current),
         map_title_picture(game, current),
     ];
     names.extend(
@@ -36,6 +37,7 @@ pub(super) fn picture_names(
             map_exit_route(resources, naming_scheme, current, exit).destination
         {
             names.push(map_title_picture(game, destination));
+            names.push(enter_picture(game, current, destination));
         }
     }
     names.push(finale_picture(edition, naming_scheme, current));
@@ -133,6 +135,27 @@ pub(super) fn intermission_background(
         format!("WIMAP{episode}")
     };
     LumpName::parse(&name).ok()
+}
+
+/// The picture a WAD puts behind the tallies of `map`, instead of the
+/// original's and its animations. Source: `exitpic`.
+pub(super) fn exit_picture(
+    game: &GameDefinitions,
+    map: LumpName,
+) -> Option<LumpName> {
+    game.map_entry(map.as_str())?.exit_picture
+}
+
+/// The same for the page that names `destination`, entered from `map`. It
+/// has its own or else that of the tallies. Source: `enterpic`.
+pub(super) fn enter_picture(
+    game: &GameDefinitions,
+    map: LumpName,
+    destination: LumpName,
+) -> Option<LumpName> {
+    game.map_entry(destination.as_str())
+        .and_then(|entry| entry.enter_picture)
+        .or_else(|| exit_picture(game, map))
 }
 
 /// The picture of a map's title: what its `UMAPINFO` entry says, or else the
@@ -255,7 +278,27 @@ mod tests {
     use redlink_engine::CheatAction;
     use redlink_resources::{LumpName, ResourceStore};
 
-    use super::{cheat_destination, map_title_picture};
+    use super::{cheat_destination, enter_picture, map_title_picture};
+
+    #[test]
+    fn the_next_map_brings_its_picture_or_keeps_the_last_ones() {
+        let lump = |name: &str| LumpName::parse(name).unwrap();
+        let [first, second] = ["MAP01", "MAP02"].map(lump);
+        let mut game = GameDefinitions::builtin().clone();
+        assert_eq!(enter_picture(&game, first, second), None);
+        let left = MapEntry {
+            exit_picture: Some(lump("LEFT")),
+            ..MapEntry::default()
+        };
+        game.replace_map_entry(first, left);
+        assert_eq!(enter_picture(&game, first, second), Some(lump("LEFT")));
+        let entered = MapEntry {
+            enter_picture: Some(lump("AHEAD")),
+            ..MapEntry::default()
+        };
+        game.replace_map_entry(second, entered);
+        assert_eq!(enter_picture(&game, first, second), Some(lump("AHEAD")));
+    }
 
     #[test]
     fn a_title_given_as_text_replaces_the_picture_of_the_original() {

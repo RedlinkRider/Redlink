@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use redlink_engine::{
-    ExitKind, FinalePage, Intermission, IntermissionInput, IntermissionPage,
-    LevelOptions, PlayerInventory, SkillLevel,
+    ExitKind, FinalePage, Intermission, IntermissionInput, IntermissionMap,
+    IntermissionPage, LevelOptions, PlayerInventory, SkillLevel,
 };
 use redlink_resources::LumpName;
 
@@ -57,9 +57,33 @@ impl IntermissionState {
 
 #[derive(Clone, Copy)]
 struct IntermissionPictures {
-    background: Option<ScreenPicture>,
+    /// Behind the tallies, and behind the page that names the next map.
+    tallies: PageBackground,
+    entering: PageBackground,
     finale_flat: Option<ScreenPicture>,
     finale_art: Option<ScreenPicture>,
+}
+
+/// What is behind a page between levels.
+#[derive(Clone, Copy)]
+enum PageBackground {
+    /// The original's, with the animations and marks of an episode's map.
+    Classic(Option<ScreenPicture>),
+    /// A picture of a WAD's own.
+    Own(ScreenPicture),
+}
+
+impl PageBackground {
+    /// The picture, and the episode's map if it shows on it.
+    fn with_map(
+        self,
+        map: Option<&IntermissionMap>,
+    ) -> (Option<ScreenPicture>, Option<&IntermissionMap>) {
+        match self {
+            Self::Classic(picture) => (picture, map),
+            Self::Own(picture) => (Some(picture), None),
+        }
+    }
 }
 
 impl Session {
@@ -132,14 +156,21 @@ impl Session {
         if background.is_none() {
             tracing::warn!(?map, "the intermission background is unavailable");
         }
-        let pictures = IntermissionPictures {
-            background,
-            finale_flat: map_progression::finale_flat(
-                self.definitions(),
-                mission,
-                map,
+        let page = |name: Option<LumpName>| {
+            name.and_then(picture).map_or(
+                PageBackground::Classic(background),
+                PageBackground::Own,
             )
-            .and_then(picture),
+        };
+        let game = self.definitions();
+        let pictures = IntermissionPictures {
+            tallies: page(map_progression::exit_picture(game, map)),
+            entering: page(route.destination.map_or_else(
+                || map_progression::exit_picture(game, map),
+                |next| map_progression::enter_picture(game, map, next),
+            )),
+            finale_flat: map_progression::finale_flat(game, mission, map)
+                .and_then(picture),
             finale_art: map_progression::finale_picture(
                 edition,
                 naming_scheme,
@@ -209,20 +240,23 @@ impl Session {
         finished: LumpName,
         pictures: IntermissionPictures,
     ) -> Option<ScreenUi> {
-        let IntermissionPictures { background, finale_flat, finale_art } =
+        let IntermissionPictures { tallies, entering, finale_flat, finale_art } =
             pictures;
         let episode_map = intermission.episode_map();
         match intermission.page() {
             IntermissionPage::Stats(stats) => {
-                self.build_stats_ui(finished, stats, background, episode_map)
+                let (background, map) = tallies.with_map(episode_map);
+                self.build_stats_ui(finished, stats, background, map)
             }
-            IntermissionPage::NextLocation { destination, pointer_on } => self
-                .build_next_location_ui(
+            IntermissionPage::NextLocation { destination, pointer_on } => {
+                let (background, map) = entering.with_map(episode_map);
+                self.build_next_location_ui(
                     destination,
                     background,
-                    episode_map,
+                    map,
                     pointer_on,
-                ),
+                )
+            }
             IntermissionPage::Finale(page) => match page {
                 FinalePage::Text(text) => {
                     self.build_finale_text_ui(finale_flat, text)
