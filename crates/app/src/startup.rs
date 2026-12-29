@@ -412,8 +412,12 @@ fn load_mounted_startup_scene(
         iwad_profile.map_naming_scheme,
         map_name,
     ));
-    let pictures =
+    let mut pictures =
         screen::DecodedPictures::load(resources, &picture_names, &palette);
+    let entry = game.map_entry(map_name.as_str());
+    if let Some(name) = entry.and_then(|entry| entry.story_backdrop) {
+        pictures.prefer_flat(resources, name);
+    }
     let mut world = Box::new(World::new(level, player));
     let saved = match options.saved {
         Some(play) => {

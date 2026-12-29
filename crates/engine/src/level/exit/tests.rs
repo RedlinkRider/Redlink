@@ -1,5 +1,5 @@
-use redlink_definitions::MapEntry;
 use redlink_definitions::MapNamingScheme::{self, Episodes, Numbered};
+use redlink_definitions::{MapEntry, Setting};
 use redlink_resources::LumpName;
 
 use super::MapExitRoute;
@@ -125,4 +125,30 @@ fn a_map_entry_leads_where_it_says() {
     {
         assert_eq!(next(scheme, map, ["", ""], Normal), None, "{map}");
     }
+}
+
+#[test]
+fn a_map_entry_adds_and_clears_stories() {
+    let given = || Some(Setting::Given("Well done.".to_owned()));
+    let cleared = Some(Setting::Cleared);
+    let finale = |map: &str, exit, story: &Option<_>, secret: &Option<_>| {
+        let entry = MapEntry {
+            story: story.clone(),
+            secret_story: secret.clone(),
+            ..MapEntry::default()
+        };
+        let map = LumpName::parse(map).unwrap();
+        MapExitRoute::new(Numbered, map, Some(&entry), exit, |_| true)
+            .finale_before_destination
+    };
+    assert!(finale("MAP07", Normal, &given(), &None));
+    assert!(!finale("MAP07", Secret, &given(), &None));
+    assert!(finale("MAP07", Secret, &None, &given()));
+    // Whatever is left out stays as in the original.
+    assert!(finale("MAP06", Normal, &None, &given()));
+    assert!(finale("MAP15", Secret, &given(), &None));
+    assert!(!finale("MAP06", Normal, &cleared, &None));
+    assert!(!finale("MAP15", Secret, &None, &cleared));
+    // The cast call still comes.
+    assert!(finale("MAP30", Normal, &cleared, &None));
 }

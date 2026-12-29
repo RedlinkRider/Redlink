@@ -105,6 +105,23 @@ impl DecodedPictures {
         Self { entries, border_flat }
     }
 
+    /// Replaces the picture `name` by the flat of the same name, if there is
+    /// one. A story's backdrop is a flat wherever it can be.
+    pub(crate) fn prefer_flat(
+        &mut self,
+        resources: &ResourceStore,
+        name: LumpName,
+    ) {
+        let flat = resources
+            .find(Namespace::Flats, name)
+            .and_then(|id| resources.decode_flat(id).ok());
+        if let Some(image) = flat {
+            self.entries.retain(|(entry, ..)| *entry != name);
+            let texels = MaterialTexels::from_image(&image);
+            self.entries.push((name, texels, [0, 0]));
+        }
+    }
+
     /// Uploads the pictures, their palette and the lit palette rows that
     /// light the weapon.
     pub(crate) fn upload(

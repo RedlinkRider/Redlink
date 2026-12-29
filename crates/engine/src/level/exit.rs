@@ -2,7 +2,7 @@
 //! Source: `G_DoCompleted`, `G_WorldDone`.
 
 use redlink_definitions::{
-    LumpName, MapEntry, MapNamingScheme, parse_episode_map,
+    LumpName, MapEntry, MapNamingScheme, Setting, parse_episode_map,
 };
 
 use crate::ExitKind;
@@ -12,7 +12,8 @@ use crate::ExitKind;
 pub struct MapExitRoute {
     /// The next map; `None` at the end of the game or when it is missing.
     pub destination: Option<LumpName>,
-    /// Whether the game shows a finale before loading the destination map.
+    /// Whether the game shows a finale, a story or an ending, before loading
+    /// the destination map.
     pub finale_before_destination: bool,
     /// Whether the route was taken through the map's secret exit.
     pub secret_exit: bool,
@@ -55,7 +56,7 @@ impl MapExitRoute {
             };
             next.and_then(|next| LumpName::parse(&next).ok())
         };
-        let finale_before_destination = match naming_scheme {
+        let classic_finale = match naming_scheme {
             MapNamingScheme::Episodes => {
                 exit == ExitKind::Normal && name.ends_with("M8")
             }
@@ -67,11 +68,20 @@ impl MapExitRoute {
                 .or_else(|| next_in_order(naming_scheme, name)),
             None => classic_next(exit),
         };
-        Self {
-            destination: next.filter(|&next| map_exists(next)),
-            finale_before_destination,
-            secret_exit: exit == ExitKind::Secret,
-        }
+        let destination = next.filter(|&next| map_exists(next));
+        let secret_exit = exit == ExitKind::Secret;
+        let story = entry.and_then(|entry| entry.story_after(secret_exit));
+        let finale_before_destination = match story {
+            Some(Setting::Given(_)) => true,
+            // Without its story, the last map still ends the game.
+            Some(Setting::Cleared) => {
+                classic_finale
+                    && destination.is_none()
+                    && ends_game(naming_scheme, name)
+            }
+            None => classic_finale,
+        };
+        Self { destination, finale_before_destination, secret_exit }
     }
 }
 
@@ -89,16 +99,21 @@ fn next_in_order(
     naming_scheme: MapNamingScheme,
     current: &str,
 ) -> Option<LumpName> {
-    let last = match naming_scheme {
-        MapNamingScheme::Episodes => current.ends_with("M8"),
-        MapNamingScheme::Numbered => current == "MAP30",
-    };
     let (start, number) = current.split_at(current.rfind('M')? + 1);
     let digits = number.trim_start_matches(|it: char| !it.is_ascii_digit());
     let start = format!("{start}{}", number.strip_suffix(digits)?);
     let next = digits.parse::<u32>().ok()?.checked_add(1)?;
     let next = format!("{start}{next:0width$}", width = digits.len());
-    LumpName::parse(&next).ok().filter(|_| !last)
+    let next = LumpName::parse(&next).ok();
+    next.filter(|_| !ends_game(naming_scheme, current))
+}
+
+/// Whether the original ends the game or the episode after this map.
+fn ends_game(naming_scheme: MapNamingScheme, map: &str) -> bool {
+    match naming_scheme {
+        MapNamingScheme::Episodes => map.ends_with("M8"),
+        MapNamingScheme::Numbered => map == "MAP30",
+    }
 }
 
 fn next_episode_map(current: &str, exit: ExitKind) -> Option<String> {

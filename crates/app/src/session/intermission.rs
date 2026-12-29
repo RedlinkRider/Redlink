@@ -7,7 +7,7 @@ use redlink_engine::{
     ExitKind, FinalePage, Intermission, IntermissionInput, IntermissionMap,
     IntermissionPage, LevelOptions, PlayerInventory, SkillLevel,
 };
-use redlink_resources::LumpName;
+use redlink_resources::{LumpName, Namespace};
 
 use super::{CampaignTransition, Session};
 use crate::map_progression;
@@ -47,6 +47,11 @@ pub(super) struct IntermissionState {
 }
 
 impl IntermissionState {
+    /// The map just finished.
+    pub(super) const fn finished_map(&self) -> LumpName {
+        self.map
+    }
+
     pub(super) fn bunny_scroll(&self) -> bool {
         matches!(
             self.intermission.page(),
@@ -60,8 +65,17 @@ struct IntermissionPictures {
     /// Behind the tallies, and behind the page that names the next map.
     tallies: PageBackground,
     entering: PageBackground,
-    finale_flat: Option<ScreenPicture>,
+    story_backdrop: Option<StoryBackdrop>,
     finale_art: Option<ScreenPicture>,
+}
+
+/// What is behind a story.
+#[derive(Clone, Copy)]
+pub(super) enum StoryBackdrop {
+    /// A flat, tiled over the screen.
+    Flat(ScreenPicture),
+    /// A picture as large as the page.
+    Picture(ScreenPicture),
 }
 
 /// What is behind a page between levels.
@@ -169,8 +183,17 @@ impl Session {
                 || map_progression::exit_picture(game, map),
                 |next| map_progression::enter_picture(game, map, next),
             )),
-            finale_flat: map_progression::finale_flat(game, mission, map)
-                .and_then(picture),
+            story_backdrop: map_progression::story_backdrop(game, mission, map)
+                .and_then(|name| {
+                    let picture = picture(name)?;
+                    let flat = resources.find(Namespace::Flats, name).is_some()
+                        || resources.find(Namespace::Global, name).is_none();
+                    Some(if flat {
+                        StoryBackdrop::Flat(picture)
+                    } else {
+                        StoryBackdrop::Picture(picture)
+                    })
+                }),
             finale_art: map_progression::finale_picture(
                 edition,
                 naming_scheme,
@@ -240,8 +263,12 @@ impl Session {
         finished: LumpName,
         pictures: IntermissionPictures,
     ) -> Option<ScreenUi> {
-        let IntermissionPictures { tallies, entering, finale_flat, finale_art } =
-            pictures;
+        let IntermissionPictures {
+            tallies,
+            entering,
+            story_backdrop,
+            finale_art,
+        } = pictures;
         let episode_map = intermission.episode_map();
         match intermission.page() {
             IntermissionPage::Stats(stats) => {
@@ -259,7 +286,7 @@ impl Session {
             }
             IntermissionPage::Finale(page) => match page {
                 FinalePage::Text(text) => {
-                    self.build_finale_text_ui(finale_flat, text)
+                    self.build_story_ui(story_backdrop, text)
                 }
                 FinalePage::Art => self.build_finale_ui(finale_art, false),
                 FinalePage::BunnyScroll(tics) => self.build_bunny_ui(tics),

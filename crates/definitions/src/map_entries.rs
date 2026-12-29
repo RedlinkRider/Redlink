@@ -74,6 +74,28 @@ pub struct MapEntry {
     pub free_aim: Option<Permission>,
 }
 
+impl MapEntry {
+    /// The story after an exit: [`Setting::Cleared`] for none at all, and
+    /// `None` to keep the original's.
+    ///
+    /// ```
+    /// use redlink_definitions::{MapEntry, Setting};
+    ///
+    /// let story = Some(Setting::Given("The end.".to_owned()));
+    /// let entry = MapEntry { story, ..MapEntry::default() };
+    /// assert_eq!(entry.story_after(false), Some(Setting::Given("The end.")));
+    /// assert_eq!(entry.story_after(true), None);
+    /// ```
+    #[must_use]
+    pub fn story_after(&self, secret_exit: bool) -> Option<Setting<&str>> {
+        let story = if secret_exit { &self.secret_story } else { &self.story };
+        Some(match story.as_ref()? {
+            Setting::Given(text) if !text.is_empty() => Setting::Given(text),
+            _ => Setting::Cleared,
+        })
+    }
+}
+
 /// A value, or the wish to have none, not even the original's. See the
 /// [example](MapEntry).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

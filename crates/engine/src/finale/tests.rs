@@ -1,6 +1,17 @@
-use redlink_definitions::{GameDefinitions, SoundEffect};
+use redlink_definitions::{
+    GameDefinitions, LumpName, MapEntry, Setting, SoundEffect,
+};
 
 use super::*;
+
+/// The way out of a game's last map.
+fn last_map() -> MapExitRoute {
+    MapExitRoute {
+        destination: None,
+        finale_before_destination: true,
+        secret_exit: false,
+    }
+}
 
 #[test]
 fn the_bunny_scroll_fires_a_pistol_for_each_end_letter_after_the_first() {
@@ -9,7 +20,7 @@ fn the_bunny_scroll_fires_a_pistol_for_each_end_letter_after_the_first() {
         BUNNY_MAP,
         MapNamingScheme::Episodes,
         GameMission::Doom,
-        false,
+        &last_map(),
     );
     finale.stage = Stage::BunnyScroll;
     finale.stage_tics = 0;
@@ -36,9 +47,35 @@ fn a_patch_changes_the_story_and_the_names_of_the_cast() {
         CAST_MAP,
         MapNamingScheme::Numbered,
         GameMission::DoomII,
-        false,
+        &last_map(),
     );
     assert_eq!(finale.text, "all is well.");
     let Some(Stage::Cast(cast)) = finale.after_text else { panic!() };
     assert_eq!(cast.name(), "a clerk");
+}
+
+#[test]
+fn a_map_entry_tells_its_own_story_or_none() {
+    let map = LumpName::parse("MAP30").unwrap();
+    let finale = |story, secret_exit| {
+        let mut game = GameDefinitions::builtin().clone();
+        let entry = MapEntry { story, ..MapEntry::default() };
+        game.replace_map_entry(map, entry);
+        let route = MapExitRoute { secret_exit, ..last_map() };
+        Finale::new(
+            Box::leak(Box::new(game)),
+            CAST_MAP,
+            MapNamingScheme::Numbered,
+            GameMission::DoomII,
+            &route,
+        )
+    };
+    let own = || Some(Setting::Given("All is well.".to_owned()));
+    assert_eq!(finale(own(), false).text, "All is well.");
+    let original = GameMission::DoomII.string("C4TEXT").unwrap();
+    assert_eq!(finale(own(), true).text, original);
+    assert_eq!(finale(None, false).text, original);
+    // The cast walks in at once.
+    let cleared = finale(Some(Setting::Cleared), false);
+    assert!(matches!(cleared.stage, Stage::Cast(_)));
 }

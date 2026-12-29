@@ -3,8 +3,10 @@
 mod cast;
 
 use redlink_definitions::{
-    GameDefinitions, GameMission, MapNamingScheme, finale_text,
+    GameDefinitions, GameMission, MapNamingScheme, Setting, finale_text,
 };
+
+use crate::MapExitRoute;
 
 pub use cast::CastCall;
 
@@ -71,8 +73,9 @@ impl Finale {
         map: &str,
         naming_scheme: MapNamingScheme,
         mission: GameMission,
-        has_next_map: bool,
+        route: &MapExitRoute,
     ) -> Self {
+        let has_next_map = route.destination.is_some();
         let after_text = match (naming_scheme, map) {
             // Another map follows, also if a WAD puts it after the original's
             // last.
@@ -84,11 +87,23 @@ impl Finale {
             ),
             (MapNamingScheme::Numbered, _) => Some(Stage::TheEnd),
         };
+        let story = game
+            .map_entry(map)
+            .and_then(|entry| entry.story_after(route.secret_exit));
+        let (text, stage, after_text) = match story {
+            Some(Setting::Given(text)) => (text, Stage::Text, after_text),
+            Some(Setting::Cleared) => {
+                ("", after_text.unwrap_or(Stage::TheEnd), None)
+            }
+            None => {
+                let text = finale_text(map, mission)
+                    .and_then(|text| game.string(mission, &text.text));
+                (text.unwrap_or_default(), Stage::Text, after_text)
+            }
+        };
         Self {
-            text: finale_text(map, mission)
-                .and_then(|text| game.string(mission, &text.text))
-                .unwrap_or_default(),
-            stage: Stage::Text,
+            text,
+            stage,
             stage_tics: 0,
             after_text,
             text_ends_on_press: naming_scheme == MapNamingScheme::Numbered,

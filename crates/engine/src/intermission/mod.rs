@@ -154,7 +154,7 @@ impl Intermission {
                 map,
                 input.naming_scheme,
                 input.mission,
-                destination.is_some(),
+                &input.route,
             )
         };
         // An episode's last map has no intermission. Source: `ga_victory` in

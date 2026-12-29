@@ -42,7 +42,7 @@ pub(super) fn picture_names(
     }
     names.push(finale_picture(edition, naming_scheme, current));
     let mission = game_mission(resources, naming_scheme);
-    names.push(finale_flat(game, mission, current));
+    names.push(story_backdrop(game, mission, current));
     if current.as_str() == BUNNY_MAP {
         names.extend(
             std::iter::once("PFUB2".to_owned())
@@ -220,15 +220,23 @@ pub(super) fn map_exit_route(
     })
 }
 
-/// The flat behind the finale text shown on leaving `map`, if there is one.
-/// Source: `F_StartFinale`.
-pub(super) fn finale_flat(
+/// The flat or picture behind the story told on leaving `map`: what a WAD's
+/// `interbackdrop` says, or the original's flat, or for a story the original
+/// does not have, the flat that `UMAPINFO`'s specification names. Source:
+/// `F_StartFinale`.
+pub(super) fn story_backdrop(
     game: &GameDefinitions,
     mission: GameMission,
     map: LumpName,
 ) -> Option<LumpName> {
-    let finale = redlink_definitions::finale_text(map.as_str(), mission)?;
-    LumpName::parse(game.string(mission, &finale.flat)?).ok()
+    let entry = game.map_entry(map.as_str());
+    if let Some(backdrop) = entry.and_then(|entry| entry.story_backdrop) {
+        return Some(backdrop);
+    }
+    let classic = redlink_definitions::finale_text(map.as_str(), mission)
+        .and_then(|finale| game.string(mission, &finale.flat));
+    let flat = classic.or(entry.and(Some("FLOOR4_8")))?;
+    LumpName::parse(flat).ok()
 }
 
 /// The picture behind the cast call. Source: `F_CastDrawer`.

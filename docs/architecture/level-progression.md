@@ -40,6 +40,11 @@ data and the original strings. In Doom the text stands 250 tics once typed, then
 episode 3 to the bunny scroll and its spelled-out end, as `F_Ticker` and `F_BunnyScroll` do. In Doom II, Attack or Use
 after 50 tics moves on; after MAP30 it wipes to the cast call.
 
+A `UMAPINFO` entry tells its own story after either exit (`intertext`, `intertextsecret`) or takes the original's away
+(`clear`), over the flat or, if no flat has the name, the picture of its `interbackdrop`, and with the song of its
+`intermusic`, which plays on over an end picture. Without a backdrop it uses the original's flat after that map, or else
+`FLOOR4_8`. The pictures decode with the level, so no page has to wait for them.
+
 The definitions crate's `CAST_CALL` data names each actor class in `castorder`'s order; each walks its `See` states,
 attacks after twelve state changes, alternating melee and missile, and dies on Attack or Use, as `F_CastTicker` and
 `F_CastResponder` do. The original restarts the cast when Attack or Use is pressed and kills on other keys; Redlink

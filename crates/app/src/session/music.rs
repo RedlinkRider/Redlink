@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use redlink_definitions::MapNamingScheme;
-use redlink_resources::{LumpName, ResourceId, ResourceStore};
+use redlink_resources::{LumpName, Namespace, ResourceId, ResourceStore};
 
 use super::Session;
 use super::intermission::{GameScreen, SessionState};
@@ -48,6 +48,17 @@ impl Session {
                     SessionState::Playing => false,
                 };
                 looping = screen != GameScreen::Title && !bunny_scroll;
+                if matches!(screen, GameScreen::Finale | GameScreen::FinaleArt)
+                    && !bunny_scroll
+                    && let Some(id) = self.story_music(&resources)
+                {
+                    return Some(MusicSelection {
+                        store: resources,
+                        id,
+                        looping,
+                        start,
+                    });
+                }
                 let track = screen_track(
                     screen,
                     self.map_naming_scheme?,
@@ -57,6 +68,19 @@ impl Session {
             }
         };
         Some(MusicSelection { store: resources, id, looping, start })
+    }
+}
+
+impl Session {
+    /// The song a WAD gives the story after the finished map, if it has it.
+    /// Source: `intermusic`.
+    fn story_music(&self, resources: &ResourceStore) -> Option<ResourceId> {
+        let SessionState::Intermission(state) = &self.state else {
+            return None;
+        };
+        let map = state.finished_map();
+        let song = self.definitions().map_entry(map.as_str())?.story_music?;
+        resources.find(Namespace::Global, song)
     }
 }
 

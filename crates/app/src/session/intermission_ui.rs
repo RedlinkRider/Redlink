@@ -4,6 +4,7 @@ use redlink_engine::{CastCall, IntermissionMap, StatsCount};
 use redlink_resources::LumpName;
 
 use super::Session;
+use super::intermission::StoryBackdrop;
 use crate::map_progression;
 use crate::screen::ScreenPicture;
 use crate::ui::{FittedText, ScreenUi, ScreenUiBuilder};
@@ -342,19 +343,25 @@ impl Session {
         Some(builder.build())
     }
 
-    /// The story text typed so far over its tiled flat. Source:
+    /// The story text typed so far over its flat or picture. Source:
     /// `F_TextWrite`.
-    pub(super) fn build_finale_text_ui(
+    pub(super) fn build_story_ui(
         &self,
-        flat: Option<ScreenPicture>,
+        backdrop: Option<StoryBackdrop>,
         text: &str,
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
-        if let Some(flat) = flat {
-            for origin in flat_tiles(flat.width, flat.height) {
-                builder.picture(flat, origin);
+        match backdrop {
+            Some(StoryBackdrop::Flat(flat)) => {
+                for origin in flat_tiles(flat.width, flat.height) {
+                    builder.picture(flat, origin);
+                }
             }
+            Some(StoryBackdrop::Picture(picture)) => {
+                builder.picture(picture, background_origin(picture));
+            }
+            None => {}
         }
         for (line, text) in text.split('\n').enumerate() {
             builder.text(text, [10.0, 10.0 + line as f32 * 11.0]);
