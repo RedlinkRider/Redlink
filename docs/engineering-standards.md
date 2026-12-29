@@ -639,6 +639,14 @@ Redlink is (and is strictly expected to be) an independently architected Rust im
 * Helion (GPL-3.0): a study reference for modern-port behavior, such as the
   mouse model. Where modern ports differ, follow Helion by default; vanilla
   1.9 still decides classic behavior.
+* [doom-cross-port-collab](https://github.com/doom-cross-port-collab): the
+  shared specifications of the source ports. `umapinfo`, `id24`, `mbf21` and
+  `udmf` hold those formats, `mbf21edit` an example WAD, `boom` and `mbf` the
+  original sources and documents of both ports, and `raven-remaster` the
+  newer features of Heretic and Hexen. Pin the commit a feature follows in its
+  plan or architecture document. Read them for behavior and do not copy text
+  or templates: `umapinfo` for one has no license file. The original game
+  wins over a template that describes it differently.
 
 ### Reproducing original behavior
 

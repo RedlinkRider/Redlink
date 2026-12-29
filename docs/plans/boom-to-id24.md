@@ -15,22 +15,45 @@ rough estimates of production lines. Correct the later steps as the earlier ones
 
 ## Plan 3: UMAPINFO, then ID24
 
-About 9 commits and 2,000 lines. Plan the ID24 half again before its first step, as MBF21 works now.
+About 13 commits and 1,850 lines for UMAPINFO. Plan the ID24 half again before its first step, as MBF21 works now.
 
-**Today:** map titles already come from `MAPINFO` and other lumps. Routes, skies, music, par times and endings come from
+**Today:** map titles come from `MAPINFO` and other lumps. Routes, skies, music, par times and endings come from
 built-in campaign data, but for the skies that `UMAPINFO` names.
 
 ### UMAPINFO
 
-Pin the specification revision before the first step, and keep fields that nothing uses yet.
+The reference is [UMAPINFO](https://github.com/doom-cross-port-collab/umapinfo) Rev 3.0, tag `rev3.0`, commit
+`606d404cdea5967a635aabe766d7e3fa7ee35b23` (2026-09-29). Where it is silent, follow Helion, except as decided here:
 
-- [ ] **1. Parser, titles and routes.** Map titles and labels, and the normal and secret next map.
+- The entry of a WAD mounted later replaces an earlier one for the same map as a whole.
+- Entries count at every compatibility level.
+- Of several `end*` keys in one entry the last counts.
+- Text that does not fit its page shrinks, to half size at most, and then wraps. A story scrolls if it is still too long.
+- Without the lump, everything plays and looks as before. Keys that nothing uses yet are kept, and a malformed one is
+  logged with its line; the rest of its entry counts.
+
+Steps:
+
+- [ ] **1. Parser, titles and routes.** Every key of an entry; map titles, labels, title pictures and authors; the normal
+  and secret next map, from `MAP00` to maps beyond the original's last.
 - [ ] **2. Sky, music and par times.** The sky (`skytexture`) is done.
-- [ ] **3. Intermissions and endings.** Pages, texts, end pictures, the cast call and the bunny scroll.
-- [ ] **4. Boss actions.** They name things by type, also types that a patch adds.
-- [ ] **5. Episodes.** The New Game menu's list.
+- [ ] **3. Intermissions and endings.** `exitpic` and `enterpic`; stories with their backdrop, a flat or a picture, and
+  music; `endgame`, `endpic`, `endcast`, `endbunny` and `nointermission`; texts too long for their page.
+- [ ] **4. Boss actions.** They name things by type, also types that a patch adds, and run any action but shots,
+  teleports and locked doors. `clear` drops the actions before it.
+- [ ] **5. Episodes.** The New Game menu's list, up to ten, for Doom II too, as pictures or as text.
 
-**Test WADs:** `SOS_Boom.wad`, `InAbsentia.wad`, `UTAKATA.wad` and `grindfestdlc.wad`.
+| Test WAD | What it exercises |
+|---|---|
+| `SOS_Boom.wad` | Secret routes, MAP30 leading to MAP31, stories wider than the page |
+| `InAbsentia.wad` | `label = clear`, a picture behind stories, entries without a map |
+| `UTAKATA.wad` | Full entries at the `vanilla` level, `endcast` |
+| `grindfestdlc.wad` | Titles and episodes drawn as text, one title of extreme width |
+| `Eviternity II.wad` | Par times, `intertextsecret`, `enterpic`, `endpic`, seven episodes |
+| `cynights.wad` | `MAP00`, `bossaction`, `author`, `nointermission`, `endgame`, `intermusic` |
+| `afternoon.wad` | `exitpic` and `enterpic` on every map, `endcast` followed by `endpic` |
+
+No known mapset uses `endbunny`; the specification's own Doom template does. Heretic's keys are read and kept.
 
 ### ID24
 
