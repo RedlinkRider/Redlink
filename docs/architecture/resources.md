@@ -213,6 +213,18 @@ WADs and options add up, and the greatest feature set counts. As with `UMAPINFO`
 logged with its line. A field that is `null` says nothing, whatever its name. The colors of players and WADs are kept,
 but nothing uses them yet.
 
+`ResourceStore::mount_game` follows the lumps of the WADs the player names.
+[`LoadList`](../../crates/resources/src/load_list.rs) decides what is mounted:
+
+1. `id24res.wad` with ID24's own pictures and sounds, or else Freedoom's free `fd24res.wad`, if the feature set is ID24.
+   It lies below the main game, so that everything else can replace its lumps.
+2. The main game a lump names, if it is found and Redlink knows it, or else the player's. As in Helion, the player's
+   stays if it has the same file name.
+3. The player's other WADs in their order, each behind the ones its lump names. The lumps of those are not followed.
+
+Files are looked for beside the WAD that names them, then beside the player's main game, in upper or lower case. What is
+missing is logged, and the game starts without it.
+
 All of ID24's JSON lumps share a frame of `type`, `version` and `data`, which `json_lump.rs` checks. A lump of another
 type or a newer version is ignored as a whole, as the specification asks. Unlike there, a missing `metadata` or an extra
 field beside the four is no error, since the game does not need to know.

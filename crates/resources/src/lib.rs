@@ -40,6 +40,7 @@ mod graphics;
 mod iwad;
 mod json_lump;
 mod launch;
+mod load_list;
 mod map;
 mod map_text;
 mod map_titles;

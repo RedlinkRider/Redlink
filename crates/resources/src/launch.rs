@@ -4,6 +4,7 @@ use std::path::Path;
 
 use redlink_definitions::CompatibilityProfile;
 
+use crate::load_list::{LoadList, WadFile};
 use crate::{
     AnimatedDefinition, ColormapSet, IwadProfile, LumpName, MountId, Namespace,
     Palette, PaletteSet, ResourceError, ResourceStore, WallTextureCatalog,
@@ -23,6 +24,13 @@ impl ResourceStore {
     }
 
     /// Mounts a base IWAD, then the add-on WADs in the order given.
+    ///
+    /// A [`GAMECONF`](crate::GameConf) lump in one of them can name another IWAD,
+    /// which takes the place of the given one, and more add-ons, each mounted
+    /// before the WAD that asks for it. They are looked for beside that WAD,
+    /// then beside the given IWAD; the log names those that are missing. If
+    /// one asks for ID24, `id24res.wad` or else Freedoom's `fd24res.wad` is
+    /// mounted below the IWAD.
     ///
     /// ```no_run
     /// use redlink_resources::{LumpName, Namespace, ResourceStore};
@@ -49,14 +57,22 @@ impl ResourceStore {
         iwad: impl AsRef<Path>,
         files: &[impl AsRef<Path>],
     ) -> Result<(Self, IwadProfile), ResourceError> {
+        let iwad = WadFile::open(iwad.as_ref())?;
+        let files = files.iter().map(|it| WadFile::open(it.as_ref()));
+        let list = LoadList::new(iwad, files.collect::<Result<_, _>>()?);
         let mut resources = Self::new();
-        let base = resources.mount_wad_path(iwad)?;
+        resources.game_conf = list.conf;
+        if let Some(shared) = list.shared {
+            resources.mount_file(shared)?;
+        }
+        let base = resources.mount_file(list.iwad)?;
+        resources.base = Some(base);
         let profile = resources.require_iwad_profile(base)?;
-        if profile.shareware && !files.is_empty() {
+        if profile.shareware && !list.files.is_empty() {
             return Err(ResourceError::SharewareAddOns);
         }
-        for file in files {
-            resources.mount_wad_path(file)?;
+        for file in list.files {
+            resources.mount_file(file)?;
         }
         Ok((resources, profile))
     }

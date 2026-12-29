@@ -13,8 +13,9 @@ use tracing::{debug, info};
 use crate::checksum::{WadIdentity, checksum};
 use crate::graphics::{SpriteRotation, SpriteRotations};
 use crate::iwad::{self, IwadProfile};
+use crate::load_list::WadFile;
 use crate::patches::PatchFile;
-use crate::{LumpName, LumpNameError};
+use crate::{GameConf, LumpName, LumpNameError};
 
 /// A marker-derived namespace within a classic WAD.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -266,6 +267,10 @@ struct Entry {
 #[derive(Default)]
 pub struct ResourceStore {
     mounts: Vec<Mount>,
+    /// The base IWAD, if WADs are mounted below it.
+    pub(crate) base: Option<MountId>,
+    /// What the WADs the game launched with ask for.
+    pub(crate) game_conf: GameConf,
     resolved: HashMap<(Namespace, LumpName), ResourceId>,
     maps: HashMap<LumpName, ResourceId>,
     /// Built on first use after the last mount.
@@ -329,13 +334,30 @@ impl ResourceStore {
         self.mount(id.mount)?.entries.get(id.entry)
     }
 
-    /// Startup mounts the base IWAD before any add-on.
+    /// The mount named as the base, or else the first IWAD, as startup mounts
+    /// it before any add-on.
     fn base_iwad(&self) -> Option<&Mount> {
+        if let Some(base) = self.base {
+            return self.mount(base);
+        }
         self.mounts.iter().find(|mount| mount.kind == WadKind::Iwad)
     }
 
     pub(crate) fn is_base_iwad(&self, id: MountId) -> bool {
         self.base_iwad().is_some_and(|mount| mount.id == id)
+    }
+
+    /// What the `GAMECONF` lumps of the WADs that [`Self::mount_game`] was
+    /// given ask for together.
+    ///
+    /// ```
+    /// use redlink_resources::{GameConf, ResourceStore};
+    ///
+    /// assert_eq!(*ResourceStore::new().game_conf(), GameConf::default());
+    /// ```
+    #[must_use]
+    pub const fn game_conf(&self) -> &GameConf {
+        &self.game_conf
     }
 
     /// Creates an empty resource store. See the [example](Self).
@@ -355,12 +377,14 @@ impl ResourceStore {
         &mut self,
         path: impl AsRef<Path>,
     ) -> Result<MountId, ResourceError> {
-        let path = path.as_ref();
-        let source_label = path.display().to_string();
-        let bytes = std::fs::read(path).map_err(|error| {
-            ResourceError::Read { source_label: source_label.clone(), error }
-        })?;
-        self.mount_wad_bytes(source_label, bytes)
+        self.mount_file(WadFile::open(path.as_ref())?)
+    }
+
+    pub(crate) fn mount_file(
+        &mut self,
+        file: WadFile,
+    ) -> Result<MountId, ResourceError> {
+        self.mount_wad(file.source_label(), file.wad, file.md5)
     }
 
     /// Parses and mounts a WAD from owned bytes.
@@ -613,7 +637,7 @@ impl ResourceStore {
         self.mount(mount)?.profile
     }
 
-    /// Returns the profile of the first mounted IWAD, when recognized.
+    /// Returns the profile of the base IWAD, when recognized.
     ///
     /// Startup mounts the base IWAD before add-ons. This lookup lets later
     /// scene reloads retain that edition's static presentation metadata.

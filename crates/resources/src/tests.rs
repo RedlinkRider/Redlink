@@ -5,6 +5,7 @@ mod compat_level;
 mod definitions;
 mod flats;
 mod genmidi;
+mod launch;
 mod maps;
 mod midi;
 mod mounting;

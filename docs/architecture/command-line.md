@@ -96,15 +96,16 @@ would reject it. It reports the detected profile on standard output and can be c
 `--iwad`, ordered `--file` mounts, `--warp`, `--skill`, `--no-monsters`, `--fast`, `--respawn`, `--config`, `--save-dir`
 and `--renderer` are active. `--warp` accepts an `E#M#` or `MAP##` name, a commercial-style numeric map, or separate
 episode and map numbers. With `--skill` alone, Redlink prefers `E1M1` when present and otherwise selects `MAP01`. The
-shareware IWAD refuses `--file`, as the original does. `--no-sound` suppresses audio device output, `--no-sfx`
+shareware IWAD refuses `--file`, as the original does. A WAD's `GAMECONF` lump can [bring another main game and more
+WADs](resources.md#gameconf-and-json-lumps) than those named. `--no-sound` suppresses audio device output, `--no-sfx`
 suppresses sound effects, and `--no-music` suppresses music. The Doom spellings `-nosound`, `-nosfx` and `-nomusic` are
 accepted. `--load-game FILE` goes on from a [saved game](saved-games.md) on the map it names, before `--warp` and
 `--skill`. The original's `-loadgame` takes a slot number instead. `--deh` applies one or more DeHackEd patches in the
 order given, after the `DEHACKED` lumps of the WADs; the original's `-deh` is accepted. A patch file that cannot be read
-ends the launch, as with `--file`, while a mistake in a patch is logged with its line and left out. `--response`
-is a placeholder that only logs a warning. Supplying a placeholder must produce an explicit diagnostic rather
-than silently pretending that its behavior exists. Each option should be activated only with the subsystem
-implementation and tests that establish its semantics.
+ends the launch, as with `--file`, while a mistake in a patch is logged with its line and left out. `--response` is a
+placeholder that only logs a warning. Supplying a placeholder must produce an explicit diagnostic rather than silently
+pretending that its behavior exists. Each option should be activated only with the subsystem implementation and tests
+that establish its semantics.
 
 Ordered resource arguments must retain user-supplied order because later mounts can override earlier mounts. Paths are
 represented with `PathBuf`; they must not be forced through UTF-8 conversion.
