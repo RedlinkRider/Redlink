@@ -98,6 +98,17 @@ impl ScreenPictures {
     }
 }
 
+/// Text broken into lines and shrunk until it fits a box.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FittedText {
+    pub lines: Vec<String>,
+    /// What to scale the font by, at most 1.
+    pub size: f32,
+}
+
+/// The sizes text may shrink to, from none to the smallest.
+const TEXT_SIZES: [f32; 5] = [1.0, 0.875, 0.75, 0.625, 0.5];
+
 /// Layout for classic Doom's variable-width bitmap font.
 #[derive(Clone, Debug)]
 pub struct ScreenFont {
@@ -204,6 +215,49 @@ impl ScreenFont {
             }
         }
         wrapped
+    }
+
+    /// Fits `text` into a box as large as it can: breaks it between words and
+    /// shrinks it, to half its size at most. `row` is the height of a line
+    /// at full size. What is still too much ends in `...`.
+    #[must_use]
+    pub fn fit(
+        &self,
+        text: &str,
+        [width, height]: [f32; 2],
+        row: f32,
+    ) -> FittedText {
+        let mut fitted = FittedText { lines: Vec::new(), size: 1.0 };
+        for size in TEXT_SIZES {
+            let lines: Vec<String> = text
+                .split('\n')
+                .flat_map(|line| {
+                    if self.measure_width(line) * size <= width {
+                        vec![line.to_owned()]
+                    } else {
+                        self.wrap(line, width / size)
+                    }
+                })
+                .collect();
+            let tall = lines.len() as f32 * row * size > height;
+            let wide = lines
+                .iter()
+                .any(|line| self.measure_width(line) * size > width);
+            fitted = FittedText { lines, size };
+            if !tall && !wide {
+                return fitted;
+            }
+        }
+        let rows = (height / (row * fitted.size)).floor().max(1.0) as usize;
+        if fitted.lines.len() > rows {
+            fitted.lines.truncate(rows);
+            if let Some(last) = fitted.lines.last_mut() {
+                let room = width / fitted.size - self.measure_width("...");
+                while self.measure_width(last) > room && last.pop().is_some() {}
+                last.push_str("...");
+            }
+        }
+        fitted
     }
 
     fn advance(&self, character: char) -> f32 {

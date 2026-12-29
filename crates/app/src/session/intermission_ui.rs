@@ -6,7 +6,7 @@ use redlink_resources::LumpName;
 use super::Session;
 use crate::map_progression;
 use crate::screen::ScreenPicture;
-use crate::ui::{ScreenUi, ScreenUiBuilder};
+use crate::ui::{FittedText, ScreenUi, ScreenUiBuilder};
 
 /// Where the tallies and times sit. Source: `SP_STATSX`, `SP_STATSY`,
 /// `SP_TIMEX`, `SP_TIMEY`.
@@ -86,7 +86,39 @@ fn add_on_spot(
     }
 }
 
+/// The height of a line of a level's title drawn as text.
+const TITLE_LINE: f32 = 9.0;
+
 impl Session {
+    /// The picture of a level's title.
+    fn title_picture(&self, map: LumpName) -> Option<ScreenPicture> {
+        let name = map_progression::map_title_picture(self.definitions(), map)?;
+        self.screen_pictures.as_ref()?.get(name)
+    }
+
+    /// The title and author that `UMAPINFO` gives a level, for a page without
+    /// its title picture. They leave the tallies their place.
+    fn title_lines(&self, map: LumpName) -> Option<FittedText> {
+        let entry = self.definitions().map_entry(map.as_str())?;
+        let mut text = entry.title.clone()?;
+        if let Some(author) = &entry.author {
+            text = format!("{text}\n{author}");
+        }
+        let finished = self.picture("WIF").map_or(16, |it| it.height);
+        let height = STATS_TOP - FIRST_TITLE_ROW - f32::from(finished);
+        let font = self.screen_pictures.as_ref()?.font();
+        Some(font.fit(&text, [320.0, height], TITLE_LINE))
+    }
+
+    /// The title to show for a level that has neither a picture nor lines.
+    fn plain_title(&self, map: LumpName) -> String {
+        self.resources
+            .as_ref()
+            .and_then(|resources| resources.map_title(map.as_str()))
+            .unwrap_or_else(|| map.as_str().to_owned())
+            .to_uppercase()
+    }
+
     pub(super) fn build_stats_ui(
         &self,
         map: LumpName,
@@ -102,10 +134,8 @@ impl Session {
         if let Some(map) = episode_map {
             self.add_animations(&mut builder, map);
         }
-        let title = map_progression::map_title_picture(map)
-            .and_then(|name| self.screen_pictures.as_ref()?.get(name));
         let finish = self.picture("WIF");
-        let title_bottom = if let Some(title) = title {
+        let title_bottom = if let Some(title) = self.title_picture(map) {
             builder.picture(
                 title,
                 [
@@ -114,13 +144,11 @@ impl Session {
                 ],
             );
             second_title_row(title.height)
+        } else if let Some(lines) = self.title_lines(map) {
+            let top = [160.0, FIRST_TITLE_ROW];
+            builder.centered_lines(&lines, top, TITLE_LINE).max(18.0)
         } else {
-            let title = self
-                .resources
-                .as_ref()
-                .and_then(|resources| resources.map_title(map.as_str()))
-                .unwrap_or_else(|| map.as_str().to_owned());
-            builder.centered_text(&title.to_uppercase(), [160.0, 2.0]);
+            builder.centered_text(&self.plain_title(map), [160.0, 2.0]);
             18.0
         };
         if let Some(finish) = finish {
@@ -246,9 +274,7 @@ impl Session {
             );
         }
         if let Some(destination) = destination {
-            if let Some(title) = map_progression::map_title_picture(destination)
-                .and_then(|name| self.screen_pictures.as_ref()?.get(name))
-            {
+            if let Some(title) = self.title_picture(destination) {
                 builder.picture(
                     title,
                     [
@@ -256,15 +282,14 @@ impl Session {
                         title_top(title.height, second_title_row(title.height)),
                     ],
                 );
+            } else if let Some(lines) = self.title_lines(destination) {
+                let entering =
+                    self.picture("WIENTER").map_or(16, |it| it.height);
+                let top = [160.0, second_title_row(entering)];
+                builder.centered_lines(&lines, top, TITLE_LINE);
             } else {
-                let title = self
-                    .resources
-                    .as_ref()
-                    .and_then(|resources| {
-                        resources.map_title(destination.as_str())
-                    })
-                    .unwrap_or_else(|| destination.as_str().to_owned());
-                builder.centered_text(&title.to_uppercase(), [160.0, 34.0]);
+                let title = self.plain_title(destination);
+                builder.centered_text(&title, [160.0, 34.0]);
             }
         }
         Some(builder.build())

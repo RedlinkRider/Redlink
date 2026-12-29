@@ -18,7 +18,7 @@ pub(super) fn picture_names(
 ) -> Vec<LumpName> {
     let mut names = vec![
         intermission_background(naming_scheme, current),
-        map_title_picture(current),
+        map_title_picture(game, current),
     ];
     names.extend(
         [
@@ -35,7 +35,7 @@ pub(super) fn picture_names(
         if let Some(destination) =
             map_exit_route(resources, naming_scheme, current, exit).destination
         {
-            names.push(map_title_picture(destination));
+            names.push(map_title_picture(game, destination));
         }
     }
     names.push(finale_picture(edition, naming_scheme, current));
@@ -135,8 +135,18 @@ pub(super) fn intermission_background(
     LumpName::parse(&name).ok()
 }
 
-pub(super) fn map_title_picture(map: LumpName) -> Option<LumpName> {
+/// The picture of a map's title: what its `UMAPINFO` entry says, or else the
+/// original's. `None` if the entry only gives the title as text.
+pub(super) fn map_title_picture(
+    game: &GameDefinitions,
+    map: LumpName,
+) -> Option<LumpName> {
     let name = map.as_str();
+    if let Some(entry) = game.map_entry(name)
+        && (entry.title_picture.is_some() || entry.title.is_some())
+    {
+        return entry.title_picture;
+    }
     if let Some(mission) = name.strip_prefix("MAP") {
         let mission: u8 = mission.parse().ok()?;
         return LumpName::parse(&format!(
@@ -238,11 +248,34 @@ pub(crate) fn game_mission(
 
 #[cfg(test)]
 mod tests {
-    use redlink_definitions::MapNamingScheme;
+    use redlink_definitions::{GameDefinitions, MapEntry, MapNamingScheme};
     use redlink_engine::CheatAction;
-    use redlink_resources::ResourceStore;
+    use redlink_resources::{LumpName, ResourceStore};
 
-    use super::cheat_destination;
+    use super::{cheat_destination, map_title_picture};
+
+    #[test]
+    fn a_title_given_as_text_replaces_the_picture_of_the_original() {
+        let map = LumpName::parse("MAP01").unwrap();
+        let own = LumpName::parse("ELYSIUM").unwrap();
+        let picture = |entry: Option<MapEntry>| {
+            let mut game = GameDefinitions::builtin().clone();
+            if let Some(entry) = entry {
+                game.replace_map_entry(map, entry);
+            }
+            map_title_picture(&game, map)
+        };
+        let classic = LumpName::parse("CWILV00").ok();
+        assert_eq!(picture(None), classic);
+        assert_eq!(picture(Some(MapEntry::default())), classic);
+        let text = MapEntry {
+            title: Some("Elysium".to_owned()),
+            ..MapEntry::default()
+        };
+        assert_eq!(picture(Some(text.clone())), None);
+        let both = MapEntry { title_picture: Some(own), ..text };
+        assert_eq!(picture(Some(both)), Some(own));
+    }
 
     #[test]
     fn missing_cheat_maps_are_ignored() {

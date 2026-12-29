@@ -17,6 +17,11 @@ first three episodes, the episode map animates behind both pages from the defini
 next-location page splats the finished levels, and the secret level once a secret exit was taken, and blinks the "you
 are here" pointer at the level entered.
 
+A level's title on these pages is the picture its `UMAPINFO` entry names (`levelpic`), or else the entry's `levelname`
+with the `author` below it, in the small font. Such a title breaks into lines and shrinks, to half size at most, until it
+leaves the tallies their place; what is still too long ends in `...`. Without either key the original's `WILV` and
+`CWILV` pictures stand.
+
 Use restarts the level for a dead player inside `World::advance`, which tells the app to reset its view. Dying clears
 the secret exit, as the original's player rebirth does.
 

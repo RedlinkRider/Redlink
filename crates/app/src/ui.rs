@@ -1,4 +1,4 @@
 pub(crate) use redlink_ui::{
-    ScreenAnchor, ScreenAnimationPhase, ScreenColumn, ScreenUi,
+    FittedText, ScreenAnchor, ScreenAnimationPhase, ScreenColumn, ScreenUi,
     ScreenUiBuilder, ScreenUiId,
 };

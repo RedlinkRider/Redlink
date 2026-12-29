@@ -23,5 +23,5 @@ pub use menu::{
     OptionsContents, OptionsLayout, OptionsPage, OptionsRow, SkullCursor,
     Thermometer, main_menu_picture_names, message_hit,
 };
-pub use screen::{ScreenFont, ScreenPicture, ScreenPictures};
+pub use screen::{FittedText, ScreenFont, ScreenPicture, ScreenPictures};
 pub use ui::{ScreenAnimationPhase, ScreenUi, ScreenUiBuilder, ScreenUiId};

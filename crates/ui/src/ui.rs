@@ -4,7 +4,7 @@ use web_time::Instant;
 
 use redlink_render::{ScreenShade, ScreenSprite};
 
-use crate::screen::{ScreenFont, ScreenPicture};
+use crate::screen::{FittedText, ScreenFont, ScreenPicture};
 
 /// A live viewport-space composition using one bitmap font.
 #[derive(Clone, Debug)]
@@ -37,10 +37,32 @@ struct TextElement {
     text: String,
     position: [f32; 2],
     alignment: TextAlignment,
+    /// What the font is scaled by.
+    size: f32,
     shade: ScreenShade,
     visible: bool,
     dirty: bool,
     sprites: Vec<ScreenSprite>,
+}
+
+impl TextElement {
+    fn lay_out(&mut self, font: &ScreenFont) {
+        let mut position = self.position;
+        let width = font.measure_width(&self.text) * self.size;
+        position[0] -= match self.alignment {
+            TextAlignment::Left => 0.0,
+            TextAlignment::Center => width * 0.5,
+            TextAlignment::Right => width,
+        };
+        self.sprites = font.layout(&self.text, [0.0, 0.0]);
+        for sprite in &mut self.sprites {
+            for (at, from) in sprite.position.iter_mut().zip(position) {
+                *at = *at * self.size + from;
+            }
+            sprite.scale = sprite.scale.map(|scale| scale * self.size);
+        }
+        self.dirty = false;
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -95,6 +117,23 @@ impl ScreenUiBuilder {
         center: [f32; 2],
     ) -> ScreenUiId {
         self.ui.add_centered(text, center)
+    }
+
+    /// Adds the lines of a fitted text, each centred and `row` below the one
+    /// before at full size, and returns where the next line would be.
+    pub fn centered_lines(
+        &mut self,
+        text: &FittedText,
+        [center, top]: [f32; 2],
+        row: f32,
+    ) -> f32 {
+        let mut y = top;
+        for line in &text.lines {
+            let id = self.centered_text(line, [center, y]);
+            self.ui.set_text_size(id, text.size);
+            y += row * text.size;
+        }
+        y
     }
 
     pub fn right_aligned_text(
@@ -195,6 +234,7 @@ impl ScreenUi {
             text: text.to_owned(),
             position,
             alignment,
+            size: 1.0,
             shade: ScreenShade::Plain,
             visible: true,
             dirty: true,
@@ -241,6 +281,15 @@ impl ScreenUi {
         }
     }
 
+    fn set_text_size(&mut self, id: ScreenUiId, size: f32) {
+        if let Some(Some(UiElement::Text(element))) =
+            self.elements.get_mut(id.0)
+        {
+            element.size = size;
+            element.dirty = true;
+        }
+    }
+
     pub fn set_visible(&mut self, id: ScreenUiId, visible: bool) -> bool {
         let Some(Some(element)) = self.elements.get_mut(id.0) else {
             return false;
@@ -283,20 +332,7 @@ impl ScreenUi {
                         continue;
                     }
                     if text.dirty {
-                        let mut position = text.position;
-                        match text.alignment {
-                            TextAlignment::Left => {}
-                            TextAlignment::Center => {
-                                position[0] -=
-                                    self.font.measure_width(&text.text) * 0.5;
-                            }
-                            TextAlignment::Right => {
-                                position[0] -=
-                                    self.font.measure_width(&text.text);
-                            }
-                        }
-                        text.sprites = self.font.layout(&text.text, position);
-                        text.dirty = false;
+                        text.lay_out(&self.font);
                     }
                     output.extend(text.sprites.iter().copied().map(
                         |mut sprite| {

@@ -296,3 +296,30 @@ fn a_message_made_while_playing_is_centred_line_by_line() {
         [[154.0, top], [158.0, top], [162.0, top], [158.0, last]]
     );
 }
+
+#[test]
+fn text_that_does_not_fit_wraps_and_shrinks_to_half_at_most() {
+    // Every letter and space is 4 units wide.
+    let font = ScreenPictures::default().font();
+    let fit = |text: &str, height| font.fit(text, [80.0, height], 10.0);
+    // What fits stays as it is, spaces and all.
+    let kept = fit("AN  OLD   PIT\nBY ME", 20.0);
+    assert_eq!(
+        (kept.lines, kept.size),
+        (vec!["AN  OLD   PIT".to_owned(), "BY ME".to_owned()], 1.0)
+    );
+    // There is room for a second line, so it wraps at full size.
+    let name = "A NAME OF THIRTY-SIX LETTERS IN FULL";
+    let wrapped = fit(name, 20.0);
+    assert_eq!(wrapped.lines, ["A NAME OF THIRTY-SIX", "LETTERS IN FULL"]);
+    assert_eq!(wrapped.size, 1.0);
+    // In the height of one line it fits at half size.
+    let small = fit(name, 10.0);
+    assert_eq!((small.lines, small.size), (vec![name.to_owned()], 0.5));
+    // It gets no smaller than that.
+    let cut = fit(&[name; 4].join(" "), 10.0);
+    assert_eq!((cut.lines.len(), cut.size), (2, 0.5));
+    let last = cut.lines.last().map(String::as_str).unwrap_or_default();
+    assert!(last.ends_with("..."), "{last}");
+    assert!(font.measure_width(last) * cut.size <= 80.0);
+}
