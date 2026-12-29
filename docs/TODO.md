@@ -432,8 +432,30 @@ concrete need and its prerequisites justify design work.
 - [ ] Support press release versions.
 - [ ] Evaluate ZDoom `MAPINFO` and `ZMAPINFO` for campaign and engine settings
   beyond UMAPINFO.
-- [ ] ZScript, after ACS and DECORATE: the last and largest step of the
-  [long-term target](compatibility/status.md#long-term-target), for the very far future.
+- [ ] ZScript, the last and largest step of the
+  [long-term target](compatibility/status.md#long-term-target), through *Bloodstone*: a ZScript
+  implementation in Rust, in its own repository under GPL-3.0-or-later. Decided on 2026-12-29.
+  - Bloodstone proper starts after `v1.0.0`. Preparing Redlink and early work on Bloodstone may start before.
+  - It reproduces the behavior of UZDoom's compiler and virtual machine without translating their
+    code, and has no JIT. Code under MIT or Apache-2.0 may be reused with credit.
+  - It knows nothing about Doom: Redlink registers its engine functions by name, and Bloodstone's
+    tests use a small game of their own. Few changes then need a commit in both repositories.
+  - [ ] Prepare Redlink, which DECORATE needs too: actor classes and actions added at load time,
+    one [spawning path](plans/mod-integration.md#evaluate-spawning-first) and PK3 loading.
+  - [ ] Decide whether Redlink ships UZDoom's ZScript library, which mods inherit from, unmodified
+    as data. It would need an exception in the
+    [provenance rules](engineering-standards.md#source-and-asset-provenance).
+  - Existing Rust parsers. Bloodstone will depend on the first, pinned to a commit:
+    [zscript_parser](https://github.com/UZDoom/zscript_parser) (MIT, active) and
+    [DoomFront](https://github.com/jerome-trc/viletech-2022/tree/master/crates/doomfront)
+    (MIT or Apache-2.0, stalled; also reads DECORATE).
+  - Maybes, other Rust projects to read for ideas on ZScript and further GZDoom features:
+    - [DoomLS](https://github.com/jerome-trc/doom-ls) (MIT or Apache-2.0, archived): an unfinished
+      pass that resolves names in ZScript, the step after parsing.
+    - [rust-gzdoom](https://github.com/ppolych/rust-gzdoom) (no license file found, so take no code):
+      an early port with a Vulkan renderer, dynamic lights and a parity checklist. No ZScript.
+    - [gzdoom-rs](https://github.com/nlively/gzdoom-rs) (no license file found, so take no code):
+      a scaffold and a plan for porting GZDoom in phases.
 - [ ] Re-think threading before attempting to make the experimental
   `wasm32-unknown-unknown` browser build work. The current threading model is
   incompatible with the browser target; design and verify a browser worker or

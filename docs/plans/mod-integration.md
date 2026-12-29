@@ -58,16 +58,19 @@ the tic could change what the caller observes. Apply the same reasoning to damag
 
 ## Crate boundaries to evaluate
 
-Keep the [engine together](../architecture/crates.md) for now. Prefer separate ACS and ZScript crates
-once each has a loader or compiler and execution logic that can run against a small test host.
-Each crate could define the host operations its language needs. The engine would depend on those crates
-and implement their interfaces using short-lived access to the world. Neither runtime would depend on
+Keep the [engine together](../architecture/crates.md) for now. ZScript will live outside this workspace, in
+*Bloodstone*, a crate with its own repository; see the [ZScript entry](../TODO.md#parking-lot).
+Prefer a separate ACS crate here once it has a loader and execution logic that can run against a small test host.
+
+Each runtime could define the host operations its language needs. The engine would depend on the runtimes
+and implement their interfaces using short-lived access to the world. For ZScript, Redlink registers its
+engine functions by name, so adding one needs no change in Bloodstone. Neither runtime would depend on
 the engine or on the other runtime. Check nested calls and borrowing before committing to that design.
 
 | Proposed crate allocation | Responsibility |
 |---|---|
 | `redlink-acs` (new) | Load and execute ACS bytecode. |
-| `redlink-zscript` (new) | Parse, type-check, compile and execute ZScript. |
+| `bloodstone` (new, separate repository) | Parse, type-check, compile and execute ZScript. |
 | `redlink-engine` | Own gameplay operations and implement the scripting interfaces. |
 | `redlink-definitions` | Represent shared gameplay definitions and state transitions. |
 | `redlink-resources` | Resolve resources and decode content, including UDMF maps. |
