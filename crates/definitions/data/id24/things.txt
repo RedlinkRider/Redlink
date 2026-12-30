@@ -1,0 +1,295 @@
+# The things of ID24, by the numbers that patches use.
+# Origin: docs/licensing/original-tables.md
+#
+# Written like the table of Doom's things, whose comments describe it, with
+# these added: "groups" has the infighting, projectile and splash group, 0 for
+# none. "respawn_tics" and "respawn_dice" say when it rises again on Nightmare.
+# "pickup_" is what an item gives, by the numbers of ID24's fields.
+
+thing -1879048192 - ID24Ghoul
+  editor=36864 health=50 speed=12 radius=16.0 height=40.0 mass=50 reaction=8 pain_chance=128
+  spawn=-1879048150 see=-1879048148 pain=-1879048136
+  missile=-1879048140 death=-1879048134
+  see_sound=-1879048178 pain_sound=-1879048179 death_sound=-1879048180
+  active_sound=-1879048181
+  flags=SOLID,SHOOTABLE,NOGRAVITY,FLOAT,COUNTKILL
+thing -1879048191 - ID24Banshee
+  editor=36865 health=100 speed=8 radius=20.0 height=56.0 mass=500 reaction=8 pain_chance=64
+  spawn=-1879048119 see=-1879048117 pain=-1879048097
+  melee=-1879048098 death=-1879048095
+  see_sound=-1879048192 pain_sound=-1879048190 death_sound=-1879048191
+  flags=SOLID,SHOOTABLE,NOGRAVITY,FLOAT,COUNTKILL
+thing -1879048190 - ID24Mindweaver
+  editor=36866 health=500 speed=12 radius=64.0 height=64.0 mass=600 reaction=8 pain_chance=40
+  spawn=-1879048089 see=-1879048087 pain=-1879048068
+  missile=-1879048072 death=-1879048066 raise=-1879048059
+  see_sound=-1879048186 pain_sound=26 death_sound=-1879048187
+  active_sound=-1879048188
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing -1879048189 - ID24Shocktrooper
+  editor=36867 health=100 speed=10 radius=20.0 height=56.0 mass=100 reaction=8 pain_chance=30
+  spawn=-1879048052 see=-1879048050 pain=-1879048035
+  missile=-1879048042 death=-1879048033 xdeath=-1879048026
+  raise=-1879048017
+  pain_sound=-1879048164 death_sound=-1879048166 active_sound=-1879048167
+  flags=SOLID,SHOOTABLE,COUNTKILL
+thing -1879048188 - ID24Vassago
+  editor=36868 health=1000 speed=8 radius=24.0 height=64.0 mass=1000 reaction=8 pain_chance=100
+  spawn=-1879047998 see=-1879047996 pain=-1879047983
+  melee=-1879047988 missile=-1879047988 death=-1879047981
+  raise=-1879047973
+  see_sound=-1879048156 pain_sound=-1879048157 death_sound=-1879048158
+  active_sound=-1879048160
+  flags=SOLID,SHOOTABLE,COUNTKILL
+  groups=0,0,1
+thing -1879048187 - ID24Tyrant
+  editor=36869 health=1000 speed=16 radius=40.0 height=110.0 mass=1000 reaction=8 pain_chance=20
+  spawn=-1879047918 see=-1879047916 pain=-1879047901
+  missile=-1879047907 death=-1879047900
+  see_sound=-1879048162 pain_sound=26 death_sound=-1879048163
+  active_sound=77
+  flags=SOLID,SHOOTABLE,COUNTKILL
+  mbf21=NORADIUSDMG,HIGHERMPROB,RANGEHALF,BOSS,E2M8BOSS,E4M6BOSS,FULLVOLSOUNDS
+  groups=0,1,2
+thing -1879048186 - ID24TyrantBoss1
+  editor=36870 health=1000 speed=16 radius=40.0 height=110.0 mass=1000 reaction=8 pain_chance=20
+  spawn=-1879047918 see=-1879047916 pain=-1879047901
+  missile=-1879047907 death=-1879047900
+  see_sound=-1879048162 pain_sound=26 death_sound=-1879048163
+  active_sound=77
+  flags=SOLID,SHOOTABLE,COUNTKILL
+  mbf21=NORADIUSDMG,HIGHERMPROB,RANGEHALF,BOSS,E2M8BOSS,E4M6BOSS,FULLVOLSOUNDS
+  groups=0,1,2
+  respawn_tics=2100 respawn_dice=64
+thing -1879048185 - ID24TyrantBoss2
+  editor=36871 health=1000 speed=16 radius=40.0 height=110.0 mass=1000 reaction=8 pain_chance=20
+  spawn=-1879047918 see=-1879047916 pain=-1879047901
+  missile=-1879047907 death=-1879047900
+  see_sound=-1879048162 pain_sound=26 death_sound=-1879048163
+  active_sound=77
+  flags=SOLID,SHOOTABLE,COUNTKILL
+  mbf21=NORADIUSDMG,HIGHERMPROB,RANGEHALF,BOSS,E2M8BOSS,E4M6BOSS,FULLVOLSOUNDS
+  groups=0,1,2
+  respawn_tics=2100 respawn_dice=64
+thing -1879048184 - ID24IncineratorFlame
+  speed=40.0 radius=13.0 height=8.0 damage=5
+  spawn=-1879047876 death=-1879047867
+  flags=NOBLOCKMAP,NOGRAVITY,DROPOFF,MISSILE,TRANSLUCENT
+  mbf21=FORCERADIUSDMG
+thing -1879048183 - ID24HeatwaveSpawner
+  radius=16.0 height=8.0
+  spawn=-1879047741 death=-1879047740
+  death_sound=-1879048175
+  flags=NOBLOCKMAP,NOGRAVITY,DROPOFF,MISSILE
+  mbf21=RIP
+thing -1879048182 - ID24HeatwaveRipper
+  speed=20.0 radius=16.0 height=8.0 damage=10
+  spawn=-1879047739 death=-1879047736
+  death_sound=-1879048175
+  flags=NOBLOCKMAP,NOGRAVITY,DROPOFF,MISSILE,TRANSLUCENT
+  mbf21=RIP
+thing -1879048181 - ID24GhoulBall
+  speed=15.0 fast_speed=20.0 radius=6.0 height=8.0 damage=3
+  spawn=-1879048126 death=-1879048124
+  see_sound=16 death_sound=17
+  flags=NOBLOCKMAP,NOGRAVITY,DROPOFF,MISSILE,TRANSLUCENT
+thing -1879048180 - ID24ShocktrooperHead
+  speed=8.0 radius=6.0 height=16.0
+  spawn=-1879048011 death=-1879048002
+  death_sound=-1879048165
+  flags=DROPOFF,MISSILE
+  mbf21=LOGRAV
+thing -1879048179 - ID24ShocktrooperTorso
+  speed=8.0 radius=6.0 height=16.0
+  spawn=-1879048001 death=-1879048000
+  flags=NOBLOCKMAP,DROPOFF,MISSILE
+thing -1879048178 - ID24VassagoFlame
+  speed=15.0 fast_speed=20.0 radius=6.0 height=16.0 damage=5
+  spawn=-1879047966 death=-1879047964
+  see_sound=-1879048174 death_sound=91
+  flags=NOBLOCKMAP,NOGRAVITY,DROPOFF,MISSILE,TRANSLUCENT
+  groups=0,0,1
+thing -1879048177 - ID24StalagmiteGray
+  editor=36872 radius=16.0 height=16.0
+  spawn=-1879048177
+  flags=SOLID
+thing -1879048176 - ID24LargeCorpsePile
+  editor=36873 radius=40.0 height=16.0
+  spawn=-1879048192
+  flags=SOLID
+thing -1879048175 - ID24HumanBBQ1
+  editor=36874 radius=16.0 height=16.0
+  spawn=-1879048191
+  flags=SOLID
+thing -1879048174 - ID24HumanBBQ2
+  editor=36875 radius=16.0 height=16.0
+  spawn=-1879048188
+  flags=SOLID
+thing -1879048173 - ID24HangingVictimBothLegs
+  editor=36876 radius=16.0 height=80.0
+  spawn=-1879048185
+  flags=SPAWNCEILING,NOGRAVITY
+thing -1879048172 - ID24HangingVictimBothLegsBlocking
+  editor=36877 radius=16.0 height=80.0
+  spawn=-1879048185
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing -1879048171 - ID24HangingVictimCrucified
+  editor=36878 radius=16.0 height=64.0
+  spawn=-1879048184
+  flags=SPAWNCEILING,NOGRAVITY
+thing -1879048170 - ID24HangingVictimCrucifiedBlocking
+  editor=36879 radius=16.0 height=64.0
+  spawn=-1879048184
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing -1879048169 - ID24HangingVictimArmsBound
+  editor=36880 radius=16.0 height=72.0
+  spawn=-1879048183
+  flags=SPAWNCEILING,NOGRAVITY
+thing -1879048168 - ID24HangingVictimArmsBoundBlocking
+  editor=36881 radius=16.0 height=72.0
+  spawn=-1879048183
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing -1879048167 - ID24HangingBaronOfHell
+  editor=36882 radius=16.0 height=80.0
+  spawn=-1879048182
+  flags=SPAWNCEILING,NOGRAVITY
+thing -1879048166 - ID24HangingBaronOfHellBlocking
+  editor=36883 radius=16.0 height=80.0
+  spawn=-1879048182
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing -1879048165 - ID24HangingVictimChained
+  editor=36884 radius=16.0 height=84.0
+  spawn=-1879048181
+  flags=SPAWNCEILING,NOGRAVITY
+thing -1879048164 - ID24HangingVictimChainedBlocking
+  editor=36885 radius=16.0 height=84.0
+  spawn=-1879048181
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing -1879048163 - ID24HangingTorsoChained
+  editor=36886 radius=16.0 height=52.0
+  spawn=-1879048180
+  flags=SPAWNCEILING,NOGRAVITY
+thing -1879048162 - ID24HangingTorsoChainedBlocking
+  editor=36887 radius=16.0 height=52.0
+  spawn=-1879048180
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing -1879048161 - ID24SkullPoleTrio
+  editor=36888 radius=16.0 height=16.0
+  spawn=-1879048179
+  flags=SOLID
+thing -1879048160 - ID24SkullGibs
+  editor=36889 radius=16.0 height=16.0
+  spawn=-1879048178
+thing -1879048159 - ID24BushShort
+  editor=36890 radius=12.0 height=16.0
+  spawn=-1879048176
+  flags=SOLID
+thing -1879048158 - ID24BushShortBurned1
+  editor=36891 radius=12.0 height=16.0
+  spawn=-1879048175
+thing -1879048157 - ID24BushShortBurned2
+  editor=36892 radius=12.0 height=16.0
+  spawn=-1879048174
+thing -1879048156 - ID24BushTall
+  editor=36893 radius=12.0 height=16.0
+  spawn=-1879048173
+  flags=SOLID
+thing -1879048155 - ID24BushTallBurned1
+  editor=36894 radius=12.0 height=16.0
+  spawn=-1879048172
+thing -1879048154 - ID24BushTallBurned2
+  editor=36895 radius=12.0 height=16.0
+  spawn=-1879048171
+thing -1879048153 - ID24CaveRockColumn
+  editor=36896 radius=24.0 height=16.0
+  spawn=-1879048170
+  flags=SOLID
+thing -1879048152 - ID24CaveStalagmiteLarge
+  editor=36897 radius=16.0 height=16.0
+  spawn=-1879048169
+  flags=SOLID
+thing -1879048151 - ID24CaveStalagmiteMedium
+  editor=36898 radius=12.0 height=16.0
+  spawn=-1879048168
+  flags=SOLID
+thing -1879048150 - ID24CaveStalagmiteSmall
+  editor=36899 radius=8.0 height=16.0
+  spawn=-1879048167
+  flags=SOLID
+thing -1879048149 - ID24CaveStalactiteLarge
+  editor=36900 radius=16.0 height=112.0
+  spawn=-1879048166
+  flags=SPAWNCEILING,NOGRAVITY
+thing -1879048148 - ID24CaveStalactiteLargeBlocking
+  editor=36901 radius=16.0 height=112.0
+  spawn=-1879048166
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing -1879048147 - ID24CaveStalactiteMedium
+  editor=36902 radius=12.0 height=64.0
+  spawn=-1879048165
+  flags=SPAWNCEILING,NOGRAVITY
+thing -1879048146 - ID24CaveStalactiteMediumBlocking
+  editor=36903 radius=12.0 height=64.0
+  spawn=-1879048165
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing -1879048145 - ID24CaveStalactiteSmall
+  editor=36904 radius=8.0 height=32.0
+  spawn=-1879048164
+  flags=SPAWNCEILING,NOGRAVITY
+thing -1879048144 - ID24CaveStalactiteSmallBlocking
+  editor=36905 radius=8.0 height=32.0
+  spawn=-1879048164
+  flags=SOLID,SPAWNCEILING,NOGRAVITY
+thing -1879048143 - ID24OfficeChair
+  editor=36906 radius=12.0 height=16.0
+  spawn=-1879048163
+  flags=SOLID
+thing -1879048142 - ID24OfficeLampBreakable
+  editor=36907 health=20 radius=12.0 height=52.0 mass=65536
+  spawn=-1879048162 death=-1879048161
+  death_sound=-1879048189
+  flags=SOLID,SHOOTABLE,NOBLOOD
+thing -1879048141 - ID24CeilingLamp
+  editor=36908 radius=12.0 height=32.0
+  spawn=-1879048157
+  flags=SPAWNCEILING,NOGRAVITY
+thing -1879048140 - ID24CandelabraShort
+  editor=36909 radius=16.0 height=16.0
+  spawn=-1879048156
+  flags=SOLID
+thing -1879048139 - ID24AmbientKlaxon
+  editor=36910 radius=8.0 height=16.0
+  spawn=-1879048155 see=-1879048154
+thing -1879048138 - ID24AmbientPortalOpen
+  editor=36911 radius=8.0 height=16.0
+  spawn=-1879048155 see=-1879048153
+thing -1879048137 - ID24AmbientPortalLoop
+  editor=36912 radius=8.0 height=16.0
+  spawn=-1879048155 see=-1879048152
+thing -1879048136 - ID24AmbientPortalClose
+  editor=36913 radius=8.0 height=16.0
+  spawn=-1879048155 see=-1879048151
+thing -1879048135 - ID24Fuel
+  editor=36914 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=-1879047729
+  flags=SPECIAL
+  pickup_ammo=-1879048192 pickup_category=0
+  pickup_message=ID24_GOTFUELCAN
+thing -1879048134 - ID24FuelTank
+  editor=36915 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=-1879047728
+  flags=SPECIAL
+  pickup_ammo=-1879048192 pickup_category=1
+  pickup_message=ID24_GOTFUELTANK
+thing -1879048133 - ID24CalamityBlade
+  editor=36916 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=-1879047730
+  flags=SPECIAL
+  pickup_weapon=-1879048191 pickup_sound=33
+  pickup_message=ID24_GOTCALAMITYBLADE
+thing -1879048132 - ID24Incinerator
+  editor=36917 health=1000 radius=20.0 height=16.0 mass=100 reaction=8
+  spawn=-1879047842
+  flags=SPECIAL
+  pickup_weapon=-1879048192 pickup_sound=33
+  pickup_message=ID24_GOTINCINERATOR

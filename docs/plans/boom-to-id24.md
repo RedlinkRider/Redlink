@@ -81,7 +81,7 @@ What they use comes first, the rest of the specification after it:
 - [ ] **8. `ID24HACKED`.** Extends the [patch reader](../architecture/resources.md#redlink-resources). Things without a
   picture stay invisible.
   - [x] Thing numbers of 32 bits, which ID24 writes as negative ones.
-  - [ ] ID24's own sprites, sounds, states and things as tables.
+  - [x] ID24's own sprites, sounds, states and things as tables.
   - [ ] Those things in the game, but only for ID24.
   - [ ] The new fields of things and frames, and `USER_` strings.
   - [ ] Pickups by field instead of sprite.

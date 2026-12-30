@@ -34,6 +34,30 @@ hold facts and numbers only: no engine code, and none of the original's tables o
 - **Left out:** the two unused numbers of a state, which are 0 in every row, the volume priorities and links of sounds,
   and Boom's `TRANSLUCENT` flag on 17 things.
 
+## Tables of ID24
+
+The files in `crates/definitions/data/id24/` hold what the ID24 standard adds, under the negative numbers that patches use
+for it.
+
+| File | Holds | Rows |
+|---|---|---|
+| `states.txt` | as above, and the numbers that action functions take | 465 |
+| `things.txt` | as above, and groups, respawning and what items give | 61 |
+| `sprites.txt` | sprite names | 44 |
+| `sounds.txt` | sound names | 37 |
+
+- **Source:** `source_code_reference/id24data.cpp` of the [ID24
+  specification](https://github.com/doom-cross-port-collab/id24), "ID24 data tables and supporting code 0.99.1".
+  Copyright id Software; its header grants the GPL version 2 or any later version.
+- **Extraction:** a script read the tables and wrote them in the format above on 2026-12-30. A second script, which
+  goes by the order of the C fields instead of their comments, found no row that differs.
+- **Changed numbers:** the C tables count the original's own projectile and splash groups first, so theirs are higher by 2
+  and by 1 than the numbers a patch gives. The tables here have the numbers of patches.
+- **Names:** ID24 gives its states none. Those of things are the titles in its source in one word, except for
+  `ID24Fuel` and `ID24CalamityBlade`, which are Helion's.
+- **Left out:** fields with the same value in every row, such as the melee range, and the unused fields of sounds.
+- **Weapons:** the two of ID24 are not in these files yet.
+
 ## Comparison
 
 On 2026-12-27 a script compared every row with two other projects:
