@@ -15,6 +15,12 @@ fn sector_light(index: u32) -> i32 {
 @group(0) @binding(4)
 var<storage, read> texture_scrolls: array<i32>;
 
-fn texture_scroll(entry: u32) -> vec2<i32> {
-    return vec2(texture_scrolls[2u * entry], texture_scrolls[2u * entry + 1u]);
+fn texture_scroll(entry: u32) -> vec4<i32> {
+    let first = 4u * entry;
+    return vec4(
+        texture_scrolls[first],
+        texture_scrolls[first + 1u],
+        texture_scrolls[first + 2u],
+        texture_scrolls[first + 3u],
+    );
 }

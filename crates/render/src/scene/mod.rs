@@ -30,10 +30,11 @@ pub use shading::{
     dynamic_sky_offset, sky_cap_weight, sky_texture_row,
     stretched_sky_fade_rows, stretched_sky_row, transferred_sky_texel,
 };
-use table::{SceneTable, scroll_values};
+use table::{SCROLL_VALUES, SceneTable, scroll_values};
 use web_time::Instant;
 
 use crate::gpu;
+use crate::mesh::TextureShift;
 use crate::view::{PixelRect, perspective};
 use crate::visibility::{NO_SURFACE, surface_words};
 use crate::{
@@ -336,7 +337,8 @@ impl UploadedScene {
             colormap,
         } = data;
         let surface_words = checked_surface_words(device, backend, vertices)?;
-        let scrolls = scroll_values(&vec![[0.0; 2]; scroll_count]);
+        let scrolls =
+            scroll_values(&vec![TextureShift::default(); scroll_count]);
         if backend.uses_uniform_scene_tables()
             && plane_heights.len().max(sector_lights.len()).max(scrolls.len())
                 > webgl2::MAX_TABLE_VALUES
@@ -528,12 +530,13 @@ impl UploadedScene {
     pub(super) fn update_texture_scrolls(
         &mut self,
         queue: &wgpu::Queue,
-        scrolls: &[[f64; 2]],
+        scrolls: &[TextureShift],
     ) -> Result<(), RenderError> {
         let values = scroll_values(scrolls);
         if values.len() != self.texture_scrolls.len() {
             return Err(RenderError::TextureScrollCount {
-                expected: (self.texture_scrolls.len() / 2).saturating_sub(1),
+                expected: (self.texture_scrolls.len() / SCROLL_VALUES)
+                    .saturating_sub(1),
                 actual: scrolls.len(),
             });
         }

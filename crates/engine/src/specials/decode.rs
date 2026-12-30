@@ -2,7 +2,7 @@
 
 use redlink_definitions::{GENERALIZED_LINE_SPECIALS, MapFormat};
 
-use super::{LineSpecial, SectorSpecial, boom, doom};
+use super::{LineSpecial, SectorSpecial, boom, doom, id24};
 use crate::compat::{CompatibilityProfile, GameFamily};
 
 fn doom_rules(format: MapFormat, profile: CompatibilityProfile) -> bool {
@@ -37,7 +37,13 @@ pub fn decode_line_special(
     } else if GENERALIZED_LINE_SPECIALS.contains(&raw) {
         boom::line_special(raw)
     } else {
-        boom::numbered_line_special(raw, profile).unwrap_or_else(doom)
+        // Maps for MBF21 use ID24's lines too, and no other number clashes.
+        let id24 = profile
+            .has_mbf21_specials()
+            .then(|| id24::numbered_line_special(raw));
+        id24.flatten()
+            .or_else(|| boom::numbered_line_special(raw, profile))
+            .unwrap_or_else(doom)
     }
 }
 

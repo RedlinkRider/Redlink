@@ -8,15 +8,17 @@ mod action;
 pub(crate) mod boom;
 mod decode;
 pub(crate) mod doom;
+mod id24;
 
 pub use action::{
     Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
     CrusherAction, CrusherSound, DeadlyFloor, DoorAction, DoorKind,
-    ElevatorTarget, ExitKind, FloorAction, FloorTarget, KeyColor, KeyItem,
-    KeyLock, LiftAction, LiftTarget, LightAction, LightEffect, LineAction,
-    LineActivator, LineSpecial, LitPlane, PlaneDirection, PlatformAction,
-    PushAction, ScrollAction, ScrollDrive, ScrollEffect, SectorDamage,
-    SectorSpecial, SectorTarget, SpecialChange, StairAction, SuitProtection,
-    SurfaceChange, SurfaceModel, TeleportAction, TimedDoor, Trigger,
+    ElevatorTarget, ExitKind, FlatPlacement, FloorAction, FloorTarget,
+    KeyColor, KeyItem, KeyLock, LiftAction, LiftTarget, LightAction,
+    LightEffect, LineAction, LineActivator, LineSpecial, LitPlane, PlacedFlats,
+    PlaneDirection, PlatformAction, PushAction, ScrollAction, ScrollDrive,
+    ScrollEffect, SectorDamage, SectorSpecial, SectorTarget, SpecialChange,
+    StairAction, SuitProtection, SurfaceChange, SurfaceModel, TeleportAction,
+    TimedDoor, Trigger,
 };
 pub use decode::{decode_line_special, decode_sector_special};

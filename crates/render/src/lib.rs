@@ -610,8 +610,8 @@ impl<'window> Renderer<'window> {
         Ok(())
     }
 
-    /// Replaces how far the active scene's textures have scrolled, in texels
-    /// across and up, from [`mesh::MapScene::texture_scrolls`]. Without a
+    /// Replaces how the textures of the active scene lie on their surfaces and
+    /// how far they have scrolled, from [`mesh::MapScene::texture_scrolls`]. Without a
     /// scene this does nothing. See the [example](Self::upload_map_scene).
     ///
     /// # Errors
@@ -620,7 +620,7 @@ impl<'window> Renderer<'window> {
     /// the scene's entries.
     pub fn set_texture_scrolls(
         &mut self,
-        scrolls: &[[f64; 2]],
+        scrolls: &[mesh::TextureShift],
     ) -> Result<(), RenderError> {
         if let Some(scene) = &mut self.scene {
             scene.update_texture_scrolls(&self.queue, scrolls)?;

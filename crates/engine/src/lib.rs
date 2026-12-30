@@ -109,13 +109,13 @@ pub use level::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, ActorTraceHit,
     ActorTracePoint, BorrowedLight, DoomPlayerNumber, LevelOptions,
     LineCrossing, MAX_STEP_HEIGHT, MapExitRoute, MapPoint, PLAYER_HEIGHT,
-    PLAYER_RADIUS, PlayerStart, PositionCheck, PositionQueryInput,
+    PLAYER_RADIUS, PlacedFlat, PlayerStart, PositionCheck, PositionQueryInput,
     PositionQueryResult, RestoreError, RuntimeActor, RuntimeActorSpawn,
     RuntimeLevel, RuntimeLine, RuntimeLookupError, RuntimeMapError,
     RuntimeSector, RuntimeSectorId, RuntimeThing, RuntimeThingId, SightBody,
     SkillLevel, SkyTransfer, SoundEvent, SoundOrigin, check_position,
-    colormap_sidedefs, line_crossings, query_position, sky_transfers,
-    trace_actors, translucent_lines,
+    colormap_sidedefs, line_crossings, placed_flats, query_position,
+    sky_transfers, trace_actors, translucent_lines,
 };
 pub use movers::{
     DoorPhase, PlatformPhase, SectorMovers, UseOutcome,
@@ -131,13 +131,13 @@ pub use scroll::ScrolledSurface;
 pub use specials::{
     Activation, ActiveDoorUse, CeilingAction, CeilingMove, CeilingTarget,
     CrusherAction, CrusherSound, DeadlyFloor, DoorAction, DoorKind,
-    ElevatorTarget, ExitKind, FloorAction, FloorTarget, KeyColor, KeyItem,
-    KeyLock, LiftAction, LiftTarget, LightAction, LightEffect, LineAction,
-    LineActivator, LineSpecial, LitPlane, PlaneDirection, PlatformAction,
-    PushAction, ScrollAction, ScrollDrive, ScrollEffect, SectorDamage,
-    SectorSpecial, SectorTarget, SpecialChange, StairAction, SuitProtection,
-    SurfaceChange, SurfaceModel, TeleportAction, TimedDoor, Trigger,
-    decode_line_special, decode_sector_special,
+    ElevatorTarget, ExitKind, FlatPlacement, FloorAction, FloorTarget,
+    KeyColor, KeyItem, KeyLock, LiftAction, LiftTarget, LightAction,
+    LightEffect, LineAction, LineActivator, LineSpecial, LitPlane, PlacedFlats,
+    PlaneDirection, PlatformAction, PushAction, ScrollAction, ScrollDrive,
+    ScrollEffect, SectorDamage, SectorSpecial, SectorTarget, SpecialChange,
+    StairAction, SuitProtection, SurfaceChange, SurfaceModel, TeleportAction,
+    TimedDoor, Trigger, decode_line_special, decode_sector_special,
 };
 pub use things::{DoomPickupKind, doom_pickup_kind};
 pub use tic_command::{TicCommand, TicCommandBuilder, TicInput};

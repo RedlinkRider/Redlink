@@ -628,6 +628,29 @@ pub enum LitPlane {
     Ceiling,
 }
 
+/// The flats that a line with [`LineAction::PlaceFlats`] shifts or turns, among
+/// those of the tagged sectors.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlacedFlats {
+    /// The floors.
+    Floor,
+    /// The ceilings.
+    Ceiling,
+    /// The floors and the ceilings.
+    Both,
+}
+
+/// What a line with [`LineAction::PlaceFlats`] does to flats.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FlatPlacement {
+    /// Shifts them in its direction by its length.
+    Shift,
+    /// Turns them by its angle about the map's origin.
+    Turn,
+    /// Both. See [`PlacedFlat`](crate::PlacedFlat) for the order.
+    ShiftAndTurn,
+}
+
 /// How a line pushes bodies for as long as the level runs, as hard as it is
 /// long. Source: Boom's `P_SpawnPushers`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -750,6 +773,9 @@ pub enum LineAction {
         /// Whether columns count counterclockwise, as in Doom's own sky.
         mirrored: bool,
     },
+    /// Shift or turn the flats of the sectors with the line's tag from the
+    /// start of the level. Source: ID24's lines 2048 to 2056.
+    PlaceFlats(PlacedFlats, FlatPlacement),
     /// Give the sectors with the line's tag deep water: a second floor and
     /// ceiling, those of the sector in front of the line. Source: Boom's
     /// `heightsec`.

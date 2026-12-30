@@ -1,6 +1,8 @@
 //! The texel each kind of surface shows after its texture has scrolled.
 
-use crate::mesh::TextureScroll;
+use std::f64::consts::FRAC_PI_2;
+
+use crate::mesh::{TextureScroll, TextureShift};
 use crate::{
     BlendOrder, HeightLimit, MaskedEdge, RendererSelection, SceneBatch,
     SceneColormap, SceneMaterial, SceneUpload, SceneVertex, SurfaceKind,
@@ -152,6 +154,10 @@ fn color([column, row]: [i32; 2]) -> u8 {
     (row * PATTERN + column) as u8
 }
 
+pub(super) fn shift(offset: [f64; 2]) -> TextureShift {
+    TextureShift { offset, angle: 0.0 }
+}
+
 /// The palette index in the middle of the view of a surface.
 fn seen(renderer: &mut Renderer, index: usize, shape: Shape) -> Option<u8> {
     let forward = match shape {
@@ -198,7 +204,7 @@ fn textures_scroll_by_their_entry_of_the_table() {
         [[-3.0, -5.0], [-4.0, -6.0], [-5.0, -7.0], [-6.0, -8.0]],
         [[far + 1.0, -far], [-far, 9.0], [far, far + 2.0], [-far, far]],
     ] {
-        renderer.set_texture_scrolls(&scrolls).unwrap();
+        renderer.set_texture_scrolls(&scrolls.map(shift)).unwrap();
         for (index, (shape, entry, [column, row])) in
             SURFACES.into_iter().enumerate()
         {
@@ -215,14 +221,16 @@ fn textures_scroll_by_their_entry_of_the_table() {
     }
 
     // Hung only once, it leaves instead of coming round again.
-    renderer.set_texture_scrolls(&[[0.0, 40.0]; 4]).unwrap();
+    renderer.set_texture_scrolls(&[shift([0.0, 40.0]); 4]).unwrap();
     assert_eq!(seen(&mut renderer, 1, Shape::HungWall), None);
 
-    assert!(renderer.set_texture_scrolls(&[[0.0; 2]; 3]).is_err());
+    assert!(
+        renderer.set_texture_scrolls(&[TextureShift::default(); 3]).is_err()
+    );
 }
 
 #[test]
-fn a_picture_of_any_size_covers_a_floor_texel_by_texel() {
+fn a_picture_of_any_size_covers_a_floor_texel_by_texel_shifted_and_turned() {
     let view = SurfaceSize::new(320, 200);
     let mut renderer =
         match Renderer::new_headless(view, RendererSelection::Auto) {
@@ -276,17 +284,28 @@ fn a_picture_of_any_size_covers_a_floor_texel_by_texel() {
         })
         .unwrap();
     for [across, up] in [[0, 0], [5, -7], [3_000_001, -3_000_002]] {
-        let scroll = [f64::from(across), f64::from(up)];
-        renderer.set_texture_scrolls(&[scroll]).unwrap();
-        for surface in [0, 1] {
-            let middle = surface * SPACING as i32;
-            for [x, z] in [[0, 0], [41, 77], [-100, 13]] {
-                let eye = [(middle + x) as f32 + 0.5, 64.5, z as f32 + 0.5];
-                assert_eq!(
-                    seen_from(&mut renderer, eye, [0.001, -1.0, 0.0]),
-                    Some(index(middle + x + across, z + up)),
-                    "at {x}, {z} of surface {surface}, scrolled by {across}, {up}"
-                );
+        let scroll = shift([f64::from(across), f64::from(up)]);
+        for quarters in 0..4 {
+            let angle = f64::from(quarters) * FRAC_PI_2;
+            renderer
+                .set_texture_scrolls(&[TextureShift { angle, ..scroll }])
+                .unwrap();
+            for surface in [0, 1] {
+                let middle = surface * SPACING as i32;
+                for [x, z] in [[0, 0], [41, 77], [-100, 13]] {
+                    let eye = [(middle + x) as f32 + 0.5, 64.5, z as f32 + 0.5];
+                    // A quarter turn puts what lies to the east to the north.
+                    let mut texel = [middle + x + across, z + up];
+                    for _ in 0..quarters {
+                        texel = [-1 - texel[1], texel[0]];
+                    }
+                    assert_eq!(
+                        seen_from(&mut renderer, eye, [0.001, -1.0, 0.0]),
+                        Some(index(texel[0], texel[1])),
+                        "at {x}, {z} of surface {surface}, shifted by \
+                         {across}, {up} and turned {quarters} quarters"
+                    );
+                }
             }
         }
     }

@@ -12,7 +12,9 @@ use std::collections::BTreeMap;
 
 use redlink_resources::{LumpName, MapSector, MapSidedef};
 
-use super::{MapScene, PlaneKind, SKY_FLAT, ScenePlane, ScrollingSurface};
+use super::{
+    MapScene, PlaneKind, SKY_FLAT, ScenePlane, ScrollingSurface, TextureShift,
+};
 
 /// Where the eye is in the deep water of its own sector. Every sector with
 /// deep water is drawn for it, as in the original.
@@ -297,7 +299,7 @@ impl MapScene {
     pub(super) fn scroll_deep_water(
         &self,
         view: WaterView,
-        scrolls: &mut [[f64; 2]],
+        scrolls: &mut [TextureShift],
     ) {
         for (surface, &entry) in &self.scroll_entries {
             let &ScrollingSurface::Plane(plane) = surface else { continue };
@@ -311,7 +313,7 @@ impl MapScene {
                 .get(&shown)
                 .and_then(|&entry| scrolls.get(entry as usize).copied());
             if let Some(scroll) = scrolls.get_mut(entry as usize) {
-                *scroll = source.unwrap_or([0.0; 2]);
+                *scroll = source.unwrap_or_default();
             }
         }
     }

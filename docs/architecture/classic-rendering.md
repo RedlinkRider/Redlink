@@ -688,8 +688,13 @@ need more:
   end, as changing the row offset does in `R_RenderMaskedSegRange`. Its batches are not culled by height.
 * A flat projected onto a wall takes the offsets of the plane it shows.
 
+The table also places the flats that [ID24's lines](line-specials.md#shifted-and-turned-flats) shift or turn
+(`SurfaceTraits::placed`). Such a plane has an entry with an angle, even if it never scrolls. The shader turns the place
+on the map, and the offset it adds is already turned when the table is written, so a turned flat scrolls as exactly as
+any other. Deep water copies the whole entry of the plane it shows.
+
 Doom's line 48 uses the same table. On WebGL2, which has no storage buffers in the vertex stage, a uniform buffer holds
-the table, with room for 2,047 scrolling surfaces.
+the table, with room for 1,023 surfaces that scroll or are placed.
 
 ## Floor flat transfers
 

@@ -119,7 +119,7 @@ at the call site. Implemented predicates are:
 The default is Doom 1.9 in the Vanilla standard. This controls action behavior only: Redlink does not impose original
 vanilla map-size limits. The engine's `compatibility_for_map` switches the profile's family to Strife when the decoded
 map identifies Strife data. Runtime conversion rejects unsupported encodings, including Hexen binary and UDMF. ID24
-has the rules of MBF21 for now; its own line specials do nothing yet.
+has the rules of MBF21 for now. Its own line specials work under both, as far as they are built.
 
 `ResourceStore::compat_level` chooses the level, once for the whole WAD that holds the map. The base IWAD is Doom 1.9.
 For an add-on, its own `COMPLVL` lump decides (`vanilla`, `boom`, `mbf` or `mbf21`), or else the feature set that the
@@ -279,6 +279,20 @@ A side without an upper texture leaves the map's sky.
 [Skies of their own](classic-rendering.md#skies-of-their-own) says how they are drawn. The lines work under Boom rules,
 too: nothing else has their numbers there.
 
+## Shifted and turned flats
+
+ID24's lines 2048 to 2056 place the flats of the sectors with their tag, from the start of the level (`placed_flats`):
+
+| Lines | Effect |
+|---|---|
+| 2048 to 2050 | shift the picture in the line's direction, by its length |
+| 2051 to 2053 | turn it by the line's angle about the map's origin |
+| 2054 to 2056 | both |
+
+The first of each three places the floor, the second the ceiling, the third both. Several lines on one sector add up,
+and a line without a tag does nothing, as in Helion. The specification has the texture coordinates shifted first and
+then turned; scrolling adds to the shift. The lines work wherever MBF21's do, because maps for MBF21 use them too.
+
 ## Deep water
 
 Line 242 gives the sectors with its tag a second floor and ceiling: those of the sector in front of it, their control
@@ -421,6 +435,9 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 * **Implemented**: sky transfer, MBF's 271 and 272.
   * Evidence: `level/sky_transfer/tests.rs` covers the lines; in `redlink-render`, the mesh tests cover the surfaces and
     `tests/transferred_sky.rs` the texels drawn with offsets, scrolling and both directions.
+* **Implemented**: shifted and turned flats, ID24's 2048 to 2056.
+  * Evidence: `level/flat_placement/tests.rs` covers the lines; in `redlink-render`, the mesh tests cover deep water and
+    `tests/texture_scroll.rs` the texels drawn on floors and projected floors.
 * **Implemented**: deep water, Boom's 242.
   * Evidence: `level/deep_water/tests.rs` covers the lines and sight; the tests of `scroll`, `level/friction` and
     `pushers` cover how it moves bodies.

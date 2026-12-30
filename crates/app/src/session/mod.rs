@@ -23,7 +23,7 @@ use std::sync::Arc;
 use redlink_definitions::{GameDefinitions, GameMessage, MapNamingScheme};
 use redlink_engine::{CheatInput, LevelOptions, PlayerInventory, PlayerWeapon};
 use redlink_input::{Action, InputState};
-use redlink_render::mesh::{MapScene, PlaneKind, WaterView};
+use redlink_render::mesh::{MapScene, PlaneKind, TextureShift, WaterView};
 use redlink_render::{
     CameraPose, Renderer, ScreenFlash, ScreenSprite, ViewLight,
     screen_position, screen_space_size,
@@ -86,7 +86,7 @@ pub(super) struct Session {
     water_colormaps: WaterColormaps,
     /// The one of `water_colormaps` that the camera sees through, if any.
     water_colormap: Option<usize>,
-    texture_scrolls: FrameValue<[f64; 2]>,
+    texture_scrolls: FrameValue<TextureShift>,
     batch_materials: FrameValue<usize>,
     /// Virtual-screen pictures placed this frame.
     screen_sprites: FrameValue<ScreenSprite>,

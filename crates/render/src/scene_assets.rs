@@ -214,13 +214,14 @@ impl Renderer<'_> {
     /// See the [example](crate).
     ///
     /// ```no_run
+    /// use redlink_render::mesh::TextureShift;
     /// use redlink_render::{CameraPose, RenderError, Renderer};
     ///
     /// /// What moves in a level.
     /// struct Moment<'a> {
     ///     heights: &'a [f32],
     ///     lights: &'a [i32],
-    ///     scrolls: &'a [[f64; 2]],
+    ///     scrolls: &'a [TextureShift],
     ///     materials: &'a [usize],
     ///     camera: CameraPose,
     ///     level_tics: u32,

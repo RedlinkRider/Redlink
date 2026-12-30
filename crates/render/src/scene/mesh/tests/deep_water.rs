@@ -225,3 +225,33 @@ fn a_surface_that_would_be_sky_shows_the_other_flat() {
         assert_eq!(shown(plane, view, sky).as_str(), expected, "{plane:?}");
     }
 }
+
+#[test]
+fn a_placed_flat_scrolls_from_its_place_and_shows_in_the_water() {
+    let placed = TextureShift { offset: [8.0, -4.0], angle: 0.5 };
+    let plane = |sector| ScenePlane { sector, kind: PlaneKind::Floor };
+    let scene = scene(SurfaceTraits {
+        placed: [(plane(CONTROL), placed)].into(),
+        scrolling: [ScrollingSurface::Plane(plane(SHORE))].into(),
+        deep_water: [(LAKE, CONTROL)].into(),
+        ..SurfaceTraits::default()
+    });
+    let moved = [SHORE, CONTROL]
+        .map(|sector| (ScrollingSurface::Plane(plane(sector)), [1.0, 2.0]));
+    let mut table = Vec::new();
+    scene.texture_scrolls(moved, WaterView::Above, &mut table);
+    let shift = |sector| {
+        let entry = scene
+            .scroll_entries
+            .get(&ScrollingSurface::Plane(plane(sector)))?;
+        table.get(*entry as usize).copied()
+    };
+    let scrolled = TextureShift { offset: [9.0, -2.0], ..placed };
+    assert_eq!(
+        shift(SHORE),
+        Some(TextureShift { offset: [1.0, 2.0], angle: 0.0 })
+    );
+    assert_eq!(shift(CONTROL), Some(scrolled));
+    assert_eq!(shift(LAKE), None);
+    assert_eq!(shift(SEEN), Some(scrolled));
+}

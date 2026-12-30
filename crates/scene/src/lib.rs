@@ -116,7 +116,7 @@
 //!
 //! ```
 //! use redlink_engine::SectorMovers;
-//! use redlink_render::mesh::{MapScene, WaterView};
+//! use redlink_render::mesh::{MapScene, TextureShift, WaterView};
 //! use redlink_render::{RenderError, Renderer};
 //! use redlink_scene::texture_scrolls;
 //!
@@ -124,7 +124,7 @@
 //!     scene: &MapScene,
 //!     movers: &SectorMovers,
 //!     view: WaterView,
-//!     scrolls: &mut Vec<[f64; 2]>,
+//!     scrolls: &mut Vec<TextureShift>,
 //!     renderer: &mut Renderer<'_>,
 //! ) -> Result<(), RenderError> {
 //!     texture_scrolls(scene, movers, view, scrolls);

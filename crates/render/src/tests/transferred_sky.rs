@@ -1,5 +1,6 @@
 //! The texel a transferred sky shows ahead, against its CPU reference.
 
+use super::texture_scroll::shift;
 use crate::mesh::TextureScroll;
 use crate::{
     BlendOrder, HeightLimit, RendererSelection, SceneBatch, SceneColormap,
@@ -107,7 +108,7 @@ fn a_transferred_sky_is_placed_turned_and_scrolled_as_its_reference() {
     ] {
         upload(&mut renderer, mirrored, offsets);
         for scrolled in [[0.0, 0.0], [320.0, 5.0], [-320.0, -400.0]] {
-            renderer.set_texture_scrolls(&[scrolled]).unwrap();
+            renderer.set_texture_scrolls(&[shift(scrolled)]).unwrap();
             let moved = [0, 1].map(|at| offsets[at] + scrolled[at] as f32);
             let texel = transferred_sky_texel(
                 forward,

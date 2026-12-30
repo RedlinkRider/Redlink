@@ -27,7 +27,6 @@ struct TextureScrollTable {
 @group(0) @binding(4)
 var<uniform> texture_scroll_table: TextureScrollTable;
 
-fn texture_scroll(entry: u32) -> vec2<i32> {
-    let pair = texture_scroll_table.values[entry / 2u];
-    return select(pair.xy, pair.zw, entry % 2u == 1u);
+fn texture_scroll(entry: u32) -> vec4<i32> {
+    return texture_scroll_table.values[entry];
 }

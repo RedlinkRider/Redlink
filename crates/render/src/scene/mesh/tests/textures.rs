@@ -43,6 +43,7 @@ fn scene_with(
         step_edges: Vec::new(),
         plane_batches: Vec::new(),
         plane_materials: Default::default(),
+        placed: Default::default(),
         scroll_entries: Default::default(),
         deep_water: DeepWater::default(),
         water_sky_tops: Vec::new(),

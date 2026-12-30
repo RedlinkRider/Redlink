@@ -304,6 +304,16 @@ pub struct TextureScroll {
     pub texture_width: u16,
 }
 
+/// How a texture lies on its surface. See the [example](MapScene).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TextureShift {
+    /// Texels to add to the horizontal and vertical texture coordinates.
+    pub offset: [f64; 2],
+    /// The angle in radians by which the picture of a floor or ceiling is then
+    /// turned counterclockwise about the map's origin. Other surfaces have 0.
+    pub angle: f64,
+}
+
 /// One CPU-side vertex ready for renderer upload.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneVertex {
@@ -421,8 +431,8 @@ struct ScenePlaneBatch {
 /// use std::collections::BTreeSet;
 ///
 /// use redlink_render::mesh::{
-///     PlaneKind, ScenePlane, ScrollingSurface, SurfaceTraits, TextureRules, WaterView,
-///     build_map_scene,
+///     PlaneKind, ScenePlane, ScrollingSurface, SurfaceTraits, TextureRules, TextureShift,
+///     WaterView, build_map_scene,
 /// };
 /// use redlink_render::{SceneAssets, SceneSources};
 /// use redlink_resources::{LumpName, ResourceStore};
@@ -464,7 +474,7 @@ struct ScenePlaneBatch {
 /// let moved = [(first_floor, [1.0, 0.0]), (first_floor, [0.5, 2.0])];
 /// scene.texture_scrolls(moved, view, &mut scrolls);
 /// assert_eq!(scene.scroll_count(), 1);
-/// assert_eq!(scrolls, [[1.5, 2.0]]);
+/// assert_eq!(scrolls, [TextureShift { offset: [1.5, 2.0], angle: 0.0 }]);
 ///
 /// // Where a vertex is, from the floor and ceiling height of each sector.
 /// let mut heights: Vec<f32> = map
@@ -514,6 +524,7 @@ pub struct MapScene {
     plane_batches: Vec<ScenePlaneBatch>,
     plane_materials: HashMap<LumpName, usize>,
     scroll_entries: BTreeMap<ScrollingSurface, u32>,
+    placed: BTreeMap<ScenePlane, TextureShift>,
     deep_water: DeepWater,
     /// The sector at whose ceiling the sky over each sector with deep water is
     /// drawn, if it is under the sky.
@@ -524,7 +535,7 @@ pub struct MapScene {
 
 impl MapScene {
     /// Number of entries [`Self::texture_scrolls`] writes: one for each surface
-    /// whose texture can scroll. See the [example](Self).
+    /// whose texture can scroll or that has a placement. See the [example](Self).
     #[must_use]
     pub fn scroll_count(&self) -> usize {
         self.scroll_entries.len()
@@ -534,6 +545,7 @@ impl MapScene {
     /// texels to add to the horizontal and vertical texture coordinates of
     /// `surfaces`. A surface that comes several times gets the sum, one that
     /// is missing stands still, and one the scene doesn't know is ignored.
+    /// They add to the offsets of [`SurfaceTraits::placed`].
     /// Deep water scrolls as `view` shows it. See the [example](Self).
     ///
     /// [`Renderer::set_texture_scrolls`]: crate::Renderer::set_texture_scrolls
@@ -541,19 +553,33 @@ impl MapScene {
         &self,
         surfaces: impl IntoIterator<Item = (ScrollingSurface, [f64; 2])>,
         view: WaterView,
-        out: &mut Vec<[f64; 2]>,
+        out: &mut Vec<TextureShift>,
     ) {
         out.clear();
-        out.resize(self.scroll_entries.len(), [0.0; 2]);
-        for (surface, [across, up]) in surfaces {
-            if let Some(&entry) = self.scroll_entries.get(&surface)
-                && let Some(sum) = out.get_mut(entry as usize)
+        out.resize(self.scroll_entries.len(), TextureShift::default());
+        for (&plane, &placed) in &self.placed {
+            if let Some(shift) =
+                self.shift_of(ScrollingSurface::Plane(plane), out)
             {
-                sum[0] += across;
-                sum[1] += up;
+                *shift = placed;
+            }
+        }
+        for (surface, [across, up]) in surfaces {
+            if let Some(shift) = self.shift_of(surface, out) {
+                shift.offset[0] += across;
+                shift.offset[1] += up;
             }
         }
         self.scroll_deep_water(view, out);
+    }
+
+    /// The entry of `surface` in `table`, one of [`Self::texture_scrolls`].
+    fn shift_of<'a>(
+        &self,
+        surface: ScrollingSurface,
+        table: &'a mut [TextureShift],
+    ) -> Option<&'a mut TextureShift> {
+        table.get_mut(*self.scroll_entries.get(&surface)? as usize)
     }
 
     /// Writes the material each batch shows `level_seconds` into the level, by
@@ -674,6 +700,8 @@ pub struct SurfaceTraits {
     /// Surfaces whose texture can scroll; only those follow
     /// [`MapScene::texture_scrolls`].
     pub scrolling: BTreeSet<ScrollingSurface>,
+    /// The floors and ceilings whose picture lies shifted or turned.
+    pub placed: BTreeMap<ScenePlane, TextureShift>,
     /// The sector whose light each plane borrows, for the planes that are
     /// not in the light of their own.
     pub borrowed_lights: BTreeMap<ScenePlane, usize>,
@@ -795,7 +823,9 @@ pub fn build_map_scene(
         .collect();
     let sky_tops =
         water_safe_sky_tops(&deep_water, &sectors, links.iter().copied());
-    let scroll_entries = scroll_entries(&traits.scrolling, &deep_water);
+    let placed = traits.placed.keys().copied().map(ScrollingSurface::Plane);
+    let shifting = traits.scrolling.iter().copied().chain(placed).collect();
+    let scroll_entries = scroll_entries(&shifting, &deep_water);
     let skies: BTreeMap<_, _> = traits
         .skies
         .iter()
@@ -889,6 +919,7 @@ pub fn build_map_scene(
         plane_batches: mesh.plane_batches,
         plane_materials,
         scroll_entries,
+        placed: traits.placed.clone(),
         deep_water,
         water_sky_tops,
         diagnostics,
@@ -913,8 +944,8 @@ fn water_safe_sky_tops(
     tops.into_iter().map(|top| top.map(highest)).collect()
 }
 
-/// The entry of the scroll table for each surface that scrolls, in some view
-/// at least.
+/// The entry of the scroll table for each surface that scrolls or has a
+/// placement, in some view at least.
 fn scroll_entries(
     scrolling: &BTreeSet<ScrollingSurface>,
     deep_water: &DeepWater,

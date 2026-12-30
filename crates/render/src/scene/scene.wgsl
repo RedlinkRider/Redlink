@@ -87,6 +87,8 @@ struct VertexOutput {
     @location(6) step_sides: vec2<f32>,
     // How far a floor's or ceiling's picture has scrolled.
     @location(7) @interpolate(flat) plane_scroll: vec2<i32>,
+    // The cosine and sine of the angle it is turned by.
+    @location(8) @interpolate(flat) plane_turn: vec2<f32>,
 };
 
 struct SurfaceOutput {
@@ -97,6 +99,8 @@ struct SurfaceOutput {
 // Units of a texel in the texture-scroll table. Must match `SCROLL_UNITS` in
 // table.rs.
 const SCROLL_UNITS: i32 = 256;
+// The cosine or sine 1 in that table. Must match `TURN_UNITS` in table.rs.
+const TURN_UNITS: f32 = 1073741824.0;
 // Map units that one unit of a plane's `uv` spans.
 const PLANE_UNIT: f32 = 64.0;
 
@@ -121,7 +125,8 @@ fn vertex_main(
     @location(5) surface_id: u32,
     @location(6) scroll: vec2<u32>,
 ) -> VertexOutput {
-    let moved = texture_scroll(scroll.x);
+    let shift = texture_scroll(scroll.x);
+    let moved = shift.xy;
     var y = plane_height(planes.x);
     var v = uv.y;
     var hidden = false;
@@ -207,6 +212,7 @@ fn vertex_main(
     }
     output.uv = vec2(select(u, uv.x, i32(shade.y) == SURFACE_PLANE), v);
     output.plane_scroll = moved;
+    output.plane_turn = vec2<f32>(shift.zw) / TURN_UNITS;
     output.step_sides = vec2(0.0);
     if planes.z == LIMIT_EDGE {
         let a = uv - camera.position.xz;
@@ -338,7 +344,12 @@ fn shade(input: VertexOutput) -> Shaded {
     if input.light.y == SURFACE_PLANE {
         // A texel for each map unit, whatever the size of the picture.
         let size = vec2<i32>(textureDimensions(wall_texture));
-        uv = uv * PLANE_UNIT / vec2<f32>(size) + vec2(
+        let turn = input.plane_turn;
+        let turned = vec2(
+            uv.x * turn.x - uv.y * turn.y,
+            uv.x * turn.y + uv.y * turn.x,
+        );
+        uv = turned * PLANE_UNIT / vec2<f32>(size) + vec2(
             repeated_scroll(input.plane_scroll.x, size.x),
             repeated_scroll(input.plane_scroll.y, size.y),
         );

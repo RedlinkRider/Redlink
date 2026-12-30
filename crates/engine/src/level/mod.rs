@@ -3,6 +3,7 @@
 mod actor_trace;
 mod deep_water;
 mod exit;
+mod flat_placement;
 mod friction;
 mod light_transfer;
 pub(crate) mod line_trace;
@@ -21,6 +22,7 @@ pub(crate) use actor_trace::{
 };
 pub use deep_water::colormap_sidedefs;
 pub use exit::MapExitRoute;
+pub use flat_placement::{PlacedFlat, placed_flats};
 pub(crate) use friction::{Friction, body_bounce, full_bounce, player_bounce};
 pub use light_transfer::BorrowedLight;
 pub use line_trace::{LineCrossing, line_crossings};

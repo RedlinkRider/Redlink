@@ -7,7 +7,7 @@ use redlink_engine::{
     UseOutcome, World,
 };
 use redlink_input::{CameraInput, HeldMovement, InputState};
-use redlink_render::mesh::{MapScene, WaterView};
+use redlink_render::mesh::{MapScene, TextureShift, WaterView};
 use redlink_render::{CameraPose, RenderError};
 use redlink_scene::texture_scrolls;
 use tracing::warn;
@@ -425,7 +425,7 @@ impl RuntimeController {
         &self,
         scene: &MapScene,
         view: WaterView,
-        out: &mut Vec<[f64; 2]>,
+        out: &mut Vec<TextureShift>,
     ) {
         texture_scrolls(scene, self.player.world.movers(), view, out);
     }

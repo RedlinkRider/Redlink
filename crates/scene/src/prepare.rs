@@ -3,13 +3,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use redlink_engine::{
-    RuntimeLevel, RuntimeSectorId, ScrolledSurface, SectorMovers,
+    PlacedFlat, RuntimeLevel, RuntimeSectorId, ScrolledSurface, SectorMovers,
     changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors,
-    scrolling_surfaces, sky_transfers, translucent_lines,
+    placed_flats, scrolling_surfaces, sky_transfers, translucent_lines,
 };
 use redlink_render::mesh::{
     MapScene, PlaneKind, SceneError, ScenePlane, ScrollingSurface, SkyTransfer,
-    SurfaceTraits, TextureRules, WaterView, build_map_scene,
+    SurfaceTraits, TextureRules, TextureShift, WaterView, build_map_scene,
 };
 use redlink_render::{RenderError, SceneAssets, SceneSources};
 use redlink_resources::{
@@ -101,6 +101,7 @@ fn surface_traits(
         moving: movable_sectors(level),
         changing_planes: changing_planes(level),
         scrolling: scrolling.collect(),
+        placed: placed_planes(level),
         borrowed_lights: borrowed_lights(level),
         translucent: translucent_lines(level),
         sky_texture,
@@ -116,6 +117,24 @@ fn surface_traits(
             .map(|(sector, control)| (sector.index(), control.index()))
             .collect(),
     }
+}
+
+/// The floors and ceilings that lines shift or turn the flat of.
+fn placed_planes(level: &RuntimeLevel) -> BTreeMap<ScenePlane, TextureShift> {
+    placed_flats(level)
+        .into_iter()
+        .flat_map(|(sector, [floor, ceiling])| {
+            let sector = sector.index();
+            [
+                (ScenePlane { sector, kind: PlaneKind::Floor }, floor),
+                (ScenePlane { sector, kind: PlaneKind::Ceiling }, ceiling),
+            ]
+        })
+        .filter(|(_, flat)| *flat != PlacedFlat::default())
+        .map(|(plane, PlacedFlat { offset, angle })| {
+            (plane, TextureShift { offset, angle })
+        })
+        .collect()
 }
 
 /// The sector whose light each plane borrows, for those that do.
@@ -142,7 +161,7 @@ pub fn texture_scrolls(
     scene: &MapScene,
     movers: &SectorMovers,
     view: WaterView,
-    out: &mut Vec<[f64; 2]>,
+    out: &mut Vec<TextureShift>,
 ) {
     let offsets = movers
         .scroll_offsets()
