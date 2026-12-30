@@ -59,6 +59,35 @@ impl JsonLump {
         let before = self.text.get(..start + place.unwrap_or_default());
         1 + before.unwrap_or_default().matches('\n').count()
     }
+
+    /// The line on which an item of the list `key` starts.
+    pub(crate) fn line_of_item(&self, key: &str, index: usize) -> usize {
+        let mut line = self.line_of(key);
+        // The items are what stands one level deeper than the list's name.
+        let (mut depth, mut commas, mut quoted) = (0, 0, false);
+        let from_list = self
+            .text
+            .lines()
+            .skip(line - 1)
+            .flat_map(|text| text.chars().chain(['\n']));
+        let mut escaped = false;
+        for character in from_list {
+            let started = depth == 1 && commas == index;
+            if started && !character.is_whitespace() {
+                break;
+            }
+            match character {
+                '\n' => line += 1,
+                '"' if !escaped => quoted = !quoted,
+                '[' | '{' if !quoted => depth += 1,
+                ']' | '}' if !quoted => depth -= 1,
+                ',' if !quoted && depth == 1 => commas += 1,
+                _ => {}
+            }
+            escaped = quoted && character == '\\' && !escaped;
+        }
+        line
+    }
 }
 
 /// The three numbers of a version such as `1.0.0`.
@@ -86,6 +115,18 @@ mod tests {
         .unwrap();
         assert_eq!(lump.data["b"], 2);
         assert_eq!((lump.line_of("a"), lump.line_of("b")), (3, 4));
+    }
+
+    #[test]
+    fn the_items_of_a_list_have_lines_of_their_own() {
+        let lump = read(
+            "{\"type\": \"test\", \"version\": \"1.0.0\", \"data\": {\n\
+             \"list\": [\n{\"a\": [1, 2]},\n\n{\"b\": \"],\\\"[\",\n\
+             \"c\": 0}, 7,\n8]}}",
+        )
+        .unwrap();
+        let lines = [0, 1, 2, 3].map(|item| lump.line_of_item("list", item));
+        assert_eq!(lines, [3, 5, 6, 7]);
     }
 
     #[test]

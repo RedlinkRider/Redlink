@@ -95,6 +95,12 @@ What they use comes first, the rest of the specification after it:
   - [x] `Tranmap` of frames.
   - [x] The tables that see-through lines name.
 - [ ] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.
+  - [x] Reading the lump.
+  - [ ] Other flats as skies.
+  - [ ] Shots that vanish in them.
+  - [ ] Placement, scale and scrolling.
+  - [ ] A second sky in front.
+  - [ ] Fire.
 - [ ] **10. Screens.** Finales, `DEMOLOOP`, translations, `SBARDEF` status bars and interlevel lumps.
 
 Helion shows the way for `GAMECONF`, `SKYDEFS`, `SBARDEF`, translations, the weapons and some of the line specials. It

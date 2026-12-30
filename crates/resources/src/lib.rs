@@ -48,6 +48,7 @@ mod midi;
 mod music;
 mod patches;
 mod png;
+mod skydefs;
 mod store;
 mod umapinfo;
 
@@ -74,6 +75,7 @@ pub use redlink_definitions::{
     MapThing, MapVertex, classic_switch_pairs, resolve_base_subsector_sector,
     switch_pair,
 };
+pub use skydefs::{SkyDefinition, SkyDefinitions, SkyFire, SkyKind, SkyLayer};
 pub use store::{
     MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,
     WadKind,
