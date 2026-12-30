@@ -154,7 +154,7 @@ Patches can give MBF21's `Args1` to `Args8` to states, for `MonsterMeleeAttack`,
 actor is, not where its target is, and monsters hear it only if the target is the player. The log names an argument
 that the action function does not take; the specification has the game stop there.
 
-Patches can add states, things, sprites and sounds under any number, as with DSDHacked, but things only up to 65535.
+Patches can add states, things, sprites and sounds under any number up to 2147483647, as with DSDHacked.
 Those of DEHEXTRA have their names, such as `SP00` and `DSFRE000`, from the start. A WAD whose `COMPLVL` asks for an older
 level cannot use them.
 

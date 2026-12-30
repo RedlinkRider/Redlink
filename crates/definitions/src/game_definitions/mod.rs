@@ -127,7 +127,7 @@ impl State {
         } else {
             return None;
         };
-        u32::try_from(number).ok().map(StateId)
+        Some(StateId(number.cast_unsigned()))
     }
 
     /// The frame's letter in sprite lumps, from `A`; `None` past the last

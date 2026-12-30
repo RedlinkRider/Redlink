@@ -226,7 +226,7 @@ impl RuntimeLevel {
         number: i32,
         player: Option<SightBody>,
     ) {
-        let Ok(number) = u32::try_from(number).map(StateId) else { return };
+        let number = StateId(number.cast_unsigned());
         if number == StateId::NULL {
             self.remove_actor(id);
             return;

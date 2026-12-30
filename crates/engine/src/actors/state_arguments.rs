@@ -157,7 +157,7 @@ impl RuntimeLevel {
 
     /// The sound with this number; none for 0.
     pub(super) fn numbered_sound(&self, number: i32) -> Option<SoundEffect> {
-        self.definitions().sound(SoundId(u32::try_from(number).ok()?))
+        self.definitions().sound(SoundId(number.cast_unsigned()))
     }
 
     fn set_actor_angle(&mut self, id: ActorId, degrees: f64) {

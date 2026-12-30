@@ -266,11 +266,18 @@ impl<'a> Heading<'a> {
             return None;
         }
         let rest = rest.trim_start();
-        let end =
-            rest.find(|it: char| !it.is_ascii_digit()).unwrap_or(rest.len());
-        let (number, rest) = rest.split_at_checked(end)?;
+        let digits = rest.strip_prefix('-').unwrap_or(rest);
+        let sign = rest.len() - digits.len();
+        // The number of a `Text` is a length.
+        if sign > 0 && word.eq_ignore_ascii_case("Text") {
+            return None;
+        }
+        let end = digits
+            .find(|it: char| !it.is_ascii_digit())
+            .unwrap_or(digits.len());
+        let (number, rest) = rest.split_at_checked(sign + end)?;
         let rest = rest.trim_start();
-        let number = number.parse().ok().filter(|_| !rest.starts_with('='))?;
+        let number = row_number(number).filter(|_| !rest.starts_with('='))?;
         Some(Self { word, number, rest })
     }
 }
@@ -292,7 +299,14 @@ fn frame_in_parentheses(text: &str) -> Option<u32> {
     let (_, number) = text
         .strip_prefix('(')?
         .split_once(|it: char| it.is_ascii_whitespace())?;
-    number.trim_start().split_once(')')?.0.trim_end().parse().ok()
+    row_number(number.trim_start().split_once(')')?.0.trim_end())
+}
+
+/// The number of a row in a table. ID24 writes those of its own rows, from
+/// 0x9000_0000 on, as negative ones.
+pub(super) fn row_number(text: &str) -> Option<u32> {
+    let negative = || text.parse().ok().map(i32::cast_unsigned);
+    text.parse().ok().or_else(negative)
 }
 
 fn is_preamble(line: &str) -> bool {

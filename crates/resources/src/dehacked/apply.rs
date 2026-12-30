@@ -10,7 +10,7 @@ use redlink_definitions::{
     WeaponDefinition, is_string_name,
 };
 
-use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property};
+use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property, read};
 
 /// Set in a state's `Sprite subnumber` for full brightness. Source:
 /// `FF_FULLBRIGHT`.
@@ -119,9 +119,8 @@ impl Block {
         };
         match &self.kind {
             &BlockKind::Thing(number) => {
-                let missing = |known| absent(known, format!("thing {number}"));
-                let number: u32 =
-                    u16::try_from(number).map_err(|_| missing(false))?.into();
+                let missing =
+                    |known| absent(known, format!("thing {}", signed(number)));
                 let known =
                     GameDefinitions::builtin().thing_or_new(number).is_some();
                 let mut thing =
@@ -352,14 +351,14 @@ fn change_state(
     }
     match property.name.to_ascii_lowercase().as_str() {
         "sprite number" => {
-            let sprite = u32::try_from(number(property)?).map(SpriteId);
-            changed.sprite = sprite
-                .ok()
-                .filter(|&sprite| {
-                    // A later line may name it.
-                    game.sprite(sprite).is_some() || game.takes_new_numbers()
-                })
-                .ok_or_else(|| missing_from(sprite.ok(), property))?;
+            let sprite = SpriteId(number(property)?.cast_unsigned());
+            // A later line may name it.
+            let known = game.sprite(sprite).is_some()
+                || game.takes_new_number(sprite.0);
+            if !known {
+                return Err(absent_from(property));
+            }
+            changed.sprite = sprite;
         }
         "sprite subnumber" => {
             let number = number(property)?;
@@ -524,7 +523,7 @@ fn name_action(game: &mut GameDefinitions, property: &Property) -> Change {
         .name
         .split_once(|it: char| it.is_ascii_whitespace())
         .filter(|(word, _)| word.eq_ignore_ascii_case("frame"))
-        .and_then(|(_, frame)| frame.trim().parse().ok());
+        .and_then(|(_, frame)| read::row_number(frame.trim()));
     let id = StateId(frame.ok_or_else(unknown)?);
     let mut state = existing_state(game, id)?;
     // Some patches add a remark after the name.
@@ -598,7 +597,7 @@ fn change_name(
     let new = value.split_whitespace().next().unwrap_or_default();
     let lump =
         table.lump(new).ok_or_else(|| ProblemKind::NotAName(new.to_owned()))?;
-    let number = old.parse().ok().or_else(|| table.number_of(old));
+    let number = read::row_number(old).or_else(|| table.number_of(old));
     if number.is_some_and(|number| game.replace_name(table, number, lump)) {
         return Ok(());
     }
@@ -626,31 +625,29 @@ fn existing_state(
     game: &GameDefinitions,
     id: StateId,
 ) -> Result<State, ProblemKind> {
-    game.state_or_new(id).ok_or_else(|| absent(true, format!("frame {}", id.0)))
+    game.state_or_new(id).ok_or_else(|| {
+        let known = GameDefinitions::builtin().takes_new_number(id.0);
+        absent(known, format!("frame {}", signed(id.0)))
+    })
 }
 
 fn state(
     property: &Property,
     game: &GameDefinitions,
 ) -> Result<StateId, ProblemKind> {
-    let id = u32::try_from(number(property)?).map(StateId);
-    id.ok()
-        .filter(|&id| game.state_or_new(id).is_some())
-        .ok_or_else(|| missing_from(id.ok(), property))
+    let id = StateId(number(property)?.cast_unsigned());
+    game.state_or_new(id).map(|_| id).ok_or_else(|| absent_from(property))
 }
 
 fn sound(
     property: &Property,
     game: &GameDefinitions,
 ) -> Result<SoundId, ProblemKind> {
-    let id = u32::try_from(number(property)?).map(SoundId);
-    id.ok()
-        .filter(|&id| {
-            id == SoundId(0)
-                || game.sound_lump(id).is_some()
-                || game.takes_new_numbers()
-        })
-        .ok_or_else(|| missing_from(id.ok(), property))
+    let id = SoundId(number(property)?.cast_unsigned());
+    let known = id == SoundId(0)
+        || game.sound_lump(id).is_some()
+        || game.takes_new_number(id.0);
+    known.then_some(id).ok_or_else(|| absent_from(property))
 }
 
 fn number(property: &Property) -> Result<i32, ProblemKind> {
@@ -677,14 +674,25 @@ fn map_units(number: i32) -> f64 {
 }
 
 fn missing(property: &Property) -> ProblemKind {
-    missing_from(None::<()>, property)
+    absent(false, described(property))
 }
 
-/// As [`missing`], unless the full tables have it as `known`.
-fn missing_from<T>(known: Option<T>, property: &Property) -> ProblemKind {
+/// Why there is nothing with the number that `property` gives: a number no
+/// patch can use, or one that is newer than the definitions.
+fn absent_from(property: &Property) -> ProblemKind {
+    let number = property.number().unwrap_or(-1).cast_unsigned();
+    let known = GameDefinitions::builtin().takes_new_number(number);
+    absent(known, described(property))
+}
+
+fn described(property: &Property) -> String {
     let Property { name, value, .. } = property;
-    let name = name.to_ascii_lowercase();
-    absent(known.is_some(), format!("{name} {value}"))
+    format!("{} {value}", name.to_ascii_lowercase())
+}
+
+/// A row's number as patches write it: ID24's are negative.
+const fn signed(number: u32) -> i32 {
+    number.cast_signed()
 }
 
 /// Why the definitions lack `what`: it is newer than they are if the full

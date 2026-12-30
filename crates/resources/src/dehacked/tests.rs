@@ -560,7 +560,7 @@ fn states_take_action_functions_by_name() {
     );
     let expected = [
         "line 7: `BetaSkullAttack` is not supported yet",
-        "line 8: unknown text `Frame -5`",
+        "line 8: there is no frame -5",
         "line 9: unknown text `Thing`",
     ];
     assert_eq!(problems, expected);
@@ -684,11 +684,46 @@ fn patches_can_add_things_states_sprites_and_sounds() {
 }
 
 #[test]
+fn things_can_have_numbers_beyond_16_bits() {
+    let (game, problems) = applied(
+        b"Thing 70000\n\
+          ID # = 20005\n\
+          Initial frame = 442\n",
+    );
+    assert_eq!(problems, [""; 0]);
+    let class = game.map_thing(20_005).unwrap().class;
+    assert_eq!(class, ActorClass::Thing(70_000));
+    assert_eq!(game.actor(class).states.spawn, StateId(442));
+}
+
+#[test]
+fn patches_cannot_add_rows_under_negative_numbers() {
+    let (game, problems) = applied(
+        b"Frame -1610612736\n\
+          Duration = 1\n\
+          Pointer 1 (Frame -1610612736)\n\
+          Codep Frame = 1\n\
+          [CODEPTR]\n\
+          Frame -1610612736 = Look\n\
+          [SPRITES]\n\
+          -1610612736 = NEWS\n",
+    );
+    let expected = [
+        "line 1: there is no frame -1610612736",
+        "line 3: there is no frame -1610612736",
+        "line 6: there is no frame -1610612736",
+        "line 8: there is no sprite -1610612736",
+    ];
+    assert_eq!(problems, expected);
+    assert_eq!(&game, GameDefinitions::builtin());
+}
+
+#[test]
 fn what_cannot_be_applied_is_reported_and_changes_nothing() {
     let (game, problems) = applied(
         b"Thing 0\n\
           Hit points = 1\n\
-          Thing 70000\n\
+          Thing -7\n\
           Ammo 5\n\
           Thing 2\n\
           Hit points = many\n\
@@ -707,7 +742,7 @@ fn what_cannot_be_applied_is_reported_and_changes_nothing() {
     );
     let expected = [
         "line 1: there is no thing 0",
-        "line 3: there is no thing 70000",
+        "line 3: there is no thing -7",
         "line 4: there is no ammo 5",
         "line 6: `many` is not a number",
         "line 7: there is no death frame -7",

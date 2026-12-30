@@ -39,6 +39,9 @@ const fn rows(standard: CompatibilityStandard) -> Option<Rows> {
     }
 }
 
+/// The last number that a patch may add. Source: the ID24 specification.
+const LAST_FREE_NUMBER: u32 = i32::MAX.cast_unsigned();
+
 /// The flags of map things that came after Doom. Source: `MTF_NOTDM`,
 /// `MTF_NOTCOOP` and `MTF_FRIEND`.
 const THING_FLAGS: [(u32, CompatibilityStandard); 3] = [
@@ -130,6 +133,22 @@ impl GameDefinitions {
         self.newest_standard().includes(CompatibilityStandard::Mbf21)
     }
 
+    /// Whether patches [can use](Self::takes_new_numbers) `number` if no table
+    /// has it. The numbers that ID24 writes as negative ones are not theirs to
+    /// add: they belong to id Software, to shared standards and to ports.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    ///
+    /// let game = GameDefinitions::builtin();
+    /// assert!(game.takes_new_number(9_000));
+    /// assert!(!game.takes_new_number((-9_000_i32).cast_unsigned()));
+    /// ```
+    #[must_use]
+    pub fn takes_new_number(&self, number: u32) -> bool {
+        number <= LAST_FREE_NUMBER && self.takes_new_numbers()
+    }
+
     /// The state with this number, or how a [new one](Self::takes_new_numbers)
     /// starts out. `None` if there can be none.
     #[must_use]
@@ -145,7 +164,7 @@ impl GameDefinitions {
             misc: [0; 2],
             arguments: StateArguments::default(),
         };
-        let extends = self.takes_new_numbers();
+        let extends = self.takes_new_number(id.0);
         self.state(id).copied().or_else(|| extends.then(new))
     }
 
@@ -153,7 +172,7 @@ impl GameDefinitions {
     /// starts out. `None` if there can be none, as for 0.
     #[must_use]
     pub fn thing_or_new(&self, number: u32) -> Option<ActorDefinition> {
-        let extends = number > 0 && self.takes_new_numbers();
+        let extends = number > 0 && self.takes_new_number(number);
         let new = || ActorDefinition::empty(ActorClass::Thing(number));
         self.thing(number).copied().or_else(|| extends.then(new))
     }

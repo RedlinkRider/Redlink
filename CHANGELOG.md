@@ -64,7 +64,8 @@ version 3 only (`GPL-3.0-only`) before.
   Those for weapons work too, so a patch can build a weapon of its own.
 - Under MBF21's rules lines can block walking monsters or players alone,
   lines 1024 to 1026 scroll walls, and floors can kill at once.
-- Patches can add states, things, sprites and sounds, by DEHEXTRA's names or under any number.
+- Patches can add states, things, sprites and sounds, by DEHEXTRA's names or under any number, and
+  things are no longer limited to 65535.
 - Patches cannot use what is newer than the level a WAD names in `COMPLVL`; the log lists it.
 - Follow a WAD's `UMAPINFO` lump, revision 3.0 of the specification. The log names mistakes in it
   with their lines. It gives maps their titles, in the automap, on loading screens and on the

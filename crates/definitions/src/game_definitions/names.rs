@@ -95,7 +95,8 @@ impl GameDefinitions {
         number: u32,
         lump: LumpName,
     ) -> bool {
-        let extends = table != NameTable::Songs && self.takes_new_numbers();
+        let extends =
+            table != NameTable::Songs && self.takes_new_number(number);
         let names = match table {
             NameTable::Sprites => &mut self.sprites,
             NameTable::Sounds => &mut self.sounds,
