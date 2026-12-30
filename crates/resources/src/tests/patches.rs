@@ -216,3 +216,49 @@ fn only_wads_that_name_an_older_level_lose_what_is_newer() {
     assert!(!bouncing(Some("boom")));
     assert!(!bouncing(Some("vanilla")));
 }
+
+/// The definitions for a map in a WAD with these lumps.
+fn definitions_with(lumps: &[(&str, &[u8])]) -> &'static GameDefinitions {
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("test.wad", wad(lumps)).unwrap();
+    let mount = store.mount_ids().next().unwrap();
+    let marker = store.mount_entries(mount).unwrap().next().unwrap();
+    store.definitions_for(marker)
+}
+
+#[test]
+fn only_a_wad_that_needs_id24_has_its_things() {
+    let has_ghoul = |lumps: &[(&str, &[u8])]| {
+        definitions_with(lumps).map_thing(0x9000).is_some()
+    };
+    assert!(!has_ghoul(&[("MAP01", b"")]));
+    assert!(!has_ghoul(&[("DEHACKED", b"Doom version = 2021\n")]));
+    let id24: (&str, &[u8]) = ("DEHACKED", b"Doom version = 2024\n");
+    assert!(has_ghoul(&[id24]));
+    assert!(!has_ghoul(&[id24, ("COMPLVL", b"mbf21")]));
+    assert!(!has_ghoul(&[id24, ("COMPLVL", b"vanilla")]));
+}
+
+#[test]
+fn no_addition_of_id24_gets_into_an_older_game() {
+    use CompatibilityStandard::{Id24, Mbf21, Vanilla};
+    for text in [
+        "Thing -1879048192\nHit points = 5",
+        "Frame -1879048150\nDuration = 5",
+        "Frame 5\nNext frame = -1879048150",
+        "Frame 5\nSprite number = -1879048192",
+        "Thing 2\nPain sound = -1879048192",
+    ] {
+        let patch = Patch::read(text.as_bytes());
+        for standard in [Vanilla, Mbf21] {
+            let mut game = GameDefinitions::builtin_for(standard);
+            let problems = patch.apply(&mut game);
+            assert_eq!(problems.len(), 1, "{text}");
+            assert!(problems[0].to_string().contains("is newer than"));
+            assert_eq!(game, GameDefinitions::builtin_for(standard));
+        }
+        let mut game = GameDefinitions::builtin_for(Id24);
+        assert!(patch.apply(&mut game).is_empty(), "{text}");
+        assert_ne!(game, GameDefinitions::builtin_for(Id24), "{text}");
+    }
+}

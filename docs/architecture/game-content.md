@@ -19,18 +19,19 @@ what every action means. The action game family, dialect, and compatibility leve
 
 ## Keeping feature sets apart
 
-Doom, Boom, MBF and MBF21 each add to the one before, and sometimes change how older things work. Four rules keep one
+Doom, Boom, MBF, MBF21 and ID24 each add to the one before, and sometimes change how older things work. Four rules keep one
 from leaking into another:
 
 1. **Content has an origin.** Every flag, action function, state, thing, sprite and sound belongs to the
    [`CompatibilityStandard`](../../crates/definitions/src/compat.rs) that introduced it. The table of flags and
    `ActionFunction::introduced_by` do not compile without it, and `GameDefinitions::builtin_for` cuts the numbered tables
    where a standard ends. The [patch reader](../../crates/resources/src/dehacked/apply.rs) lists the properties that
-   MBF21 added to patches.
+   MBF21 added to patches, and [`standard.rs`](../../crates/resources/src/dehacked/standard.rs) those of ID24.
 2. **One gate lets content in.** `ResourceStore::definitions_for` applies the patches for the level that the map's WAD
    names in `COMPLVL` or `GAMECONF`. What is newer is left out and logged with its line, so the engine never sees it and
-   needs no check of its own. A WAD that names no level gets everything, because many use MBF's additions without saying
-   so.
+   needs no check of its own. A WAD that names no level gets everything up to MBF21, because many use MBF's additions
+   without saying so. What ID24 adds has to be asked for: by `GAMECONF`, or by a patch that says `Doom version = 2024`
+   or has a number or property that only ID24 has (`Patch::standard`). Then the whole launch has it.
 3. **Rules are asked for by name.** Where a level changes how older content works, the engine asks
    `CompatibilityProfile` a question such as `dead_players_exit`. It cannot compare levels itself: the profile keeps its
    level private.
@@ -74,10 +75,10 @@ different binary format from an `E1M1` campaign.
   retains a UDMF namespace when one exists.
 * `GameFamily` and `CompatibilityProfile` in `redlink-definitions` describe the game action family and compatibility
   level used by existing action translation. `CompatibilityStandard` groups the historical vanilla release variants
-  under Vanilla and keeps Boom, MBF, MBF21 and ID24 distinct. ID24 has the rules of MBF21 for now, without what it adds
-  itself. For add-on WADs, [`ResourceStore::compat_level`](../../crates/resources/src/compat_level.rs) checks the WAD's
-  own `COMPLVL` and the `GAMECONF` lumps of the launch first. Without a recognized level, a patch of version 2021
-  selects MBF21, or else Boom-only line or sector specials select Boom. Otherwise Doom 1.9 applies. The engine applies
+  under Vanilla and keeps Boom, MBF, MBF21 and ID24 distinct. ID24 has the rules of MBF21 for now, with the things,
+  states, sprites and sounds it adds. For add-on WADs, [`ResourceStore::compat_level`](../../crates/resources/src/compat_level.rs) checks the WAD's
+  own `COMPLVL` and the `GAMECONF` lumps of the launch first. Without a recognized level, a patch that
+  needs MBF21 or ID24 selects it, or else Boom-only line or sector specials select Boom. Otherwise Doom 1.9 applies. The engine applies
   decoded map evidence through `compatibility_for_map`, which adjusts the game family when the map identifies Strife.
 * The action dialect is the combined interpretation selected from map encoding, action game family, UDMF namespace when
   present, and compatibility level. It is a design term, not yet a standalone Rust type.

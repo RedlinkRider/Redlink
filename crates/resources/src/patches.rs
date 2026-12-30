@@ -12,7 +12,7 @@ use tracing::{info, warn};
 use crate::checksum::{WadIdentity, checksum};
 use crate::dehacked::{BlockKind, Patch, Problem, ProblemKind};
 use crate::store::file_name;
-use crate::{ResourceError, ResourceId, ResourceStore, umapinfo};
+use crate::{MountId, ResourceError, ResourceId, ResourceStore, umapinfo};
 
 /// A patch from a file of its own, not from a WAD.
 pub(crate) struct PatchFile {
@@ -102,6 +102,9 @@ impl ResourceStore {
     /// `UMAPINFO` lumps say about maps; for each map the entry of the WAD
     /// mounted last counts.
     ///
+    /// What ID24 adds is there only if a `GAMECONF` lump asks for ID24, or if
+    /// one of the patches [shows](Patch::standard) that it needs it.
+    ///
     /// The first call after a mount applies all this and logs what it asks
     /// for in vain. The patched definitions then stay in memory until the
     /// program ends, as levels refer to them.
@@ -126,10 +129,15 @@ impl ResourceStore {
             let maps = self.map_entry_lumps();
             let patched =
                 !self.patch_lumps().is_empty() || !self.patches.is_empty();
+            let builtin = if self.has_id24() {
+                GameDefinitions::with_id24()
+            } else {
+                GameDefinitions::builtin()
+            };
             if !patched && maps.is_empty() {
-                return GameDefinitions::builtin();
+                return builtin;
             }
-            let mut game = GameDefinitions::builtin().clone();
+            let mut game = builtin.clone();
             self.apply_patches(&mut game, apply);
             umapinfo::log(&maps, self);
             umapinfo::apply(maps, self, &mut game);
@@ -142,16 +150,17 @@ impl ResourceStore {
     /// If its WAD names its level in a `COMPLVL` lump, they hold nothing
     /// newer: patches cannot use it, and what they ask for in vain is logged.
     /// The `UMAPINFO` entries count in full.
-    /// Any other WAD gets everything, as many use MBF's additions without
-    /// saying so.
+    /// Any other WAD gets all of the [game's](Self::game_definitions), as many
+    /// use MBF's additions without saying so.
     #[must_use]
     pub fn definitions_for(&self, map: ResourceId) -> &'static GameDefinitions {
         let mount = map.mount();
+        let newest = self.game_definitions().newest_standard();
         let older = Some(mount)
             .filter(|&mount| !self.is_base_iwad(mount))
             .and_then(|mount| self.declared_level(mount))
             .map(CompatLevel::standard)
-            .filter(|it| !it.includes(CompatibilityStandard::DEFAULT));
+            .filter(|it| !it.includes(newest));
         let Some((standard, made)) = older.and_then(|standard| {
             Some((standard, self.older_definitions.get(standard as usize)?))
         }) else {
@@ -163,6 +172,25 @@ impl ResourceStore {
             umapinfo::apply(self.map_entry_lumps(), self, &mut game);
             Box::leak(Box::new(game))
         })
+    }
+
+    /// Whether the game has what ID24 adds.
+    fn has_id24(&self) -> bool {
+        let id24 = CompatibilityStandard::Id24;
+        if let Some(executable) = self.game_conf.executable {
+            return executable.level().standard() == id24;
+        }
+        let needs_id24 = |patch: &Patch| patch.standard() == Some(id24);
+        let undeclared =
+            self.mount_ids().filter(|&it| self.declared_level(it).is_none());
+        self.patch_lumps_of(undeclared)
+            .iter()
+            .any(|(_, bytes)| needs_id24(&Patch::read(bytes)))
+            || self
+                .patches
+                .iter()
+                .flat_map(|it| &it.parts)
+                .any(|(_, patch)| needs_id24(patch))
     }
 
     fn apply_patches(
@@ -181,7 +209,14 @@ impl ResourceStore {
     /// Every `DEHACKED` lump with the WAD it is in. A later one adds to the
     /// ones before it instead of replacing them.
     fn patch_lumps(&self) -> Vec<(&str, &[u8])> {
-        self.mount_ids()
+        self.patch_lumps_of(self.mount_ids())
+    }
+
+    fn patch_lumps_of(
+        &self,
+        mounts: impl Iterator<Item = MountId>,
+    ) -> Vec<(&str, &[u8])> {
+        mounts
             .filter_map(|mount| {
                 Some((self.mount_source(mount)?, self.mount_entries(mount)?))
             })

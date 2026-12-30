@@ -66,7 +66,7 @@ profile, and hand the player their damage and the items they touch. The
 evidence in the records of [line specials](../architecture/line-specials.md#compatibility-status) and
 [sector movers](../architecture/sector-movers.md#compatibility-status):
 
-* choosing the rules from `COMPLVL`, `GAMECONF`, a patch of version 2021 or the specials the maps use, and single rules by a WAD's `OPTIONS` lump: those
+* choosing the rules from `COMPLVL`, `GAMECONF`, a patch that needs MBF21 or ID24, or the specials the maps use, and single rules by a WAD's `OPTIONS` lump: those
   about telefrags, dead players, arch-viles, pain elementals, doors, floors, stairs, tag 0 and god mode;
 * `ANIMATED` and `SWITCHES` lumps;
 * generalized doors, locked ones included, when used, crossed or shot;
@@ -153,6 +153,10 @@ Patches can give MBF21's `Args1` to `Args8` to states, for `MonsterMeleeAttack`,
 `WeaponJump`, `ConsumeAmmo`, `CheckAmmo`, `RefireTo`, `GunFlashTo` and `WeaponAlert`. A `NoiseAlert` starts where the
 actor is, not where its target is, and monsters hear it only if the target is the player. The log names an argument
 that the action function does not take; the specification has the game stop there.
+
+If a WAD's `GAMECONF` or a patch asks for ID24, the game has ID24's 61 things, such as the ghoul and the tyrant, with their
+states, sprites and sounds. Their pictures and sounds are in `id24res.wad` or Freedoom's `fd24res.wad`; without a picture
+a thing cannot be seen, but is there. ID24's items cannot be picked up yet, and what should be see-through is solid.
 
 Patches can add states, things, sprites and sounds under any number up to 2147483647, as with DSDHacked.
 Those of DEHEXTRA have their names, such as `SP00` and `DSFRE000`, from the start. A WAD whose `COMPLVL` asks for an older

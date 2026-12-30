@@ -221,6 +221,9 @@ impl Reader<'_> {
             string = self.read_string(value);
             value = &string;
         }
+        if name.eq_ignore_ascii_case("Doom version") {
+            self.patch.versions.extend(number(value));
+        }
         let block = match self.place {
             Place::Block => self.patch.blocks.last_mut(),
             Place::Outside | Place::LeftOut => None,

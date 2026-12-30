@@ -6,6 +6,7 @@ use redlink_definitions::NameTable;
 
 mod apply;
 mod read;
+mod standard;
 #[cfg(test)]
 mod tests;
 
@@ -39,6 +40,8 @@ mod tests;
 pub struct Patch {
     /// The blocks that could be read.
     pub blocks: Vec<Block>,
+    /// The numbers it gives as `Doom version`; most patches have one, 19 or 21.
+    pub versions: Vec<i32>,
     /// What was left out, and why.
     pub problems: Vec<Problem>,
 }

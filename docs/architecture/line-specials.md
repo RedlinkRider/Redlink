@@ -124,7 +124,8 @@ has the rules of MBF21 for now. Its own line specials work under both, as far as
 `ResourceStore::compat_level` chooses the level, once for the whole WAD that holds the map. The base IWAD is Doom 1.9.
 For an add-on, its own `COMPLVL` lump decides (`vanilla`, `boom`, `mbf` or `mbf21`), or else the feature set that the
 [`GAMECONF` lumps](resources.md#gameconf-and-json-lumps) of the launch name. If a WAD has both itself, the newer level
-counts. Without either, a `DEHACKED` lump that says `Doom version = 2021`, as those for MBF21 do, gives MBF21. Otherwise
+counts. Without either, a `DEHACKED` lump that says `Doom version = 2021`, as those for MBF21 do, gives MBF21, and one
+that [needs ID24](game-content.md#keeping-feature-sets-apart) gives ID24. Otherwise
 any line or sector special that exists only from Boom on, in any of the WAD's maps, gives Boom, and the log names the
 first one found. Everything else is Doom 1.9. The player cannot override the choice yet, and `UMAPINFO` does not affect
 it.

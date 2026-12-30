@@ -121,8 +121,7 @@ impl Block {
             &BlockKind::Thing(number) => {
                 let missing =
                     |known| absent(known, format!("thing {}", signed(number)));
-                let known =
-                    GameDefinitions::builtin().thing_or_new(number).is_some();
+                let known = full().thing_or_new(number).is_some();
                 let mut thing =
                     game.thing_or_new(number).ok_or_else(|| missing(known))?;
                 each(&mut |property| change_thing(&mut thing, property, game));
@@ -206,7 +205,11 @@ impl BlockKind {
             matches!(self, Self::Thing(_) | Self::Frame(_) | Self::Weapon(_))
                 && (MBF21_PROPERTIES.contains(&name.as_str())
                     || argument_index(&name).is_some());
-        if added && !standard.includes(CompatibilityStandard::Mbf21) {
+        let too_new = (added
+            && !standard.includes(CompatibilityStandard::Mbf21))
+            || (self.is_id24_property(&name)
+                && !standard.includes(CompatibilityStandard::Id24));
+        if too_new {
             return Err(ProblemKind::TooNew(format!("`{}`", property.name)));
         }
         Ok(())
@@ -353,10 +356,11 @@ fn change_state(
         "sprite number" => {
             let sprite = SpriteId(number(property)?.cast_unsigned());
             // A later line may name it.
-            let known = game.sprite(sprite).is_some()
-                || game.takes_new_number(sprite.0);
-            if !known {
-                return Err(absent_from(property));
+            let has = |game: &GameDefinitions| {
+                game.sprite(sprite).is_some() || game.takes_new_number(sprite.0)
+            };
+            if !has(game) {
+                return Err(absent(has(full()), described(property)));
             }
             changed.sprite = sprite;
         }
@@ -400,8 +404,7 @@ fn change_action(
     }
     let source = state(property, game)?;
     // The action the state had before any patch, whatever its order.
-    let original = GameDefinitions::builtin();
-    changed.action = existing_state(original, source)?.action;
+    changed.action = existing_state(full(), source)?.action;
     Ok(())
 }
 
@@ -626,7 +629,7 @@ fn existing_state(
     id: StateId,
 ) -> Result<State, ProblemKind> {
     game.state_or_new(id).ok_or_else(|| {
-        let known = GameDefinitions::builtin().takes_new_number(id.0);
+        let known = full().state_or_new(id).is_some();
         absent(known, format!("frame {}", signed(id.0)))
     })
 }
@@ -636,7 +639,9 @@ fn state(
     game: &GameDefinitions,
 ) -> Result<StateId, ProblemKind> {
     let id = StateId(number(property)?.cast_unsigned());
-    game.state_or_new(id).map(|_| id).ok_or_else(|| absent_from(property))
+    let has = |game: &GameDefinitions| game.state_or_new(id).is_some();
+    let found = has(game).then_some(id);
+    found.ok_or_else(|| absent(has(full()), described(property)))
 }
 
 fn sound(
@@ -644,10 +649,13 @@ fn sound(
     game: &GameDefinitions,
 ) -> Result<SoundId, ProblemKind> {
     let id = SoundId(number(property)?.cast_unsigned());
-    let known = id == SoundId(0)
-        || game.sound_lump(id).is_some()
-        || game.takes_new_number(id.0);
-    known.then_some(id).ok_or_else(|| absent_from(property))
+    let has = |game: &GameDefinitions| {
+        id == SoundId(0)
+            || game.sound_lump(id).is_some()
+            || game.takes_new_number(id.0)
+    };
+    let found = has(game).then_some(id);
+    found.ok_or_else(|| absent(has(full()), described(property)))
 }
 
 fn number(property: &Property) -> Result<i32, ProblemKind> {
@@ -677,12 +685,9 @@ fn missing(property: &Property) -> ProblemKind {
     absent(false, described(property))
 }
 
-/// Why there is nothing with the number that `property` gives: a number no
-/// patch can use, or one that is newer than the definitions.
-fn absent_from(property: &Property) -> ProblemKind {
-    let number = property.number().unwrap_or(-1).cast_unsigned();
-    let known = GameDefinitions::builtin().takes_new_number(number);
-    absent(known, described(property))
+/// The definitions that lack nothing for being too new.
+fn full() -> &'static GameDefinitions {
+    GameDefinitions::with_id24()
 }
 
 fn described(property: &Property) -> String {
