@@ -46,7 +46,7 @@ impl ScreenRenderer {
             images.iter().map(|image| [image.width, image.height]).collect();
         let (rects, atlas_size) =
             pack(&sizes, maximum).ok_or(RenderError::ScreenAtlasTooLarge)?;
-        let texels = fill(
+        let texels = fill::<2>(
             atlas_size,
             rects.iter().zip(images.iter().map(|image| image.texels)),
         );
@@ -136,19 +136,41 @@ pub(crate) fn pack(
     }
 }
 
-/// The texels of an atlas of `size`, with each image's two-byte texels
-/// copied into its rectangle.
-pub(crate) fn fill<'a>(
+/// Uploads the true colors of the images of an atlas, each in the rectangle
+/// of its texels. `None` if none has any.
+pub(crate) fn upload_colors<'a>(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    size: [u32; 2],
+    images: impl Iterator<Item = (&'a [u32; 4], Option<&'a [[u8; 4]]>)>,
+) -> Option<wgpu::Texture> {
+    let mut images = images
+        .filter_map(|(rect, colors)| Some((rect, colors?.as_flattened())))
+        .peekable();
+    images.peek()?;
+    Some(gpu::upload_texture(
+        device,
+        queue,
+        "Redlink true color atlas",
+        size,
+        wgpu::TextureFormat::Rgba8Unorm,
+        &fill::<4>(size, images),
+    ))
+}
+
+/// The texels of an atlas of `size`, with those of each image, of `BYTES`
+/// bytes, copied into its rectangle.
+pub(crate) fn fill<'a, const BYTES: usize>(
     size: [u32; 2],
     images: impl Iterator<Item = (&'a [u32; 4], &'a [u8])>,
 ) -> Vec<u8> {
     let [atlas_width, atlas_height] = size.map(|side| side as usize);
-    let mut texels = vec![0; atlas_width * atlas_height * 2];
+    let mut texels = vec![0; atlas_width * atlas_height * BYTES];
     for (rect, image) in images {
         let [x, y, width, _] = rect.map(|value| value as usize);
-        let row_bytes = width * 2;
+        let row_bytes = width * BYTES;
         for (row, source) in image.chunks_exact(row_bytes).enumerate() {
-            let start = ((y + row) * atlas_width + x) * 2;
+            let start = ((y + row) * atlas_width + x) * BYTES;
             if let Some(target) = texels.get_mut(start..start + row_bytes) {
                 target.copy_from_slice(source);
             }

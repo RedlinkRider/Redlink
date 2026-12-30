@@ -429,12 +429,15 @@ pub(super) fn mirror_sprite_image(image: &SpriteImage) -> Option<SpriteImage> {
             texels.extend_from_slice(pixel);
         }
     }
+    let colors = image.texels.colors.as_ref().map(|colors| {
+        colors.chunks_exact(width).flat_map(|row| row.iter().rev()).copied()
+    });
     Some(SpriteImage {
         texels: MaterialTexels {
             width: image.texels.width,
             height: image.texels.height,
             texels,
-            colors: None,
+            colors: colors.map(Iterator::collect),
         },
         offset: [
             i32::from(image.texels.width) - image.offset[0],

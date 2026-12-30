@@ -9,6 +9,7 @@ pub(super) fn native_scene_shader() -> std::borrow::Cow<'static, str> {
     std::borrow::Cow::Borrowed(concat!(
         include_str!("scene_tables_native.wgsl"),
         include_str!("scene.wgsl"),
+        include_str!("../tint.wgsl"),
     ))
 }
 

@@ -364,6 +364,8 @@ pub struct WorldSpriteImage<'a> {
     pub offset: [i32; 2],
     /// Two bytes per texel: palette index then coverage.
     pub texels: &'a [u8],
+    /// As in [`SceneMaterial::colors`].
+    pub colors: Option<&'a [[u8; 4]]>,
 }
 
 /// One view-facing, floor-anchored map sprite.

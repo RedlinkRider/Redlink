@@ -203,6 +203,7 @@ fn translucent_walls_blend_far_to_near_over_walls_and_sprites() {
         height: 64,
         offset: [16, 64],
         texels: &texels,
+        colors: None,
     };
     renderer.set_world_sprite_images(&[image], &colormap(), 32).unwrap();
     let sprite = WorldSprite {

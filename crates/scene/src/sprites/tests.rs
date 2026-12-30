@@ -52,7 +52,7 @@ fn mirrored_monster_images_reverse_texels_and_origin_offset() {
                 1, 255, 2, 255, 3, 255, 4, 255, 5, 255, 6, 255, 7, 255, 8, 255,
                 9, 255, 10, 255, 11, 255, 12, 255,
             ],
-            colors: None,
+            colors: Some((1..=6).map(|it| [it; 4]).collect()),
         },
         offset: [1, 7],
     };
@@ -64,6 +64,8 @@ fn mirrored_monster_images_reverse_texels_and_origin_offset() {
             255, 12, 255, 11, 255, 10, 255,
         ]
     );
+    let colors = mirrored.texels.colors.unwrap();
+    assert_eq!(colors, [3, 2, 1, 6, 5, 4].map(|it| [it; 4]));
     assert_eq!(mirrored.offset, [2, 7]);
 }
 

@@ -161,9 +161,10 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
         height: 1,
         offset: [0, 1],
         texels: &texels,
+        colors: None,
     };
     let colormap = vec![0; 256 * 32 * 4];
-    sprites.set_images(&device, &queue, &[image], &colormap, 32).unwrap();
+    sprites.set_images(&device, &queue, &[image], &colormap, 32, None).unwrap();
     sprites
         .set_sprites(
             &device,
@@ -472,11 +473,12 @@ fn world_sprite_row(
         height: 256,
         offset: [128, 256],
         texels: &texels,
+        colors: None,
     };
     let colormap: Vec<u8> = (0..64_u8)
         .flat_map(|row| (0..256).flat_map(move |_| [row * 4, 0, 0, 255]))
         .collect();
-    sprites.set_images(&device, &queue, &[image], &colormap, 64).unwrap();
+    sprites.set_images(&device, &queue, &[image], &colormap, 64, None).unwrap();
     let sprite = WorldSprite {
         image: 0,
         position: [depth, -127.0, 0.0],

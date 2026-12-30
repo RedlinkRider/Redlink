@@ -3,7 +3,7 @@
 use crate::{
     BlendOrder, ColorBlindFilter, HeightLimit, RendererSelection, SceneBatch,
     SceneColormap, SceneMaterial, SceneUpload, SceneVertex, SurfaceKind,
-    SurfaceSize, ViewLight,
+    SurfaceSize, ViewLight, WorldSprite, WorldSpriteImage,
 };
 
 type Renderer = crate::Renderer<'static>;
@@ -35,9 +35,13 @@ fn lit(change: impl Fn([f32; 3]) -> [f32; 3]) -> Vec<u8> {
     (0..ROWS).flat_map(row).collect()
 }
 
-/// A wall whose left half has palette colors and whose right half has colors
-/// of its own over another index.
-fn upload(renderer: &mut Renderer) {
+/// The texels of a picture whose left half has palette colors and whose right
+/// half has colors of its own over another index.
+const TEXELS: [u8; 4] = [INDEX, 255, 3, 255];
+const COLORS: [[u8; 4]; 2] = [[0; 4], COLOR];
+
+/// A wall that shows them, or only their palette colors.
+fn upload_wall(renderer: &mut Renderer, colors: Option<&[[u8; 4]]>) {
     let vertices = [[-1.0, 0.0], [1.0, 0.0], [1.0, 1.0], [-1.0, 1.0]].map(
         |[x, up]: [f32; 2]| SceneVertex {
             position: [256.0 * x, 0.0, -64.0],
@@ -60,8 +64,8 @@ fn upload(renderer: &mut Renderer) {
             materials: &[SceneMaterial {
                 width: 2,
                 height: 1,
-                texels: &[INDEX, 255, 3, 255],
-                colors: Some(&[[0; 4], COLOR]),
+                texels: &TEXELS,
+                colors,
                 sky_projection: Default::default(),
                 cut_out: false,
                 translucency: None,
@@ -95,8 +99,53 @@ fn halves(renderer: &mut Renderer, row: u32) -> [[u8; 4]; 2] {
     [pixels[middle + quarter], pixels[middle + 3 * quarter]]
 }
 
+/// Places a sprite with the same halves in front of the wall.
+fn place_sprite(renderer: &mut Renderer) {
+    let texels = [TEXELS[..2].repeat(32), TEXELS[2..].repeat(32)].concat();
+    let colors = COLORS.map(|color| [color; 32]).concat();
+    let image = WorldSpriteImage {
+        width: 64,
+        height: 32,
+        offset: [32, 32],
+        texels: &texels.repeat(32),
+        colors: Some(&colors.repeat(32)),
+    };
+    // One without true colors beside it.
+    let plain = WorldSpriteImage {
+        width: 200,
+        texels: &[0, 255].repeat(200 * 32),
+        colors: None,
+        ..image
+    };
+    renderer
+        .set_world_sprite_images(&[plain, image], &lit(|it| it), ROWS)
+        .unwrap();
+    let sprite = WorldSprite {
+        image: 1,
+        position: [0.0, 16.0, -20.0],
+        floor_height: 0.0,
+        light_level: 255,
+        colormap: 0,
+        fuzz: false,
+        translucency: None,
+    };
+    renderer.set_world_sprites(&[sprite]).unwrap();
+}
+
 #[test]
 fn light_changes_true_colors_as_it_changes_the_palette() {
+    check(|renderer| upload_wall(renderer, Some(&COLORS)));
+}
+
+#[test]
+fn light_changes_true_color_sprites_too() {
+    check(|renderer| {
+        upload_wall(renderer, None);
+        place_sprite(renderer);
+    });
+}
+
+fn check(upload: impl Fn(&mut Renderer)) {
     let mut renderer = match Renderer::new_headless(
         SurfaceSize::new(64, 48),
         RendererSelection::Auto,

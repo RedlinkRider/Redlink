@@ -338,6 +338,7 @@ impl WorldThingSprites {
                 height: u32::from(image.texels.height),
                 offset: image.offset,
                 texels: &image.texels.texels,
+                colors: image.texels.colors.as_deref(),
             })
             .collect();
         renderer.set_world_sprite_images(

@@ -454,15 +454,7 @@ impl<'window> Renderer<'window> {
         step_edges: &[(u32, [f32; 4])],
     ) -> Result<(), RenderError> {
         let true_colors = scene.materials.iter().any(|it| it.colors.is_some());
-        let tints = true_colors.then(|| {
-            Tints::new(
-                &self.device,
-                &self.queue,
-                scene.colormap.pixels,
-                self.color_blind_filter,
-                self.gamma,
-            )
-        });
+        let tints = self.tints(true_colors, scene.colormap.pixels);
         let colormap = self.displayed(scene.colormap.pixels);
         let scene = SceneUpload {
             colormap: SceneColormap { pixels: &colormap, ..scene.colormap },
@@ -928,9 +920,9 @@ impl<'window> Renderer<'window> {
         let plain = self.displayed(plain).into_owned();
         let map_palette = bytemuck::try_from_bytes::<[[u8; 4]; 256]>(&plain)
             .map_err(|_| RenderError::InvalidScreenPalette)?;
-        if let Some(tints) =
-            self.scene.as_ref().and_then(|scene| scene.tints.as_ref())
-        {
+        let scene_tints =
+            self.scene.as_ref().and_then(|scene| scene.tints.as_ref());
+        for tints in scene_tints.into_iter().chain(self.world_sprites.tints()) {
             let filter = self.color_blind_filter;
             tints.set_palette(&self.queue, lit, filter, self.gamma);
         }
@@ -956,7 +948,7 @@ impl<'window> Renderer<'window> {
     ///
     /// fn place(renderer: &mut Renderer<'_>, assets: &SceneAssets) -> Result<(), RenderError> {
     ///     // One texel, hanging from its place on the floor: index and coverage.
-    ///     let image = WorldSpriteImage { width: 1, height: 1, offset: [0, 1], texels: &[112, 255] };
+    ///     let image = WorldSpriteImage { width: 1, height: 1, offset: [0, 1], texels: &[112, 255], colors: None };
     ///     renderer.set_world_sprite_images(&[image], &assets.colormap, assets.colormap_rows)?;
     ///     renderer.set_world_sprites(&[WorldSprite {
     ///         image: 0,
@@ -982,6 +974,8 @@ impl<'window> Renderer<'window> {
         colormap: &[u8],
         colormap_rows: u32,
     ) -> Result<(), RenderError> {
+        let true_colors = images.iter().any(|image| image.colors.is_some());
+        let tints = self.tints(true_colors, colormap);
         let colormap = self.displayed(colormap);
         self.world_sprites.set_images(
             &self.device,
@@ -989,6 +983,7 @@ impl<'window> Renderer<'window> {
             images,
             &colormap,
             colormap_rows,
+            tints,
         )
     }
 
@@ -1011,6 +1006,14 @@ impl<'window> Renderer<'window> {
     /// See the [example](Self::set_screen_blocks).
     pub fn set_color_blind_filter(&mut self, filter: ColorBlindFilter) -> bool {
         std::mem::replace(&mut self.color_blind_filter, filter) != filter
+    }
+
+    /// Light on true colors, where there are any, for the rows of `lit`.
+    fn tints(&self, needed: bool, lit: &[u8]) -> Option<Tints> {
+        let filter = self.color_blind_filter;
+        needed.then(|| {
+            Tints::new(&self.device, &self.queue, lit, filter, self.gamma)
+        })
     }
 
     /// Palette colours as they are shown: filtered, then gamma corrected.

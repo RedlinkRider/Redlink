@@ -400,26 +400,6 @@ fn front_sky_index(direction: vec3<f32>, placed: vec2<f32>) -> i32 {
     return select(-1, index, texel.g >= 0.5 && index != 0);
 }
 
-// A true color under a colormap row, in linear light.
-fn tinted(color: vec3<f32>, row: i32) -> vec3<f32> {
-    let own = vec4(color, 1.0);
-    let lit = clamp(
-        vec3(
-            dot(textureLoad(tints, vec2(0, row), 0), own),
-            dot(textureLoad(tints, vec2(1, row), 0), own),
-            dot(textureLoad(tints, vec2(2, row), 0), own),
-        ),
-        vec3(0.0),
-        vec3(1.0),
-    );
-    let shown = pow(lit, vec3(textureLoad(tints, vec2(3, row), 0).x));
-    return select(
-        pow((shown + 0.055) / 1.055, vec3(2.4)),
-        shown / 12.92,
-        shown <= vec3(0.04045),
-    );
-}
-
 // A shaded texel and whether the texture covers it.
 struct Shaded {
     color: vec4<f32>,
@@ -520,7 +500,7 @@ fn shade(input: VertexOutput) -> Shaded {
     if material.projection.y != 0u && front_index < 0 {
         let own = textureSampleLevel(true_colors, wall_sampler, uv, 0.0);
         if own.a >= 0.5 {
-            color = tinted(own.rgb, row);
+            color = tinted(tints, own.rgb, row);
         }
     }
     if cap_weight <= 0.0 {

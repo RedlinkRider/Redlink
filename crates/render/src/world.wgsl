@@ -18,6 +18,15 @@ var atlas: texture_2d<f32>;
 @group(1) @binding(2)
 var palette: texture_2d<f32>;
 
+// The true colors of the texels of `atlas`, in sRGB: alpha is 0 where the
+// palette index counts instead. A single texel if no image has any.
+@group(1) @binding(3)
+var true_colors: texture_2d<f32>;
+
+// What each row of the palette does to them; see tint.rs.
+@group(1) @binding(4)
+var tints: texture_2d<f32>;
+
 // The copy of the scene fuzz samples, and its parameters: device pixels per
 // classic pixel, the darkening, and the level tic that moves the pattern.
 @group(2) @binding(0)
@@ -103,6 +112,12 @@ fn shade(input: VertexOutput) -> vec4<f32> {
     // A fixed colormap row, as for invulnerability, lights every sprite.
     if camera.right.w >= 0.0 {
         row = u32(camera.right.w);
+    }
+    if all(texel < textureDimensions(true_colors)) {
+        let own = textureLoad(true_colors, vec2<i32>(texel), 0);
+        if own.a >= 0.5 {
+            return vec4(tinted(tints, own.rgb, i32(row)), 1.0);
+        }
     }
     let index = u32(sample.r * 255.0 + 0.5);
     return vec4(textureLoad(palette, vec2<i32>(i32(index), i32(row)), 0).rgb, 1.0);

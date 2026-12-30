@@ -12,8 +12,8 @@ use crate::{ColorBlindFilter, PALETTE_SIZE, gpu, image};
 /// the exponent of the gamma correction.
 const COLUMNS: u32 = 4;
 
-/// The matrix of each colormap row, for the shaders. They must use it as
-/// `tinted` in `scene.wgsl` does.
+/// The matrix of each colormap row, for the shaders. They apply it
+/// with `tinted` of `tint.wgsl`.
 pub(super) struct Tints {
     texture: wgpu::Texture,
     fit: Fit,

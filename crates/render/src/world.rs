@@ -6,6 +6,7 @@ use glam::{Vec3, camera::rh};
 use crate::gpu::{self, InstanceBuffer};
 use crate::image::validate_texel_data;
 use crate::screen::atlas;
+use crate::tint::Tints;
 use crate::view::PixelRect;
 use crate::{RenderError, WorldSprite, WorldSpriteImage};
 
@@ -14,8 +15,12 @@ fn world_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("Redlink world-sprite shader"),
         source: wgpu::ShaderSource::Wgsl(
-            concat!(include_str!("world.wgsl"), include_str!("fuzz.wgsl"))
-                .into(),
+            concat!(
+                include_str!("world.wgsl"),
+                include_str!("fuzz.wgsl"),
+                include_str!("tint.wgsl"),
+            )
+            .into(),
         ),
     })
 }
@@ -67,6 +72,8 @@ pub(super) struct WorldSprites {
 struct WorldMaterial {
     _atlas: wgpu::Texture,
     palette: wgpu::Texture,
+    /// Light on true colors, if an image has any.
+    tints: Option<Tints>,
     bind_group: wgpu::BindGroup,
     images: Vec<AtlasImage>,
 }
@@ -179,7 +186,7 @@ impl WorldSprites {
                     resource: camera_buffer.as_entire_binding(),
                 }],
             });
-        let material_entries = [1, 2].map(gpu::texture_entry);
+        let material_entries = [1, 2, 3, 4].map(gpu::texture_entry);
         let material_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("Redlink world-sprite material layout"),
@@ -274,6 +281,10 @@ impl WorldSprites {
         })
     }
 
+    pub(super) fn tints(&self) -> Option<&Tints> {
+        self.material.as_ref()?.tints.as_ref()
+    }
+
     pub(super) fn set_images(
         &mut self,
         device: &wgpu::Device,
@@ -281,6 +292,7 @@ impl WorldSprites {
         images: &[WorldSpriteImage<'_>],
         colormap: &[u8],
         colormap_rows: u32,
+        tints: Option<Tints>,
     ) -> Result<(), RenderError> {
         if images.is_empty() {
             self.material = None;
@@ -299,6 +311,12 @@ impl WorldSprites {
                 2,
                 image.texels.len(),
             )
+            .and_then(|()| {
+                image.colors.map_or(Ok(()), |colors| {
+                    let bytes = colors.as_flattened().len();
+                    validate_texel_data(image.width, image.height, 4, bytes)
+                })
+            })
             .map_err(|_| RenderError::InvalidWorldSpriteImage)?;
         }
         let maximum = device.limits().max_texture_dimension_2d;
@@ -307,7 +325,7 @@ impl WorldSprites {
         let Some((rects, atlas_size)) = atlas::pack(&sizes, maximum) else {
             return Err(RenderError::WorldSpriteAtlasTooLarge);
         };
-        let texels = atlas::fill(
+        let texels = atlas::fill::<2>(
             atlas_size,
             rects.iter().zip(images.iter().map(|image| image.texels)),
         );
@@ -327,27 +345,38 @@ impl WorldSprites {
             wgpu::TextureFormat::Rgba8UnormSrgb,
             colormap,
         );
-        let atlas_view =
-            texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let palette_view = palette_texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
+        let colors = atlas::upload_colors(
+            device,
+            queue,
+            atlas_size,
+            rects.iter().zip(images.iter().map(|image| image.colors)),
+        );
+        let unused = Tints::unused(device);
+        let views = [
+            &texture,
+            &palette_texture,
+            colors.as_ref().unwrap_or(&unused),
+            tints.as_ref().map_or(&unused, Tints::texture),
+        ]
+        .map(|texture| {
+            texture.create_view(&wgpu::TextureViewDescriptor::default())
+        });
+        let entries: Vec<_> = (1..)
+            .zip(&views)
+            .map(|(binding, view)| wgpu::BindGroupEntry {
+                binding,
+                resource: wgpu::BindingResource::TextureView(view),
+            })
+            .collect();
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Redlink world-sprite textures"),
             layout: &self.material_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&atlas_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&palette_view),
-                },
-            ],
+            entries: &entries,
         });
         self.material = Some(WorldMaterial {
             _atlas: texture,
             palette: palette_texture,
+            tints,
             bind_group,
             images: rects
                 .into_iter()

@@ -15,6 +15,7 @@ pub(crate) fn scene_shader() -> Cow<'static, str> {
     Cow::Borrowed(concat!(
         include_str!("webgl2/scene_tables.wgsl"),
         include_str!("../scene/scene.wgsl"),
+        include_str!("../tint.wgsl"),
     ))
 }
 
