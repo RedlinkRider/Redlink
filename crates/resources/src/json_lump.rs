@@ -53,11 +53,16 @@ impl JsonLump {
     /// The line on which `key` is first named; the first line is 1. Values
     /// do not remember where they stood, so this looks for the name.
     pub(crate) fn line_of(&self, key: &str) -> usize {
+        let before = self.text.get(..self.place_of(key));
+        1 + before.unwrap_or_default().matches('\n').count()
+    }
+
+    /// Where in the text `key` is first named within the data.
+    fn place_of(&self, key: &str) -> usize {
         let start = self.text.find("\"data\"").unwrap_or_default();
         let name = format!("\"{key}\"");
         let place = self.text.get(start..).and_then(|it| it.find(&name));
-        let before = self.text.get(..start + place.unwrap_or_default());
-        1 + before.unwrap_or_default().matches('\n').count()
+        start + place.unwrap_or_default()
     }
 
     /// The line on which an item of the list `key` starts.
@@ -65,13 +70,9 @@ impl JsonLump {
         let mut line = self.line_of(key);
         // The items are what stands one level deeper than the list's name.
         let (mut depth, mut commas, mut quoted) = (0, 0, false);
-        let from_list = self
-            .text
-            .lines()
-            .skip(line - 1)
-            .flat_map(|text| text.chars().chain(['\n']));
+        let from_list = self.text.get(self.place_of(key)..);
         let mut escaped = false;
-        for character in from_list {
+        for character in from_list.unwrap_or_default().chars() {
             let started = depth == 1 && commas == index;
             if started && !character.is_whitespace() {
                 break;
@@ -127,6 +128,14 @@ mod tests {
         .unwrap();
         let lines = [0, 1, 2, 3].map(|item| lump.line_of_item("list", item));
         assert_eq!(lines, [3, 5, 6, 7]);
+        // The list may start on the line of what is around it.
+        let lump = read(
+            "{\"type\": \"test\", \"version\": \"1.0.0\",\n\
+             \"data\": {\"other\": [0, 1], \"list\": [\n1,\n2]}}",
+        )
+        .unwrap();
+        let lines = [0, 1].map(|item| lump.line_of_item("list", item));
+        assert_eq!(lines, [3, 4]);
     }
 
     #[test]
