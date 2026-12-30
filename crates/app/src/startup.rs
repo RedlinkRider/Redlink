@@ -11,7 +11,8 @@ use std::sync::Arc;
 
 use redlink_render::{SceneAssets, ViewPalette, lit_palette};
 use redlink_scene::{
-    WaterColormaps, WorldThingSprites, build_level_mesh, decode_level_assets,
+    SectorColormaps, WaterColormaps, WorldThingSprites, build_level_mesh,
+    decode_level_assets,
 };
 use web_time::Instant;
 
@@ -395,8 +396,16 @@ fn load_mounted_startup_scene(
     let episodes = available_episodes(resources);
     let SceneInputs { palette, palettes, textures, flats, level, map, .. } =
         inputs;
-    let assets = decode_level_assets(
+    let mut assets = decode_level_assets(
         resources, &scene, &textures, &flats, &palette, &palettes,
+    )?;
+    let sector_colormaps = SectorColormaps::decode(
+        resources,
+        &map,
+        &level,
+        &palette,
+        &palettes,
+        &mut assets,
     )?;
     let water_colormaps =
         WaterColormaps::decode(resources, &map, &level, &palette, &palettes)?;
@@ -432,6 +441,7 @@ fn load_mounted_startup_scene(
         scene,
         assets,
         water_colormaps,
+        sector_colormaps,
         line_songs,
         world,
         saved,
@@ -572,6 +582,7 @@ pub(super) struct StartupScene {
     pub(super) scene: MapScene,
     pub(super) assets: SceneAssets,
     pub(super) water_colormaps: WaterColormaps,
+    pub(super) sector_colormaps: SectorColormaps,
     pub(super) line_songs: LineSongs,
     pub(super) world: Box<World>,
     /// What the session goes on from; a new level starts with the default.

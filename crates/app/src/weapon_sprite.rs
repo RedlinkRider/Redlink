@@ -53,6 +53,8 @@ pub(crate) fn picture_names(
 pub(crate) struct WeaponLight {
     /// The player's sector light level.
     pub(crate) light_level: i32,
+    /// First row of that sector's colormap.
+    pub(crate) first_row: u32,
     /// Light steps added to it.
     pub(crate) light_steps: i32,
     /// Whether the muzzle flash picture is drawn.
@@ -90,11 +92,12 @@ pub(crate) fn append(
             } else {
                 ScreenShade::Colormap(light.fixed_colormap.map_or_else(
                     || {
-                        weapon_colormap_row(
-                            state.is_bright(),
-                            light.light_level,
-                            light.light_steps,
-                        )
+                        light.first_row
+                            + weapon_colormap_row(
+                                state.is_bright(),
+                                light.light_level,
+                                light.light_steps,
+                            )
                     },
                     u32::from,
                 ))

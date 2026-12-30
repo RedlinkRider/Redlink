@@ -59,7 +59,8 @@ use crate::ui::{ScreenUi, ScreenUiId};
 use crate::weapon_sprite::WeaponLight;
 use redlink_render::ViewPalette;
 use redlink_scene::{
-    ThingFrame, WaterColormaps, WorldThingSprites, lighting_sector, water_view,
+    SectorColormaps, ThingFrame, WaterColormaps, WorldThingSprites,
+    lighting_sector, water_view,
 };
 use redlink_ui::{HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP, StatusFace};
 
@@ -84,6 +85,7 @@ pub(super) struct Session {
     /// Where the camera is in deep water.
     water_view: WaterView,
     water_colormaps: WaterColormaps,
+    sector_colormaps: SectorColormaps,
     /// The one of `water_colormaps` that the camera sees through, if any.
     water_colormap: Option<usize>,
     texture_scrolls: FrameValue<TextureShift>,
@@ -771,9 +773,12 @@ impl Session {
         else {
             return;
         };
-        let Some((weapon, light)) =
-            weapon_in_light(runtime, self.accessibility, self.water_view)
-        else {
+        let Some((weapon, light)) = weapon_in_light(
+            runtime,
+            self.accessibility,
+            self.water_view,
+            &self.sector_colormaps,
+        ) else {
             return;
         };
         let offset = weapon.offset_with_bob(
@@ -980,6 +985,10 @@ impl Session {
                 heights,
                 self.sector_lights.next(),
             );
+            scene.set_sector_colormaps(
+                self.sector_colormaps.first_rows(level),
+                self.sector_lights.next(),
+            );
             runtime.texture_scrolls(
                 scene,
                 self.water_view,
@@ -1061,6 +1070,7 @@ impl Session {
                 view_tangents: renderer.scene_view_tangents(),
                 plane_heights: self.plane_heights.next().as_slice(),
                 sector_lights: self.sector_lights.next().as_slice(),
+                sector_colormaps: &self.sector_colormaps,
                 interpolation_alpha: runtime.interpolation_alpha(),
             },
             renderer,
@@ -1160,14 +1170,18 @@ impl Session {
             return Ok(());
         }
         let (index, colormap) = palette;
-        let palettes = colormap
-            .and_then(|colormap| self.water_colormaps.palettes(colormap))
-            .unwrap_or(&self.view_palettes);
-        let Some(colours) =
-            palettes.get(usize::from(index)).or_else(|| palettes.first())
-        else {
-            return Ok(());
+        let pick = |palettes: &[ViewPalette]| {
+            palettes
+                .get(usize::from(index))
+                .or_else(|| palettes.first())
+                .cloned()
         };
+        let Some(level) = pick(&self.view_palettes) else { return Ok(()) };
+        let water = colormap
+            .and_then(|colormap| self.water_colormaps.palettes(colormap))
+            .and_then(pick);
+        let colours = water.map(|water| water.with_sector_colormaps(&level));
+        let colours = colours.unwrap_or(level);
         renderer.set_palette(&colours.plain, &colours.lit)?;
         self.applied_palette = Some(palette);
         Ok(())
@@ -1253,6 +1267,7 @@ fn weapon_in_light(
     runtime: &RuntimeController,
     accessibility: Accessibility,
     water_view: WaterView,
+    sector_colormaps: &SectorColormaps,
 ) -> Option<(PlayerWeapon, WeaponLight)> {
     let (level, player) = runtime.player()?;
     let weapon = player.weapon().copied()?;
@@ -1261,6 +1276,7 @@ fn weapon_in_light(
     let light = WeaponLight {
         light_level: level
             .light_on_bodies(lit_by, |id| runtime.sector_light(id))?,
+        first_row: sector_colormaps.first_row(level.sector(sector)?),
         light_steps: accessibility.light_steps(weapon.extra_light()),
         flash: accessibility.weapon_flash_sprite,
         fixed_colormap: accessibility.fixed_colormap(player),

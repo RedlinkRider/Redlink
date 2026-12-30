@@ -220,6 +220,16 @@ level is gone. The engine retains the first request until the host consumes it. 
 freezes simulation and releases the active map scene as soon as it accepts a campaign exit, then advances the profile's
 intermission and mounted-resource map transition. It keeps the final intermission page visible while the next map loads.
 
+## Colored sectors
+
+ID24's lines 2075 to 2081 give the sectors with their tag a colormap: 2075 from the start of the level, 2076 to 2081
+when the player crosses, uses or shoots them, once or again and again. The upper texture of the line's front side names
+the colormap for 2075 and for a line set off from the front, the lower one from the back. A name of no colormap, or no
+name, clears it. If several lines 2075 have the same tag, the last one counts.
+
+The engine keeps the line and its side for each sector (`RuntimeSector::colormap`), also in saved games, and
+`redlink-scene` finds the colormap they name. The renderer [draws them](classic-rendering.md#decision-the-colormaps-of-sectors-are-rows-after-the-games).
+
 ## Music changes
 
 ID24's lines 2057 to 2068 and 2087 to 2098 change the music when the player crosses, uses or shoots them. The upper
@@ -469,6 +479,9 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
     the sector bit.
 * **Implemented**: classic linedef lighting over player crossing or switch use, as listed above. Engine tests cover the
   brightness settings, slow strobe and sector special clearing, and a light button with no target.
+* **Implemented**: colored sectors, ID24's 2075 to 2081.
+  * Evidence: `level/sector_colormap/tests.rs` covers lines, sides, restarts and saved games; `sector_colormaps/tests.rs`
+    of `redlink-scene` the names; `tests/sector_colormaps.rs` and `tests/gpu.rs` of the renderer the drawn colors.
 * **Implemented**: music changes, ID24's 2057 to 2068 and 2087 to 2098.
   * Evidence: `specials/decode/tests.rs` covers the lines, `world/tests.rs` the sides, and the app's
     `session/music/tests.rs` the songs.

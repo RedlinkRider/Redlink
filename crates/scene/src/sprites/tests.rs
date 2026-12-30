@@ -5,6 +5,7 @@ use super::{
     OverheadView, SpriteFrame, SpriteImage, ThingFrame, WorldThingSprites,
     direction_index, frame_for_tick, sprite_in_view, world_position,
 };
+use crate::SectorColormaps;
 use redlink_definitions::GameDefinitions;
 use redlink_engine::{
     CompatLevel, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, World,
@@ -18,6 +19,9 @@ use redlink_resources::ResourceStore;
 
 /// Full-surface 320x200 view.
 const VIEW_TANGENTS_320_200: [f32; 2] = [1.2, 0.625];
+
+/// The things of these tests stand in sectors without a colormap.
+static NO_COLORMAPS: SectorColormaps = SectorColormaps::none();
 
 #[test]
 fn map_positions_flip_map_y_into_render_z() {
@@ -183,6 +187,7 @@ fn overhead_view(degrees: f32) -> OverheadView {
         water_view: WaterView::Between,
         plane_heights: &[],
         sector_lights: &[],
+        sector_colormaps: &NO_COLORMAPS,
         interpolation_alpha: 1.0,
     })
 }
@@ -326,6 +331,7 @@ fn a_rejected_upload_or_placement_can_be_tried_again() {
         water_view: WaterView::Between,
         plane_heights,
         sector_lights: &[160, 160],
+        sector_colormaps: &NO_COLORMAPS,
         interpolation_alpha: 1.0,
     };
     let unusable = [f32::NAN, 128.0, 0.0, 0.0];
@@ -362,6 +368,7 @@ fn a_still_thing_shows_the_side_the_camera_sees() {
             water_view: WaterView::Between,
             plane_heights: &[0.0, 128.0, 0.0, 0.0],
             sector_lights: &[160, 160],
+            sector_colormaps: &NO_COLORMAPS,
             interpolation_alpha: 1.0,
         };
         sprites.sync(&level, 0, frame, &mut renderer).unwrap();
@@ -409,6 +416,7 @@ fn a_loose_thing_is_drawn_where_its_actor_is() {
             water_view: WaterView::Between,
             plane_heights: &[0.0, 128.0, 0.0, 0.0],
             sector_lights: &[160, 160],
+            sector_colormaps: &NO_COLORMAPS,
             interpolation_alpha: 1.0,
         };
         sprites.sync(world.level(), 0, frame, &mut renderer).unwrap();
@@ -445,6 +453,7 @@ fn a_thing_is_lit_by_the_planes_of_its_sector() {
         water_view: WaterView::Between,
         plane_heights: &[],
         sector_lights: &[100, 200],
+        sector_colormaps: &NO_COLORMAPS,
         interpolation_alpha: 1.0,
     };
     let closet = level.tagged_sectors(7).next().unwrap();

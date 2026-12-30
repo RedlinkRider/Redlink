@@ -13,8 +13,8 @@ use redlink_render::{
 };
 use redlink_resources::{LumpName, ResourceStore};
 use redlink_scene::{
-    ThingFrame, WaterColormaps, WorldThingSprites, decode_level_assets,
-    texture_scrolls, water_view,
+    SectorColormaps, ThingFrame, WaterColormaps, WorldThingSprites,
+    decode_level_assets, texture_scrolls, water_view,
 };
 
 use crate::DevToolError;
@@ -82,8 +82,13 @@ pub fn render_snapshot(
     )?;
     renderer.set_screen_blocks(12);
     renderer.set_field_of_view_degrees(view.field_of_view_degrees);
-    let SceneFrame { assets, plane_heights, sector_lights, water_view } =
-        upload_scene(&mut renderer, resources, &level, None, Some(&camera))?;
+    let SceneFrame {
+        assets,
+        plane_heights,
+        sector_lights,
+        sector_colormaps,
+        water_view,
+    } = upload_scene(&mut renderer, resources, &level, None, Some(&camera))?;
     let mut scrolls = Vec::new();
     texture_scrolls(&level.scene, &movers, water_view, &mut scrolls);
     renderer.set_texture_scrolls(&scrolls)?;
@@ -114,6 +119,10 @@ pub fn render_snapshot(
         .at(runtime, &camera, water_view)
         .and_then(|colormap| colormaps.palettes(colormap)?.first())
     {
+        let palette = match assets.view_palettes.first() {
+            Some(level) => palette.with_sector_colormaps(level),
+            None => palette.clone(),
+        };
         renderer.set_palette(&palette.plain, &palette.lit)?;
     }
     things.sync(
@@ -125,6 +134,7 @@ pub fn render_snapshot(
             water_view,
             plane_heights: &plane_heights,
             sector_lights: &sector_lights,
+            sector_colormaps: &sector_colormaps,
             interpolation_alpha: 1.0,
         },
         &mut renderer,
@@ -146,6 +156,7 @@ struct SceneFrame {
     assets: SceneAssets,
     plane_heights: Vec<f32>,
     sector_lights: Vec<i32>,
+    sector_colormaps: SectorColormaps,
     water_view: WaterView,
 }
 
@@ -157,13 +168,21 @@ fn upload_scene(
     camera: Option<&CameraPose>,
 ) -> Result<SceneFrame, DevToolError> {
     let runtime = &level.loaded.level;
-    let assets = decode_level_assets(
+    let mut assets = decode_level_assets(
         resources,
         &level.scene,
         &level.loaded.textures,
         &level.flats,
         &level.palette,
         &level.palettes,
+    )?;
+    let sector_colormaps = SectorColormaps::decode(
+        resources,
+        &level.loaded.map,
+        runtime,
+        &level.palette,
+        &level.palettes,
+        &mut assets,
     )?;
     let mut plane_heights = Vec::new();
     if let Some(movers) = movers {
@@ -183,6 +202,10 @@ fn upload_scene(
         &mut plane_heights,
         &mut sector_lights,
     );
+    level.scene.set_sector_colormaps(
+        sector_colormaps.first_rows(runtime),
+        &mut sector_lights,
+    );
     renderer.upload_map_scene(
         &level.scene,
         &assets,
@@ -192,7 +215,13 @@ fn upload_scene(
     if let Some(palette) = assets.view_palettes.first() {
         renderer.set_palette(&palette.plain, &palette.lit)?;
     }
-    Ok(SceneFrame { assets, plane_heights, sector_lights, water_view })
+    Ok(SceneFrame {
+        assets,
+        plane_heights,
+        sector_lights,
+        sector_colormaps,
+        water_view,
+    })
 }
 
 /// Runs `steps` with player one standing at its start, as the game's own

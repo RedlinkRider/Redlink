@@ -17,6 +17,8 @@ use redlink_resources::{
     ResourceStore, WallTextureCatalog,
 };
 use thiserror::Error;
+
+use crate::sector_colormaps::names_sector_colormaps;
 use tracing::warn;
 
 /// The flat that stands for the sky, which some WADs do not hold.
@@ -102,8 +104,8 @@ fn surface_traits(
         changing_planes: changing_planes(level),
         scrolling: scrolling.collect(),
         placed: placed_planes(level),
-        sector_colormaps: false,
         borrowed_lights: borrowed_lights(level),
+        sector_colormaps: names_sector_colormaps(level),
         translucent: translucent_lines(level),
         sky_texture,
         skies: sky_transfers(level)

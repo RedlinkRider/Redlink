@@ -14,6 +14,7 @@ use redlink_render::mesh::WaterView;
 use redlink_render::{CameraPose, MaterialTexels, SceneAssets};
 use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
 
+use crate::SectorColormaps;
 use crate::deep_water::lighting_sector;
 
 struct SpriteImage {
@@ -127,6 +128,8 @@ pub struct ThingFrame<'a> {
     pub plane_heights: &'a [f32],
     /// The light each sector is drawn in, by sector index.
     pub sector_lights: &'a [i32],
+    /// The colormaps that lines give sectors.
+    pub sector_colormaps: &'a SectorColormaps,
     /// Fraction of the next world tic elapsed, for drawing moving actors.
     pub interpolation_alpha: f64,
 }
@@ -141,6 +144,12 @@ impl ThingFrame<'_> {
             |id: RuntimeSectorId| self.sector_lights.get(id.index()).copied();
         let lit_by = lighting_sector(level, sector, self.water_view);
         level.light_on_bodies(lit_by, light_of)
+    }
+
+    /// The first row of the colormap that `sector` is drawn in.
+    fn colormap(&self, level: &RuntimeLevel, sector: RuntimeSectorId) -> u32 {
+        let sector = level.sector(sector);
+        sector.map_or(0, |sector| self.sector_colormaps.first_row(sector))
     }
 
     fn eye(&self) -> MapPoint {
@@ -378,6 +387,7 @@ impl WorldThingSprites {
             let sprite = WorldSprite {
                 position,
                 floor_height,
+                colormap: frame.colormap(level, placement.sector),
                 ..placement.sprite_at(level_tics, light_level, direction)
             };
             if self.in_view(&sprite, &frame) {
@@ -422,6 +432,7 @@ impl WorldThingSprites {
         }
         let sector = level.point_sector(actor.position()).ok()?;
         let sector_light = frame.light_on_bodies(level, sector)?;
+        let colormap = frame.colormap(level, sector);
         let floor_index = sector.index().checked_mul(2)?;
         let floor_height =
             frame.plane_heights.get(floor_index).copied().or_else(|| {
@@ -434,7 +445,12 @@ impl WorldThingSprites {
         {
             let sprite =
                 placement.sprite_at(level_tics, sector_light, direction);
-            return Some(WorldSprite { position, floor_height, ..sprite });
+            return Some(WorldSprite {
+                position,
+                floor_height,
+                colormap,
+                ..sprite
+            });
         }
         let key = match state {
             Some(state) => ActorImagesKey::Class(state.class()),
@@ -459,7 +475,7 @@ impl WorldThingSprites {
             position,
             floor_height,
             light_level,
-            colormap: 0,
+            colormap,
             fuzz: actor.flags().shadow,
         })
     }

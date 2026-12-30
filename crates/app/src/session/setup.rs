@@ -25,7 +25,7 @@ use crate::screen::{ScreenArt, ScreenPictures};
 use crate::startup::{Startup, StartupScene, TitleStartup};
 use crate::timing::StartupPhases;
 use crate::ui::{ScreenUi, ScreenUiId};
-use redlink_scene::{WaterColormaps, WorldThingSprites};
+use redlink_scene::{SectorColormaps, WaterColormaps, WorldThingSprites};
 use redlink_ui::HudArt;
 
 pub(super) fn new(
@@ -56,6 +56,7 @@ struct SessionSetup {
     map_naming_scheme: Option<MapNamingScheme>,
     view_palettes: Vec<ViewPalette>,
     water_colormaps: WaterColormaps,
+    sector_colormaps: SectorColormaps,
     title: bool,
     did_secret: bool,
     song: Option<LevelSong>,
@@ -132,6 +133,7 @@ impl SessionSetup {
             map_naming_scheme: None,
             view_palettes: Vec::new(),
             water_colormaps: WaterColormaps::default(),
+            sector_colormaps: SectorColormaps::default(),
             title: false,
             did_secret: false,
             song: None,
@@ -208,6 +210,7 @@ impl SessionSetup {
             map_naming_scheme: Some(map_naming_scheme),
             view_palettes,
             water_colormaps: startup.water_colormaps,
+            sector_colormaps: startup.sector_colormaps,
             title: false,
             did_secret: startup.saved.did_secret,
             song: startup.saved.song,
@@ -287,6 +290,7 @@ impl SessionSetup {
             ui,
             view_palettes,
             water_colormaps,
+            sector_colormaps,
             title,
             did_secret,
             song,
@@ -360,6 +364,7 @@ impl SessionSetup {
             world_things,
             view_palettes,
             water_colormaps,
+            sector_colormaps,
             water_colormap: None,
             // A previous session may leave a tinted palette behind.
             applied_palette: None,

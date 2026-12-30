@@ -102,11 +102,49 @@
 //!     renderer: &mut Renderer<'_>,
 //! ) -> Result<(), RenderError> {
 //!     let colormap = colormaps.at(level, camera, view);
-//!     let palettes = colormap.and_then(|colormap| colormaps.palettes(colormap));
-//!     match palettes.unwrap_or(normal).get(flash) {
-//!         Some(palette) => renderer.set_palette(&palette.plain, &palette.lit),
-//!         None => Ok(()),
-//!     }
+//!     let water = colormap.and_then(|colormap| colormaps.palettes(colormap)?.get(flash));
+//!     let Some(normal) = normal.get(flash) else { return Ok(()) };
+//!     // The sectors with a colormap of their own keep it.
+//!     let palette = water.map(|water| water.with_sector_colormaps(normal));
+//!     let palette = palette.as_ref().unwrap_or(normal);
+//!     renderer.set_palette(&palette.plain, &palette.lit)
+//! }
+//! ```
+//!
+//! ## Color sectors
+//!
+//! ID24's lines give sectors a colormap of their own. Decode them with the
+//! level, before the upload, because they add rows to the colormap of the
+//! assets. Then complete the lights of each frame after the deep water, and
+//! pass them to the sprites with [`ThingFrame::sector_colormaps`].
+//!
+//! ```
+//! use redlink_engine::RuntimeLevel;
+//! use redlink_render::SceneAssets;
+//! use redlink_render::mesh::MapScene;
+//! use redlink_resources::{
+//!     DecodedMap, Palette, PaletteSet, ResourceError, ResourceStore,
+//! };
+//! use redlink_scene::SectorColormaps;
+//!
+//! fn decode(
+//!     resources: &ResourceStore,
+//!     map: &DecodedMap,
+//!     level: &RuntimeLevel,
+//!     palette: &Palette,
+//!     palettes: &PaletteSet,
+//!     assets: &mut SceneAssets,
+//! ) -> Result<SectorColormaps, ResourceError> {
+//!     SectorColormaps::decode(resources, map, level, palette, palettes, assets)
+//! }
+//!
+//! fn complete_lights(
+//!     scene: &MapScene,
+//!     level: &RuntimeLevel,
+//!     colormaps: &SectorColormaps,
+//!     lights: &mut [i32],
+//! ) {
+//!     scene.set_sector_colormaps(colormaps.first_rows(level), lights);
 //! }
 //! ```
 //!
@@ -177,6 +215,7 @@
 
 mod deep_water;
 mod prepare;
+mod sector_colormaps;
 mod sprites;
 mod water_colormaps;
 
@@ -185,5 +224,6 @@ pub use prepare::{
     ScenePreparationError, build_level_mesh, decode_level_assets,
     texture_scrolls,
 };
+pub use sector_colormaps::SectorColormaps;
 pub use sprites::{ThingFrame, WorldThingSprites};
 pub use water_colormaps::WaterColormaps;

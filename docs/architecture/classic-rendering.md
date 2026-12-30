@@ -352,6 +352,21 @@ rows.
 then draws no floor. Below the surface seen from a dry sector, the original already takes the control sector's light;
 Redlink does so only in the views above, as Helion does.
 
+### Decision: the colormaps of sectors are rows after the game's
+
+ID24's lines 2075 to 2081 draw sectors in a colormap of their own (see [line specials](line-specials.md#colored-sectors)).
+Walls, floors, ceilings and things take that of their own sector, and the weapon that of the player's. It replaces a
+colormap of the water, but not those of powers, and the sky keeps the view's.
+
+`SectorColormaps` appends the 32 light rows of each colormap a level names to the lit palettes, once, when the level
+loads. A colormap is then the number of its first row, which the shaders add to the light row. The light table ends with
+that number for each sector, and a vertex names its entry; a sprite carries the number itself. Maps without such lines
+have none of these entries, and vertices are no larger.
+
+A second texture of palette numbers would keep a damage flash from sending these rows again, but costs a lookup more for
+every pixel. The busiest known map names 40 colormaps, which are 1.3 megabytes. A table has at most 2,048 rows, the least
+that every device can hold, and the log names a colormap that no longer fits. Its sectors stay in the view's.
+
 ### Decision: a colormap of the water is another set of palettes
 
 The control line may name colormaps in place of its upper, middle and lower textures: for a view from above, inside and
