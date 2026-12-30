@@ -3,12 +3,12 @@
 use std::collections::{HashMap, HashSet};
 
 use redlink_definitions::actors::ActorClass;
-use redlink_definitions::{GameDefinitions, State};
+use redlink_definitions::{ActorDefinition, GameDefinitions, State};
 use redlink_engine::{MapPoint, RuntimeLevel, RuntimeThing};
 use redlink_render::{MaterialTexels, WorldSprite};
 use redlink_resources::{
-    IndexedImage, LumpName, MapFormat, Namespace, Palette, ResourceStore,
-    Translucency,
+    IndexedImage, LumpName, MapFormat, Namespace, Palette, PaletteTranslation,
+    ResourceStore, Translucency,
 };
 use tracing::warn;
 
@@ -123,14 +123,34 @@ impl SpriteImage {
     }
 }
 
-/// Decodes each sprite lump once, however many frames show it.
+/// The thing whose pictures are decoded.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Shown {
+    /// Its editor number, for warnings.
+    thing_type: Option<u16>,
+    /// The palette translation that gives it its colors.
+    translation: Option<LumpName>,
+}
+
+/// One look of a sprite lump.
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
+struct ImageKey {
+    lump: LumpName,
+    mirrored: bool,
+    translation: Option<LumpName>,
+}
+
+/// Decodes each sprite lump once for each of its looks, however many frames
+/// show it.
 pub(super) struct SpriteDecoder<'a> {
     game: &'static GameDefinitions,
     resources: &'a ResourceStore,
     palette: &'a Palette,
     pub(super) images: Vec<SpriteImage>,
-    /// Index into `images` by lump and whether it is mirrored.
-    indices: HashMap<(LumpName, bool), u32>,
+    /// Index into `images` of each lump, for each of its looks.
+    indices: HashMap<ImageKey, u32>,
+    /// The tables that things named so far, `None` for unusable ones.
+    translations: HashMap<LumpName, Option<PaletteTranslation>>,
     /// Lumps already reported missing or malformed.
     missing: HashSet<LumpName>,
 }
@@ -147,8 +167,24 @@ impl<'a> SpriteDecoder<'a> {
             palette,
             images: Vec::new(),
             indices: HashMap::new(),
+            translations: HashMap::new(),
             missing: HashSet::new(),
         }
+    }
+
+    /// The colors that a thing names or, as in the original, those of the
+    /// player its flags give.
+    fn shown(
+        &self,
+        thing_type: Option<u16>,
+        definition: &ActorDefinition,
+    ) -> Shown {
+        let of_player = || match definition.flags.player_colors {
+            0 => None,
+            player => self.resources.player_translation(player.into()),
+        };
+        let translation = definition.translation.or_else(of_player);
+        Shown { thing_type, translation }
     }
 
     /// Where a map thing stands and what it shows; none for things that the
@@ -165,7 +201,8 @@ impl<'a> SpriteDecoder<'a> {
         let definition = game.static_thing(thing_type)?;
         let spawn = definition.states.spawn;
         let first = game.state(spawn)?;
-        let images = self.state_images(first, thing_type)?;
+        let shown = self.shown(Some(thing_type), definition);
+        let images = self.state_images(first, shown)?;
         let translucency = |state: &State| {
             let own = state.translucency.and_then(|name| tables.get(&name));
             let usual = definition.flags.translucent.then_some(usual);
@@ -181,7 +218,7 @@ impl<'a> SpriteDecoder<'a> {
             .into_iter()
             .filter(|_| repeats)
             .map(|state| SpriteFrame {
-                images: self.state_images(state, thing_type).unwrap_or(images),
+                images: self.state_images(state, shown).unwrap_or(images),
                 duration_tics: u32::try_from(state.tics).unwrap_or(0),
                 bright: state.bright,
                 translucency: translucency(state),
@@ -229,25 +266,31 @@ impl<'a> SpriteDecoder<'a> {
 
     /// The rotations of every sprite frame an actor shows.
     fn actor_images(&mut self, key: ActorImagesKey) -> Vec<ActorFrameImages> {
-        let (sprite_frames, thing_type) = match key {
+        let game = self.game;
+        let (sprite_frames, shown) = match key {
             ActorImagesKey::Class(class) => {
-                let definition = self.game.actor(class);
+                let definition = game.actor(class);
                 (
-                    actor_sprite_frames(self.game, class),
-                    definition.editor_number,
+                    actor_sprite_frames(game, class),
+                    self.shown(definition.editor_number, definition),
                 )
             }
-            ActorImagesKey::EditorNumber(editor_number) => (
-                thing_sprite_frame(self.game, editor_number)
-                    .into_iter()
-                    .collect(),
-                Some(editor_number),
-            ),
+            ActorImagesKey::EditorNumber(editor_number) => {
+                let number = Some(editor_number);
+                (
+                    thing_sprite_frame(game, editor_number)
+                        .into_iter()
+                        .collect(),
+                    game.map_thing(editor_number)
+                        .map(|definition| self.shown(number, definition))
+                        .unwrap_or_default(),
+                )
+            }
         };
         sprite_frames
             .into_iter()
             .filter_map(|(sprite, frame)| {
-                let images = self.rotations(sprite, frame, thing_type)?;
+                let images = self.rotations(sprite, frame, shown)?;
                 Some(ActorFrameImages { sprite, frame, images })
             })
             .collect()
@@ -257,7 +300,7 @@ impl<'a> SpriteDecoder<'a> {
         &mut self,
         sprite: &str,
         frame: char,
-        thing_type: Option<u16>,
+        shown: Shown,
     ) -> Option<[u32; 8]> {
         let mut directions = Vec::with_capacity(8);
         for direction in 1_u8..=8 {
@@ -273,9 +316,9 @@ impl<'a> SpriteDecoder<'a> {
                     (LumpName::parse(&format!("{sprite}{frame}1")).ok()?, false)
                 }
             };
-            let image = self.image(name, thing_type)?;
+            let image = self.image(name, shown)?;
             directions.push(if flipped {
-                self.mirrored_image(name, image)?
+                self.mirrored_image(name, shown, image)?
             } else {
                 image
             });
@@ -287,18 +330,16 @@ impl<'a> SpriteDecoder<'a> {
     fn state_images(
         &mut self,
         state: &State,
-        thing_type: u16,
+        shown: Shown,
     ) -> Option<[u32; 8]> {
         let sprite = self.game.sprite(state.sprite)?;
-        self.rotations(sprite, state.frame_letter()?, Some(thing_type))
+        self.rotations(sprite, state.frame_letter()?, shown)
     }
 
-    fn image(
-        &mut self,
-        name: LumpName,
-        thing_type: Option<u16>,
-    ) -> Option<u32> {
-        if let Some(&image) = self.indices.get(&(name, false)) {
+    fn image(&mut self, name: LumpName, shown: Shown) -> Option<u32> {
+        let Shown { thing_type, translation } = shown;
+        let key = ImageKey { lump: name, mirrored: false, translation };
+        if let Some(&image) = self.indices.get(&key) {
             return Some(image);
         }
         if self.missing.contains(&name) {
@@ -318,13 +359,25 @@ impl<'a> SpriteDecoder<'a> {
         };
         match self.resources.decode_picture_with_palette(id, self.palette) {
             Ok(image) => {
-                let detailed = self.resources.decode_high_resolution(
+                let resources = self.resources;
+                let detailed = resources.decode_high_resolution(
                     name,
                     id.mount(),
                     self.palette,
                 );
-                let image = SpriteImage::from_image(&image, detailed.as_ref());
-                self.add_image((name, false), image)
+                let table = translation.and_then(|name| {
+                    self.translations
+                        .entry(name)
+                        .or_insert_with(|| resources.palette_translation(name))
+                        .as_ref()
+                });
+                let [image, detailed] =
+                    [Some(image), detailed].map(|image| match table {
+                        Some(table) => image.map(|image| table.apply(image)),
+                        None => image,
+                    });
+                let image = SpriteImage::from_image(&image?, detailed.as_ref());
+                self.add_image(key, image)
             }
             Err(error) => {
                 warn!(?thing_type, %error, "map-thing spawn sprite could not be decoded");
@@ -334,20 +387,22 @@ impl<'a> SpriteDecoder<'a> {
         }
     }
 
-    fn mirrored_image(&mut self, name: LumpName, source: u32) -> Option<u32> {
-        if let Some(&image) = self.indices.get(&(name, true)) {
+    fn mirrored_image(
+        &mut self,
+        lump: LumpName,
+        Shown { translation, .. }: Shown,
+        source: u32,
+    ) -> Option<u32> {
+        let key = ImageKey { lump, mirrored: true, translation };
+        if let Some(&image) = self.indices.get(&key) {
             return Some(image);
         }
         let source = self.images.get(usize::try_from(source).ok()?)?;
         let mirrored = mirror_sprite_image(source)?;
-        self.add_image((name, true), mirrored)
+        self.add_image(key, mirrored)
     }
 
-    fn add_image(
-        &mut self,
-        key: (LumpName, bool),
-        image: SpriteImage,
-    ) -> Option<u32> {
+    fn add_image(&mut self, key: ImageKey, image: SpriteImage) -> Option<u32> {
         let Ok(index) = u32::try_from(self.images.len()) else {
             warn!("too many map-thing spawn sprites");
             return None;

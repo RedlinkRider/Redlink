@@ -102,6 +102,9 @@ version 3 only (`GPL-3.0-only`) before.
 - ID24's lines 2082 to 2086 scroll both sides of a wall.
 - `bossaction` in UMAPINFO also takes the DeHackEd number of a thing, as ID24 allows.
 - ID24's exits 2069 to 2074 take away what the player carries.
+- Patches can give things other colors: with ID24's `Translation`, and in any WAD with the original's
+  `TRANSLATION` flags. Some monsters of REKKR, NeoDoom and KDiKDiZD's second part were meant to look
+  different and now do.
 - PNG pictures show in their true colors: walls, floors, skies, things, weapons, menus and screens,
   also in the dark, under colored light and when hurt or invulnerable. Those with only colors of the
   palette look as before.

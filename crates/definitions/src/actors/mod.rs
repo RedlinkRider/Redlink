@@ -294,6 +294,9 @@ pub struct ActorFlags {
     /// Drawn mixed with what is behind it, unless `shadow` is set. Source:
     /// Boom's `MF_TRANSLUCENT`.
     pub translucent: bool,
+    /// The player whose colors it is drawn in, from 1 to 3, where the first
+    /// one is 0 and changes nothing. Source: `MF_TRANSLATION`, two bits.
+    pub player_colors: u8,
     /// Those of MBF21, a word of their own.
     pub mbf21: Mbf21Flags,
     /// Those of ID24, a word of their own.
@@ -374,6 +377,7 @@ impl ActorFlags {
             bounces: bits & 0x2000_0000 != 0,
             friend: bits & 0x4000_0000 != 0,
             translucent: bits & 0x8000_0000 != 0,
+            player_colors: ((bits >> PLAYER_COLORS_SHIFT) & 3) as u8,
             mbf21: self.mbf21,
             id24: self.id24,
         }
@@ -436,6 +440,10 @@ impl ActorFlags {
     }
 }
 
+/// The lower of the two bits that give the colors of a player. Source:
+/// `MF_TRANSSHIFT`.
+const PLAYER_COLORS_SHIFT: u32 = 26;
+
 /// How far the flags of MBF21 are shifted in a saved number, above the 32 of
 /// the original.
 const MBF21_SHIFT: u32 = 32;
@@ -468,9 +476,11 @@ impl From<ActorFlags> for u64 {
         ]
         .into_iter()
         .filter(|&(set, _)| set)
-        .fold(u64::from(flags.mbf21.bits()) << MBF21_SHIFT, |bits, (_, bit)| {
-            bits | bit
-        })
+        .fold(
+            u64::from(flags.mbf21.bits()) << MBF21_SHIFT
+                | u64::from(flags.player_colors & 3) << PLAYER_COLORS_SHIFT,
+            |bits, (_, bit)| bits | bit,
+        )
     }
 }
 

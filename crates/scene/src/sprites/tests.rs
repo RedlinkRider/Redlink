@@ -1,12 +1,13 @@
 use super::decode::{
-    SpriteDecoder, actor_sprite_frames, mirror_sprite_image, thing_sprite_frame,
+    Shown, SpriteDecoder, actor_sprite_frames, mirror_sprite_image,
+    thing_sprite_frame,
 };
 use super::{
     OverheadView, SpriteFrame, SpriteImage, ThingFrame, WorldThingSprites,
     direction_index, frame_for_tick, sprite_in_view, world_position,
 };
 use crate::SectorColormaps;
-use redlink_definitions::{GameDefinitions, State};
+use redlink_definitions::{ActorDefinition, GameDefinitions, State};
 use redlink_engine::{
     CompatLevel, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, World,
 };
@@ -267,7 +268,7 @@ fn a_frame_that_lacks_a_rotation_shows_another_of_its_own() {
     let (_, palette) = resources.decode_game_palettes().unwrap();
     let mut decoder =
         SpriteDecoder::new(GameDefinitions::builtin(), &resources, &palette);
-    let found = decoder.rotations("XKEL", 'E', None).unwrap();
+    let found = decoder.rotations("XKEL", 'E', Shown::default()).unwrap();
     let [front, right, _, _, back, _, _, left] = found;
     assert_eq!(front, right);
     assert_ne!(back, right);
@@ -480,17 +481,13 @@ fn a_thing_is_lit_by_the_planes_of_its_sector() {
     assert_eq!(frame.light_on_bodies(&level, room), Some(100));
 }
 
-/// How the imp and the stimpack of the room mix with what is behind them,
-/// after `change` to the game.
-fn translucencies(
-    change: impl FnOnce(&mut GameDefinitions),
-) -> Option<[Option<Translucency>; 2]> {
-    let mut renderer = headless_renderer()?;
+/// The room with its imp and stimpack, after `change` to the game.
+fn level_after(change: impl FnOnce(&mut GameDefinitions)) -> RuntimeLevel {
     let mut game = GameDefinitions::builtin().clone();
     change(&mut game);
     let map = room::map();
     let profile = RuntimeLevel::start_profile(&map, CompatLevel::Boom);
-    let level = RuntimeLevel::start(
+    RuntimeLevel::start(
         &map,
         profile,
         Box::leak(Box::new(game)),
@@ -499,7 +496,16 @@ fn translucencies(
         Default::default(),
         None,
     )
-    .unwrap();
+    .unwrap()
+}
+
+/// How the imp and the stimpack of the room mix with what is behind them,
+/// after `change` to the game.
+fn translucencies(
+    change: impl FnOnce(&mut GameDefinitions),
+) -> Option<[Option<Translucency>; 2]> {
+    let mut renderer = headless_renderer()?;
+    let level = level_after(change);
     let mut resources = ResourceStore::new();
     let pictures = sprite_wad(&["STIMA0", "TROOA0"]);
     resources.mount_wad_bytes("test.wad", pictures).unwrap();
@@ -532,13 +538,21 @@ fn translucencies(
 
 /// Marks the thing with this editor number translucent.
 fn make_translucent(game: &mut GameDefinitions, editor_number: u16) {
+    change_thing(game, editor_number, |thing| thing.flags.translucent = true);
+}
+
+fn change_thing(
+    game: &mut GameDefinitions,
+    editor_number: u16,
+    change: impl FnOnce(&mut ActorDefinition),
+) {
     let number = (1..200)
         .find(|&it| {
             game.thing(it).unwrap().editor_number == Some(editor_number)
         })
         .unwrap();
     let mut thing = *game.thing(number).unwrap();
-    thing.flags.translucent = true;
+    change(&mut thing);
     game.replace_thing(number, thing);
 }
 
@@ -574,4 +588,55 @@ fn a_frame_mixes_as_the_table_it_names_says() {
     // One that is missing counts as the usual one.
     let missing = translucencies(|game| name_table(game, 2011, "NOTHING"));
     assert_eq!(missing, Some([None, Some(Translucency::default())]));
+}
+
+#[test]
+fn things_of_one_sprite_show_it_in_the_colors_each_names() {
+    // Tables that turn the pictures' color 7 into another one.
+    let table = |color: u8| {
+        let mut table: Vec<_> = (0..=u8::MAX).collect();
+        table[7] = color;
+        format!(
+            "{{\"type\": \"translation\", \"version\": \"1.0.0\", \
+             \"metadata\": {{}}, \"data\": {{\"table\": {table:?}}}}}"
+        )
+    };
+    let mut resources = ResourceStore::new();
+    let pictures = sprite_wad(&["TROOA0"]);
+    resources.mount_wad_bytes("test.wad", pictures).unwrap();
+    let lumps = [("PINK", table(8)), ("T_BROWN", table(9))]
+        .map(|(name, text)| (name, text.into_bytes()));
+    resources.mount_wad_bytes("colors.wad", wad_of(&lumps)).unwrap();
+    let (_, palette) = resources.decode_game_palettes().unwrap();
+    // The colors of the imp, and of a stimpack that looks like one.
+    let colors = |change: fn(&mut ActorDefinition)| {
+        let level = level_after(|game| {
+            let looks = |game: &GameDefinitions, number| {
+                game.map_thing(number).unwrap().states.spawn
+            };
+            let imp = *game.state(looks(game, 3001)).unwrap();
+            let own = looks(game, 2011);
+            game.replace_state(own, State { next: own, ..imp });
+            change_thing(game, 3001, change);
+        });
+        let sprites = WorldThingSprites::decode(&resources, &level, &palette);
+        let mut colors: Vec<_> =
+            sprites.images.iter().map(|it| it.texels.texels[0]).collect();
+        colors.sort_unstable();
+        colors
+    };
+    assert_eq!(colors(|_| {}), [7]);
+    assert_eq!(colors(|imp| imp.flags.player_colors = 2), [7, 9]);
+    assert_eq!(
+        colors(|imp| {
+            imp.flags.player_colors = 2;
+            imp.translation = LumpName::parse("PINK").ok();
+        }),
+        [7, 8]
+    );
+    // Without that table, they stay as they are.
+    assert_eq!(
+        colors(|imp| imp.translation = LumpName::parse("NONE").ok()),
+        [7, 7]
+    );
 }

@@ -174,8 +174,10 @@ a patch does.
 
 Patches for ID24 may add strings whose names start with `USER_`. The `Pickup` properties say what [an item](../architecture/actors.md)
 gives, and `ID24 Bits` whether it stays and whether a monster rises again. `Min respawn tics`, `Respawn dice` and
-`Self damage factor` work too, and `Tranmap` says how a frame mixes with what is behind it, also for a weapon in hand;
-`Translation` is read, but does nothing yet.
+`Self damage factor` work too, and `Tranmap` says how a frame mixes with what is behind it, also for a weapon in hand.
+`Translation` gives a thing other colors, by a lump or a built-in table. In any WAD, the original's two `TRANSLATION` flags give it those of
+a player, as `GAMECONF` or the original has them. An action function that changes these flags does not change its colors.
+True color pictures keep theirs.
 The new properties of ammunition work, but for deathmatch, which Redlink does not have. A dropped box or backpack gives
 as much as another, as in the original, unless the patch sets `Dropped box ammo` or `Dropped backpack ammo`.
 `Dropped item` works in any WAD but those whose `COMPLVL` or `GAMECONF` asks for a level before

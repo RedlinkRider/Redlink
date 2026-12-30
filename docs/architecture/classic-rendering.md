@@ -47,6 +47,14 @@ The player's view palette (see the glossary) switches the whole screen to anothe
 rewritten in place from colours prepared for all 14 palettes at load. The pain, pickup and radiation suit tints use
 PLAYPAL's own colours.
 
+### Decision: things of other colors are other pictures
+
+A thing that a patch gives other colors gets pictures of its own when the level loads: `SpriteDecoder` applies the
+[palette translation](../glossary.md) to the palette indices and keeps the result by lump, mirroring and table. Things of
+one sprite can so stand side by side in different colors, and drawing knows nothing of it. The original instead
+translates each column as it draws (`R_DrawTranslatedColumn`). A table for each thing in the shader would do the same,
+but needs another lookup for every texel of every thing, to save a few small pictures.
+
 ### Decision: true colors under the COLORMAP
 
 A PNG may have colors that the palette lacks. Such a picture is uploaded with a second texture that holds them, and the
