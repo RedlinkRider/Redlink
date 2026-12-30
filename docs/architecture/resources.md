@@ -123,7 +123,8 @@ lumps already contain palette indices and need no palette during decoding.
 
 Classic `PNAMES` plus `TEXTURE1`/`TEXTURE2` definitions are composed into a mount-aware wall-texture catalog. Later
 definitions replace earlier definitions with the same name, while patch pictures resolve through the final mounted
-namespace. This permits a PWAD texture to reuse or override an IWAD patch without synthesizing a merged WAD. A mount's
+namespace. This permits a PWAD texture to reuse or override an IWAD patch without synthesizing a merged WAD. A picture
+between ZDoom's markers `HI_START` and `HI_END` is a larger version of the picture of its name. It does not replace that one yet, and is only used as a patch where nothing else has the name. A mount's
 latest `PNAMES` table applies to its texture definitions; a mount without one inherits the last earlier table. The
 catalog validates every definition, bounds composites by `crustywad`'s configured pixel limit, and resolves every
 referenced patch. Patch pictures decode in parallel across the available cores. A malformed definition or unresolved
@@ -271,7 +272,8 @@ The Redlink resource crate owns:
 * The lumps every scene needs, found by name: `PLAYPAL`, `COLORMAP`, and Boom's `ANIMATED` and `SWITCHES`.
 * Precedence rules: later mounted resources override earlier resources.
 * Duplicate-name behavior while preserving original directory order.
-* Classic marker namespaces such as sprites, flats, patches and colormaps.
+* Classic marker namespaces such as sprites, flats, patches and colormaps, and ZDoom's for textures and high-resolution
+  pictures.
 * Archive-independent, stable resource identifiers.
 * Source-aware errors and warnings identifying the mount, entry and operation.
 * Lookup indexes and decoded-resource caches justified by actual consumers.

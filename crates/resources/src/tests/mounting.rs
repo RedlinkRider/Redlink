@@ -43,6 +43,36 @@ fn marker_blocks_assign_namespaces() {
 }
 
 #[test]
+fn high_resolution_pictures_do_not_replace_what_they_stand_for() {
+    let mut store = ResourceStore::new();
+    let lumps: &[(&str, &[u8])] = &[
+        ("TITLEPIC", b"normal"),
+        ("P_START", b""),
+        ("BRICK", b"normal"),
+        ("P_END", b""),
+        ("HI_START", b""),
+        ("TITLEPIC", b"large"),
+        ("BRICK", b"large"),
+        ("GRAYWALL", b"large"),
+        ("HI_END", b""),
+        ("AFTER", b"normal"),
+    ];
+    store.mount_wad_bytes("test", wad(lumps)).unwrap();
+    let name = |name| LumpName::parse(name).unwrap();
+    let bytes = |id: Option<ResourceId>| store.bytes(id.unwrap()).unwrap();
+
+    for picture in ["TITLEPIC", "AFTER"] {
+        let found = store.find(Namespace::Global, name(picture));
+        assert_eq!(bytes(found), b"normal");
+    }
+    let large = store.find(Namespace::HighResolution, name("TITLEPIC"));
+    assert_eq!(bytes(large), b"large");
+    assert_eq!(bytes(store.find_latest_patch(name("BRICK"))), b"normal");
+    // Nothing else has this name.
+    assert_eq!(bytes(store.find_latest_patch(name("GRAYWALL"))), b"large");
+}
+
+#[test]
 fn names_are_ascii_and_eight_bytes_or_less() {
     assert_eq!(LumpName::parse("titlepic").unwrap().as_str(), "TITLEPIC");
     assert!(matches!(

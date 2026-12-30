@@ -32,6 +32,10 @@ pub enum Namespace {
     Colormaps,
     /// Lumps between texture markers.
     Textures,
+    /// Lumps between high-resolution markers: larger pictures for walls,
+    /// flats, sprites and screens of the same name. Source: ZDoom's
+    /// `HI_START`.
+    HighResolution,
 }
 
 /// The WAD container kind recorded in its header.
@@ -524,6 +528,8 @@ impl ResourceStore {
             .get(sprite, frame, rotation)
     }
 
+    /// The patch of this name. A high-resolution picture only counts where
+    /// there is nothing that it could stand for.
     pub(crate) fn find_latest_patch(
         &self,
         name: LumpName,
@@ -533,6 +539,7 @@ impl ResourceStore {
             .filter_map(|namespace| self.resolved.get(&(namespace, name)))
             .copied()
             .max_by_key(|id| (id.mount.0, id.entry))
+            .or_else(|| self.find(Namespace::HighResolution, name))
     }
 
     pub(crate) fn resolved_in_namespace(
@@ -828,6 +835,7 @@ fn range_marker_start(name: LumpName) -> Option<Namespace> {
         "P_START" | "PP_START" => Some(Namespace::Patches),
         "C_START" | "CC_START" => Some(Namespace::Colormaps),
         "TX_START" => Some(Namespace::Textures),
+        "HI_START" => Some(Namespace::HighResolution),
         _ => None,
     }
 }
@@ -840,6 +848,7 @@ fn range_marker_end(name: LumpName, namespace: Namespace) -> bool {
             | ("P_END" | "PP_END", Namespace::Patches)
             | ("C_END" | "CC_END", Namespace::Colormaps)
             | ("TX_END", Namespace::Textures)
+            | ("HI_END", Namespace::HighResolution)
     )
 }
 
