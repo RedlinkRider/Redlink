@@ -57,7 +57,7 @@ pub enum SurfaceKind {
     Plane,
     /// Sky backdrop: sampled by view direction at full brightness. The light
     /// sector of such a vertex is unused. Its texture coordinates are the
-    /// offsets, in texels, of a [`SkyProjection::Transferred`] sky, and
+    /// offsets, in texels, of a [`SkySource::Transferred`] sky, and
     /// unused by the map's.
     Sky,
 }
