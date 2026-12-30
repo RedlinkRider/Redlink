@@ -1,12 +1,12 @@
 //! What the blocks of a patch change in the game's definitions.
 
 use redlink_definitions::actors::{
-    ActionFunction, ActorFlags, AmmoType, Mbf21Flag, Mbf21Flags, WeaponFlag,
-    WeaponFlags, WeaponType,
+    ActionFunction, ActorFlags, AmmoType, Id24Flag, Id24Flags, Mbf21Flag,
+    Mbf21Flags, WeaponFlag, WeaponFlags, WeaponType,
 };
 use redlink_definitions::{
     ActorDefinition, AmmoDefinition, CompatibilityStandard, GameDefinitions,
-    NameTable, SoundId, SpriteId, State, StateArguments, StateId,
+    LumpName, NameTable, SoundId, SpriteId, State, StateArguments, StateId,
     WeaponDefinition, is_string_name,
 };
 
@@ -26,7 +26,11 @@ const INFIGHTING_ON: i32 = 221;
 /// Source: `STATEF_SKILL5FAST`.
 const SKILL5_FAST: u32 = 0x1;
 /// The properties MBF21 added to things, states and weapons, in lower case.
-const MBF21_PROPERTIES: [&str; 8] = [
+///
+/// `Dropped item` is ID24's, but older ports have it too, so it counts from
+/// here on, as in Helion.
+const MBF21_PROPERTIES: [&str; 9] = [
+    "dropped item",
     "infighting group",
     "projectile group",
     "splash group",
@@ -281,9 +285,66 @@ fn change_thing_mbf21(
                 Some(number(property)?).filter(|&speed| speed >= 0);
         }
         "melee range" => thing.melee_range = map_units(number(property)?),
+        _ => return change_thing_id24(thing, property, game),
+    }
+    Ok(())
+}
+
+/// Source: the ID24 specification's names for what it adds to things.
+fn change_thing_id24(
+    thing: &mut ActorDefinition,
+    property: &Property,
+    game: &GameDefinitions,
+) -> Change {
+    let pickup = &mut thing.pickup;
+    match property.name.to_ascii_lowercase().as_str() {
+        "id24 bits" => {
+            let bit = |name: &str| Id24Flag::from_name(name).map(Id24Flag::bit);
+            let (bits, unknown) = flag_bits(property, bit);
+            thing.flags.id24 = Id24Flags::from_bits(bits);
+            return unknown;
+        }
+        "dropped item" => {
+            let item = optional_number(property)?;
+            if item.is_some_and(|item| game.thing_or_new(item).is_none()) {
+                return Err(missing(property));
+            }
+            thing.drop_item = item;
+        }
+        "min respawn tics" => thing.respawning.min_tics = number(property)?,
+        "respawn dice" => thing.respawning.dice = number(property)?,
+        "pickup ammo type" => pickup.ammo = optional_number(property)?,
+        "pickup ammo category" => {
+            pickup.ammo_category = optional_number(property)?;
+        }
+        "pickup weapon type" => pickup.weapon = optional_number(property)?,
+        "pickup item type" => pickup.item = optional_number(property)?,
+        "pickup bonus count" => pickup.flash = number(property)?,
+        "pickup sound" => pickup.sound = sound(property, game)?,
+        "pickup message" => {
+            let name = property.value.to_ascii_uppercase();
+            // Definitions stay in memory until the program ends, as do these.
+            pickup.message = (!name.is_empty()).then(|| &*name.leak());
+        }
+        "translation" => thing.translation = Some(lump_name(property)?),
+        "self damage factor" => {
+            thing.self_damage = f64::from(number(property)?) / 65_536.0;
+        }
         _ => return Err(unsupported(&property.name)),
     }
     Ok(())
+}
+
+/// A number, unless it is -1, which stands for none.
+fn optional_number(property: &Property) -> Result<Option<u32>, ProblemKind> {
+    let number = number(property)?;
+    Ok((number != -1).then_some(number.cast_unsigned()))
+}
+
+fn lump_name(property: &Property) -> Result<LumpName, ProblemKind> {
+    let name = property.value.split_whitespace().next().unwrap_or_default();
+    let lump = LumpName::parse(name).ok().filter(|_| !name.is_empty());
+    lump.ok_or_else(|| ProblemKind::NotAName(name.to_owned()))
 }
 
 /// Boom's patches may name the flags instead of adding up their numbers. A
@@ -382,6 +443,7 @@ fn change_state(
             changed.fast = bits & SKILL5_FAST != 0;
             return unknown;
         }
+        "tranmap" => changed.translucency = Some(lump_name(property)?),
         _ => return Err(unsupported(&property.name)),
     }
     Ok(())
@@ -546,16 +608,19 @@ fn name_action(game: &mut GameDefinitions, property: &Property) -> Change {
 }
 
 /// Returns the names of the strings that Redlink does not show. Other ports
-/// have many more than the original, so a patch may well have dozens.
+/// have many more than the original, so a patch may well have dozens. Those of
+/// ID24 may add their own, whose names start with `USER_`.
 /// Source: `deh_procStrings` of Boom.
 fn change_strings(
     game: &mut GameDefinitions,
     strings: &[Property],
 ) -> Vec<String> {
+    let id24 = game.newest_standard().includes(CompatibilityStandard::Id24);
     let mut unknown = Vec::new();
     for Property { name, value, .. } in strings {
         let name = name.to_ascii_uppercase();
-        if is_string_name(&name) {
+        let is_own = id24 && name.starts_with("USER_");
+        if is_own || is_string_name(&name) {
             game.replace_string(&name, value);
         } else {
             unknown.push(name);

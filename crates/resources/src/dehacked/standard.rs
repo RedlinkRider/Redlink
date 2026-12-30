@@ -117,9 +117,12 @@ impl BlockKind {
     }
 
     /// Whether a property has the number of a row of ID24, in its name or as
-    /// its value.
+    /// its value, or the name of a string that only ID24 lets patches have.
     fn names_id24_row(&self, property: &Property) -> bool {
         let name = property.name.to_ascii_lowercase();
+        if *self == Self::Strings {
+            return name.starts_with("user_") || name.starts_with("id24_");
+        }
         let number = match self {
             // Flags may be any number.
             Self::Thing(_) | Self::Frame(_) | Self::Weapon(_)

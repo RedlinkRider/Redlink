@@ -83,7 +83,7 @@ What they use comes first, the rest of the specification after it:
   - [x] Thing numbers of 32 bits, which ID24 writes as negative ones.
   - [x] ID24's own sprites, sounds, states and things as tables.
   - [x] Those things in the game, but only for ID24.
-  - [ ] The new fields of things and frames, and `USER_` strings.
+  - [x] The new fields of things and frames, and `USER_` strings.
   - [ ] Pickups by field instead of sprite.
   - [ ] Respawn and self damage.
   - [ ] The new fields of ammunition.

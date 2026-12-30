@@ -8,7 +8,9 @@ use redlink_definitions::{
     StateId, ThingGroups, WeaponDefinition, WeaponFirstStates,
 };
 
-use super::{BlockKind, Patch, Property};
+use super::{BlockKind, Patch, Problem, ProblemKind, Property};
+
+mod id24;
 
 fn problems(patch: &Patch) -> Vec<String> {
     patch.problems.iter().map(ToString::to_string).collect()

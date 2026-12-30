@@ -5,9 +5,10 @@ use redlink_definitions::NameTable;
 use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property};
 
 /// Lines that say something about the patch itself, or only to other
-/// programs. The last two are WhackEd's.
-const PREAMBLE: [&str; 4] =
-    ["Patch File", "Doom version", "Engine config", "IWAD"];
+/// programs. Two are WhackEd's. `Valid hashes`, of ID24, lists the patches this
+/// one was tested with, but by its specification none can match yet.
+const PREAMBLE: [&str; 5] =
+    ["Patch File", "Doom version", "Engine config", "IWAD", "Valid hashes"];
 
 impl Patch {
     /// Reads the text of a patch. See the [example](Self).

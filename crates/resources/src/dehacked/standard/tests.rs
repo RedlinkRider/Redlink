@@ -21,6 +21,7 @@ fn rows_and_properties_of_id24_show_that_a_patch_needs_it() {
         "Frame 5\nTranmap = GLASS",
         "Weapon 1\nSlot = 3",
         "Ammo 1\nBox ammo = 3",
+        "[STRINGS]\nUSER_PIZZA = Yum",
     ] {
         assert!(needs_id24(text), "{text}");
     }

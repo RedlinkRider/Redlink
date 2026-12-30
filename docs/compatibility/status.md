@@ -158,6 +158,11 @@ If a WAD's `GAMECONF` or a patch asks for ID24, the game has ID24's 61 things, s
 states, sprites and sounds. Their pictures and sounds are in `id24res.wad` or Freedoom's `fd24res.wad`; without a picture
 a thing cannot be seen, but is there. ID24's items cannot be picked up yet, and what should be see-through is solid.
 
+Patches for ID24 may add strings whose names start with `USER_`. Their new properties of things and frames are read, but do
+nothing yet, except `Dropped item`: that one works in any WAD but those whose `COMPLVL` or `GAMECONF` asks for a level before
+MBF21. The specification wants it only under ID24; Redlink follows Helion, as older ports have it too.
+`Valid hashes` refuses no patch: by the specification itself, hashes cannot match yet.
+
 Patches can add states, things, sprites and sounds under any number up to 2147483647, as with DSDHacked.
 Those of DEHEXTRA have their names, such as `SP00` and `DSFRE000`, from the start. A WAD whose `COMPLVL` asks for an older
 level cannot use them.
