@@ -172,7 +172,7 @@ pub struct RuntimeActor {
     /// `None` when no direction is open.
     pub(crate) move_direction: Option<MoveDirection>,
     /// Steps left before `Chase` picks a new direction.
-    pub(crate) move_count: i16,
+    pub(crate) move_count: i32,
     /// Tics left before a woken monster may fire a missile attack.
     pub(crate) reaction_time: i32,
     /// Set by a missile attack so the next `Chase` moves instead.

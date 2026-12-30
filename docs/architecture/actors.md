@@ -426,10 +426,12 @@ Each follows the action function of the same name, with its classic numbers:
   boss actions replace it: they name the class themselves and do what a line of their special and tag does.
 * **MBF21 groups** (`ThingGroups`): things of one group do not turn on each other, hurt each other with missiles or hurt
   each other with splash damage. A projectile group takes the place of the species.
+* **Self damage factor**, from ID24: the part of a missile's splash damage that hurts who fired it.
 * **Rippers** (`rip_bodies`): a missile with the `RIP` flag hurts every body it passes through after each move, without
   pushing it, and ends only at walls and at what it cannot hurt.
 * **Nightmare respawn**: a counted monster's corpse that has lain 12 seconds gets a 5 in 256 chance every 32 tics to
-  rise at its map spot, with teleport fog, unless the spot is blocked. `--respawn` turns it on at any skill.
+  rise at its map spot, with teleport fog, unless the spot is blocked. `--respawn` turns it on at any skill. A patch for
+  ID24 can change the wait and the chance of a class, or keep it dead (`Respawning`).
 * **Fast monsters**: on Nightmare or with `--fast`, states marked fast last half as long and some missiles fly faster.
 
 ## Player weapon

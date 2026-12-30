@@ -4,22 +4,19 @@ use crate::level::{
     ActorId, ActorState, MapPoint, PositionQueryInput, RuntimeActor,
     RuntimeActorSpawn, RuntimeLevel, SightBody, SkillLevel, query_position,
 };
-use redlink_definitions::actors::StateLabel;
+use redlink_definitions::Respawning;
+use redlink_definitions::actors::{Id24Flag, StateLabel};
 
-/// Tics a corpse lies before it may rise. Source: `12*TICRATE` in
-/// `P_MobjThinker`.
-const RESPAWN_DELAY_TICS: i16 = 12 * 35;
 /// Tics between a lying corpse's chances to rise.
 const RESPAWN_CHECK_TICS: u32 = 32;
-/// A corpse rises when the random byte is at most this, 5 in 256.
-const RESPAWN_CHANCE: u8 = 4;
 /// Reaction time of a monster that rose again. Source: `P_NightmareRespawn`.
 const RESPAWN_REACTION_TICS: i32 = 18;
 
 impl RuntimeLevel {
     /// Classic Nightmare respawn in `P_MobjThinker`, for an actor whose
     /// state lasts forever: a counted monster's corpse that has lain 12
-    /// seconds gets a 5 in 256 chance every 32 tics to rise at its map spot.
+    /// seconds gets a 5 in 256 chance every 32 tics to rise at its map spot,
+    /// unless ID24's properties of its class say otherwise.
     /// One the map did not hold rises in MBF21 alone.
     pub(super) fn count_down_respawn(
         &mut self,
@@ -30,14 +27,19 @@ impl RuntimeLevel {
             return;
         }
         let Some(corpse) = self.actor_mut(id) else { return };
-        let counted = corpse.flags.count_kill;
-        if corpse.is_alive() || !counted {
+        let flags = corpse.flags;
+        let rises = flags.count_kill && !flags.id24.has(Id24Flag::NoRespawn);
+        if corpse.is_alive() || !rises {
             return;
         }
+        let Respawning { min_tics, dice } = corpse
+            .state
+            .map(|state| state.definition().respawning)
+            .unwrap_or_default();
         corpse.move_count = corpse.move_count.saturating_add(1);
-        if corpse.move_count < RESPAWN_DELAY_TICS
+        if corpse.move_count < min_tics
             || !self.level_tics().is_multiple_of(RESPAWN_CHECK_TICS)
-            || self.random_mut().byte() > RESPAWN_CHANCE
+            || i32::from(self.random_mut().byte()) > dice
         {
             return;
         }

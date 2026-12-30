@@ -1,6 +1,7 @@
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody, SkillLevel};
-use redlink_definitions::actors::ActorClass;
+use redlink_definitions::actors::{ActorClass, Id24Flag, Id24Flags};
+use redlink_definitions::{ActorDefinition, GameDefinitions, Respawning};
 
 const ZOMBIEMAN: u16 = 3004;
 /// Long enough for a corpse to lie 12 seconds and then win its chance.
@@ -128,4 +129,41 @@ fn a_monster_the_map_did_not_hold_rises_where_it_died_in_mbf21() {
             assert_eq!(monster.position(), point(100., 50.));
         }
     }
+}
+
+/// As [`corpse_room`] on Nightmare, for zombiemen that rise as `change` says.
+fn changed_corpse_room(
+    change: impl FnOnce(&mut ActorDefinition),
+) -> (RuntimeLevel, ActorId) {
+    let mut game = GameDefinitions::builtin().clone();
+    let mut thing = *game.actor(ActorClass::ZombieMan);
+    change(&mut thing);
+    game.replace_thing(2, thing);
+    let (mut level, corpse) = corpse_room(SkillLevel::Nightmare);
+    level.remove_actor(corpse);
+    level.set_test_definitions(Box::leak(Box::new(game)));
+    let id = level.add_test_monster(point(0., 0.), ZOMBIEMAN);
+    level.damage_actor(id, 20, None);
+    (level, id)
+}
+
+#[test]
+fn the_class_says_when_it_rises_and_whether() {
+    let (mut level, _) = changed_corpse_room(|zombie| {
+        zombie.respawning = Respawning { min_tics: 70, dice: 255 };
+    });
+    // The first try after two seconds wins.
+    assert!((70..70 + 64).contains(&wait_for_rise(&mut level, None).unwrap()));
+    let (mut level, _) = changed_corpse_room(|zombie| {
+        zombie.respawning = Respawning { min_tics: 2_100, dice: 255 };
+    });
+    assert!(wait_for_rise(&mut level, None).unwrap() >= 2_100);
+    let (mut level, _) = changed_corpse_room(|zombie| {
+        zombie.respawning.dice = -1;
+    });
+    assert_eq!(wait_for_rise(&mut level, None), None);
+    let (mut level, _) = changed_corpse_room(|zombie| {
+        zombie.flags.id24 = Id24Flags::from_bits(Id24Flag::NoRespawn.bit());
+    });
+    assert_eq!(wait_for_rise(&mut level, None), None);
 }

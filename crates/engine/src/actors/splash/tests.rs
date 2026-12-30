@@ -1,6 +1,9 @@
 use super::Blast;
-use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
-use redlink_definitions::actors::ActorClass;
+use crate::level::{
+    ActorId, ActorState, ActorTarget, MapPoint, RuntimeLevel, SightBody,
+};
+use redlink_definitions::GameDefinitions;
+use redlink_definitions::actors::{ActorClass, StateLabel};
 
 const CYBERDEMON: u16 = 16;
 const IMP: u16 = 3001;
@@ -173,4 +176,42 @@ fn bullets_leave_a_puff_on_a_barrel_instead_of_blood() {
         classes(&level),
         [ActorClass::ExplosiveBarrel, ActorClass::BulletPuff]
     );
+}
+
+/// The damage that a rocket's blast does to the player and to an imp, both at
+/// the same distance, by who fired it.
+fn blast(factor: f64, by_player: bool) -> (u16, u16) {
+    let (mut level, cyberdemon) = room();
+    level.remove_actor(cyberdemon);
+    let mut game = GameDefinitions::builtin().clone();
+    let mut rocket = *game.actor(ActorClass::Rocket);
+    rocket.self_damage = factor;
+    game.replace_thing(rocket.class.thing_number().unwrap(), rocket);
+    level.set_test_definitions(Box::leak(Box::new(game)));
+    let imp = level.add_test_monster(point(100., 0.), IMP);
+    let player = player_at(-100., 0.);
+    let state = ActorState::enter(
+        level.definitions(),
+        ActorClass::Rocket,
+        StateLabel::Spawn,
+    );
+    let rocket = level.add_test_monster(point(0., 0.), BARREL);
+    let shooter =
+        if by_player { ActorTarget::Player } else { ActorTarget::Actor(imp) };
+    let body = level.actor_mut(rocket).unwrap();
+    body.state = state;
+    body.shooter = Some(shooter);
+    level.radius_damage(rocket, 100, 128, Some(player));
+    let hits: Vec<_> = level.take_player_damage();
+    let lost = 60 - level.actor(imp).unwrap().health();
+    (hits.iter().sum(), u16::try_from(lost).unwrap())
+}
+
+#[test]
+fn a_missile_hurts_who_fired_it_by_its_own_factor() {
+    let (player, imp) = blast(1., true);
+    assert!(player > 1 && imp > 1);
+    assert_eq!(blast(0.5, true), (player / 2, imp));
+    assert_eq!(blast(0.5, false), (player, imp / 2));
+    assert_eq!(blast(0., true), (0, imp));
 }

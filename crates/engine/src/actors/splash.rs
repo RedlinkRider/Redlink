@@ -2,7 +2,8 @@
 
 use super::damage::DamageSource;
 use crate::level::{
-    ActorId, MapPoint, PLAYER_RADIUS, RuntimeActor, RuntimeLevel, SightBody,
+    ActorId, ActorTarget, MapPoint, PLAYER_RADIUS, RuntimeActor, RuntimeLevel,
+    SightBody,
 };
 use redlink_definitions::actors::Mbf21Flag;
 
@@ -43,6 +44,14 @@ impl RuntimeLevel {
         let spot = bomb.sight_body();
         let shooter = bomb.shooter.or(bomb.target);
         let bomb = *bomb;
+        // What a missile leaves of its damage to who fired it.
+        let own = |damage: u16, victim| {
+            let factor = bomb.state.map(|it| it.definition().self_damage);
+            match factor.filter(|_| bomb.shooter == Some(victim)) {
+                Some(factor) => (f64::from(damage) * factor) as u16,
+                None => damage,
+            }
+        };
         let victims: Vec<_> = self
             .actors()
             .filter(|actor| actor.id() != id && actor.is_shootable())
@@ -60,6 +69,7 @@ impl RuntimeLevel {
         let source =
             DamageSource { attacker: shooter, inflictor: spot, thrusts: true };
         for (victim, damage) in victims {
+            let damage = own(damage, ActorTarget::Actor(victim));
             self.damage_by(victim, damage, Some(source), player);
         }
         let Some(player) = player else { return };
@@ -69,6 +79,7 @@ impl RuntimeLevel {
             return;
         };
         if self.check_sight(player, spot) {
+            let damage = own(damage, ActorTarget::Player);
             let attacker = self
                 .shooter_position(shooter, Some(player))
                 .unwrap_or(spot.position);

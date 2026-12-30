@@ -151,7 +151,7 @@ impl RuntimeLevel {
             && let Some(actor) = self.actor_mut(id)
         {
             actor.backing = steps;
-            actor.move_count = i16::from(steps);
+            actor.move_count = i32::from(steps);
         }
     }
 
@@ -245,7 +245,7 @@ impl RuntimeLevel {
         }
         let count = self.random_mut().byte() & 15;
         if let Some(actor) = self.actor_mut(id) {
-            actor.move_count = i16::from(count);
+            actor.move_count = i32::from(count);
         }
         true
     }

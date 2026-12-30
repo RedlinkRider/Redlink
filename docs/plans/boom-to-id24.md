@@ -85,7 +85,7 @@ What they use comes first, the rest of the specification after it:
   - [x] Those things in the game, but only for ID24.
   - [x] The new fields of things and frames, and `USER_` strings.
   - [x] Pickups by field instead of sprite.
-  - [ ] Respawn and self damage.
+  - [x] Respawn and self damage.
   - [ ] The new fields of ammunition.
   - [ ] The incinerator, the calamity blade and fuel, on keys 8 and 9.
   - [ ] Slots and priorities of weapons.
