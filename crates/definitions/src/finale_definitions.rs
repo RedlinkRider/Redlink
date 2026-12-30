@@ -19,7 +19,7 @@ use crate::{LumpName, SoundId};
 /// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FinaleDefinition {
-    /// The picture that shows.
+    /// The picture that shows, or that the cast stands in front of.
     pub background: LumpName,
     /// The song.
     pub music: LumpName,
@@ -39,6 +39,8 @@ pub enum FinaleKind {
     Picture,
     /// Two pictures side by side that scroll by.
     BunnyScroll(BunnyScrollDefinition),
+    /// Monsters that walk on one by one; there is at least one.
+    CastCall(Vec<CastEntry>),
 }
 
 /// What scrolls by and shows at its end. See the
@@ -54,4 +56,35 @@ pub struct BunnyScrollDefinition {
     pub sound: Option<SoundId>,
     /// Where they stand on the page of 320 by 200, across and down.
     pub position: [i32; 2],
+}
+
+/// Someone in a cast call. See the [example](FinaleDefinition).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CastEntry {
+    /// The DeHackEd name of the text beneath it.
+    pub name: String,
+    /// What plays when it walks on.
+    pub alert_sound: Option<SoundId>,
+    /// What it does over and over until a press; at least one frame.
+    pub alive: Vec<CastFrame>,
+    /// How it dies.
+    pub death: Vec<CastFrame>,
+}
+
+/// One picture of someone in a cast call. See the
+/// [example](FinaleDefinition).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CastFrame {
+    /// The sprite's lump.
+    pub picture: LumpName,
+    /// Whether left and right are swapped.
+    pub mirrored: bool,
+    /// How long it shows, at least 1.
+    pub tics: u32,
+    /// What plays when it shows.
+    pub sound: Option<SoundId>,
+    /// The palette translation that gives it other colors.
+    pub translation: Option<LumpName>,
+    /// The table that makes it see-through. Source: `tranmap`.
+    pub transparency: Option<LumpName>,
 }

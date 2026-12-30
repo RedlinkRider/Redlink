@@ -54,7 +54,7 @@ pub use compat::{
     GameFamily, is_boom_line_special, is_boom_sector_special,
 };
 pub use finale_definitions::{
-    BunnyScrollDefinition, FinaleDefinition, FinaleKind,
+    BunnyScrollDefinition, CastEntry, CastFrame, FinaleDefinition, FinaleKind,
 };
 pub use finales::{FinaleText, finale_text};
 pub use game_definitions::{

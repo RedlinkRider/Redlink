@@ -4,16 +4,20 @@
 //! WADs where they differ.
 
 use redlink_definitions::{
-    BunnyScrollDefinition, FinaleDefinition, FinaleKind, LumpName, SoundId,
+    BunnyScrollDefinition, CastEntry, CastFrame, FinaleDefinition, FinaleKind,
+    LumpName, SoundId,
 };
 use serde_json::Value;
 use tracing::warn;
 
-use crate::json_lump::{JsonLump, JsonLumpError, Object, name};
+use crate::json_lump::{JsonLump, JsonLumpError, Object, name, number};
+use crate::translations::long_table_name;
 use crate::{Namespace, ResourceStore};
 
 #[cfg(test)]
 mod tests;
+
+const TICS_PER_SECOND: f32 = 35.0;
 
 /// The most pictures that can close the bunny's page.
 const MOST_CLOSING_PICTURES: u64 = 100;
@@ -92,12 +96,23 @@ fn finale(
     let kind = match data.get("type").and_then(Value::as_u64) {
         Some(0) => FinaleKind::Picture,
         Some(1) => FinaleKind::BunnyScroll(bunny_scroll(part("bunny")?)?),
-        _ => return Err("`type` needs to be 0 or 1".to_owned()),
+        Some(2) => FinaleKind::CastCall(cast_call(
+            lump,
+            part("castrollcall")?,
+            problems,
+        )?),
+        _ => return Err("`type` needs to be 0, 1 or 2".to_owned()),
     };
     let scrolls = matches!(kind, FinaleKind::BunnyScroll(_));
-    if !scrolls && data.get("bunny").is_some_and(|it| !it.is_null()) {
-        let line = lump.line_of("bunny");
-        problems.push(format!("line {line}: `bunny` does not fit `type`"));
+    let needless = [
+        ("bunny", !scrolls),
+        ("castrollcall", !matches!(kind, FinaleKind::CastCall(_))),
+    ];
+    for (key, needless) in needless {
+        if needless && data.get(key).is_some_and(|it| !it.is_null()) {
+            let line = lump.line_of(key);
+            problems.push(format!("line {line}: `{key}` does not fit `type`"));
+        }
     }
     Ok(FinaleDefinition {
         background: name(data, "background")?,
@@ -138,6 +153,87 @@ fn numbered(pattern: &str, number: u64) -> Option<LumpName> {
     let number = number.to_string();
     let name = pattern.replace("%i", &number).replace("%d", &number);
     LumpName::parse(&name).ok()
+}
+
+/// Everyone in the cast call who is sound.
+fn cast_call(
+    lump: &JsonLump,
+    item: &Object,
+    problems: &mut Vec<String>,
+) -> Result<Vec<CastEntry>, String> {
+    // The specification calls the list `castmembers`, WADs `castanims`.
+    let (key, list) = ["castanims", "castmembers"]
+        .into_iter()
+        .find_map(|key| Some((key, item.get(key)?.as_array()?)))
+        .ok_or("`castrollcall` needs a list `castanims`")?;
+    let mut cast = Vec::new();
+    for (index, member) in list.iter().enumerate() {
+        match cast_entry(member) {
+            Ok(entry) => cast.push(entry),
+            Err(problem) => {
+                let line = lump.line_of_item(key, index);
+                problems.push(format!(
+                    "line {line}: one of `{key}` is left out: {problem}"
+                ));
+            }
+        }
+    }
+    if cast.is_empty() {
+        return Err(format!("`{key}` has nobody to show"));
+    }
+    Ok(cast)
+}
+
+fn cast_entry(member: &Value) -> Result<CastEntry, String> {
+    let member = member.as_object().ok_or("it needs fields")?;
+    let frames = |key: &str| -> Result<Vec<CastFrame>, String> {
+        let Some(list) = given(member, key) else { return Ok(Vec::new()) };
+        let list = list.as_array();
+        list.ok_or_else(|| format!("`{key}` needs a list"))?
+            .iter()
+            .map(cast_frame)
+            .enumerate()
+            .map(|(index, frame)| {
+                frame
+                    .map_err(|it| format!("`{key}` number {}: {it}", index + 1))
+            })
+            .collect()
+    };
+    let name = member.get("name").and_then(Value::as_str);
+    let alive = frames("aliveframes")?;
+    if alive.is_empty() {
+        return Err("it has no `aliveframes`".to_owned());
+    }
+    Ok(CastEntry {
+        name: name.ok_or("`name` needs a text")?.to_owned(),
+        alert_sound: sound(member, "alertsound")?,
+        alive,
+        death: frames("deathframes")?,
+    })
+}
+
+fn cast_frame(frame: &Value) -> Result<CastFrame, String> {
+    let frame = frame.as_object().ok_or("it needs fields")?;
+    let table = |key| match given(frame, key) {
+        None => Ok(None),
+        Some(value) if value.as_str() == Some("") => Ok(None),
+        Some(_) => name(frame, key).map(Some),
+    };
+    let tics = (number(frame, "duration")? * TICS_PER_SECOND).round();
+    Ok(CastFrame {
+        picture: name(frame, "lump")?,
+        mirrored: flag(frame, "flipped", false)?,
+        tics: (tics as u32).max(1),
+        sound: sound(frame, "sound")?,
+        translation: match given(frame, "translation")
+            .and_then(Value::as_str)
+            .and_then(long_table_name)
+        {
+            Some(name) => Some(name),
+            None => table("translation")?,
+        },
+        transparency: table("tranmap")?,
+    })
 }
 
 fn given<'a>(item: &'a Object, key: &str) -> Option<&'a Value> {

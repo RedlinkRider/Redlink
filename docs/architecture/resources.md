@@ -242,8 +242,9 @@ The feature set and the options also decide [the rules of the maps](line-special
 and the flats that show one. A bad sky or flat is left out and logged with its line; the others count.
 The engine learns the flats from the `GameDefinitions`, as shots vanish in every sky.
 
-`ResourceStore::finale` reads an ending from a lump that is named by whoever wants it, a picture or the bunny's page, as a
-`FinaleDefinition`. A mistake costs the ending.
+`ResourceStore::finale` reads an ending from a lump that is named by whoever wants it: a picture, the bunny's page or a cast
+call, as a `FinaleDefinition`. A mistake in one member of the cast costs that member; any other costs the ending. The
+specification calls the list of members `castmembers`, but released WADs have `castanims`, so both are read.
 
 All of ID24's JSON lumps share a frame of `type`, `version` and `data`, which `json_lump.rs` checks. A lump of another
 type or a newer version is ignored as a whole, as the specification asks. Unlike there, a missing `metadata` or an extra
