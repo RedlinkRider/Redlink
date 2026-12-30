@@ -68,7 +68,8 @@ version 3 only (`GPL-3.0-only`) before.
   things are no longer limited to 65535.
 - WADs made for ID24 have its new monsters, decorations and ambient sounds. A `GAMECONF` lump asks
   for ID24, or a patch that uses it. `id24res.wad` or Freedoom's `fd24res.wad` has the pictures.
-  The incinerator and the calamity blade are on keys 8 and 9, which the options can change.
+  The incinerator and the calamity blade are on keys 8 and 9, which the options can change. Patches
+  can also move weapons to other keys, order them and say what the player starts with.
 - Patches can say what a killed monster leaves, with `Dropped item`. Under ID24's rules they can also
   add strings of their own, whose names start with `USER_`, and say what an item gives, with which
   message and sound, whether it stays, how soon and how often a monster rises again on Nightmare,

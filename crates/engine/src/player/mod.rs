@@ -462,7 +462,7 @@ impl PlayerBody {
     /// 7 do. ID24's weapons are in 8 and 9. See the [example](Self).
     pub fn select_weapon_slot(&mut self, slot: u8) {
         if self.is_alive() {
-            self.inventory.select_slot(slot);
+            self.inventory.select_slot(slot, false, self.keys);
         }
     }
 
@@ -474,7 +474,7 @@ impl PlayerBody {
         always_allow_fists: bool,
     ) {
         if self.is_alive() {
-            self.inventory.select_slot_with_fists(slot, always_allow_fists);
+            self.inventory.select_slot(slot, always_allow_fists, self.keys);
         }
     }
 
@@ -494,6 +494,7 @@ impl PlayerBody {
             bob: self.bob,
             level_tics,
             inventory: &mut self.inventory,
+            keys: self.keys,
             random,
             attacks: Vec::new(),
         };

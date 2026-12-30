@@ -185,7 +185,7 @@ impl TouchedItem {
 }
 
 /// Source: the values of `Pickup item type` in the ID24 specification.
-const fn gift_of_item(number: u32) -> Option<Gift> {
+pub(crate) const fn gift_of_item(number: u32) -> Option<Gift> {
     use DoomPickupKind as Item;
     Some(match number {
         0 => Gift::Nothing,

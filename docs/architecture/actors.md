@@ -451,6 +451,11 @@ dead player's weapon lowers out of view and stays there.
 What the original does for single weapons is a flag of the weapon in [`weapons.txt`](../../crates/definitions/data/weapons.txt),
 by MBF21's names: `NOTHRUST`, `SILENT`, `NOAUTOFIRE`, `FLEEMELEE`, `AUTOSWITCHFROM` and `NOAUTOSWITCHTO`. The last two
 count only under MBF21's rules, where new ammunition changes to the last weapon by number that lacked it and can now fire.
+A number key goes down the weapons of its slot by priority and starts again at the top (`WeaponChoice`). A weapon without
+ammunition changes to the one with the highest switch priority that can fire. The same table says which weapons bar
+another: the chainsaw bars the fist, unless the player is berserk. ID24 lets patches change all of it. Its numbers for
+the original's weapons give the original's order. What picking something up changes to ignores the bars, as berserk does
+in the original.
 While the player holds the chainsaw, or another weapon with `NOTHRUST`, nothing the player hurts is pushed, not even by a
 rocket fired before.
 

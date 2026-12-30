@@ -1,7 +1,9 @@
 //! What the player carries: health, armor, ammunition and weapons, and
 //! the pickups that give them.
 
-use redlink_definitions::{AmmoSource, GameDefinitions, ItemPickup};
+use redlink_definitions::{
+    AmmoSource, CompatibilityStandard, GameDefinitions, ItemPickup,
+};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::cheats::BeholdPower;
@@ -15,6 +17,8 @@ use super::powers::{
 
 pub use redlink_definitions::actors::{AmmoType, WeaponType};
 use redlink_definitions::actors::{WeaponFlag, WeaponFlags};
+
+mod choice;
 
 /// Health, armor, ammunition, weapons and powers gained from pickups.
 ///
@@ -178,15 +182,20 @@ impl Ammunition {
 impl PlayerInventory {
     pub(super) fn new(game: &'static GameDefinitions) -> Self {
         let misc = game.misc();
+        let choice = |weapon| game.weapon(weapon).choice;
+        let owned =
+            || game.weapon_types().filter(|&it| choice(it).initial_owned);
+        let raised = owned().find(|&it| choice(it).initial_raised);
         Self {
             health: misc.initial_health,
             armor: 0,
             armor_class: 0,
             ammo: Ammunition::new(game),
             backpack: false,
-            weapons: weapon_bit(WeaponType::Fist)
-                | weapon_bit(WeaponType::Pistol),
-            ready_weapon: WeaponType::Pistol,
+            weapons: weapon_bits(owned()),
+            ready_weapon: raised
+                .or_else(|| owned().next())
+                .unwrap_or(WeaponType::Fist),
             pending_weapon: None,
             missing_weapons: 0,
             game: Definitions(game),
@@ -372,48 +381,6 @@ impl PlayerInventory {
         self.powers.invulnerability_tics = 1;
     }
 
-    /// Classic weapon change from the number keys in `P_PlayerThink`: slot
-    /// 1 picks the chainsaw over the fist unless it is in hand with
-    /// berserk, and slot 3 the super shotgun over the shotgun unless it is
-    /// in hand.
-    pub(super) fn select_slot(&mut self, slot: u8) {
-        self.select_slot_with_fists(slot, false);
-    }
-
-    pub(super) fn select_slot_with_fists(
-        &mut self,
-        slot: u8,
-        always_allow_fists: bool,
-    ) {
-        let number = match slot {
-            1..=7 => u32::from(slot) - 1,
-            // The two of ID24.
-            8 => 0x9000_0000,
-            9 => 0x9000_0001,
-            _ => return,
-        };
-        let Some(weapon) = WeaponType::numbered(number) else { return };
-        let weapon = match weapon {
-            WeaponType::Fist
-                if self.can_select(WeaponType::Chainsaw)
-                    && !(self.ready_weapon == WeaponType::Chainsaw
-                        && (self.powers.berserk() || always_allow_fists)) =>
-            {
-                WeaponType::Chainsaw
-            }
-            WeaponType::Shotgun
-                if self.can_select(WeaponType::SuperShotgun)
-                    && self.ready_weapon != WeaponType::SuperShotgun =>
-            {
-                WeaponType::SuperShotgun
-            }
-            weapon => weapon,
-        };
-        if self.can_select(weapon) && weapon != self.ready_weapon {
-            self.change_weapon(weapon);
-        }
-    }
-
     /// Readies the pending weapon, or keeps the one in hand, and returns
     /// it. Source: `P_BringUpWeapon`.
     pub(super) fn bring_up_weapon(&mut self) -> WeaponType {
@@ -421,38 +388,6 @@ impl PlayerInventory {
             self.ready_weapon = weapon;
         }
         self.ready_weapon
-    }
-
-    /// The weapon classic `P_CheckAmmo` changes to when the one in hand is
-    /// out of ammo, best first. The original asks for these kinds of
-    /// ammunition, whatever a patch lets the weapons use, unless it also says
-    /// how much they use per shot.
-    pub(super) fn change_for_ammo(&mut self) {
-        let choice = [
-            (WeaponType::PlasmaRifle, Some(AmmoType::Cells), 1),
-            (WeaponType::SuperShotgun, Some(AmmoType::Shells), 3),
-            (WeaponType::Chaingun, Some(AmmoType::Bullets), 1),
-            (WeaponType::Shotgun, Some(AmmoType::Shells), 1),
-            (WeaponType::Pistol, Some(AmmoType::Bullets), 1),
-            (WeaponType::Chainsaw, None, 0),
-            (WeaponType::RocketLauncher, Some(AmmoType::Rockets), 1),
-            (WeaponType::Incinerator, Some(AmmoType::Fuel), 1),
-            (WeaponType::Bfg9000, Some(AmmoType::Cells), 41),
-            (WeaponType::CalamityBlade, Some(AmmoType::Fuel), 10),
-            (WeaponType::Fist, None, 0),
-        ]
-        .into_iter()
-        .find(|&(weapon, kind, needed)| {
-            let own = self.game.0.weapon(weapon);
-            let (kind, needed) = own
-                .ammo_per_shot
-                .map_or((kind, needed), |needed| (own.ammo_type, needed));
-            self.can_select(weapon)
-                && kind.is_none_or(|kind| self.ammo(kind) >= needed)
-        });
-        if let Some((weapon, ..)) = choice {
-            self.pending_weapon = Some(weapon);
-        }
     }
 
     /// Sets `weapon` to change to.
@@ -506,9 +441,13 @@ impl PlayerInventory {
                 && previous < needed
                 && needed <= now
         };
-        if let Some(weapon) =
-            WeaponType::ALL.into_iter().rev().find(fires_again)
-        {
+        let weapons = game.weapon_types().filter(fires_again);
+        // By priority in ID24, and else by number.
+        let id24 = game.newest_standard().includes(CompatibilityStandard::Id24);
+        let priority = |&weapon: &WeaponType| {
+            id24.then(|| game.weapon(weapon).choice.switch_priority)
+        };
+        if let Some(weapon) = weapons.max_by_key(priority) {
             self.change_weapon(weapon);
         }
     }

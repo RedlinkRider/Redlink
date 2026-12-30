@@ -159,6 +159,9 @@ states, sprites and sounds. Their pictures and sounds are in `id24res.wad` or Fr
 a thing cannot be seen, but is there. What should be see-through is solid. The incinerator and the calamity blade are on
 keys 8 and 9 and burn fuel: 10 in a can, 50 in a tank, 20 with a weapon and 150 at most, or 300 with a backpack. The
 specification names no amounts, so these are Helion's. `IDFA` gives the two only where ID24 is asked for.
+Patches for ID24 can give a weapon a number key and priorities, say when it can be chosen and what the player starts with.
+`Carousel icon` is read, but there is no such menu. New ammunition changes weapons by priority under ID24, as in Helion,
+and by number under MBF21.
 
 Patches for ID24 may add strings whose names start with `USER_`. The `Pickup` properties say what [an item](../architecture/actors.md)
 gives, and `ID24 Bits` whether it stays and whether a monster rises again. `Min respawn tics`, `Respawn dice` and

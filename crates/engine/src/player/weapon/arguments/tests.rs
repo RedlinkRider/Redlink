@@ -4,6 +4,7 @@ use redlink_definitions::{GameDefinitions, State, StateId};
 use super::super::{PlayerWeapon, WeaponAttack, WeaponInput};
 use crate::level::ActorState;
 use crate::player::inventory::PlayerInventory;
+use crate::player::keys::PlayerKeys;
 use crate::random::GameplayRandom;
 use crate::{AmmoType, WeaponType};
 
@@ -49,6 +50,7 @@ fn run(actions: &[(ActionFunction, &[i32])], attack: bool) -> Trial {
         bob: 0.0,
         level_tics: 0,
         inventory: &mut inventory,
+        keys: PlayerKeys::default(),
         random: &mut GameplayRandom::new_game(),
         attacks: Vec::new(),
     };

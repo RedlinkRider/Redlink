@@ -2,7 +2,8 @@ use redlink_definitions::actors::{
     ActionFunction, ActorClass, StateLabel, WeaponFlag, WeaponFlags,
 };
 use redlink_definitions::{
-    GameDefinitions, SoundEffect, State, StateId, WeaponDefinition,
+    GameDefinitions, SoundEffect, State, StateId, WeaponChoice,
+    WeaponDefinition,
 };
 
 use super::super::inventory::PlayerInventory;
@@ -13,8 +14,15 @@ use super::{
 use crate::AmmoType;
 use crate::level::SkillLevel;
 use crate::player::inventory::WeaponType;
+use crate::player::keys::PlayerKeys;
 use crate::random::GameplayRandom;
+use crate::specials::{KeyColor, KeyItem};
 use crate::things::DoomPickupKind;
+
+/// Presses number key `slot`, without any key cards.
+fn select_slot(inventory: &mut PlayerInventory, slot: u8, fists: bool) {
+    inventory.select_slot(slot, fists, PlayerKeys::default());
+}
 
 fn step(
     weapon: &mut PlayerWeapon,
@@ -28,6 +36,7 @@ fn step(
         bob: 0.0,
         level_tics: 0,
         inventory,
+        keys: PlayerKeys::default(),
         random: &mut GameplayRandom::new_game(),
         attacks: Vec::new(),
     };
@@ -218,16 +227,16 @@ fn a_new_weapon_picked_up_is_lowered_to_and_raised() {
 #[test]
 fn number_keys_change_to_owned_weapons_only() {
     let (mut weapon, mut inventory) = raised();
-    inventory.select_slot(4);
+    select_slot(&mut inventory, 4, false);
     assert_eq!(inventory.pending_weapon(), None);
     give(&mut inventory, DoomPickupKind::Weapon(WeaponType::Chaingun));
     tics_until_ready(&mut weapon, &mut inventory);
-    inventory.select_slot(2);
+    select_slot(&mut inventory, 2, false);
     tics_until_ready(&mut weapon, &mut inventory);
     assert_eq!(sprite(&weapon), "PISG");
-    inventory.select_slot(2);
+    select_slot(&mut inventory, 2, false);
     assert_eq!(inventory.pending_weapon(), None);
-    inventory.select_slot(4);
+    select_slot(&mut inventory, 4, false);
     tics_until_ready(&mut weapon, &mut inventory);
     assert_eq!(sprite(&weapon), "CHGG");
 }
@@ -271,7 +280,7 @@ fn an_empty_weapon_changes_to_the_best_one_with_ammo() {
     let (mut weapon, mut inventory) = raised();
     give(&mut inventory, DoomPickupKind::Weapon(WeaponType::Shotgun));
     tics_until_ready(&mut weapon, &mut inventory);
-    inventory.select_slot(2);
+    select_slot(&mut inventory, 2, false);
     tics_until_ready(&mut weapon, &mut inventory);
     assert_eq!(sprite(&weapon), "PISG");
     inventory.use_ammo(AmmoType::Bullets, 100);
@@ -286,7 +295,7 @@ fn ammo_for_an_owned_weapon_after_none_changes_from_the_pistol() {
     let (mut weapon, mut inventory) = raised();
     give(&mut inventory, DoomPickupKind::Weapon(WeaponType::Shotgun));
     tics_until_ready(&mut weapon, &mut inventory);
-    inventory.select_slot(2);
+    select_slot(&mut inventory, 2, false);
     tics_until_ready(&mut weapon, &mut inventory);
     inventory.use_ammo(AmmoType::Shells, 8);
     give(&mut inventory, DoomPickupKind::Shells);
@@ -481,11 +490,11 @@ fn weapons_the_game_lacks_are_never_selected() {
         WeaponType::SuperShotgun,
     ]);
     inventory.give_all_weapons(false);
-    inventory.select_slot(6);
+    select_slot(&mut inventory, 6, false);
     assert_eq!(inventory.pending_weapon(), None);
-    inventory.select_slot(3);
+    select_slot(&mut inventory, 3, false);
     assert_eq!(inventory.pending_weapon(), Some(WeaponType::Shotgun));
-    inventory.change_for_ammo();
+    inventory.change_for_ammo(PlayerKeys::default());
     assert_eq!(inventory.pending_weapon(), Some(WeaponType::Chaingun));
 }
 
@@ -499,6 +508,7 @@ fn a_ready_weapon_sways_with_the_bob_and_is_drawn_between_tics() {
             alive: true,
             bob: 16.0,
             level_tics,
+            keys: PlayerKeys::default(),
             inventory: &mut inventory,
             random,
             attacks: Vec::new(),
@@ -557,21 +567,21 @@ fn a_chaingun_refire_frame_without_bullets_still_plays_the_pistol_sound_once() {
 #[test]
 fn slot_one_toggles_the_chainsaw_with_berserk_or_the_fists_option() {
     let (mut weapon, mut inventory) = ready_with(WeaponType::Chainsaw);
-    inventory.select_slot(1);
+    select_slot(&mut inventory, 1, false);
     assert_eq!(inventory.pending_weapon(), None);
-    inventory.select_slot_with_fists(1, true);
+    select_slot(&mut inventory, 1, true);
     assert_eq!(inventory.pending_weapon(), Some(WeaponType::Fist));
     tics_until_ready(&mut weapon, &mut inventory);
     assert_eq!(inventory.ready_weapon(), WeaponType::Fist);
-    inventory.select_slot_with_fists(1, true);
+    select_slot(&mut inventory, 1, true);
     assert_eq!(inventory.pending_weapon(), Some(WeaponType::Chainsaw));
     tics_until_ready(&mut weapon, &mut inventory);
     give(&mut inventory, DoomPickupKind::Berserk);
     tics_until_ready(&mut weapon, &mut inventory);
-    inventory.select_slot(1);
+    select_slot(&mut inventory, 1, false);
     tics_until_ready(&mut weapon, &mut inventory);
     assert_eq!(inventory.ready_weapon(), WeaponType::Chainsaw);
-    inventory.select_slot(1);
+    select_slot(&mut inventory, 1, false);
     assert_eq!(inventory.pending_weapon(), Some(WeaponType::Fist));
 }
 
@@ -638,14 +648,14 @@ fn only_silent_weapons_alert_nobody() {
 #[test]
 fn the_new_weapons_are_on_keys_8_and_9() {
     let mut inventory = PlayerInventory::new(GameDefinitions::with_id24());
-    inventory.select_slot(8);
+    select_slot(&mut inventory, 8, false);
     assert_eq!(inventory.pending_weapon(), None);
     inventory.give_all_weapons(false);
     assert_eq!(inventory.ammo(AmmoType::Fuel), 150);
     let (keys, weapons) =
         ([8, 9], [WeaponType::Incinerator, WeaponType::CalamityBlade]);
     for (key, weapon) in keys.into_iter().zip(weapons) {
-        inventory.select_slot(key);
+        select_slot(&mut inventory, key, false);
         assert_eq!(inventory.bring_up_weapon(), weapon);
         assert_eq!(inventory.ready_ammo(), Some(AmmoType::Fuel));
     }
@@ -654,7 +664,7 @@ fn the_new_weapons_are_on_keys_8_and_9() {
     }
     inventory.set_ammo(AmmoType::Rockets, 0);
     // The chainsaw comes before both.
-    inventory.change_for_ammo();
+    inventory.change_for_ammo(PlayerKeys::default());
     assert_eq!(inventory.pending_weapon(), Some(WeaponType::Chainsaw));
 }
 
@@ -667,7 +677,7 @@ fn an_empty_weapon_changes_to_one_with_enough_fuel() {
     inventory.set_ammo(AmmoType::Bullets, 0);
     let mut best = |fuel| {
         inventory.set_ammo(AmmoType::Fuel, fuel);
-        inventory.change_for_ammo();
+        inventory.change_for_ammo(PlayerKeys::default());
         inventory.pending_weapon()
     };
     assert_eq!(best(1), Some(WeaponType::Incinerator));
@@ -681,8 +691,8 @@ fn only_id24_has_the_new_weapons() {
     assert!(!inventory.owns_weapon(WeaponType::Incinerator));
     assert_eq!(inventory.ammo(AmmoType::Fuel), 0);
     let before = inventory;
-    inventory.select_slot(8);
-    inventory.select_slot(9);
+    select_slot(&mut inventory, 8, false);
+    select_slot(&mut inventory, 9, false);
     assert_eq!(inventory, before);
 }
 
@@ -709,6 +719,7 @@ fn the_incinerator_burns_fuel_while_attack_is_held() {
             bob: 0.0,
             level_tics,
             inventory: &mut inventory,
+            keys: PlayerKeys::default(),
             random: &mut GameplayRandom::new_game(),
             attacks: Vec::new(),
         };
@@ -718,4 +729,87 @@ fn the_incinerator_burns_fuel_while_attack_is_held() {
     assert!(fired > 1);
     let used = usize::from(20 - inventory.ammo(AmmoType::Fuel));
     assert_eq!(used, fired);
+}
+
+/// An inventory with every weapon of ID24's game, after `change`.
+fn all_weapons_after(
+    change: impl FnOnce(&mut GameDefinitions),
+) -> PlayerInventory {
+    let mut game = GameDefinitions::with_id24().clone();
+    change(&mut game);
+    let mut inventory = PlayerInventory::new(Box::leak(Box::new(game)));
+    inventory.give_all_weapons(false);
+    inventory
+}
+
+/// Changes when `weapon` can be chosen.
+fn choice(
+    game: &mut GameDefinitions,
+    weapon: WeaponType,
+    change: impl FnOnce(&mut WeaponChoice),
+) {
+    let mut definition = game.weapon(weapon);
+    change(&mut definition.choice);
+    game.replace_weapon(weapon, definition);
+}
+
+#[test]
+fn a_key_goes_down_the_weapons_of_its_slot_by_priority() {
+    let mut inventory = all_weapons_after(|game| {
+        choice(game, WeaponType::PlasmaRifle, |it| {
+            (it.slot, it.slot_priority) = (3, 9);
+        });
+    });
+    let mut chosen = Vec::new();
+    for _ in 0..4 {
+        select_slot(&mut inventory, 3, false);
+        chosen.push(inventory.bring_up_weapon());
+    }
+    let expected = [
+        WeaponType::PlasmaRifle,
+        WeaponType::SuperShotgun,
+        WeaponType::Shotgun,
+        WeaponType::PlasmaRifle,
+    ];
+    assert_eq!(chosen, expected);
+    select_slot(&mut inventory, 6, false);
+    assert_eq!(inventory.pending_weapon(), None);
+}
+
+#[test]
+fn an_empty_weapon_changes_by_priority() {
+    let mut inventory = all_weapons_after(|game| {
+        choice(game, WeaponType::CalamityBlade, |it| it.switch_priority = 20);
+    });
+    inventory.change_for_ammo(PlayerKeys::default());
+    assert_eq!(inventory.pending_weapon(), Some(WeaponType::CalamityBlade));
+}
+
+#[test]
+fn owned_weapons_and_items_bar_a_weapon_or_allow_it() {
+    let mut inventory = all_weapons_after(|game| {
+        choice(game, WeaponType::RocketLauncher, |it| {
+            // The red skull lets it be chosen in spite of the shotgun.
+            (it.barred_by_weapon, it.allowed_by_item) = (Some(2), Some(6));
+        });
+    });
+    let mut keys = PlayerKeys::default();
+    inventory.select_slot(5, false, keys);
+    assert_eq!(inventory.pending_weapon(), None);
+    keys.give(KeyColor::Red, KeyItem::Skull);
+    inventory.select_slot(5, false, keys);
+    assert_eq!(inventory.pending_weapon(), Some(WeaponType::RocketLauncher));
+}
+
+#[test]
+fn a_patch_says_what_the_player_starts_with() {
+    let mut game = GameDefinitions::with_id24().clone();
+    choice(&mut game, WeaponType::Pistol, |it| it.initial_owned = false);
+    choice(&mut game, WeaponType::Chaingun, |it| {
+        (it.initial_owned, it.initial_raised) = (true, true);
+    });
+    let inventory = PlayerInventory::new(Box::leak(Box::new(game)));
+    assert_eq!(inventory.ready_weapon(), WeaponType::Chaingun);
+    assert!(inventory.owns_weapon(WeaponType::Fist));
+    assert!(!inventory.owns_weapon(WeaponType::Pistol));
 }

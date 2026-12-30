@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 mod arguments;
 
 use super::inventory::PlayerInventory;
+use super::keys::PlayerKeys;
 use crate::level::{ActorState, RestoreError, StateTic};
 use crate::random::GameplayRandom;
 
@@ -44,6 +45,7 @@ pub(super) struct WeaponInput<'a> {
     pub(super) bob: f64,
     pub(super) level_tics: u32,
     pub(super) inventory: &'a mut PlayerInventory,
+    pub(super) keys: PlayerKeys,
     pub(super) random: &'a mut GameplayRandom,
     /// The attacks fired this tic, in order.
     pub(super) attacks: Vec<WeaponAttack>,
@@ -476,7 +478,7 @@ impl PlayerWeapon {
         if self.has_ammo(*input.inventory) {
             return true;
         }
-        input.inventory.change_for_ammo();
+        input.inventory.change_for_ammo(input.keys);
         if input.inventory.pending_weapon().is_some() {
             self.set_state(StateLabel::Deselect, input);
         }

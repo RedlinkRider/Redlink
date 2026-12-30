@@ -88,7 +88,7 @@ What they use comes first, the rest of the specification after it:
   - [x] Respawn and self damage.
   - [x] The new fields of ammunition.
   - [x] The incinerator, the calamity blade and fuel, on keys 8 and 9.
-  - [ ] Slots and priorities of weapons.
+  - [x] Slots and priorities of weapons.
   - [ ] Weapons and ammunition that a patch adds.
 - [ ] **See-through things**, for the `TRANSLUCENT` flag and `Tranmap`, once step 8 is done.
 - [ ] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.
