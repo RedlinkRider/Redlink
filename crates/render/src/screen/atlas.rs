@@ -16,6 +16,8 @@ pub(super) struct Atlas {
     pub(super) tints: Option<Tints>,
     pub(super) bind_group: wgpu::BindGroup,
     pub(super) rects: Vec<[u32; 4]>,
+    /// The size each image is drawn at, for one of its texels.
+    pub(super) texel_sizes: Vec<[f32; 2]>,
     pub(super) palette_rows: u32,
 }
 
@@ -94,9 +96,10 @@ impl ScreenRenderer {
             tints,
             bind_group,
             rects,
+            texel_sizes: images.iter().map(texel_size).collect(),
             palette_rows,
         });
-        self.border_rect = None;
+        self.border_image = None;
         self.border_bind_group =
             Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("Redlink screen-border bindings"),
@@ -132,6 +135,12 @@ pub(crate) fn pack(
         }
         width = width.saturating_mul(2).min(maximum);
     }
+}
+
+fn texel_size(image: &ScreenImage<'_>) -> [f32; 2] {
+    image.drawn_size.map_or([1.0; 2], |[width, height]| {
+        [width as f32 / image.width as f32, height as f32 / image.height as f32]
+    })
 }
 
 /// Fails if an image does not have a texel, and a color if any, per pixel.

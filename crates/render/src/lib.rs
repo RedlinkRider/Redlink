@@ -43,7 +43,7 @@
 //! # fn screen(renderer: &mut Renderer<'_>, palette: &[u8]) -> Result<(), redlink_render::RenderError> {
 //! let pixels = [12_u8, 255];
 //! renderer.set_screen_images(
-//!     &[ScreenImage { width: 1, height: 1, texels: &pixels, colors: None }],
+//!     &[ScreenImage { width: 1, height: 1, texels: &pixels, colors: None, drawn_size: None }],
 //!     palette,
 //! )?;
 //! renderer.set_screen_sprites(&[ScreenSprite {
@@ -961,7 +961,10 @@ impl<'window> Renderer<'window> {
     ///
     /// fn place(renderer: &mut Renderer<'_>, assets: &SceneAssets) -> Result<(), RenderError> {
     ///     // One texel, hanging from its place on the floor: index and coverage.
-    ///     let image = WorldSpriteImage { width: 1, height: 1, offset: [0, 1], texels: &[112, 255], colors: None };
+    ///     let image = WorldSpriteImage {
+    ///         width: 1, height: 1, offset: [0, 1], texels: &[112, 255],
+    ///         colors: None, drawn_size: None,
+    ///     };
     ///     renderer.set_world_sprite_images(&[image], &assets.colormap, assets.colormap_rows)?;
     ///     renderer.set_world_sprites(&[WorldSprite {
     ///         image: 0,

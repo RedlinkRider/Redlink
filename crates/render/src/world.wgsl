@@ -74,7 +74,8 @@ fn vertex_main(
         vec2(0u, 0u), vec2(1u, 0u), vec2(1u, 1u),
         vec2(0u, 0u), vec2(1u, 1u), vec2(0u, 1u),
     );
-    let texel = corners[vertex_index] * sprite.size;
+    let corner = corners[vertex_index];
+    let texel = corner * sprite.size;
     let horizontal = f32(i32(texel.x) - sprite.offset.x);
     let vertical = f32(sprite.offset.y - i32(texel.y));
     let world = sprite.anchor
@@ -82,7 +83,8 @@ fn vertex_main(
         + vec3(0.0, vertical, 0.0);
     var output: VertexOutput;
     output.clip_position = camera.view_projection * vec4(world, 1.0);
-    output.local = vec2<f32>(texel);
+    // A picture of more detail has more texels than it is large.
+    output.local = vec2<f32>(corner * sprite.rect.zw);
     output.rect = sprite.rect;
     output.depth = dot(world - camera.position.xyz, camera.forward.xyz);
     output.light_level = sprite.light_level;

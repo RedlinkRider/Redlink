@@ -339,6 +339,7 @@ impl WorldThingSprites {
                 offset: image.offset,
                 texels: &image.texels.texels,
                 colors: image.texels.colors.as_deref(),
+                drawn_size: None,
             })
             .collect();
         renderer.set_world_sprite_images(

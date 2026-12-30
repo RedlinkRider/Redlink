@@ -83,7 +83,7 @@ struct ScreenUniform {
 struct BorderUniform {
     viewport: [u32; 4],
     flat: [u32; 4],
-    /// Device pixels per page unit, then the page's top-left corner.
+    /// Device pixels per texel, then the page's top-left corner.
     page: [f32; 4],
 }
 
@@ -100,7 +100,8 @@ pub(super) struct ScreenRenderer {
     border_pipeline: wgpu::RenderPipeline,
     border_buffer: wgpu::Buffer,
     border_bind_group: Option<wgpu::BindGroup>,
-    border_rect: Option<[u32; 4]>,
+    /// Its place in the atlas and the size of its texels.
+    border_image: Option<([u32; 4], [f32; 2])>,
     flash_layout: wgpu::BindGroupLayout,
     flash_pipeline: wgpu::RenderPipeline,
     flash_buffer: wgpu::Buffer,
@@ -177,7 +178,7 @@ impl ScreenRenderer {
             border_pipeline,
             border_buffer,
             border_bind_group: None,
-            border_rect: None,
+            border_image: None,
             flash_layout,
             flash_pipeline,
             flash_buffer,
@@ -262,17 +263,13 @@ impl ScreenRenderer {
         queue: &wgpu::Queue,
         sprites: &[ScreenSprite],
     ) -> Result<(), RenderError> {
-        let rects =
-            self.atlas.as_ref().map_or(&[][..], |atlas| atlas.rects.as_slice());
         let palette_rows =
             self.atlas.as_ref().map_or(0, |atlas| atlas.palette_rows);
         let instances = sprites
             .iter()
             .map(|sprite| {
-                let rect = usize::try_from(sprite.image)
-                    .ok()
-                    .and_then(|image| rects.get(image))
-                    .ok_or(RenderError::InvalidScreenSprite)?;
+                let (rect, [texel_width, texel_height]) =
+                    self.image(sprite.image)?;
                 let [scale_x, scale_y] = sprite.scale;
                 if !sprite.position.iter().all(|value| value.is_finite())
                     || !(scale_x.is_finite() && scale_x != 0.0)
@@ -295,8 +292,8 @@ impl ScreenRenderer {
                 };
                 Ok(GpuSprite {
                     position: sprite.position,
-                    scale: sprite.scale,
-                    rect: *rect,
+                    scale: [scale_x * texel_width, scale_y * texel_height],
+                    rect,
                     palette_row,
                     shares,
                 })
@@ -359,17 +356,20 @@ impl ScreenRenderer {
         &mut self,
         image: Option<u32>,
     ) -> Result<(), RenderError> {
-        let rects =
-            self.atlas.as_ref().map_or(&[][..], |atlas| atlas.rects.as_slice());
-        self.border_rect = match image {
-            Some(image) => Some(
-                *rects
-                    .get(usize::try_from(image).unwrap_or(usize::MAX))
-                    .ok_or(RenderError::InvalidScreenSprite)?,
-            ),
-            None => None,
-        };
+        self.border_image = image.map(|image| self.image(image)).transpose()?;
         Ok(())
+    }
+
+    /// Where an uploaded image lies in the atlas, and the size of its texels.
+    fn image(&self, image: u32) -> Result<([u32; 4], [f32; 2]), RenderError> {
+        self.atlas
+            .as_ref()
+            .zip(usize::try_from(image).ok())
+            .and_then(|(atlas, image)| {
+                let rect = atlas.rects.get(image)?;
+                Some((*rect, *atlas.texel_sizes.get(image)?))
+            })
+            .ok_or(RenderError::InvalidScreenSprite)
     }
 
     /// Records the screen flash, the border fill and the sprites.
@@ -402,7 +402,7 @@ impl ScreenRenderer {
     }
 
     pub(super) fn has_draw_work(&self) -> bool {
-        self.flash_active || self.has_sprites() || self.border_rect.is_some()
+        self.flash_active || self.has_sprites() || self.border_image.is_some()
     }
 
     fn draw(
@@ -417,19 +417,31 @@ impl ScreenRenderer {
             pass.set_bind_group(0, &self.flash_bind_group, &[]);
             pass.draw(0..3, 0..1);
         }
-        if let (Some(area), Some(flat), Some(atlas), Some(bindings)) = (
+        if let (
+            Some(area),
+            Some((flat, [texel_width, texel_height])),
+            Some(atlas),
+            Some(bindings),
+        ) = (
             target.bordered,
-            self.border_rect,
+            self.border_image,
             &self.atlas,
             &self.border_bind_group,
         ) {
+            let [unit_width, unit_height, left, top] =
+                page_texels(width, height);
             queue.write_buffer(
                 &self.border_buffer,
                 0,
                 bytemuck::bytes_of(&BorderUniform {
                     viewport: [area.x, area.y, area.width, area.height],
                     flat,
-                    page: page_texels(width, height),
+                    page: [
+                        unit_width * texel_width,
+                        unit_height * texel_height,
+                        left,
+                        top,
+                    ],
                 }),
             );
             pass.set_pipeline(&self.border_pipeline);

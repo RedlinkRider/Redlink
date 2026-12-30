@@ -216,6 +216,7 @@ impl LoadingScreen {
                 height: image.height,
                 texels: &image.texels,
                 colors: image.colors.as_deref(),
+                drawn_size: None,
             })
             .collect();
         if let Err(error) =

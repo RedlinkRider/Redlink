@@ -362,7 +362,9 @@ impl WorldSprites {
                 .zip(images)
                 .map(|(rect, image)| AtlasImage {
                     rect,
-                    size: [image.width, image.height],
+                    size: image
+                        .drawn_size
+                        .unwrap_or([image.width, image.height]),
                     offset: image.offset,
                 })
                 .collect(),

@@ -107,19 +107,19 @@ fn seen(renderer: &mut Renderer) -> [[u8; 4]; 2] {
 
 /// Places a sprite with the same halves in front of the wall.
 fn place_sprite(renderer: &mut Renderer) {
-    let texels = [TEXELS[..2].repeat(32), TEXELS[2..].repeat(32)].concat();
-    let colors = COLORS.map(|color| [color; 32]).concat();
+    // Two texels, drawn as large as any sprite.
     let image = WorldSpriteImage {
-        width: 64,
-        height: 32,
+        width: 2,
+        height: 1,
         offset: [32, 32],
-        texels: &texels.repeat(32),
-        colors: Some(&colors.repeat(32)),
+        texels: &TEXELS,
+        colors: Some(&COLORS),
+        drawn_size: Some([64, 32]),
     };
     // One without true colors beside it.
     let plain = WorldSpriteImage {
         width: 200,
-        texels: &[0, 255].repeat(200 * 32),
+        texels: &[0, 255].repeat(200),
         colors: None,
         ..image
     };
@@ -218,6 +218,7 @@ fn screen_pictures_show_true_colors() {
         height: 1,
         texels,
         colors: Some(colors),
+        drawn_size: Some([20, 10]),
     };
     let lit = lit(|it| it);
     let palette = [&lit[..1024], &lit].concat();
@@ -230,7 +231,7 @@ fn screen_pictures_show_true_colors() {
         let sprite = ScreenSprite {
             image,
             position: [0.0; 2],
-            scale: [134.0, 200.0],
+            scale: [13.4, 20.0],
             shade,
             framed: false,
         };

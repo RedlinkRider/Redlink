@@ -312,6 +312,8 @@ pub struct ScreenImage<'a> {
     /// As in [`SceneMaterial::colors`]. Where [`ScreenShade::GoldTranslation`]
     /// changes the palette index, it replaces the color, too.
     pub colors: Option<&'a [[u8; 4]]>,
+    /// As in [`SceneMaterial::drawn_size`].
+    pub drawn_size: Option<[u32; 2]>,
 }
 
 /// One uploaded [`ScreenImage`] placed in viewport logical coordinates.
@@ -372,6 +374,8 @@ pub struct WorldSpriteImage<'a> {
     pub texels: &'a [u8],
     /// As in [`SceneMaterial::colors`].
     pub colors: Option<&'a [[u8; 4]]>,
+    /// As in [`SceneMaterial::drawn_size`].
+    pub drawn_size: Option<[u32; 2]>,
 }
 
 /// One view-facing, floor-anchored map sprite.

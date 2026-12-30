@@ -205,6 +205,7 @@ fn translucent_walls_blend_far_to_near_over_walls_and_sprites() {
         offset: [16, 64],
         texels: &texels,
         colors: None,
+        drawn_size: None,
     };
     renderer.set_world_sprite_images(&[image], &colormap(), 32).unwrap();
     let sprite = WorldSprite {
@@ -258,8 +259,13 @@ fn translucent_walls_blend_far_to_near_over_walls_and_sprites() {
     renderer.set_world_sprites(&[]).unwrap();
     renderer.set_camera(south, [0.0, 0.0, -1.0], 0).unwrap();
     let texels = [SPRITE as u8, 255];
-    let image =
-        ScreenImage { width: 1, height: 1, texels: &texels, colors: None };
+    let image = ScreenImage {
+        width: 1,
+        height: 1,
+        texels: &texels,
+        colors: None,
+        drawn_size: None,
+    };
     renderer.set_screen_images(&[image], &colormap()).unwrap();
     let weapon = ScreenSprite {
         image: 0,

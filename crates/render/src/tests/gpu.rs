@@ -77,8 +77,13 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
     )
     .screen;
     let texels = [7, 255, 9, 0];
-    let image =
-        ScreenImage { width: 2, height: 1, texels: &texels, colors: None };
+    let image = ScreenImage {
+        width: 2,
+        height: 1,
+        texels: &texels,
+        colors: None,
+        drawn_size: None,
+    };
     let palette = [0; 1024];
     screen.set_images(&device, &queue, &[image], &palette, None).unwrap();
     let sprite = ScreenSprite {
@@ -167,6 +172,7 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
         offset: [0, 1],
         texels: &texels,
         colors: None,
+        drawn_size: None,
     };
     let colormap = vec![0; 256 * 32 * 4];
     sprites.set_images(&device, &queue, &[image], &colormap, 32, None).unwrap();
@@ -328,8 +334,13 @@ fn a_fuzz_weapon_draws_over_the_scene_copy_on_an_available_adapter() {
     let mut copy = crate::fuzz::SceneCopy::new(&device, format);
     screen.set_fuzz(&device, format, Some(&copy.layout));
     let texels = [7, 255, 9, 0];
-    let image =
-        ScreenImage { width: 2, height: 1, texels: &texels, colors: None };
+    let image = ScreenImage {
+        width: 2,
+        height: 1,
+        texels: &texels,
+        colors: None,
+        drawn_size: None,
+    };
     screen.set_images(&device, &queue, &[image], &[0; 1024], None).unwrap();
     let sprite = ScreenSprite {
         image: 0,
@@ -480,6 +491,7 @@ fn world_sprite_row(
         offset: [128, 256],
         texels: &texels,
         colors: None,
+        drawn_size: None,
     };
     let colormap: Vec<u8> = (0..64_u8)
         .flat_map(|row| (0..256).flat_map(move |_| [row * 4, 0, 0, 255]))
