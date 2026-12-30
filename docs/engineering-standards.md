@@ -458,6 +458,9 @@ Small commits are reviewable commits. Review effectiveness falls sharply past
 a few hundred changed lines. These limits are therefore part of the
 definition of done, not a style preference.
 
+A person MUST be able to read and understand the whole commit in one sitting.
+Staying under the limits is not enough if the commit is still hard to follow.
+
 ### Measuring staged LOC
 
 **Staged LOC** is the sum of added and deleted lines reported by
@@ -523,6 +526,10 @@ specific enough, and it counts inline `#[cfg(test)]` modules as production.
 * Each commit MUST cover exactly one concern. Directly related implementation,
   tests, and documentation may all serve that concern. Put unrelated
   improvements in separate commits, even when they affect the same subsystem.
+  If describing the purpose of a commit needs an "and", split it.
+* The commit body MUST say in plain words what changes and why, unless the
+  subject already makes both clear. Write for someone who has not followed the
+  work.
 * Every non-version-step commit subject MUST begin with a prefix identifying
   the specific subsystem it impacts within the crate, followed by a colon
   and a space (for example, `resources/audio: Decode MUS music scores`).
