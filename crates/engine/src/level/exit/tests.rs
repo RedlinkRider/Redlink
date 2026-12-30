@@ -1,5 +1,7 @@
 use redlink_definitions::MapNamingScheme::{self, Episodes, Numbered};
-use redlink_definitions::{Ending, MapEntry, Setting};
+use redlink_definitions::{
+    Ending, FinaleDefinition, FinaleKind, MapEntry, Setting,
+};
 use redlink_resources::LumpName;
 
 use super::MapExitRoute;
@@ -229,4 +231,28 @@ fn a_map_entry_decides_on_the_tallies_before_an_ending() {
     assert!(tallies(Numbered, "MAP07", Some(true), None));
     assert!(!tallies(Episodes, "E1M8", None, None));
     assert!(tallies(Episodes, "E1M8", Some(false), None));
+}
+
+#[test]
+fn a_wads_own_ending_may_go_on_to_the_next_map() {
+    for goes_on in [false, true] {
+        let ending = Ending::Own(Box::leak(Box::new(FinaleDefinition {
+            background: LumpName::parse("CREDIT").unwrap(),
+            music: LumpName::parse("D_VICTOR").unwrap(),
+            music_loops: true,
+            goes_on,
+            kind: FinaleKind::Picture,
+        })));
+        let entry = MapEntry {
+            ending: Some(Setting::Given(ending)),
+            ..MapEntry::default()
+        };
+        let map = LumpName::parse("MAP07").unwrap();
+        let route =
+            MapExitRoute::new(Numbered, map, Some(&entry), Normal, |_| true);
+        assert_eq!(route.ending, Some(ending));
+        assert!(route.finale_before_destination && !route.shows_next_map);
+        let next = LumpName::parse("MAP08").ok().filter(|_| goes_on);
+        assert_eq!(route.destination, next);
+    }
 }

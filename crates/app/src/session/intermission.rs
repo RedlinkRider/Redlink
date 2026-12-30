@@ -118,7 +118,9 @@ impl Session {
                         FinalePage::Art | FinalePage::BunnyScroll(_) => {
                             GameScreen::FinaleArt
                         }
-                        FinalePage::Cast(_) => GameScreen::Cast,
+                        FinalePage::Cast(_) | FinalePage::OwnCast(..) => {
+                            GameScreen::Cast
+                        }
                     },
                 }
             }
@@ -295,7 +297,9 @@ impl Session {
                     intermission.story(),
                     text,
                 ),
-                FinalePage::Art => self.build_finale_ui(finale_art, false),
+                FinalePage::Art | FinalePage::OwnCast(..) => {
+                    self.build_finale_ui(finale_art, false)
+                }
                 FinalePage::BunnyScroll(tics) => self.build_bunny_ui(tics),
                 FinalePage::Cast(cast) => self.build_cast_ui(cast),
                 FinalePage::TheEnd => self.build_finale_ui(finale_art, true),

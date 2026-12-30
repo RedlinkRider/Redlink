@@ -142,6 +142,10 @@ fn run(intermission: &mut Intermission, presses: u32) -> Digest {
                     digest.text(call.name());
                     digest.debug(&call.sprite_frame());
                 }
+                FinalePage::OwnCast(name, frame) => {
+                    digest.text(name);
+                    digest.debug(frame);
+                }
                 FinalePage::TheEnd => digest.text("end"),
             },
         }

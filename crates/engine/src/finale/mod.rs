@@ -1,14 +1,17 @@
 //! The finale after an episode or map group. Source: `f_finale.c`.
 
 mod cast;
+mod own_cast;
 
 use redlink_definitions::{
-    Ending, GameDefinitions, GameMission, MapNamingScheme, Setting, finale_text,
+    CastFrame, Ending, FinaleDefinition, FinaleKind, GameDefinitions,
+    GameMission, MapNamingScheme, Setting, SoundEffect, finale_text,
 };
 
 use crate::MapExitRoute;
 
 pub use cast::CastCall;
+use own_cast::OwnCast;
 
 /// Tics per typed character, and how long Doom's text stands once typed.
 /// Source: `TEXTSPEED`, `TEXTWAIT`.
@@ -39,6 +42,11 @@ pub struct Finale {
     after_text: Option<Stage>,
     /// Whether a press ends the text, as in Doom II; Doom's ends by itself.
     text_ends_on_press: bool,
+    /// Whether the next map follows a WAD's own ending.
+    goes_on: bool,
+    /// The last of the pictures that close the bunny's page, and what plays
+    /// with each but the first.
+    closing: (u32, Option<SoundEffect>),
     over: bool,
 }
 
@@ -47,6 +55,7 @@ enum Stage {
     Art,
     BunnyScroll,
     Cast(CastCall),
+    OwnCast(OwnCast),
     TheEnd,
 }
 
@@ -61,6 +70,8 @@ pub enum FinalePage<'a> {
     BunnyScroll(u32),
     /// The cast call page, including its current member and sprite state.
     Cast(&'a CastCall),
+    /// A WAD's own cast call: the name of who shows, and the frame.
+    OwnCast(&'static str, &'static CastFrame),
     /// The end of a game whose next map is missing.
     TheEnd,
 }
@@ -73,12 +84,23 @@ impl Finale {
         mission: GameMission,
         route: &MapExitRoute,
     ) -> Self {
+        let own = route.own_ending();
+        let goes_on = own.is_some() && route.destination.is_some();
         let after_text = match route.ending {
             None => route.destination.is_none().then_some(Stage::TheEnd),
             Some(Ending::Bunny) => Some(Stage::BunnyScroll),
             Some(Ending::CastCall) => Some(
                 CastCall::new(game, mission).map_or(Stage::TheEnd, Stage::Cast),
             ),
+            Some(Ending::Own(FinaleDefinition { kind, .. })) => {
+                Some(match kind {
+                    FinaleKind::Picture => Stage::Art,
+                    FinaleKind::BunnyScroll(_) => Stage::BunnyScroll,
+                    FinaleKind::CastCall(members) => Stage::OwnCast(
+                        OwnCast::new(game, mission, members, goes_on),
+                    ),
+                })
+            }
             Some(_) => Some(Stage::Art),
         };
         let entry = game.map_entry(map);
@@ -107,6 +129,14 @@ impl Finale {
             stage_tics: 0,
             after_text,
             text_ends_on_press: naming_scheme == MapNamingScheme::Numbered,
+            goes_on,
+            closing: match own.map(|definition| &definition.kind) {
+                Some(FinaleKind::BunnyScroll(bunny)) => (
+                    (bunny.closing_pictures.len() as u32).saturating_sub(1),
+                    bunny.sound.and_then(|sound| game.sound(sound)),
+                ),
+                _ => (END_LAST_LETTER, Some(SoundEffect::Pistol)),
+            },
             over: false,
         }
     }
@@ -122,6 +152,11 @@ impl Finale {
             Stage::Art => FinalePage::Art,
             Stage::BunnyScroll => FinalePage::BunnyScroll(self.stage_tics),
             Stage::Cast(cast) => FinalePage::Cast(cast),
+            Stage::OwnCast(cast) => {
+                cast.frame().map_or(FinalePage::TheEnd, |frame| {
+                    FinalePage::OwnCast(cast.name(), frame)
+                })
+            }
             Stage::TheEnd => FinalePage::TheEnd,
         }
     }
@@ -133,13 +168,15 @@ impl Finale {
 
     /// Runs one tic and returns whether the page changed. Source:
     /// `F_Ticker`.
-    pub(crate) fn tic(
-        &mut self,
-        button: bool,
-    ) -> (bool, Option<redlink_definitions::SoundEffect>) {
+    pub(crate) fn tic(&mut self, button: bool) -> (bool, Option<SoundEffect>) {
         self.stage_tics += 1;
         if matches!(self.stage, Stage::Text) && self.text_ends(button) {
             return (self.leave_text(), None);
+        }
+        let pages = matches!(self.stage, Stage::Art | Stage::BunnyScroll);
+        if button && pages && self.goes_on {
+            self.over = true;
+            return (false, None);
         }
         match &mut self.stage {
             Stage::Text => (true, None),
@@ -149,18 +186,25 @@ impl Finale {
                 let (changed, sound) = cast.tic();
                 (changed || death.is_some(), death.or(sound))
             }
+            Stage::OwnCast(cast) => {
+                let tic = cast.tic(button);
+                self.over = tic.over;
+                (tic.changed, tic.sound)
+            }
             Stage::Art | Stage::TheEnd => (false, None),
         }
     }
 
     /// The pistol shot of each "THE END" letter after the first, as the
-    /// bunny scroll spells it out. Source: `F_BunnyScroll`.
-    fn end_letter_shot(&self) -> Option<redlink_definitions::SoundEffect> {
+    /// bunny scroll spells it out, or what a WAD has instead. Source:
+    /// `F_BunnyScroll`.
+    fn end_letter_shot(&self) -> Option<SoundEffect> {
         let since = self.stage_tics.checked_sub(END_SPELL_TICS)?;
         let letter = since / END_LETTER_TICS;
-        (since % END_LETTER_TICS == 0
-            && (1..=END_LAST_LETTER).contains(&letter))
-        .then_some(redlink_definitions::SoundEffect::Pistol)
+        let (last, sound) = self.closing;
+        sound.filter(|_| {
+            since % END_LETTER_TICS == 0 && (1..=last).contains(&letter)
+        })
     }
 
     fn leave_text(&mut self) -> bool {

@@ -85,7 +85,10 @@ fn ending_picture_names(
             names.push(cast_background(game));
             names.extend(cast_picture_names(game, resources).map(Some));
         }
-        Ending::Classic | Ending::Picture(_) | Ending::Demon => {}
+        Ending::Classic
+        | Ending::Picture(_)
+        | Ending::Demon
+        | Ending::Own(_) => {}
     }
     names
 }

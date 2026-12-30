@@ -2,7 +2,8 @@
 //! Source: `G_DoCompleted`, `G_WorldDone`.
 
 use redlink_definitions::{
-    Ending, LumpName, MapEntry, MapNamingScheme, Setting, parse_episode_map,
+    Ending, FinaleDefinition, LumpName, MapEntry, MapNamingScheme, Setting,
+    parse_episode_map,
 };
 
 use crate::{CAST_MAP, ExitKind};
@@ -10,7 +11,7 @@ use crate::{CAST_MAP, ExitKind};
 /// What follows a level once its exit is taken.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MapExitRoute {
-    /// The next map; `None` at the end of the game or when it is missing.
+    /// The next map; `None` when it is missing or the game ends for good.
     pub destination: Option<LumpName>,
     /// Whether the game shows a finale, a story or an ending, before loading
     /// the destination map.
@@ -94,7 +95,10 @@ impl MapExitRoute {
             }),
         }
         .map(|ending| resolved(ending, naming_scheme, name));
-        let destination = destination.filter(|_| ending.is_none());
+        let goes_on = ending.is_none_or(
+            |ending| matches!(ending, Ending::Own(own) if own.goes_on),
+        );
+        let destination = destination.filter(|_| goes_on);
         let story = entry.and_then(|entry| entry.story_after(secret_exit));
         let has_story = match story {
             Some(Setting::Given(_)) => true,
@@ -176,6 +180,15 @@ fn ends_game(naming_scheme: MapNamingScheme, map: &str) -> bool {
 }
 
 impl MapExitRoute {
+    /// The ending of a WAD's own that shows, if any.
+    #[must_use]
+    pub const fn own_ending(&self) -> Option<&'static FinaleDefinition> {
+        match self.ending {
+            Some(Ending::Own(own)) => Some(own),
+            _ => None,
+        }
+    }
+
     /// Whether the original's story for `map` comes on this route. An
     /// episode's comes after its last map, or after any other where a WAD
     /// asks for the episode's own ending.

@@ -1,6 +1,7 @@
 //! What a WAD may say about its maps: the keys of `UMAPINFO` entries.
 
 use crate::LumpName;
+use crate::finale_definitions::FinaleDefinition;
 use crate::game_definitions::thing_number_by_name;
 
 /// What a WAD says about one map, from its `UMAPINFO` entry. Whatever it
@@ -123,6 +124,8 @@ pub enum Ending {
     CastCall,
     /// With Heretic's demon scrolling by. Source: `enddemon`.
     Demon,
+    /// As a WAD defines it. Source: ID24's `endfinale`.
+    Own(&'static FinaleDefinition),
 }
 
 /// What happens once the last boss of a kind is dead: what a line with this
