@@ -246,6 +246,10 @@ The engine learns the flats from the `GameDefinitions`, as shots vanish in every
 call, as a `FinaleDefinition`. A mistake in one member of the cast costs that member; any other costs the ending. The
 specification calls the list of members `castmembers`, but released WADs have `castanims`, so both are read.
 
+`ResourceStore::demo_loop` reads the title pages of the last `DEMOLOOP` lump, with their times, songs and melts. Demos in
+it are left out, as Redlink plays none, and so are pages without a picture. Without a usable page the title screen shows
+the main game's.
+
 All of ID24's JSON lumps share a frame of `type`, `version` and `data`, which `json_lump.rs` checks. A lump of another
 type or a newer version is ignored as a whole, as the specification asks. Unlike there, a missing `metadata` or an extra
 field beside the four is no error, since the game does not need to know.

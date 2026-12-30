@@ -6,6 +6,8 @@
 use redlink_definitions::LumpName;
 use serde_json::{Map, Value};
 
+const TICS_PER_SECOND: f32 = 35.0;
+
 /// The fields of an item in a lump.
 pub(crate) type Object = Map<String, Value>;
 
@@ -107,6 +109,11 @@ pub(crate) fn name(item: &Object, key: &str) -> Result<LumpName, String> {
     let name = item.get(key).and_then(Value::as_str);
     name.and_then(|name| LumpName::parse(name).ok())
         .ok_or_else(|| format!("`{key}` needs the name of a lump"))
+}
+
+/// Seconds as tics, at least one.
+pub(crate) fn tics(seconds: f32) -> u32 {
+    ((seconds * TICS_PER_SECOND).round() as u32).max(1)
 }
 
 /// The number in the field `key`.

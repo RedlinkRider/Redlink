@@ -10,14 +10,12 @@ use redlink_definitions::{
 use serde_json::Value;
 use tracing::warn;
 
-use crate::json_lump::{JsonLump, JsonLumpError, Object, name, number};
+use crate::json_lump::{JsonLump, JsonLumpError, Object, name, number, tics};
 use crate::translations::long_table_name;
 use crate::{Namespace, ResourceStore};
 
 #[cfg(test)]
 mod tests;
-
-const TICS_PER_SECOND: f32 = 35.0;
 
 /// The most pictures that can close the bunny's page.
 const MOST_CLOSING_PICTURES: u64 = 100;
@@ -219,11 +217,10 @@ fn cast_frame(frame: &Value) -> Result<CastFrame, String> {
         Some(value) if value.as_str() == Some("") => Ok(None),
         Some(_) => name(frame, key).map(Some),
     };
-    let tics = (number(frame, "duration")? * TICS_PER_SECOND).round();
     Ok(CastFrame {
         picture: name(frame, "lump")?,
         mirrored: flag(frame, "flipped", false)?,
-        tics: (tics as u32).max(1),
+        tics: tics(number(frame, "duration")?),
         sound: sound(frame, "sound")?,
         translation: match given(frame, "translation")
             .and_then(Value::as_str)

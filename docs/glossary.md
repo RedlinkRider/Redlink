@@ -613,6 +613,8 @@ behavior](#monster-behavior).
   `PFUB1`, `PFUB2`, `END0` to `END6`; `F_BunnyScroll`.
 * **Cast call.** Doom II's closing roll of monsters, each named under its
   picture. Source: `CC_*`, `F_StartCast`.
+* **DEMOLOOP.** ID24's lump that lists the pages of the title screen and the
+  demos between them. Source: the ID24 specification. Code: `DemoLoopPage`.
 * **Finale lump.** ID24's lump that defines an ending of a WAD's own: a
   picture, a bunny scroll or a cast call. `endfinale` in `UMAPINFO` names it.
   Source: the ID24 specification. Code: `FinaleDefinition`.

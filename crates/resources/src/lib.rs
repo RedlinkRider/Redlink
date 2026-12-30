@@ -34,6 +34,7 @@ mod checksum;
 mod compat_level;
 mod definitions;
 pub mod dehacked;
+mod demoloop;
 mod finales;
 mod gameconf;
 mod genmidi;
@@ -57,6 +58,7 @@ mod umapinfo;
 pub use audio::{DmxSound, MusEvent, MusEventKind, MusScore};
 pub use checksum::WadIdentity;
 pub use definitions::{AnimatedDefinition, SwitchDefinition};
+pub use demoloop::DemoLoopPage;
 pub use gameconf::{Executable, GameConf, GameMode};
 pub use genmidi::{
     GenmidiBank, GenmidiInstrument, GenmidiOperator, GenmidiVoice,
