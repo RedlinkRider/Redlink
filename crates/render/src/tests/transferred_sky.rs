@@ -1,12 +1,15 @@
-//! The texel a transferred sky shows ahead, against its CPU reference.
+//! The texel that transferred skies and those a WAD defines show ahead,
+//! against their CPU references.
 
 use super::texture_scroll::shift;
 use crate::mesh::TextureScroll;
 use crate::{
     BlendOrder, HeightLimit, RendererSelection, SceneBatch, SceneColormap,
-    SceneMaterial, SceneUpload, SceneVertex, SkyProjection, SurfaceKind,
-    SurfaceSize, transferred_sky_texel,
+    SceneMaterial, SceneUpload, SceneVertex, SkyProjection, SkySource,
+    SurfaceKind, SurfaceSize, defined_sky_texel, transferred_sky_texel,
 };
+
+use redlink_resources::SkyLayer;
 
 type Renderer = crate::Renderer<'static>;
 
@@ -23,7 +26,11 @@ fn color([column, row]: [i32; 2]) -> u8 {
 
 /// Uploads a wall of sky with `offsets` before an eye that looks north.
 /// Palette index `i` shows as `[i, 255 - i, 128]`.
-fn upload(renderer: &mut Renderer, mirrored: bool, offsets: [f32; 2]) {
+fn upload(
+    renderer: &mut Renderer,
+    sky_projection: SkyProjection,
+    offsets: [f32; 2],
+) {
     let vertices =
         [(-1.0, 0), (1.0, 0), (1.0, 1), (-1.0, 1)].map(|(x, plane)| {
             SceneVertex {
@@ -53,7 +60,7 @@ fn upload(renderer: &mut Renderer, mirrored: bool, offsets: [f32; 2]) {
                 width: WIDTH as u32,
                 height: HEIGHT as u32,
                 texels: &texels,
-                sky_projection: SkyProjection::Transferred { mirrored },
+                sky_projection,
                 cut_out: false,
                 translucency: None,
             }],
@@ -82,8 +89,7 @@ fn seen(renderer: &mut Renderer, forward: [f32; 3]) -> Option<u8> {
     (green == !red && blue == 128).then_some(red)
 }
 
-#[test]
-fn a_transferred_sky_is_placed_turned_and_scrolled_as_its_reference() {
+fn headless() -> Option<Renderer> {
     // Fine enough that the pixel beside the middle is in the same column.
     let size = SurfaceSize::new(1280, 800);
     let mut renderer =
@@ -91,23 +97,35 @@ fn a_transferred_sky_is_placed_turned_and_scrolled_as_its_reference() {
             Ok(renderer) => renderer,
             Err(error) => {
                 eprintln!("SKIPPED: no headless renderer: {error}");
-                return;
+                return None;
             }
         };
     eprintln!("drawn by {}", renderer.adapter());
     renderer.set_screen_blocks(12);
+    Some(renderer)
+}
 
-    // Looks up at the middle of a column and a row.
+/// A view of the middle of a column and a row, and its direction on the
+/// ground.
+fn looking_up() -> ([f32; 3], [f32; 2]) {
     let angle = (256.5 / 1024.0) * std::f32::consts::TAU;
     let forward = [angle.cos(), 0.353, -angle.sin()];
-    let ahead = [forward[0], forward[2]];
+    (forward, [forward[0], forward[2]])
+}
+
+#[test]
+fn a_transferred_sky_is_placed_turned_and_scrolled_as_its_reference() {
+    let Some(mut renderer) = headless() else { return };
+    let (forward, ahead) = looking_up();
     for (mirrored, offsets) in [
         (true, [0.0, 0.0]),
         (false, [0.0, 0.0]),
         (true, [192.0, 8.0]),
         (false, [192.0, -24.0]),
     ] {
-        upload(&mut renderer, mirrored, offsets);
+        let source = SkySource::Transferred { mirrored };
+        let projection = SkyProjection { source, layer: None };
+        upload(&mut renderer, projection, offsets);
         for scrolled in [[0.0, 0.0], [320.0, 5.0], [-320.0, -400.0]] {
             renderer.set_texture_scrolls(&[shift(scrolled)]).unwrap();
             let moved = [0, 1].map(|at| offsets[at] + scrolled[at] as f32);
@@ -126,6 +144,44 @@ fn a_transferred_sky_is_placed_turned_and_scrolled_as_its_reference() {
                     Some(color(texel.map(|at| at.floor() as i32))),
                     "mirrored: {mirrored}, moved by {moved:?}"
                 );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_defined_sky_lies_and_scrolls_as_its_reference_in_every_sky_mode() {
+    let Some(mut renderer) = headless() else { return };
+    let (forward, ahead) = looking_up();
+    let transferred = SkySource::Transferred { mirrored: false };
+    let texture = redlink_resources::LumpName::parse("CLOUDS").unwrap();
+    let still =
+        SkyLayer { texture, mid: 140.0, scroll: [0.0; 2], scale: [1.0; 2] };
+    let scaled = SkyLayer { scale: [2.0, 1.25], ..still };
+    let moving = SkyLayer { scroll: [4.0, -40.0], ..still };
+    for layer in [still, scaled, moving] {
+        for source in [SkySource::None, SkySource::Map, transferred] {
+            let projection = SkyProjection { source, layer: Some(layer) };
+            upload(&mut renderer, projection, [0.0; 2]);
+            for seconds in [0.0, 2.25, 4000.0] {
+                renderer.set_sky_time(f64::from(seconds));
+                let [column, row] =
+                    defined_sky_texel(forward, ahead, &layer, seconds);
+                // Line 271 shows a texture the other way round.
+                let column =
+                    if source == transferred { -column } else { column };
+                let texel = [column, row].map(|at| at.floor() as i32);
+                for (stretched, dynamic) in
+                    [(false, false), (true, false), (false, true)]
+                {
+                    renderer.set_stretch_sky(stretched);
+                    renderer.set_dynamic_sky(dynamic);
+                    assert_eq!(
+                        seen(&mut renderer, forward),
+                        Some(color(texel)),
+                        "{projection:?} after {seconds} s"
+                    );
+                }
             }
         }
     }

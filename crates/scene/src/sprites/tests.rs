@@ -311,6 +311,7 @@ fn lit(rows: u32) -> SceneAssets {
     SceneAssets {
         materials: Vec::new(),
         translucency: Vec::new(),
+        skies: Vec::new(),
         colormap: vec![0; 256 * 4 * rows as usize],
         colormap_rows: rows,
         view_palettes: Vec::new(),

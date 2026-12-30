@@ -1,6 +1,8 @@
 //! The light and sky formulas of the scene shader, for the CPU. The tests
 //! check `scene.wgsl` against them.
 
+use redlink_resources::SkyLayer;
+
 use crate::SurfaceKind;
 
 /// Colormap row classic Doom draws a surface with: 0 is the brightest of
@@ -158,6 +160,38 @@ pub fn transferred_sky_texel(
     let column = column + across / TRANSFERRED_SKY_OFFSET_PER_COLUMN;
     let horizon = texture_height as f32 - TRANSFERRED_SKY_ROWS_BELOW;
     [if mirrored { column } else { -column }, row - 100.0 + horizon + up]
+}
+
+/// Sky texel `[column, row]` of a sky that a WAD lays as `layer` says,
+/// `seconds` into the level, before holding at the sky's edges. Direction and
+/// `forward` are those of [`classic_sky_texel`]. This is the reference for
+/// the defined case of `sky_row` and `shade` in the shader.
+///
+/// Scrolling down moves the texture within the sky's edges, round and round;
+/// the caps stay. Source: ID24's `SKYDEFS`.
+///
+/// ```
+/// use redlink_render::defined_sky_texel;
+/// use redlink_resources::{LumpName, SkyLayer};
+///
+/// let texture = LumpName::parse("CLOUDS")?;
+/// let layer = SkyLayer { texture, mid: 120.0, scroll: [4.0, -1.0], scale: [2.0, 1.25] };
+/// let (east, forward) = ([1.0, 0.0, 0.0], [1.0, 0.0]);
+/// assert_eq!(defined_sky_texel(east, forward, &layer, 0.0), [0.0, 120.0]);
+/// assert_eq!(defined_sky_texel(east, forward, &layer, 3.0), [12.0, 117.0]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[must_use]
+pub fn defined_sky_texel(
+    direction: [f32; 3],
+    forward: [f32; 2],
+    layer: &SkyLayer,
+    seconds: f32,
+) -> [f32; 2] {
+    let [column, row] = classic_sky_texel(direction, forward);
+    let [across, down] = layer.scroll.map(|speed| speed * seconds);
+    let [wide, tall] = layer.scale;
+    [column / wide + across, layer.mid + (row - 100.0) / tall + down]
 }
 
 /// Sky row along `direction` when the sky is stretched to the view's height:

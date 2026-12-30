@@ -86,8 +86,9 @@ use crate::map::MapRenderer;
 pub use crate::scene::mesh;
 pub use crate::scene::{
     CullingStats, OcclusionSample, SKY_CAP_FADE_ROWS, classic_colormap_row,
-    classic_sky_texel, dynamic_sky_offset, sky_cap_weight, sky_texture_row,
-    stretched_sky_fade_rows, stretched_sky_row, transferred_sky_texel,
+    classic_sky_texel, defined_sky_texel, dynamic_sky_offset, sky_cap_weight,
+    sky_texture_row, stretched_sky_fade_rows, stretched_sky_row,
+    transferred_sky_texel,
 };
 use crate::scene::{
     DepthTarget, GpuCullingPipeline, ScenePipelines, UploadedScene,
@@ -132,16 +133,16 @@ mod world;
 pub use crate::error::RenderError;
 pub use crate::frame::Screenshot;
 pub use crate::scene_assets::{
-    MaterialTexels, SceneAssets, SceneSources, ViewPalette, lit_palette,
-    plain_palette,
+    MaterialSky, MaterialTexels, SceneAssets, SceneSources, ViewPalette,
+    lit_palette, plain_palette,
 };
 
 pub use crate::upload::{
     HeightLimit, LIGHT_ROWS, MapGrid, MapLine, MapLineSet, MapView, MaskedEdge,
     PALETTE_SIZE, SceneBatch, SceneCluster, SceneColormap, SceneMaterial,
     SceneUpload, SceneVertex, ScreenFlash, ScreenImage, ScreenShade,
-    ScreenSprite, SkyProjection, SurfaceKind, TextureAnchor, WorldSprite,
-    WorldSpriteImage,
+    ScreenSprite, SkyProjection, SkySource, SurfaceKind, TextureAnchor,
+    WorldSprite, WorldSpriteImage,
 };
 
 /// Physical dimensions of a presentation surface in pixels.
@@ -626,6 +627,23 @@ impl<'window> Renderer<'window> {
             scene.update_texture_scrolls(&self.queue, scrolls)?;
         }
         Ok(())
+    }
+
+    /// Moves the skies that scroll by themselves, as a [`SkyLayer`] can, to
+    /// where they are `level_seconds` into the level. Without a scene this
+    /// does nothing.
+    ///
+    /// ```no_run
+    /// # fn frame(renderer: &mut redlink_render::Renderer<'_>, tics: u32, between_tics: f64) {
+    /// renderer.set_sky_time((f64::from(tics) + between_tics) / 35.0);
+    /// # }
+    /// ```
+    ///
+    /// [`SkyLayer`]: redlink_resources::SkyLayer
+    pub fn set_sky_time(&mut self, level_seconds: f64) {
+        if let Some(scene) = &mut self.scene {
+            scene.scroll_skies(&self.queue, level_seconds);
+        }
     }
 
     /// Updates the active scene from a [`CameraPose`] and elapsed level tics.

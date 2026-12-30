@@ -1,15 +1,19 @@
 //! Uploads a scene's materials, colormap and sky, and computes the colours
 //! beyond the sky's edges.
 
+use redlink_resources::SkyLayer;
+
 use crate::gpu;
 use crate::{
     LIGHT_ROWS, PALETTE_SIZE, RenderError, SceneColormap, SceneMaterial,
-    SkyProjection,
+    SkyProjection, SkySource,
 };
 
 pub(super) struct UploadedMaterial {
     _texture: wgpu::Texture,
-    _uniform: wgpu::Buffer,
+    uniform: wgpu::Buffer,
+    contents: MaterialUniform,
+    scrolling: Option<ScrollingSky>,
     pub(super) bind_group: wgpu::BindGroup,
     /// Whether some texels are transparent, so drawing must discard them.
     pub(super) masked: bool,
@@ -24,6 +28,37 @@ struct MaterialUniform {
     projection: [u32; 4],
     /// Shares of the material and of what lies behind it.
     shares: [f32; 4],
+    /// How a WAD lays the sky: the row on the horizon, texels per column and
+    /// per row of a classic sky, and 1. All 0 for any other sky.
+    sky_layer: [f32; 4],
+    /// Texels the sky has scrolled across and down.
+    sky_moved: [f32; 4],
+}
+
+/// A sky that moves by itself.
+struct ScrollingSky {
+    /// Texels a second, across and down.
+    speed: [f32; 2],
+    /// Texels after which it looks the same.
+    period: [f32; 2],
+}
+
+impl UploadedMaterial {
+    /// Moves a scrolling sky to where it is `seconds` into the level.
+    pub(super) fn scroll_sky(&mut self, queue: &wgpu::Queue, seconds: f64) {
+        let Some(ScrollingSky { speed, period }) = self.scrolling else {
+            return;
+        };
+        let moved = |speed: f32, period: f32| {
+            (f64::from(speed) * seconds).rem_euclid(f64::from(period)) as f32
+        };
+        let [across, down] = speed;
+        let [width, height] = period;
+        self.contents.sky_moved =
+            [moved(across, width), moved(down, height), 0.0, 0.0];
+        let contents = bytemuck::bytes_of(&self.contents);
+        queue.write_buffer(&self.uniform, 0, contents);
+    }
 }
 
 /// Size of what the shader knows about a material beside its texture.
@@ -45,16 +80,28 @@ pub(super) fn upload_material(
     )?;
     let [front, back] =
         material.translucency.map_or([1.0, 0.0], |it| [it.front, it.back]);
+    let SkyProjection { source, layer } = material.sky_projection;
+    let contents = MaterialUniform {
+        sky_caps: sky_cap_indices(material, lit_row),
+        projection: [projection_code(source), 0, 0, 0],
+        shares: [front, back, 0.0, 0.0],
+        sky_layer: layer.map_or([0.0; 4], |SkyLayer { mid, scale, .. }| {
+            [mid, scale[0].recip(), scale[1].recip(), 1.0]
+        }),
+        sky_moved: [0.0; 4],
+    };
     let uniform = gpu::filled_buffer(
         device,
         "Redlink material uniform",
-        bytemuck::bytes_of(&MaterialUniform {
-            sky_caps: sky_cap_indices(material, lit_row),
-            projection: [projection_code(material.sky_projection), 0, 0, 0],
-            shares: [front, back, 0.0, 0.0],
-        }),
-        wgpu::BufferUsages::UNIFORM,
+        bytemuck::bytes_of(&contents),
+        wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
     );
+    let [top, bottom] = sky_edges(material);
+    let scrolling =
+        layer.filter(|it| it.scroll != [0.0; 2]).map(|it| ScrollingSky {
+            speed: it.scroll,
+            period: [material.width as f32, (bottom - top).max(1) as f32],
+        });
     gpu::check_texture_size(device, material.width, material.height)?;
     let texture = gpu::upload_texture(
         device,
@@ -94,7 +141,9 @@ pub(super) fn upload_material(
     });
     Ok(UploadedMaterial {
         _texture: texture,
-        _uniform: uniform,
+        uniform,
+        contents,
+        scrolling,
         bind_group,
         masked: cuts_out(material),
         blended: material.translucency.is_some(),
@@ -102,12 +151,12 @@ pub(super) fn upload_material(
 }
 
 /// The shader's code for a projection. Must match its `PROJECT_` codes.
-const fn projection_code(projection: SkyProjection) -> u32 {
-    match projection {
-        SkyProjection::None => 0,
-        SkyProjection::Map => 1,
-        SkyProjection::Transferred { mirrored: true } => 2,
-        SkyProjection::Transferred { mirrored: false } => 3,
+const fn projection_code(source: SkySource) -> u32 {
+    match source {
+        SkySource::None => 0,
+        SkySource::Map => 1,
+        SkySource::Transferred { mirrored: true } => 2,
+        SkySource::Transferred { mirrored: false } => 3,
     }
 }
 

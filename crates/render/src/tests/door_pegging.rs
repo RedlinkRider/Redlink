@@ -209,6 +209,7 @@ fn door_scene() -> (MapScene, SceneAssets) {
     let assets = SceneAssets {
         materials,
         translucency: vec![None; scene.materials.len()],
+        skies: vec![None; scene.materials.len()],
         colormap: light_row.collect::<Vec<_>>().repeat(32),
         colormap_rows: 32,
         view_palettes: Vec::new(),

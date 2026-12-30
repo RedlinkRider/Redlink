@@ -27,7 +27,7 @@ pub(super) use pipeline::{
 use shading::sky_rows_per_slope;
 pub use shading::{
     SKY_CAP_FADE_ROWS, classic_colormap_row, classic_sky_texel,
-    dynamic_sky_offset, sky_cap_weight, sky_texture_row,
+    defined_sky_texel, dynamic_sky_offset, sky_cap_weight, sky_texture_row,
     stretched_sky_fade_rows, stretched_sky_row, transferred_sky_texel,
 };
 use table::{SCROLL_VALUES, SceneTable, scroll_values};
@@ -516,6 +516,12 @@ impl UploadedScene {
         self.batch_materials.clear();
         self.batch_materials.extend_from_slice(batch_materials);
         Ok(())
+    }
+
+    pub(super) fn scroll_skies(&mut self, queue: &wgpu::Queue, seconds: f64) {
+        for material in &mut self.materials {
+            material.scroll_sky(queue, seconds);
+        }
     }
 
     pub(super) fn update_sector_lights(

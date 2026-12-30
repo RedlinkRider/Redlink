@@ -5,18 +5,18 @@ use std::collections::BTreeMap;
 
 use redlink_resources::{
     ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet, ResourceStore,
-    Translucency, WallTextureCatalog,
+    SkyLayer, Translucency, WallTextureCatalog,
 };
 
 use crate::mesh::{
-    HeightLimit, MapScene, Pictures, PlaneKind, SceneError, SceneMaterialKind,
-    ScenePlane, SceneVertex,
+    HeightLimit, MapScene, Pictures, PlaneKind, SceneError, SceneMaterial,
+    SceneMaterialKind, ScenePlane, SceneVertex,
 };
 use crate::{
     HeightLimit as RenderHeightLimit, LIGHT_ROWS,
     MaskedEdge as RenderMaskedEdge, PALETTE_SIZE, RenderError, Renderer,
     SceneColormap, SceneMaterial as RenderSceneMaterial, SceneUpload,
-    SceneVertex as RenderSceneVertex, SkyProjection,
+    SceneVertex as RenderSceneVertex, SkyProjection, SkySource,
     TextureAnchor as RenderTextureAnchor,
 };
 
@@ -138,6 +138,14 @@ pub fn lit_palette(palette: &Palette, colormaps: &ColormapSet) -> Vec<u8> {
         .collect()
 }
 
+/// How a WAD wants a texture to look where it is the sky. See the
+/// [example](crate::mesh::MapScene).
+#[derive(Clone, Debug, PartialEq)]
+pub struct MaterialSky {
+    /// How it is laid on the sky.
+    pub layer: SkyLayer,
+}
+
 /// Renderer inputs decoded from resources for one scene.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SceneAssets {
@@ -145,6 +153,8 @@ pub struct SceneAssets {
     pub materials: Vec<MaterialTexels>,
     /// How every translucent one of them mixes with what lies behind it.
     pub translucency: Vec<Option<Translucency>>,
+    /// How those of them look in the sky that a WAD defines as one.
+    pub skies: Vec<Option<MaterialSky>>,
     /// Row-major RGBA8 lit palette, 256 texels per colormap row.
     pub colormap: Vec<u8>,
     /// Number of rows in the lit colormap.
@@ -240,6 +250,7 @@ impl SceneAssets {
         Ok(Self {
             materials,
             translucency: material_translucency(scene, sources),
+            skies: material_skies(scene, sources.resources),
             colormap_rows: u32::try_from(sources.colormaps.maps().len())
                 .map_err(|_| SceneError::TooManyColormaps)?,
             colormap: lit_palette(sources.palette, sources.colormaps),
@@ -307,17 +318,21 @@ impl Renderer<'_> {
             .iter()
             .zip(&scene.materials)
             .zip(&assets.translucency)
-            .map(|((material, descriptor), &translucency)| {
+            .zip(&assets.skies)
+            .map(|(((material, descriptor), &translucency), sky)| {
                 RenderSceneMaterial {
                     width: u32::from(material.width),
                     height: u32::from(material.height),
                     texels: &material.texels,
-                    sky_projection: match descriptor.kind {
-                        SceneMaterialKind::Sky => SkyProjection::Map,
-                        SceneMaterialKind::TransferredSky { mirrored } => {
-                            SkyProjection::Transferred { mirrored }
-                        }
-                        _ => SkyProjection::None,
+                    sky_projection: SkyProjection {
+                        source: match descriptor.kind {
+                            SceneMaterialKind::Sky => SkySource::Map,
+                            SceneMaterialKind::TransferredSky { mirrored } => {
+                                SkySource::Transferred { mirrored }
+                            }
+                            _ => SkySource::None,
+                        },
+                        layer: sky.as_ref().map(|sky| sky.layer),
                     },
                     cut_out: matches!(
                         descriptor.kind,
@@ -347,6 +362,32 @@ impl Renderer<'_> {
             &scene.step_edges,
         )
     }
+}
+
+/// How a WAD lays each wall texture of `scene` that it defines as a sky. An
+/// animated sky keeps its place: frames without a definition of their own
+/// lie as the first one with it does.
+fn material_skies(
+    scene: &MapScene,
+    resources: &ResourceStore,
+) -> Vec<Option<MaterialSky>> {
+    let skies = resources.sky_definitions();
+    let look = |material: &SceneMaterial| {
+        let is_wall = !matches!(material.kind, SceneMaterialKind::Flat);
+        let sky = skies.sky(material.name).filter(|_| is_wall)?;
+        Some(MaterialSky { layer: sky.back })
+    };
+    let mut looks: Vec<_> = scene.materials.iter().map(look).collect();
+    for animation in &scene.animations {
+        let mut frames = animation.frames.iter();
+        let shared = frames.find_map(|&frame| looks.get(frame)?.clone());
+        for &frame in &animation.frames {
+            if let Some(look @ None) = looks.get_mut(frame) {
+                look.clone_from(&shared);
+            }
+        }
+    }
+    looks
 }
 
 /// The shares of every material of `scene`, `None` for solid ones. A table

@@ -34,6 +34,7 @@ const SKY_DYNAMIC: i32 = 2;
 const PROJECT_TRANSFERRED: u32 = 2u;
 const PROJECT_TRANSFERRED_UNMIRRORED: u32 = 3u;
 // Must match shading.rs.
+const SKY_ROWS_PER_SLOPE: f32 = 160.0;
 const TRANSFERRED_SKY_ROWS_BELOW: f32 = 28.0;
 const TRANSFERRED_SKY_OFFSET_PER_COLUMN: f32 = 64.0;
 // Texels of scrolling after which a transferred sky starts over: a full turn,
@@ -64,6 +65,11 @@ struct Material {
     projection: vec4<u32>,
     // Shares of the material and of what lies behind it, if translucent.
     shares: vec4<f32>,
+    // How a WAD lays the sky: the row on the horizon, texels per column and
+    // per row of a classic sky, and 1. All 0 for any other sky.
+    sky_layer: vec4<f32>,
+    // Texels such a sky has scrolled across and down.
+    sky_moved: vec4<f32>,
 };
 
 @group(1) @binding(2)
@@ -267,11 +273,25 @@ fn colormap_row(light_level: i32, surface: i32, depth: f32) -> i32 {
     return clamp(start - fade, 0, 31);
 }
 
+fn sky_is_defined() -> bool {
+    return material.sky_layer.w != 0.0;
+}
+
+// The placement of a WAD goes before the player's choice.
+fn sky_is_stretched() -> bool {
+    return camera.lighting.w == SKY_STRETCHED && !sky_is_defined();
+}
+
 // Sky row along a world-space direction: negative above row 0. Mirrors
 // `sky_row` and, for a stretched sky, `stretched_sky_row` in shading.rs; a
 // Dynamic sky is lowered by `dynamic_sky_offset`.
 fn sky_row(direction: vec3<f32>, edges: vec2<f32>) -> f32 {
     let slope = direction.y / sky_depth(direction);
+    if sky_is_defined() {
+        // Mirrors `defined_sky_texel` in shading.rs.
+        return material.sky_layer.x
+            - SKY_ROWS_PER_SLOPE * slope * material.sky_layer.z;
+    }
     if camera.lighting.w == SKY_STRETCHED {
         return 0.5 * (edges.x + edges.y)
             - 0.5 * (edges.y - edges.x) * slope / camera.position.w;
@@ -289,7 +309,7 @@ fn sky_row(direction: vec3<f32>, edges: vec2<f32>) -> f32 {
 // Rows over which the sky fades into its caps. Mirrors
 // `stretched_sky_fade_rows` in shading.rs for a stretched sky.
 fn sky_fade_rows(edges: vec2<f32>) -> f32 {
-    if camera.lighting.w == SKY_STRETCHED {
+    if sky_is_stretched() {
         let past_edge = 0.5 * (edges.y - edges.x) * abs(camera.forward.y)
             / camera.position.w;
         return min(past_edge, SKY_CAP_FADE_ROWS);
@@ -324,7 +344,7 @@ fn sky_texture_row(row: f32, edges: vec2<f32>) -> f32 {
 // shading.rs.
 fn sky_cap_weight(row: f32, edges: vec2<f32>) -> f32 {
     let inside = min(row - edges.x, edges.y - row);
-    if camera.lighting.w != SKY_STRETCHED {
+    if !sky_is_stretched() {
         return 1.0 - clamp(inside * (1.0 / SKY_CAP_FADE_ROWS), 0.0, 1.0);
     }
     return 1.0 - clamp(inside / max(sky_fade_rows(edges), 0.001), 0.0, 1.0);
@@ -373,14 +393,24 @@ fn shade(input: VertexOutput) -> Shaded {
             sky_column(input.view_offset),
             sky_texture_row(row, edges),
         );
-        if material.projection.x >= PROJECT_TRANSFERRED {
+        var moved_down = 0.0;
+        if sky_is_defined() {
+            texel.x = texel.x * material.sky_layer.y + material.sky_moved.x;
+            moved_down = material.sky_moved.y;
+        }
+        let transferred = material.projection.x >= PROJECT_TRANSFERRED;
+        let placed = transferred && input.light.y == SURFACE_SKY;
+        if placed {
             // Mirrors `transferred_sky_texel` in shading.rs.
-            if input.light.y == SURFACE_SKY {
-                let rows = max(edges.y - edges.x, 1.0);
-                let moved = (texel.y - edges.x + input.uv.y) / rows;
-                texel.x += input.uv.x / TRANSFERRED_SKY_OFFSET_PER_COLUMN;
-                texel.y = edges.x + (moved - floor(moved)) * rows;
-            }
+            texel.x += input.uv.x / TRANSFERRED_SKY_OFFSET_PER_COLUMN;
+            moved_down += input.uv.y;
+        }
+        if placed || moved_down != 0.0 {
+            let rows = max(edges.y - edges.x, 1.0);
+            let turns = (texel.y - edges.x + moved_down) / rows;
+            texel.y = edges.x + (turns - floor(turns)) * rows;
+        }
+        if transferred {
             if material.projection.x == PROJECT_TRANSFERRED_UNMIRRORED {
                 texel.x = -texel.x;
             }

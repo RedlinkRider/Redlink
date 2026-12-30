@@ -98,7 +98,7 @@ What they use comes first, the rest of the specification after it:
   - [x] Reading the lump.
   - [x] Other flats as skies.
   - [x] Shots that vanish in them.
-  - [ ] Placement, scale and scrolling.
+  - [x] Placement, scale and scrolling.
   - [ ] A second sky in front.
   - [ ] Fire.
 - [ ] **10. Screens.** Finales, `DEMOLOOP`, translations, `SBARDEF` status bars and interlevel lumps.

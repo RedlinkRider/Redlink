@@ -1014,6 +1014,9 @@ impl Session {
         if let Some(scrolls) = self.texture_scrolls.changed_nonempty() {
             renderer.set_texture_scrolls(scrolls)?;
         }
+        if let Some(runtime) = &self.runtime {
+            renderer.set_sky_time(runtime.smooth_level_seconds());
+        }
         Ok(())
     }
 

@@ -189,6 +189,12 @@ ID24's `SKYDEFS` can make any other flat a sky, on floors and ceilings, with a t
 the scene is built such a plane counts as `F_SKY1`, so all of the above holds for it, too, and next to other skies.
 `F_SKY1` itself always shows the map's sky, or the one a line gives the sector.
 
+The lump can also say how a sky texture lies (`SkyLayer`): the row on the horizon, the size of its texels and how fast it
+scrolls. That holds wherever the texture is a sky, also as the map's or by a line, and goes before Stretch Sky, Dynamic
+Sky and the 28 rows of lines 271 and 272. `redlink_render::defined_sky_texel` is the CPU reference. As above, a sky that
+scrolls down moves within its edges, and the caps stay. The frames of an animated sky lie alike, unless they have
+definitions of their own.
+
 The sky texture is the `skytexture` that `UMAPINFO` gives the map (`ResourceStore::map_sky`), if it is mounted. Otherwise
 it follows the map name as in the original: `SKY1`–`SKY4` by episode for `ExMy` maps, and `SKY1`, `SKY2` or `SKY3` for
 `MAPxx` below 12, below 21 and from 21. When that texture is not mounted, sky ceilings stay empty as before.

@@ -1,7 +1,7 @@
 //! Data the renderer is given: scene geometry, materials and lighting,
 //! automap lines and viewport-space pictures.
 
-use redlink_resources::Translucency;
+use redlink_resources::{SkyLayer, Translucency};
 
 use crate::BlendOrder;
 
@@ -122,9 +122,21 @@ pub struct TextureAnchor {
     pub texture_height: f32,
 }
 
-/// How a material is projected as sky.
+/// How a material is projected as sky. The default is no sky.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SkyProjection {
+    /// Which surfaces show it as sky, and as whose.
+    pub source: SkySource,
+    /// How a WAD lays the texture on the sky, by [`defined_sky_texel`]. It
+    /// counts in every sky mode and wherever the texture is a sky.
+    ///
+    /// [`defined_sky_texel`]: crate::defined_sky_texel
+    pub layer: Option<SkyLayer>,
+}
+
+/// Which surfaces show a material as sky, and as whose.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum SkyProjection {
+pub enum SkySource {
     /// It isn't, but for surfaces of [`SurfaceKind::Sky`], which show it as
     /// the map's sky.
     #[default]

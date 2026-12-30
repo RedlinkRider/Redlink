@@ -11,7 +11,7 @@ version 3 only (`GPL-3.0-only`) before.
 - Remove `--record` and `--play-demo` (`-record` and `-playdemo`), which only logged a warning.
   Playing back historical demos is no longer planned.
 - `SceneMaterial::translucency` of `redlink-render` replaces `opacity`: a share of the front and one
-  of what lies behind.
+  of what lies behind. Its `sky_projection` is a structure, whose `source` is what it was before.
 
 ### Features
 
@@ -293,6 +293,7 @@ Extended DeHackEd patches and custom translucency tables are still unsupported.
   or as the WAD's `TRANMAP` does.
 - Floors and ceilings can show skies of their own, which ID24's `SKYDEFS` lump gives to other flats
   than `F_SKY1`. Shots vanish in them, too.
+- The `SKYDEFS` lump can place, stretch and scroll any sky.
 
 - Draw the skies that MBF's lines 271 and 272 give single sectors, with their offsets, scrolling and
   animation, in every sky mode.

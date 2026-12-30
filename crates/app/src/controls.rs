@@ -463,6 +463,12 @@ impl RuntimeController {
         self.player.world.movers().level_seconds()
     }
 
+    /// Level time that goes on between tics, for what moves smoothly.
+    pub(super) fn smooth_level_seconds(&self) -> f64 {
+        let tics = f64::from(self.level_tics()) + self.interpolation_alpha();
+        tics / 35.0
+    }
+
     #[cfg(test)]
     pub(super) fn place_player_for_test(
         &mut self,

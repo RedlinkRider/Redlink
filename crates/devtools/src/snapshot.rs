@@ -92,6 +92,7 @@ pub fn render_snapshot(
     let mut scrolls = Vec::new();
     texture_scrolls(&level.scene, &movers, water_view, &mut scrolls);
     renderer.set_texture_scrolls(&scrolls)?;
+    renderer.set_sky_time(f64::from(level_tics) / 35.0);
     let mut materials = Vec::new();
     level.scene.batch_materials(
         movers.level_seconds(),
