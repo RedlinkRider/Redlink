@@ -25,10 +25,12 @@ fn color([column, row]: [i32; 2]) -> u8 {
     (row.rem_euclid(HEIGHT) % PATTERN * PATTERN + column) as u8
 }
 
-/// Uploads a wall of sky with `offsets` before an eye that looks north.
+/// Uploads a wall of sky with `offsets` before an eye that looks north. The
+/// texture has `detail` texels for each that it is drawn at, both ways.
 /// Palette index `i` shows as `[i, 255 - i, 128]`.
 fn upload(
     renderer: &mut Renderer,
+    detail: i32,
     sky_projection: SkyProjection<'_>,
     offsets: [f32; 2],
 ) {
@@ -48,8 +50,10 @@ fn upload(
                 scroll: TextureScroll { entry: Some(0), texture_width: 64 },
             }
         });
-    let texels: Vec<_> = (0..WIDTH * HEIGHT)
-        .flat_map(|texel| [color([texel % WIDTH, texel / WIDTH]), 255])
+    let [width, height] = [WIDTH * detail, HEIGHT * detail];
+    let texels: Vec<_> = (0..width * height)
+        .map(|texel| [texel % width, texel / width].map(|it| it / detail))
+        .flat_map(|texel| [color(texel), 255])
         .collect();
     let row = (0..=u8::MAX).flat_map(|index| [index, !index, 128, 255]);
     let colormap = row.collect::<Vec<_>>().repeat(32);
@@ -58,10 +62,11 @@ fn upload(
             vertices: &vertices,
             indices: &[0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2],
             materials: &[SceneMaterial {
-                width: WIDTH as u32,
-                height: HEIGHT as u32,
+                width: width as u32,
+                height: height as u32,
                 texels: &texels,
                 colors: None,
+                drawn_size: Some([WIDTH as u32, HEIGHT as u32]),
                 sky_projection,
                 cut_out: false,
                 translucency: None,
@@ -119,15 +124,15 @@ fn looking_up() -> ([f32; 3], [f32; 2]) {
 fn a_transferred_sky_is_placed_turned_and_scrolled_as_its_reference() {
     let Some(mut renderer) = headless() else { return };
     let (forward, ahead) = looking_up();
-    for (mirrored, offsets) in [
-        (true, [0.0, 0.0]),
-        (false, [0.0, 0.0]),
-        (true, [192.0, 8.0]),
-        (false, [192.0, -24.0]),
+    for (detail, mirrored, offsets) in [
+        (1, true, [0.0, 0.0]),
+        (1, false, [0.0, 0.0]),
+        (1, true, [192.0, 8.0]),
+        (3, false, [192.0, -24.0]),
     ] {
         let source = SkySource::Transferred { mirrored };
         let projection = SkyProjection { source, layer: None, front: None };
-        upload(&mut renderer, projection, offsets);
+        upload(&mut renderer, detail, projection, offsets);
         for scrolled in [[0.0, 0.0], [320.0, 5.0], [-320.0, -400.0]] {
             renderer.set_texture_scrolls(&[shift(scrolled)]).unwrap();
             let moved = [0, 1].map(|at| offsets[at] + scrolled[at] as f32);
@@ -161,11 +166,11 @@ fn a_defined_sky_lies_and_scrolls_as_its_reference_in_every_sky_mode() {
         SkyLayer { texture, mid: 140.0, scroll: [0.0; 2], scale: [1.0; 2] };
     let scaled = SkyLayer { scale: [2.0, 1.25], ..still };
     let moving = SkyLayer { scroll: [4.0, -40.0], ..still };
-    for layer in [still, scaled, moving] {
+    for (detail, layer) in [(1, still), (1, scaled), (1, moving), (3, moving)] {
         for source in [SkySource::None, SkySource::Map, transferred] {
             let projection =
                 SkyProjection { source, layer: Some(layer), front: None };
-            upload(&mut renderer, projection, [0.0; 2]);
+            upload(&mut renderer, detail, projection, [0.0; 2]);
             for seconds in [0.0, 2.25, 4000.0] {
                 renderer.set_sky_time(f64::from(seconds));
                 let [column, row] =
@@ -240,7 +245,7 @@ fn a_sky_in_front_shows_the_other_through_its_holes_and_beyond_its_edges() {
             layer: Some(back),
             front: Some(front),
         };
-        upload(&mut renderer, projection, [0.0; 2]);
+        upload(&mut renderer, 1, projection, [0.0; 2]);
         renderer.set_sky_time(1.0);
         let row = (to_row + down).rem_euclid(ROWS);
         let expected =

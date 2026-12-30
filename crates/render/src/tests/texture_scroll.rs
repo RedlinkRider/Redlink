@@ -105,8 +105,9 @@ fn quad(index: usize, shape: Shape, entry: Option<u32>) -> [SceneVertex; 4] {
     })
 }
 
-/// Uploads [`SURFACES`]. Palette index `i` shows as `[i, 255 - i, 128]`.
-fn upload(renderer: &mut Renderer) {
+/// Uploads [`SURFACES`]. Palette index `i` shows as `[i, 255 - i, 128]`. The
+/// texture has `detail` texels for each that it is drawn at, both ways.
+fn upload(renderer: &mut Renderer, detail: i32) {
     let vertices: Vec<_> = (0..)
         .zip(SURFACES)
         .flat_map(|(index, (shape, entry, _))| quad(index, shape, entry))
@@ -117,9 +118,10 @@ fn upload(renderer: &mut Renderer) {
                 .map(|corner| 4 * index + corner)
         })
         .collect();
-    let size = i32::from(TEXTURE_SIZE);
+    let size = i32::from(TEXTURE_SIZE) * detail;
     let texels: Vec<_> = (0..size * size)
-        .flat_map(|texel| [color([texel % size, texel / size]), 255])
+        .map(|texel| [texel % size, texel / size].map(|it| it / detail))
+        .flat_map(|texel| [color(texel), 255])
         .collect();
     let row = (0..=u8::MAX).flat_map(|index| [index, !index, 128, 255]);
     let colormap = row.collect::<Vec<_>>().repeat(32);
@@ -128,10 +130,11 @@ fn upload(renderer: &mut Renderer) {
             vertices: &vertices,
             indices: &indices,
             materials: &[SceneMaterial {
-                width: TEXTURE_SIZE.into(),
-                height: TEXTURE_SIZE.into(),
+                width: size as u32,
+                height: size as u32,
                 texels: &texels,
                 colors: None,
+                drawn_size: Some([TEXTURE_SIZE.into(); 2]),
                 sky_projection: Default::default(),
                 cut_out: true,
                 translucency: None,
@@ -197,8 +200,13 @@ fn textures_scroll_by_their_entry_of_the_table() {
         };
     eprintln!("drawn by {}", renderer.adapter());
     renderer.set_screen_blocks(12);
-    upload(&mut renderer);
+    for detail in [1, 2] {
+        upload(&mut renderer, detail);
+        check_scrolls(&mut renderer);
+    }
+}
 
+fn check_scrolls(renderer: &mut Renderer) {
     let far = 3_000_000.0;
     for scrolls in [
         [[0.0, 0.0]; 4],
@@ -214,7 +222,7 @@ fn textures_scroll_by_their_entry_of_the_table() {
                 entry.map_or([0.0; 2], |entry| scrolls[entry as usize]);
             let expected = color([column + across as i32, row + up as i32]);
             assert_eq!(
-                seen(&mut renderer, index, shape),
+                seen(renderer, index, shape),
                 Some(expected),
                 "{shape:?} scrolled by {:?}",
                 [across, up]
@@ -224,7 +232,7 @@ fn textures_scroll_by_their_entry_of_the_table() {
 
     // Hung only once, it leaves instead of coming round again.
     renderer.set_texture_scrolls(&[shift([0.0, 40.0]); 4]).unwrap();
-    assert_eq!(seen(&mut renderer, 1, Shape::HungWall), None);
+    assert_eq!(seen(renderer, 1, Shape::HungWall), None);
 
     assert!(
         renderer.set_texture_scrolls(&[TextureShift::default(); 3]).is_err()
@@ -269,6 +277,7 @@ fn a_picture_of_any_size_covers_a_floor_texel_by_texel_shifted_and_turned() {
                 height: height as u32,
                 texels: &texels,
                 colors: None,
+                drawn_size: None,
                 sky_projection: Default::default(),
                 cut_out: false,
                 translucency: None,
@@ -343,6 +352,7 @@ fn the_flat_at_the_far_edge_shows_below_an_open_step() {
         height: 1,
         texels,
         colors: None,
+        drawn_size: None,
         sky_projection: Default::default(),
         cut_out: false,
         translucency: None,

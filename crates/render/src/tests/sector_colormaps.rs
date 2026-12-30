@@ -88,6 +88,7 @@ fn upload(renderer: &mut Renderer, colormap: Option<u32>, lights: &[i32]) {
                 height: 1,
                 texels: &[7, 255],
                 colors: None,
+                drawn_size: None,
                 sky_projection: Default::default(),
                 cut_out: false,
                 translucency: None,

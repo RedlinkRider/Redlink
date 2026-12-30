@@ -330,6 +330,7 @@ impl Renderer<'_> {
                     height: u32::from(material.height),
                     texels: &material.texels,
                     colors: material.colors.as_deref(),
+                    drawn_size: None,
                     sky_projection: SkyProjection {
                         source: match descriptor.kind {
                             SceneMaterialKind::Sky => SkySource::Map,

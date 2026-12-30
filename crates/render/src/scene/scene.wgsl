@@ -66,7 +66,8 @@ var wall_sampler: sampler;
 struct Material {
     top: vec4<f32>,
     bottom: vec4<f32>,
-    // How it is projected as sky, and whether it has true colors.
+    // How it is projected as sky, whether it has true colors, and the size
+    // it is drawn at, which its texels fill.
     projection: vec4<u32>,
     // Shares of the material and of what lies behind it, if translucent.
     shares: vec4<f32>,
@@ -313,7 +314,7 @@ fn sky_row(direction: vec3<f32>, edges: vec2<f32>) -> f32 {
         return 0.5 * (edges.x + edges.y)
             - 0.5 * (edges.y - edges.x) * slope / camera.position.w;
     }
-    let height = f32(textureDimensions(wall_texture).y);
+    let height = f32(material.projection.w);
     var horizon = 100.0;
     if material.projection.x >= PROJECT_TRANSFERRED {
         horizon = height - TRANSFERRED_SKY_ROWS_BELOW;
@@ -423,7 +424,7 @@ fn shade(input: VertexOutput) -> Shaded {
     }
     if input.light.y == SURFACE_PLANE {
         // A texel for each map unit, whatever the size of the picture.
-        let size = vec2<i32>(textureDimensions(wall_texture));
+        let size = vec2<i32>(material.projection.zw);
         let turn = input.plane_turn;
         let turned = vec2(
             uv.x * turn.x - uv.y * turn.y,
@@ -472,7 +473,7 @@ fn shade(input: VertexOutput) -> Shaded {
                 texel.x = -texel.x;
             }
         }
-        uv = texel / vec2<f32>(textureDimensions(wall_texture));
+        uv = texel / vec2<f32>(material.projection.zw);
         cap_weight = sky_cap_weight(row, edges);
         if row > 0.5 * (edges.x + edges.y) {
             cap_index = i32(material.bottom.r);

@@ -50,8 +50,8 @@ struct ScrollingSky {
 }
 
 impl ScrollingSky {
-    fn new(layer: SkyLayer, width: u32, [top, bottom]: [u32; 2]) -> Self {
-        let period = [width as f32, (bottom - top).max(1) as f32];
+    fn new(layer: SkyLayer, width: u32, [top, bottom]: [f32; 2]) -> Self {
+        let period = [width as f32, (bottom - top).max(1.0)];
         Self { speed: layer.scroll, period }
     }
 }
@@ -128,6 +128,7 @@ pub(super) fn upload_material(
     let SkyProjection { source, layer, front: sky_front } =
         material.sky_projection;
     let edges = sky_edges(material);
+    let [drawn_width, drawn_height] = drawn_size(material);
     // The binding needs a texture even without a sky in front.
     let front_image = sky_front
         .map_or((1, 1, &[0, 0][..]), |sky| (sky.width, sky.height, sky.texels));
@@ -137,8 +138,8 @@ pub(super) fn upload_material(
         projection: [
             projection_code(source),
             u32::from(material.colors.is_some()),
-            0,
-            0,
+            drawn_width,
+            drawn_height,
         ],
         shares: [front, back, 0.0, 0.0],
         sky_layer: layer_uniform(layer),
@@ -154,12 +155,17 @@ pub(super) fn upload_material(
     );
     let moves = |layer: &SkyLayer| layer.scroll != [0.0; 2];
     let scrolling = [
-        layer
-            .filter(moves)
-            .map(|layer| ScrollingSky::new(layer, material.width, edges)),
-        sky_front
-            .filter(|sky| moves(&sky.layer))
-            .map(|sky| ScrollingSky::new(sky.layer, sky.width, front_edges)),
+        layer.filter(moves).map(|layer| {
+            let rows = edges.map(|edge| drawn_row(material, edge));
+            ScrollingSky::new(layer, drawn_width, rows)
+        }),
+        sky_front.filter(|sky| moves(&sky.layer)).map(|sky| {
+            ScrollingSky::new(
+                sky.layer,
+                sky.width,
+                front_edges.map(|it| it as f32),
+            )
+        }),
     ];
     let front_texture = upload_texels(device, queue, front_image)?;
     let front_view =
@@ -328,28 +334,39 @@ fn covered_rows((width, height, texels): (u32, u32, &[u8])) -> [u32; 2] {
     }
 }
 
-/// Texture rows at each edge of the sky that its cap colour averages, as
+fn drawn_size(material: &SceneMaterial<'_>) -> [u32; 2] {
+    material.drawn_size.unwrap_or([material.width, material.height])
+}
+
+/// Where a row of the texels lies in the picture as it is drawn.
+fn drawn_row(material: &SceneMaterial<'_>, row: u32) -> f32 {
+    let [_, height] = drawn_size(material);
+    row as f32 * (height as f32 / material.height as f32)
+}
+
+/// Rows, as drawn, at each edge of the sky that its cap colour averages, as
 /// Helion's sky does; never more than half the sky.
 const SKY_CAP_ROWS: u32 = 24;
 
 /// Cap colours of a sky drawn with `material`, top then bottom: the average
 /// linear colour of the covered texels in the [`SKY_CAP_ROWS`] rows inside
 /// each of its edges (see [`sky_edges`]) at full brightness, black for rows
-/// with none. The fourth component is the edge itself: the top row, and one
-/// past the bottom row. `lit_row` is the brightest colormap row, RGBA8 sRGB.
+/// with none. The fourth component is the edge itself, as drawn: the top row,
+/// and one past the bottom row. `lit_row` is the brightest colormap row, RGBA8 sRGB.
 fn sky_cap_colors(
     material: &SceneMaterial<'_>,
     lit_row: &[u8],
 ) -> [[f32; 4]; 2] {
     let [top, bottom] = sky_edges(material);
-    let rows = ((bottom - top) / 2).clamp(1, SKY_CAP_ROWS);
+    let cap = SKY_CAP_ROWS as f32 / drawn_row(material, 1);
+    let rows = ((bottom - top) / 2).clamp(1, (cap as u32).max(1));
     let width = material.width as usize * 2;
     [(top, top), (bottom.saturating_sub(rows), bottom)].map(|(first, edge)| {
         let start = first as usize * width;
         let end = start + rows as usize * width;
         let texels = material.texels.get(start..end).unwrap_or(&[]);
         let [red, green, blue] = average_color(texels, lit_row);
-        [red, green, blue, edge as f32]
+        [red, green, blue, drawn_row(material, edge)]
     })
 }
 

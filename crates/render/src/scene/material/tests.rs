@@ -21,6 +21,7 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         height: 4,
         texels: &texels,
         colors: None,
+        drawn_size: None,
         sky_projection: Default::default(),
         cut_out: true,
         translucency: None,
@@ -39,6 +40,7 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         height: 1,
         texels: &texels,
         colors: None,
+        drawn_size: None,
         sky_projection: Default::default(),
         cut_out: true,
         translucency: None,
@@ -52,6 +54,7 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         height: 1,
         texels: &texels,
         colors: None,
+        drawn_size: None,
         sky_projection: Default::default(),
         cut_out: true,
         translucency: None,
@@ -75,6 +78,7 @@ fn sky_caps_average_up_to_24_rows_but_never_past_half_the_sky() {
         height: 60,
         texels: &texels,
         colors: None,
+        drawn_size: None,
         sky_projection: Default::default(),
         cut_out: true,
         translucency: None,
@@ -91,6 +95,12 @@ fn sky_caps_average_up_to_24_rows_but_never_past_half_the_sky() {
         sky_cap_colors(&material, &lit_row),
         [[1.0, 1.0, 1.0, 0.0], [0.25, 0.25, 0.25, 8.0]]
     );
+    // Drawn at 80 rows, those four stand for 40 and the cap takes two.
+    let material = SceneMaterial { drawn_size: Some([10, 80]), ..material };
+    assert_eq!(
+        sky_cap_colors(&material, &lit_row),
+        [[1.0, 1.0, 1.0, 0.0], [0.0, 0.0, 0.0, 80.0]]
+    );
 }
 
 #[test]
@@ -101,6 +111,7 @@ fn only_cut_out_materials_with_transparent_texels_discard() {
         height: 1,
         texels: &texels,
         colors: None,
+        drawn_size: None,
         sky_projection: Default::default(),
         cut_out,
         translucency: None,
@@ -131,6 +142,7 @@ fn sky_caps_take_the_palette_index_nearest_their_average() {
         height: 2,
         texels: &texels,
         colors: None,
+        drawn_size: None,
         sky_projection: Default::default(),
         cut_out: true,
         translucency: None,

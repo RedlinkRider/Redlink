@@ -35,6 +35,7 @@ fn upload_floor(renderer: &mut Renderer) {
                 height: 1,
                 texels: &[0, 255],
                 colors: None,
+                drawn_size: None,
                 sky_projection: Default::default(),
                 cut_out: false,
                 translucency: None,

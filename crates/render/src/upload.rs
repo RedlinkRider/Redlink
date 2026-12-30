@@ -193,6 +193,9 @@ pub struct SceneMaterial<'a> {
     /// replaces that of the palette index, else 0. Light changes it as it
     /// changes the palette, as closely as one matrix per light row can.
     pub colors: Option<&'a [[u8; 4]]>,
+    /// Width and height it is drawn at, for a picture of more detail that
+    /// takes the place of one of that size. Otherwise that is its own.
+    pub drawn_size: Option<[u32; 2]>,
     /// How this material is projected as sky, instead of by plane UVs.
     pub sky_projection: SkyProjection<'a>,
     /// Whether transparent texels are cut out; otherwise they show palette

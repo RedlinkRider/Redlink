@@ -67,6 +67,7 @@ fn upload_wall(renderer: &mut Renderer, colors: Option<&[[u8; 4]]>) {
                 height: 1,
                 texels: &TEXELS,
                 colors,
+                drawn_size: None,
                 sky_projection: Default::default(),
                 cut_out: false,
                 translucency: None,
