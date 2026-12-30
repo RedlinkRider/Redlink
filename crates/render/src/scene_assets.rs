@@ -43,7 +43,7 @@ impl MaterialTexels {
     ///
     /// let image = IndexedImage {
     ///     width: 2, height: 1, left_offset: 0, top_offset: 0,
-    ///     pixels: vec![1, 2], coverage: vec![255, 0],
+    ///     pixels: vec![1, 2], coverage: vec![255, 0], colors: None,
     /// };
     /// let material = MaterialTexels::from_image(&image);
     /// assert_eq!(material.texels, [1, 255, 2, 0]);

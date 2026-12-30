@@ -146,6 +146,7 @@ impl ResourceStore {
             top_offset: 0,
             pixels: image.pixels,
             coverage: coverage_bytes(&image.mask),
+            colors: None,
         })
     }
 }

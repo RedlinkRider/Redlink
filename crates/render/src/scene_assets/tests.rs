@@ -11,6 +11,7 @@ fn material_texels_pair_each_palette_index_with_its_coverage() {
         top_offset: 0,
         pixels: vec![7, 9],
         coverage: vec![255, 0],
+        colors: None,
     };
 
     assert_eq!(

@@ -18,6 +18,29 @@ pub(crate) fn is_png(bytes: &[u8]) -> bool {
     bytes.starts_with(SIGNATURE)
 }
 
+/// The draw offsets that a PNG brings, left and top. Source: ZDoom's `grAb`
+/// chunk.
+pub(crate) fn offsets(bytes: &[u8]) -> Option<[i16; 2]> {
+    let mut rest = bytes.get(SIGNATURE.len()..)?;
+    loop {
+        let (length, after) = rest.split_first_chunk::<4>()?;
+        let (kind, data) = after.split_first_chunk::<4>()?;
+        let length = usize::try_from(u32::from_be_bytes(*length)).ok()?;
+        match kind {
+            b"grAb" => {
+                let (left, after) = data.split_first_chunk::<4>()?;
+                let (top, _) = after.split_first_chunk::<4>()?;
+                let offset = |it| i16::try_from(i32::from_be_bytes(it)).ok();
+                return Some([offset(*left)?, offset(*top)?]);
+            }
+            // It comes before the pixels.
+            b"IDAT" | b"IEND" => return None,
+            // The checksum follows the data.
+            _ => rest = data.get(length.checked_add(4)?..)?,
+        }
+    }
+}
+
 /// Decodes a PNG into RGBA8 with bounded dimensions and decoder allocation.
 pub(crate) fn decode(bytes: &[u8]) -> Result<PngImage, String> {
     let mut decoder = ::png::Decoder::new(Cursor::new(bytes));

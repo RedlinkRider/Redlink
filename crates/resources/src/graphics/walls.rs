@@ -74,7 +74,15 @@ impl WallTexture {
             top_offset: 0,
             pixels: vec![0; pixel_count],
             coverage: vec![0; pixel_count],
+            colors: None,
         };
+        let mut patches_shown = self
+            .placements
+            .iter()
+            .filter_map(|it| patches.get(it.patch)?.as_ref());
+        if patches_shown.any(|patch| patch.colors.is_some()) {
+            image.colors = Some(vec![[0; 4]; pixel_count]);
+        }
         for placement in &self.placements {
             if let Some(Some(patch)) = patches.get(placement.patch) {
                 composite_patch(&mut image, patch, *placement);
@@ -213,7 +221,7 @@ impl ResourceStore {
         self.decode_wall_textures_internal(Some(palette), Some(map))
     }
 
-    fn decode_wall_textures_internal(
+    pub(crate) fn decode_wall_textures_internal(
         &self,
         palette: Option<&Palette>,
         map: Option<&crate::DecodedMap>,
@@ -536,6 +544,12 @@ fn composite_patch(
             ) {
                 *pixel = *patch_pixel;
                 *alpha = 255;
+            }
+            if let Some(color) =
+                target.colors.as_mut().and_then(|it| it.get_mut(target_at))
+            {
+                let own = patch.colors.as_ref().and_then(|it| it.get(patch_at));
+                *color = own.copied().unwrap_or_default();
             }
         }
     }

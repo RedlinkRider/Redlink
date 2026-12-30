@@ -2,6 +2,7 @@
 
 use crustywad::ParseOptions;
 use crustywad::gfx::Picture;
+use std::collections::HashSet;
 #[cfg(not(target_arch = "wasm32"))]
 use std::panic::resume_unwind;
 
@@ -80,6 +81,7 @@ impl ResourceStore {
                 top_offset: picture.top_offset,
                 pixels: image.pixels,
                 coverage: coverage_bytes(&image.mask),
+                colors: None,
             });
         }
 
@@ -88,7 +90,8 @@ impl ResourceStore {
     }
 }
 
-/// Maps any decoded PNG through PLAYPAL for the existing indexed renderer.
+/// Finds the closest color of the palette for every pixel, and keeps the
+/// pixels' own colors unless the palette has all of them.
 fn decode_png_picture(
     bytes: &[u8],
     palette: &Palette,
@@ -109,13 +112,24 @@ fn decode_png_picture(
         pixels.push(lookup.get(index).copied().unwrap_or(0));
         coverage.push(alpha);
     }
+    let of_palette: HashSet<_> =
+        (0..=u8::MAX).map(|index| palette.color(index)).collect();
+    let foreign = rgba_pixels.iter().any(|&[red, green, blue, alpha]| {
+        alpha != 0 && !of_palette.contains(&[red, green, blue])
+    });
+    let colors = foreign.then(|| {
+        let opaque = |&[red, green, blue, _]: &[u8; 4]| [red, green, blue, 255];
+        rgba_pixels.iter().map(opaque).collect()
+    });
+    let [left_offset, top_offset] = png::offsets(bytes).unwrap_or_default();
     Ok(IndexedImage {
         width: image.width,
         height: image.height,
-        left_offset: 0,
-        top_offset: 0,
+        left_offset,
+        top_offset,
         pixels,
         coverage,
+        colors,
     })
 }
 
@@ -206,6 +220,7 @@ fn decode_shared_picture(bytes: &[u8]) -> Result<IndexedImage, String> {
         top_offset: i16::from_le_bytes([header[6], header[7]]),
         pixels: vec![0; pixel_count],
         coverage: vec![0; pixel_count],
+        colors: None,
     };
     let mut decoded = std::collections::HashMap::new();
     for column in 0..usize::from(width) {

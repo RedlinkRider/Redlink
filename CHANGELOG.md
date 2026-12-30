@@ -113,6 +113,7 @@ version 3 only (`GPL-3.0-only`) before.
 
 - Pictures between ZDoom's markers `HI_START` and `HI_END`, larger versions of others, no longer
   take their place at the wrong size. Voodoo Guns showed menus, weapons and walls far too large.
+- PNG sprites are placed by the offsets they bring in a `grAb` chunk.
 
 - Voodoo dolls glide on over a floor at -32768 and keep pushing against an object until it is gone,
   as in the original. KDiKDiZD's hidden machinery stopped without this, such as its first door.

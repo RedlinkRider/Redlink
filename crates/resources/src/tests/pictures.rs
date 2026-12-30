@@ -160,38 +160,110 @@ fn picture_decoding_preserves_offsets_and_transparency() {
     assert_eq!(image.coverage, [0, 255, 0]);
 }
 
-#[test]
-fn picture_decoding_accepts_truecolor_png_with_an_explicit_palette() {
+/// A PNG of one row, with offsets if any are given.
+fn png(pixels: &[[u8; 4]], offsets: Option<[i32; 2]>) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let width = u32::try_from(pixels.len()).unwrap();
+    let mut encoder = ::png::Encoder::new(&mut bytes, width, 1);
+    encoder.set_color(::png::ColorType::Rgba);
+    encoder.set_depth(::png::BitDepth::Eight);
+    let mut writer = encoder.write_header().unwrap();
+    if let Some([left, top]) = offsets {
+        let data = [left.to_be_bytes(), top.to_be_bytes()].concat();
+        writer.write_chunk(::png::chunk::ChunkType(*b"grAb"), &data).unwrap();
+    }
+    writer.write_image_data(pixels.as_flattened()).unwrap();
+    writer.finish().unwrap();
+    bytes
+}
+
+/// A palette whose only color besides black is [200, 30, 40], at index 5.
+fn playpal() -> Vec<u8> {
     let mut palette = vec![0; 768];
     palette[15..18].copy_from_slice(&[200, 30, 40]);
-    let mut png_bytes = Vec::new();
-    {
-        let mut encoder = ::png::Encoder::new(&mut png_bytes, 1, 1);
-        encoder.set_color(::png::ColorType::Rgb);
-        encoder.set_depth(::png::BitDepth::Eight);
-        let mut writer = encoder.write_header().unwrap();
-        writer.write_image_data(&[200, 30, 40]).unwrap();
-    }
-    let mut store = ResourceStore::new();
-    store
-        .mount_wad_bytes(
-            "png-picture.wad",
-            wad(&[("PLAYPAL", &palette), ("SKY1", &png_bytes)]),
-        )
-        .unwrap();
-    let id = store
-        .find(Namespace::Global, LumpName::parse("SKY1").unwrap())
-        .unwrap();
+    palette
+}
 
-    let palette_id = store
-        .find(Namespace::Global, LumpName::parse("PLAYPAL").unwrap())
-        .unwrap();
-    let palettes = store.decode_palette_set(palette_id).unwrap();
+fn global_palette(store: &ResourceStore) -> Palette {
+    let name = LumpName::parse("PLAYPAL").unwrap();
+    let id = store.find(Namespace::Global, name).unwrap();
+    store.decode_palette_set(id).unwrap().palettes()[0].clone()
+}
+
+fn decode_png(bytes: &[u8]) -> IndexedImage {
+    let mut store = ResourceStore::new();
+    let lumps: &[(&str, &[u8])] = &[("PLAYPAL", &playpal()), ("SKY1", bytes)];
+    store.mount_wad_bytes("png-picture.wad", wad(lumps)).unwrap();
+    let sky = LumpName::parse("SKY1").unwrap();
+    let id = store.find(Namespace::Global, sky).unwrap();
+    store.decode_picture_with_palette(id, &global_palette(&store)).unwrap()
+}
+
+#[test]
+fn a_png_with_colors_of_the_palette_is_a_palette_picture() {
+    // What nobody sees may have any color.
+    let image = decode_png(&png(&[[200, 30, 40, 255], [1, 2, 3, 0]], None));
+    assert_eq!((image.width, image.height), (2, 1));
+    assert_eq!(image.pixels[0], 5);
+    assert_eq!(image.coverage, [255, 0]);
+    assert_eq!(image.colors, None);
+}
+
+#[test]
+fn a_png_with_other_colors_keeps_them_beside_the_closest_of_the_palette() {
     let image =
-        store.decode_picture_with_palette(id, &palettes.palettes()[0]).unwrap();
-    assert_eq!((image.width, image.height), (1, 1));
-    assert_eq!(image.pixels, [5]);
-    assert_eq!(image.coverage, [255]);
+        decode_png(&png(&[[200, 30, 40, 255], [190, 50, 60, 255]], None));
+    assert_eq!(image.pixels, [5, 5]);
+    let colors = vec![[200, 30, 40, 255], [190, 50, 60, 255]];
+    assert_eq!(image.colors, Some(colors));
+}
+
+#[test]
+fn a_png_can_bring_offsets() {
+    let pixel = [[200, 30, 40, 255]];
+    let offsets = |given| {
+        let image = decode_png(&png(&pixel, given));
+        [image.left_offset, image.top_offset]
+    };
+    assert_eq!(offsets(None), [0, 0]);
+    assert_eq!(offsets(Some([-7, 66])), [-7, 66]);
+    // No picture is placed that far away.
+    assert_eq!(offsets(Some([1 << 20, 0])), [0, 0]);
+}
+
+#[test]
+fn a_wall_mixes_patches_of_the_palette_and_of_other_colors() {
+    let mut definitions = texture_x_with_size("MIXED", 2, 1);
+    // The second patch goes one column further right.
+    definitions.truncate(definitions.len() - 10);
+    let count = definitions.len() - 2;
+    definitions[count..].copy_from_slice(&2_i16.to_le_bytes());
+    for (x, patch) in [(0_i16, 0_i16), (1, 1)] {
+        for value in [x, 0, patch, 1, 0] {
+            definitions.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+    let mut names = 2_i32.to_le_bytes().to_vec();
+    names.extend_from_slice(b"PATCHA\0\0PATCHB\0\0");
+    let classic = picture_with_posts(1, &[(0, 1, 5)]);
+    let colorful = png(&[[190, 50, 60, 255]], None);
+    let mut store = ResourceStore::new();
+    let lumps: &[(&str, &[u8])] = &[
+        ("PLAYPAL", &playpal()),
+        ("PNAMES", &names),
+        ("TEXTURE1", &definitions),
+        ("P_START", b""),
+        ("PATCHA", &classic),
+        ("PATCHB", &colorful),
+        ("P_END", b""),
+    ];
+    store.mount_wad_bytes("mixed.wad", wad(lumps)).unwrap();
+    let palette = global_palette(&store);
+    let walls =
+        store.decode_wall_textures_internal(Some(&palette), None).unwrap();
+    let wall = walls.get(LumpName::parse("MIXED").unwrap()).unwrap();
+    assert_eq!(wall.pixels, [5, 5]);
+    assert_eq!(wall.colors, Some(vec![[0; 4], [190, 50, 60, 255]]));
 }
 
 #[test]

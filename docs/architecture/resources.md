@@ -117,7 +117,9 @@ before `crustywad` decodes the selected bytes.
 
 Standard PNG decoding is kept in a separate, container- and lump-neutral resource module. It normalizes bounded PNG
 pixel data to RGBA8 so future PNG resource types can reuse the decoder. Callers provide the palette context when PNG
-pictures are converted into Redlink's indexed renderer format. Palette sets decode from a specific `PLAYPAL` resource
+pictures are converted into Redlink's indexed renderer format: every pixel gets the closest color of the palette. A
+PNG with other colors than those of the palette keeps its own beside them, and so does a wall that such a patch is part
+of. The offsets that ZDoom's `grAb` chunk gives a PNG count. Palette sets decode from a specific `PLAYPAL` resource
 ID, so projects with multiple mounted games or distinct palette contexts can choose independently. Classic Doom picture
 lumps already contain palette indices and need no palette during decoding.
 

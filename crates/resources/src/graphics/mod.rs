@@ -36,6 +36,11 @@ pub struct IndexedImage {
     pub pixels: Vec<u8>,
     /// Row-major coverage bytes: 255 is opaque and 0 is transparent.
     pub coverage: Vec<u8>,
+    /// Row-major RGB colors and a fourth byte, for a picture with colors
+    /// that its palette lacks. The pixel has that color where the fourth
+    /// byte is 255, and that of its index where it is 0. `pixels` holds the
+    /// closest index even so.
+    pub colors: Option<Vec<[u8; 4]>>,
 }
 
 fn sequence(
@@ -81,6 +86,7 @@ fn diagnostic_picture(
         top_offset: 0,
         pixels,
         coverage: vec![u8::MAX; pixel_count],
+        colors: None,
     }
 }
 
