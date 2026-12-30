@@ -455,7 +455,8 @@ A number key goes down the weapons of its slot by priority and starts again at t
 ammunition changes to the one with the highest switch priority that can fire. The same table says which weapons bar
 another: the chainsaw bars the fist, unless the player is berserk. ID24 lets patches change all of it. Its numbers for
 the original's weapons give the original's order. What picking something up changes to ignores the bars, as berserk does
-in the original.
+in the original. A weapon that a patch adds is a `WeaponType::Added` with its place among the added ones, and so is its
+ammunition; saved games keep these places, which stay the same as long as the same WADs are loaded.
 While the player holds the chainsaw, or another weapon with `NOTHRUST`, nothing the player hurts is pushed, not even by a
 rocket fired before.
 

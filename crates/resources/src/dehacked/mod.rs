@@ -225,6 +225,9 @@ pub enum ProblemKind {
     /// specification, which has the game stop then.
     #[error("the action function of this frame takes no `{0}`")]
     SurplusArgument(String),
+    /// The game has no room for another of these.
+    #[error("there are too many {0}")]
+    TooMany(&'static str),
     /// The game's tables have nothing with this number.
     #[error("there is no {0}")]
     Missing(String),

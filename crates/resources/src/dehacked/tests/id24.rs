@@ -244,3 +244,50 @@ fn a_game_starts_with_one_weapon_in_hand() {
     let one = format!("{two}Weapon 1\nInitial Raised = 0\n");
     assert_eq!(applied(&one).1, [""; 0]);
 }
+
+#[test]
+fn patches_can_add_weapons_and_ammunition() {
+    let text = "Weapon 100\n\
+                Ammo type = 200\n\
+                Slot = 4\n\
+                Ammo 200\n\
+                Max ammo = 40\n\
+                Per ammo = 4\n\
+                Thing 2\n\
+                Pickup weapon type = 100\n";
+    let (game, problems) = applied(text);
+    assert_eq!(problems, [""; 0]);
+    let weapon = game.weapon_numbered(100).unwrap();
+    let kind = game.ammo_numbered(200).unwrap();
+    assert_eq!(game.weapon(weapon).ammo_type, Some(kind));
+    assert_eq!(game.weapon(weapon).choice.slot, 4);
+    assert_eq!(game.ammo(kind).amount(AmmoSource::Weapon, false), 8);
+
+    // A second patch changes the same weapon.
+    let mut changed = game.clone();
+    let second = Patch::read(b"Weapon 100\nSlot = 5\n");
+    assert_eq!(second.apply(&mut changed), []);
+    assert_eq!(changed.weapon(weapon).choice.slot, 5);
+
+    let mut older = GameDefinitions::builtin_for(CompatibilityStandard::Mbf21);
+    let problems = Patch::read(text.as_bytes()).apply(&mut older);
+    let first = problems.first().map(ToString::to_string);
+    assert_eq!(first.as_deref(), Some("line 1: there is no weapon 100"));
+}
+
+#[test]
+fn there_is_room_for_64_weapons_and_32_kinds_of_ammunition() {
+    let blocks = |name: &str, count: u32| -> String {
+        (100..100 + count).map(|it| format!("{name} {it}\n")).collect()
+    };
+    let (game, problems) = applied(&blocks("Weapon", 53));
+    assert_eq!((game.weapon_types().count(), problems.len()), (64, 0));
+    let (_, problems) = applied(&blocks("Weapon", 54));
+    assert_eq!(problems, ["line 54: there are too many weapons"]);
+    let (game, problems) = applied(&blocks("Ammo", 27));
+    assert_eq!((game.ammo_types().count(), problems.len()), (32, 0));
+    let (_, problems) = applied(&blocks("Ammo", 28));
+    assert_eq!(problems, ["line 28: there are too many kinds of ammunition"]);
+    // The original's number for none.
+    assert_eq!(applied("Ammo 5\n").1, ["line 1: there is no ammo 5"]);
+}

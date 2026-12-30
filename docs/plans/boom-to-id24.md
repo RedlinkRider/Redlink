@@ -78,7 +78,7 @@ What they use comes first, the rest of the specification after it:
   - [x] 2075 to 2081: colormaps of sectors.
   - [x] 2082 to 2086: walls that scroll on both sides.
   - [x] `bossaction` with a DeHackEd thing number.
-- [ ] **8. `ID24HACKED`.** Extends the [patch reader](../architecture/resources.md#redlink-resources). Things without a
+- [x] **8. `ID24HACKED`.** Extends the [patch reader](../architecture/resources.md#redlink-resources). Things without a
   picture stay invisible.
   - [x] Thing numbers of 32 bits, which ID24 writes as negative ones.
   - [x] ID24's own sprites, sounds, states and things as tables.
@@ -89,7 +89,7 @@ What they use comes first, the rest of the specification after it:
   - [x] The new fields of ammunition.
   - [x] The incinerator, the calamity blade and fuel, on keys 8 and 9.
   - [x] Slots and priorities of weapons.
-  - [ ] Weapons and ammunition that a patch adds.
+  - [x] Weapons and ammunition that a patch adds.
 - [ ] **See-through things**, for the `TRANSLUCENT` flag and `Tranmap`, once step 8 is done.
 - [ ] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.
 - [ ] **10. Screens.** Finales, `DEMOLOOP`, translations, `SBARDEF` status bars and interlevel lumps.

@@ -66,6 +66,7 @@ impl Patch {
     /// ```
     pub fn apply(&self, game: &mut GameDefinitions) -> Vec<Problem> {
         let mut problems = Vec::new();
+        self.add_weapons(game);
         for block in &self.blocks {
             let mut report = |line, kind| problems.push(Problem { line, kind });
             if let Err(kind) = block.apply(game, &mut report) {
@@ -87,6 +88,19 @@ impl Patch {
             problems.push(Problem { line, kind });
         }
         problems
+    }
+
+    /// Adds the weapons and ammunition that `game` lacks, so that others can
+    /// name them before their own block. What cannot be added is reported with
+    /// its block.
+    fn add_weapons(&self, game: &mut GameDefinitions) {
+        for block in &self.blocks {
+            match block.kind {
+                BlockKind::Weapon(number) => _ = game.add_weapon(number),
+                BlockKind::Ammo(number) => _ = game.add_ammo(number),
+                _ => {}
+            }
+        }
     }
 
     /// The last line that says what weapon the player starts with.
@@ -787,12 +801,14 @@ fn weapon_type(
     game: &GameDefinitions,
     number: u32,
 ) -> Result<WeaponType, ProblemKind> {
-    let weapon = WeaponType::numbered(number);
-    let has = |game: &GameDefinitions| {
-        game.weapon_types().any(|it| Some(it) == weapon)
-    };
-    weapon.filter(|_| has(game)).ok_or_else(|| {
-        absent(has(full()), format!("weapon {}", signed(number)))
+    let known = || full().weapon_numbered(number).is_some();
+    game.weapon_numbered(number).ok_or_else(|| {
+        if game.takes_new_weapon(number)
+            && game.weapon_types().count() >= GameDefinitions::MOST_WEAPONS
+        {
+            return ProblemKind::TooMany("weapons");
+        }
+        absent(known(), format!("weapon {}", signed(number)))
     })
 }
 
@@ -801,11 +817,15 @@ fn ammo_type(
     game: &GameDefinitions,
     number: u32,
 ) -> Result<AmmoType, ProblemKind> {
-    let kind = AmmoType::numbered(number);
-    let has =
-        |game: &GameDefinitions| game.ammo_types().any(|it| Some(it) == kind);
-    kind.filter(|_| has(game))
-        .ok_or_else(|| absent(has(full()), format!("ammo {}", signed(number))))
+    let known = || full().ammo_numbered(number).is_some();
+    game.ammo_numbered(number).ok_or_else(|| {
+        if game.takes_new_weapon(number)
+            && game.ammo_types().count() >= GameDefinitions::MOST_AMMO_TYPES
+        {
+            return ProblemKind::TooMany("kinds of ammunition");
+        }
+        absent(known(), format!("ammo {}", signed(number)))
+    })
 }
 
 fn existing_state(
