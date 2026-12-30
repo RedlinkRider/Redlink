@@ -289,12 +289,22 @@ fn boss_action(values: &[Token], by_number: bool) -> Option<BossAction> {
     let text = |token: &Token| token.clone().into_text();
     let name = text(boss);
     Some(BossAction {
-        boss: match name.parse() {
-            Ok(number) if by_number => Boss::EditorNumber(number),
-            // ID24 takes DeHackEd's numbers, which count from 1.
-            Ok(number) if number > 0 => Boss::Thing(number),
-            Err(_) if !by_number => Boss::from_name(&name)?,
-            _ => return None,
+        boss: if by_number {
+            Boss::EditorNumber(name.parse().ok()?)
+        } else {
+            // ID24 takes DeHackEd's numbers, which count from 1 and are
+            // negative for its own things.
+            match name.parse::<i64>() {
+                Ok(0) => return None,
+                Ok(number) => Boss::Thing(
+                    u32::try_from(number)
+                        .or_else(|_| {
+                            i32::try_from(number).map(i32::cast_unsigned)
+                        })
+                        .ok()?,
+                ),
+                Err(_) => Boss::from_name(&name)?,
+            }
         },
         special: text(special).parse().ok()?,
         tag: text(tag).parse().ok()?,

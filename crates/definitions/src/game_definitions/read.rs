@@ -158,7 +158,7 @@ fn weapon(row: &str) -> Option<WeaponDefinition> {
 }
 
 /// The number of the thing whose class has this name, in any case.
-pub(crate) fn thing_number_by_name(name: &str) -> Option<u16> {
+pub(crate) fn thing_number_by_name(name: &str) -> Option<u32> {
     rows(THINGS).filter_map(|row| row.strip_prefix("thing ")).find_map(|it| {
         let mut words = it.split_whitespace();
         let number = words.next()?.parse().ok()?;

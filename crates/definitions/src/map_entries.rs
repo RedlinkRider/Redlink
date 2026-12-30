@@ -141,7 +141,7 @@ pub struct BossAction {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Boss {
     /// The thing with this number, as in DeHackEd's `Thing` blocks.
-    Thing(u16),
+    Thing(u32),
     /// What a map places by this editor number. Source:
     /// ID24's `bossactionednum`.
     EditorNumber(u16),
@@ -164,7 +164,7 @@ impl Boss {
         let name = name.to_ascii_lowercase();
         let number = match name.strip_prefix("deh_actor_") {
             Some(index) => {
-                index.parse().ok().and_then(|it: u16| it.checked_add(1))
+                index.parse().ok().and_then(|it: u32| it.checked_add(1))
             }
             None => match name.as_str() {
                 "bosseye" => Some(27),

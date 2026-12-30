@@ -67,7 +67,9 @@ impl RuntimeLevel {
             return Vec::new();
         };
         let is_class = |boss| match boss {
-            Boss::Thing(number) => class.thing_number() == Some(number),
+            Boss::Thing(number) => {
+                class.thing_number().map(u32::from) == Some(number)
+            }
             Boss::EditorNumber(number) => self
                 .definitions()
                 .map_thing(number)

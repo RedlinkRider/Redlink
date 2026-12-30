@@ -129,6 +129,11 @@ fn clearing_boss_actions_drops_only_those_before_it() {
     // ID24 gives the number of the same thing's block in a patch.
     assert_eq!(actions("bossaction = 151, 24792, 90"), Some(vec![action]));
     assert_eq!(actions("bossaction = 0, 24792, 90"), None);
+    // Its own things have negative numbers.
+    let boss = Boss::Thing(0x9000_0005);
+    let tyrant = BossAction { boss, ..action };
+    let named = actions("bossaction = -1879048187, 24792, 90");
+    assert_eq!(named, Some(vec![tyrant]));
 
     let (entry, problems) = entry(
         "bossaction = Nobody, 23, 5\n\
