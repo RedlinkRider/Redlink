@@ -1,9 +1,9 @@
 //! What ID24 adds to patches.
 
-use redlink_definitions::actors::Id24Flag;
+use redlink_definitions::actors::{AmmoType, Id24Flag};
 use redlink_definitions::{
-    CompatibilityStandard, GameDefinitions, ItemPickup, Respawning, SoundId,
-    StateId,
+    AmmoDefinition, AmmoSource, CompatibilityStandard, GameDefinitions,
+    ItemPickup, Respawning, SoundId, StateId,
 };
 
 use super::{Patch, Problem, ProblemKind};
@@ -124,6 +124,59 @@ fn only_dropped_items_work_without_id24() {
                 ID24 Bits = 1\n\
                 Pickup message = GOTCLIP\n\
                 Frame 174\n\
-                Tranmap = GLASS\n";
-    assert_eq!(problem_count(Mbf21, rest), 3);
+                Tranmap = GLASS\n\
+                Ammo 1\n\
+                Box ammo = 9\n";
+    assert_eq!(problem_count(Mbf21, rest), 4);
+}
+
+#[test]
+fn ammunition_takes_every_field() {
+    let (game, problems) = applied(
+        "Ammo 1\n\
+         Initial ammo = 1\n\
+         Max ammo = 2\n\
+         Max upgraded ammo = 3\n\
+         Per ammo = 4\n\
+         Box ammo = 5\n\
+         Backpack ammo = 6\n\
+         Weapon ammo = 7\n\
+         Dropped ammo = 8\n\
+         Dropped box ammo = 9\n\
+         Dropped backpack ammo = 10\n\
+         Dropped weapon ammo = 11\n\
+         Deathmatch weapon ammo = 12\n\
+         Skill 1 multiplier = 98304\n\
+         Skill 5 multiplier = -1\n",
+    );
+    assert_eq!(problems, [""; 0]);
+    let expected = AmmoDefinition {
+        initial: 1,
+        max: 2,
+        max_upgraded: Some(3),
+        per_clip: 4,
+        box_amount: Some(5),
+        backpack_amount: Some(6),
+        weapon_amount: Some(7),
+        dropped_clip: Some(8),
+        dropped_box: Some(9),
+        dropped_backpack: Some(10),
+        dropped_weapon: Some(11),
+        deathmatch_weapon: Some(12),
+        skill_factors: [0x1_8000, 0x1_0000, 0x1_0000, 0x1_0000, 0],
+    };
+    assert_eq!(game.ammo(AmmoType::Shells), expected);
+}
+
+#[test]
+fn the_original_fields_alone_bring_back_its_arithmetic() {
+    let first = "Ammo 0\nBox ammo = 7\nPer ammo = 3\nAmmo 0\n";
+    let box_after = |text: &str| {
+        let (game, problems) = applied(&format!("{first}{text}"));
+        assert_eq!(problems, [""; 0]);
+        game.ammo(AmmoType::Bullets).amount(AmmoSource::Box, false)
+    };
+    assert_eq!(box_after("Per ammo = 4\n"), 20);
+    assert_eq!(box_after("Max ammo = 90\n"), 15);
+    assert_eq!(box_after("Per ammo = 4\nInitial ammo = 9\n"), 7);
 }

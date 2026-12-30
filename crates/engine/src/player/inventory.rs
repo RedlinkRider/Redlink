@@ -1,7 +1,7 @@
 //! What the player carries: health, armor, ammunition and weapons, and
 //! the pickups that give them.
 
-use redlink_definitions::{GameDefinitions, ItemPickup};
+use redlink_definitions::{AmmoSource, GameDefinitions, ItemPickup};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::cheats::BeholdPower;
@@ -112,19 +112,18 @@ fn load_weapons<'de, D: Deserializer<'de>>(
     Ok(weapon_bits(&Vec::deserialize(deserializer)?))
 }
 
-/// `amount` of ammunition, doubled on the easiest and hardest skills.
-const fn skill_ammo(skill: SkillLevel, amount: u16) -> u16 {
-    if matches!(skill, SkillLevel::Baby | SkillLevel::Nightmare) {
-        amount.saturating_mul(2)
-    } else {
-        amount
-    }
-}
-
 /// Sets a power's timer to its full `tics`.
 const fn start_power(timer: &mut u16, tics: u16) -> bool {
     *timer = tics;
     true
+}
+
+/// How the player came by ammunition.
+#[derive(Clone, Copy)]
+struct Found {
+    source: AmmoSource,
+    skill: SkillLevel,
+    dropped: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -136,8 +135,15 @@ struct Ammunition {
 }
 
 impl Ammunition {
-    const fn new(bullets: u16) -> Self {
-        Self { bullets, shells: 0, rockets: 0, cells: 0 }
+    /// What the player starts `game` with.
+    fn new(game: &GameDefinitions) -> Self {
+        let initial = |kind| game.ammo(kind).initial;
+        Self {
+            bullets: initial(AmmoType::Bullets),
+            shells: initial(AmmoType::Shells),
+            rockets: initial(AmmoType::Rockets),
+            cells: initial(AmmoType::Cells),
+        }
     }
 
     const fn get(self, kind: AmmoType) -> u16 {
@@ -166,7 +172,7 @@ impl PlayerInventory {
             health: misc.initial_health,
             armor: 0,
             armor_class: 0,
-            ammo: Ammunition::new(game.ammo(AmmoType::Bullets).initial),
+            ammo: Ammunition::new(game),
             backpack: false,
             weapons: weapon_bit(WeaponType::Fist)
                 | weapon_bit(WeaponType::Pistol),
@@ -496,8 +502,8 @@ impl PlayerInventory {
     /// See the [example](Self).
     #[must_use]
     pub fn max_ammo(self, kind: AmmoType) -> u16 {
-        let max = self.game.0.ammo(kind).max;
-        max.saturating_mul(if self.backpack { 2 } else { 1 })
+        let ammo = self.game.0.ammo(kind);
+        if self.backpack { ammo.max_with_backpack() } else { ammo.max }
     }
 
     #[must_use]
@@ -526,10 +532,7 @@ impl PlayerInventory {
     ) -> bool {
         let game = self.game.0;
         let misc = game.misc();
-        let clips = |kind, count| {
-            let clip = game.ammo(kind).per_clip;
-            skill_ammo(skill, clip.saturating_mul(count))
-        };
+        let found = |source| Found { source, skill, dropped };
         match pickup {
             DoomPickupKind::HealthBonus => self.add_health(1, misc.max_health),
             DoomPickupKind::Stimpack => self.heal(10, 100),
@@ -542,36 +545,32 @@ impl PlayerInventory {
                 self.give_armor(misc.green_armor_class)
             }
             DoomPickupKind::BlueArmor => self.give_armor(misc.blue_armor_class),
-            DoomPickupKind::BulletClip if dropped => {
-                let half = game.ammo(AmmoType::Bullets).per_clip / 2;
-                self.add_ammo(AmmoType::Bullets, skill_ammo(skill, half))
-            }
             DoomPickupKind::BulletClip => {
-                self.add_ammo(AmmoType::Bullets, clips(AmmoType::Bullets, 1))
+                self.find_ammo(AmmoType::Bullets, found(AmmoSource::Clip))
             }
             DoomPickupKind::BulletBox => {
-                self.add_ammo(AmmoType::Bullets, clips(AmmoType::Bullets, 5))
+                self.find_ammo(AmmoType::Bullets, found(AmmoSource::Box))
             }
             DoomPickupKind::Shells => {
-                self.add_ammo(AmmoType::Shells, clips(AmmoType::Shells, 1))
+                self.find_ammo(AmmoType::Shells, found(AmmoSource::Clip))
             }
             DoomPickupKind::ShellBox => {
-                self.add_ammo(AmmoType::Shells, clips(AmmoType::Shells, 5))
+                self.find_ammo(AmmoType::Shells, found(AmmoSource::Box))
             }
             DoomPickupKind::Rocket => {
-                self.add_ammo(AmmoType::Rockets, clips(AmmoType::Rockets, 1))
+                self.find_ammo(AmmoType::Rockets, found(AmmoSource::Clip))
             }
             DoomPickupKind::RocketBox => {
-                self.add_ammo(AmmoType::Rockets, clips(AmmoType::Rockets, 5))
+                self.find_ammo(AmmoType::Rockets, found(AmmoSource::Box))
             }
             DoomPickupKind::EnergyCell => {
-                self.add_ammo(AmmoType::Cells, clips(AmmoType::Cells, 1))
+                self.find_ammo(AmmoType::Cells, found(AmmoSource::Clip))
             }
             DoomPickupKind::EnergyCellPack => {
-                self.add_ammo(AmmoType::Cells, clips(AmmoType::Cells, 5))
+                self.find_ammo(AmmoType::Cells, found(AmmoSource::Box))
             }
             DoomPickupKind::Backpack => {
-                self.take_backpack(|kind| clips(kind, 1))
+                self.take_backpack(found(AmmoSource::Backpack))
             }
             DoomPickupKind::Invulnerability => start_power(
                 &mut self.powers.invulnerability_tics,
@@ -602,8 +601,7 @@ impl PlayerInventory {
                 true
             }
             DoomPickupKind::Weapon(weapon) => {
-                let count = if dropped { 1 } else { 2 };
-                self.take_weapon(weapon, |kind| clips(kind, count))
+                self.take_weapon(weapon, found(AmmoSource::Weapon))
             }
         }
     }
@@ -618,16 +616,30 @@ impl PlayerInventory {
         dropped: bool,
     ) -> bool {
         const DEATHMATCH: u32 = 0x8;
-        let clips = match category & 0x3 {
-            1 => 5,
-            2 if category & DEATHMATCH != 0 => 5,
-            2 => 2,
-            _ => 1,
+        let source = match category & 0x3 {
+            1 => AmmoSource::Box,
+            2 if category & DEATHMATCH != 0 => AmmoSource::DeathmatchWeapon,
+            2 => AmmoSource::Weapon,
+            3 => AmmoSource::Backpack,
+            _ => AmmoSource::Clip,
         };
-        let amount = self.game.0.ammo(kind).per_clip.saturating_mul(clips);
-        let half = dropped || category & ItemPickup::DROPPED != 0;
-        let amount = if half { amount / 2 } else { amount };
-        self.add_ammo(kind, skill_ammo(skill, amount))
+        let dropped = dropped || category & ItemPickup::DROPPED != 0;
+        let ammo = self.game.0.ammo(kind);
+        let amount = ammo.amount(source, dropped);
+        self.add_ammo(kind, ammo.for_skill(amount, skill.number()))
+    }
+
+    /// Gives the ammunition of `kind` that an item of the original holds.
+    fn find_ammo(&mut self, kind: AmmoType, found: Found) -> bool {
+        let ammo = self.game.0.ammo(kind);
+        // In the original a dropped box or backpack holds as much as another.
+        let less = match found.source {
+            AmmoSource::Box => ammo.dropped_box.is_some(),
+            AmmoSource::Backpack => ammo.dropped_backpack.is_some(),
+            _ => true,
+        };
+        let amount = ammo.amount(found.source, found.dropped && less);
+        self.add_ammo(kind, ammo.for_skill(amount, found.skill.number()))
     }
 
     /// Adds `amount` of health, up to `maximum`. Taken even without need, as
@@ -659,12 +671,12 @@ impl PlayerInventory {
         true
     }
 
-    /// Gives the backpack and one `clip` of every kind of ammunition.
-    fn take_backpack(&mut self, clip: impl Fn(AmmoType) -> u16) -> bool {
+    /// Gives the backpack and what it holds of every kind of ammunition.
+    fn take_backpack(&mut self, found: Found) -> bool {
         let mut changed = !self.backpack;
         self.backpack = true;
         for kind in AmmoType::ALL {
-            changed |= self.add_ammo(kind, clip(kind));
+            changed |= self.find_ammo(kind, found);
         }
         changed
     }
@@ -679,16 +691,10 @@ impl PlayerInventory {
         true
     }
 
-    /// Gives `weapon` with the ammunition `ammo` says, and changes to it if
-    /// it is new.
-    fn take_weapon(
-        &mut self,
-        weapon: WeaponType,
-        ammo: impl Fn(AmmoType) -> u16,
-    ) -> bool {
+    /// Gives `weapon` with its ammunition, and changes to it if it is new.
+    fn take_weapon(&mut self, weapon: WeaponType, found: Found) -> bool {
         let used = self.game.0.weapon(weapon).ammo_type;
-        let gave_ammo =
-            used.is_some_and(|kind| self.add_ammo(kind, ammo(kind)));
+        let gave_ammo = used.is_some_and(|kind| self.find_ammo(kind, found));
         let gave_weapon = !self.owns_weapon(weapon);
         self.weapons |= weapon_bit(weapon);
         if gave_weapon {

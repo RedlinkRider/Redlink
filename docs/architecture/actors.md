@@ -160,8 +160,11 @@ What an item gives goes by its sprite, as in the original, unless a patch for ID
 `Pickup item type`, `Pickup weapon type`, `Pickup ammo type` or `Pickup ammo category` (`ItemPickup`, `TouchedItem`). Then
 the fields alone count, and an item can give several things at once. The message, sound and flash of `Pickup` fields
 work for both. An item with `SPECIALSTAYSSINGLE` stays; a weapon or key that stays is taken only if the player lacks it.
-Both rules follow Helion, as the specification leaves them open. So does the half amount for ammunition that a monster
+Both rules follow Helion, as the specification leaves them open. So does the smaller amount for ammunition that a monster
 dropped, whatever its category says.
+
+How much ammunition there is comes from `AmmoDefinition`. What no patch sets follows from the clip by the original's
+arithmetic: five clips in a box, two with a weapon, half of it if dropped.
 
 Hitscan action functions name `BulletPuff` and `Blood` among the classes they spawn, so their pictures load with the
 attacker or weapon. The engine spawns the actors of a map from these definitions.

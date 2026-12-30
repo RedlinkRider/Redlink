@@ -373,6 +373,44 @@ fn a_patch_changes_what_ammunition_and_weapons_give() {
 }
 
 #[test]
+fn a_patch_sets_each_amount_of_ammunition() {
+    let mut game = GameDefinitions::with_id24().clone();
+    let shells = AmmoDefinition {
+        max: 200,
+        per_clip: 1,
+        initial: 3,
+        max_upgraded: Some(210),
+        box_amount: Some(10),
+        backpack_amount: Some(20),
+        weapon_amount: Some(30),
+        dropped_weapon: Some(2),
+        skill_factors: [0x1_8000, 0x1_0000, 0x1_0000, 0x1_0000, 0],
+        ..Default::default()
+    };
+    game.replace_ammo(AmmoType::Shells, shells);
+    let start = PlayerInventory::new(Box::leak(Box::new(game)));
+    assert_eq!(start.ammo(AmmoType::Shells), 3);
+    let gained = |pickup, skill, dropped| {
+        let mut inventory = start;
+        inventory.apply_pickup(pickup, skill, dropped);
+        inventory.ammo(AmmoType::Shells) - 3
+    };
+    let shotgun = DoomPickupKind::Weapon(WeaponType::Shotgun);
+    let (medium, backpack) = (SkillLevel::Medium, DoomPickupKind::Backpack);
+    assert_eq!(gained(DoomPickupKind::ShellBox, medium, false), 10);
+    // As in the original, without a number of its own.
+    assert_eq!(gained(DoomPickupKind::ShellBox, medium, true), 10);
+    assert_eq!(gained(backpack, medium, false), 20);
+    assert_eq!(gained(shotgun, medium, false), 30);
+    assert_eq!(gained(shotgun, medium, true), 2);
+    assert_eq!(gained(shotgun, SkillLevel::Baby, false), 45);
+    assert_eq!(gained(shotgun, SkillLevel::Nightmare, false), 0);
+    let mut inventory = start;
+    inventory.apply_pickup(backpack, medium, false);
+    assert_eq!(inventory.max_ammo(AmmoType::Shells), 210);
+}
+
+#[test]
 fn a_patch_changes_starting_health_and_what_armor_and_spheres_give() {
     let mut game = GameDefinitions::builtin().clone();
     game.replace_misc(MiscDefinition {

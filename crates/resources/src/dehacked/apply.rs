@@ -15,6 +15,8 @@ use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property, read};
 /// Set in a state's `Sprite subnumber` for full brightness. Source:
 /// `FF_FULLBRIGHT`.
 const FULL_BRIGHT: i32 = 0x8000;
+/// The fields of ammunition that the original has.
+const ORIGINAL_AMMO: [&str; 2] = ["max ammo", "per ammo"];
 /// The `Ammo type` of a weapon that uses none. Source: `am_noammo`.
 const NO_AMMO: i32 = 5;
 /// The values of `Monsters Infight`: parts of the machine code that DeHackEd
@@ -154,6 +156,12 @@ impl Block {
             &BlockKind::Ammo(number) => {
                 let kind = numbered(&AmmoType::ALL, number, "ammo")?;
                 let mut ammo = game.ammo(kind);
+                let known = |it: &Property| {
+                    ORIGINAL_AMMO.contains(&&*it.name.to_ascii_lowercase())
+                };
+                if self.properties.iter().all(known) {
+                    ammo = ammo.with_original_amounts();
+                }
                 each(&mut |property| change_ammo(&mut ammo, property));
                 game.replace_ammo(kind, ammo);
             }
@@ -515,15 +523,41 @@ fn change_weapon(
     Ok(())
 }
 
-/// Source: DeHackEd's names for `maxammo` and `clipammo`.
+/// Source: DeHackEd's names for `maxammo` and `clipammo`, and those of the
+/// ID24 specification.
 fn change_ammo(ammo: &mut AmmoDefinition, property: &Property) -> Change {
-    let changed = match property.name.to_ascii_lowercase().as_str() {
-        "max ammo" => &mut ammo.max,
-        "per ammo" => &mut ammo.per_clip,
+    let name = property.name.to_ascii_lowercase();
+    let factors = &mut ammo.skill_factors;
+    if let Some(factor) =
+        skill_index(&name).and_then(|skill| factors.get_mut(skill))
+    {
+        // `amount` would cut it off.
+        *factor = number(property)?.max(0).cast_unsigned();
+        return Ok(());
+    }
+    let amount = amount(property)?;
+    match name.as_str() {
+        "max ammo" => ammo.max = amount,
+        "per ammo" => ammo.per_clip = amount,
+        "initial ammo" => ammo.initial = amount,
+        "max upgraded ammo" => ammo.max_upgraded = Some(amount),
+        "box ammo" => ammo.box_amount = Some(amount),
+        "backpack ammo" => ammo.backpack_amount = Some(amount),
+        "weapon ammo" => ammo.weapon_amount = Some(amount),
+        "dropped ammo" => ammo.dropped_clip = Some(amount),
+        "dropped box ammo" => ammo.dropped_box = Some(amount),
+        "dropped backpack ammo" => ammo.dropped_backpack = Some(amount),
+        "dropped weapon ammo" => ammo.dropped_weapon = Some(amount),
+        "deathmatch weapon ammo" => ammo.deathmatch_weapon = Some(amount),
         _ => return Err(unsupported(&property.name)),
-    };
-    *changed = amount(property)?;
+    }
     Ok(())
+}
+
+/// Which skill's multiplier `name` stands for: 0 for `skill 1 multiplier`.
+fn skill_index(name: &str) -> Option<usize> {
+    let number = name.strip_prefix("skill ")?.strip_suffix(" multiplier")?;
+    number.parse::<usize>().ok()?.checked_sub(1)
 }
 
 /// Source: DeHackEd's names for numbers in the original's code.

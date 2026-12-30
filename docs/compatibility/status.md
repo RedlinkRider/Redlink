@@ -161,6 +161,8 @@ a thing cannot be seen, but is there. ID24's items cannot be picked up yet, and 
 Patches for ID24 may add strings whose names start with `USER_`. The `Pickup` properties say what [an item](../architecture/actors.md)
 gives, and `ID24 Bits` whether it stays and whether a monster rises again. `Min respawn tics`, `Respawn dice` and
 `Self damage factor` work too; `Tranmap` and `Translation` are read, but do nothing yet.
+The new properties of ammunition work, but for deathmatch, which Redlink does not have. A dropped box or backpack gives
+as much as another, as in the original, unless the patch sets `Dropped box ammo` or `Dropped backpack ammo`.
 `Dropped item` works in any WAD but those whose `COMPLVL` or `GAMECONF` asks for a level before
 MBF21. The specification wants it only under ID24; Redlink follows Helion, as older ports have it too.
 `Valid hashes` refuses no patch: by the specification itself, hashes cannot match yet.

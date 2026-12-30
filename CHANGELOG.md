@@ -71,7 +71,8 @@ version 3 only (`GPL-3.0-only`) before.
 - Patches can say what a killed monster leaves, with `Dropped item`. Under ID24's rules they can also
   add strings of their own, whose names start with `USER_`, and say what an item gives, with which
   message and sound, whether it stays, how soon and how often a monster rises again on Nightmare,
-  and how much its explosions hurt itself.
+  and how much its explosions hurt itself. For ammunition they can set what each clip, box, weapon
+  and backpack gives, also when dropped, and how much more there is on each skill.
 - Patches cannot use what is newer than the level a WAD names in `COMPLVL`; the log lists it.
 - Follow a WAD's `UMAPINFO` lump, revision 3.0 of the specification. The log names mistakes in it
   with their lines. It gives maps their titles, in the automap, on loading screens and on the
