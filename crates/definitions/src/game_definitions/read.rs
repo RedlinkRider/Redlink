@@ -14,13 +14,13 @@ use super::slots::Slots;
 use super::{
     ActorDefinition, ActorSounds, AmmoDefinition, FirstStates, GameDefinitions,
     MiscDefinition, SoundId, SpriteId, State, StateArguments, StateId,
-    WeaponDefinition, WeaponFirstStates,
+    ThingGroups, WeaponDefinition, WeaponFirstStates,
 };
 use crate::actors::{
     ActionFunction, ActorClass, ActorFlags, AmmoType, Mbf21Flag, Mbf21Flags,
     WeaponFlag, WeaponFlags,
 };
-use crate::{EpisodeList, LumpName};
+use crate::{CompatibilityStandard, EpisodeList, LumpName};
 
 pub(super) const STATES: &str = include_str!("../../data/states.txt");
 pub(super) const SPRITES: &str = include_str!("../../data/sprites.txt");
@@ -30,6 +30,13 @@ pub(super) const CHEATS: &str = include_str!("../../data/cheats.txt");
 pub(super) const THINGS: &str = include_str!("../../data/things.txt");
 pub(super) const AMMUNITION: &str = include_str!("../../data/ammunition.txt");
 pub(super) const WEAPONS: &str = include_str!("../../data/weapons.txt");
+
+/// What ID24 adds to the first four tables.
+pub(super) const ID24_STATES: &str = include_str!("../../data/id24/states.txt");
+pub(super) const ID24_SPRITES: &str =
+    include_str!("../../data/id24/sprites.txt");
+pub(super) const ID24_SOUNDS: &str = include_str!("../../data/id24/sounds.txt");
+pub(super) const ID24_THINGS: &str = include_str!("../../data/id24/things.txt");
 
 pub(super) fn builtin() -> GameDefinitions {
     let mut sprites: Slots<_> = rows(SPRITES).filter_map(sprite).collect();
@@ -55,6 +62,36 @@ pub(super) fn builtin() -> GameDefinitions {
         episodes: EpisodeList::default(),
         cheats: codes_and_names().map(|(code, _)| code.to_owned()).collect(),
     }
+}
+
+/// The built-in definitions with the rows of ID24.
+pub(super) fn with_id24() -> GameDefinitions {
+    let mut game = GameDefinitions::builtin().clone();
+    game.limit = Some(CompatibilityStandard::Id24);
+    for row in rows(ID24_SPRITES) {
+        if let (Some(number), Some(name)) = (row_index(row), sprite(row)) {
+            game.sprites.set(number, name);
+        }
+    }
+    for row in rows(ID24_SOUNDS) {
+        if let (Some(number), Some(name)) = (row_index(row), lump("DS", row)) {
+            game.sounds.set(number, name);
+        }
+    }
+    for row in rows(ID24_STATES) {
+        if let Some(number) = row_index(row)
+            && let Some(state) = state(row, &game.sprites)
+        {
+            game.states.set(number, state);
+        }
+    }
+    for (number, thing) in thing_rows(ID24_THINGS) {
+        if let Ok(number) = usize::try_from(number) {
+            game.things.set(number, thing);
+        }
+    }
+    game.map_things = map_things(&game.things);
+    game
 }
 
 /// Names the sprites from 145 and the sounds from 500 that patches may use
@@ -92,32 +129,65 @@ fn state(row: &str, sprites: &Slots<LumpName>) -> Option<State> {
     let tics = columns.next()?.parse().ok()?;
     let marks = columns.next()?;
     let has = |mark| marks.split(',').any(|it| it == mark);
+    let action = ActionFunction::from_name(columns.next()?);
+    let next = state_id(columns.next()?)?;
+    let mut misc = [0; 2];
+    let mut arguments = StateArguments::default();
+    for (key, value) in columns.filter_map(|it| it.split_once('=')) {
+        let numbers = numbers(value).enumerate();
+        match key {
+            "misc" => {
+                misc.iter_mut().zip(numbers).for_each(|(it, (_, new))| {
+                    *it = new;
+                })
+            }
+            "args" => numbers.for_each(|(at, new)| arguments.set(at, new)),
+            _ => {}
+        }
+    }
     Some(State {
         sprite: SpriteId(u32::try_from(sprite).ok()?),
         frame: letter.checked_sub(b'A')?,
         bright: has("bright"),
         fast: has("fast"),
         tics,
-        action: ActionFunction::from_name(columns.next()?),
-        next: state_id(columns.next()?)?,
-        // The original's are all 0.
-        misc: [0; 2],
-        arguments: StateArguments::default(),
+        action,
+        next,
+        misc,
+        arguments,
     })
 }
 
 fn state_id(number: &str) -> Option<StateId> {
-    number.parse().ok().map(StateId)
+    row_number(number).map(StateId)
+}
+
+/// The number of a row, which the tables of ID24 write as patches do: as a
+/// negative one.
+pub(super) fn row_number(text: &str) -> Option<u32> {
+    let negative = || text.parse().ok().map(i32::cast_unsigned);
+    text.parse().ok().or_else(negative)
+}
+
+/// The place in its table of a row that starts with its number.
+fn row_index(row: &str) -> Option<usize> {
+    usize::try_from(row_number(row.split_whitespace().next()?)?).ok()
+}
+
+/// The numbers of a list with commas.
+fn numbers(list: &str) -> impl Iterator<Item = i32> {
+    list.split(',').map(|it| it.parse().unwrap_or_default())
 }
 
 /// The lumps a table names, from number 1. 0 is none.
 fn lumps(prefix: &str, table: &str) -> Slots<LumpName> {
-    let lump = |row: &str| {
-        let name = row.split_whitespace().nth(1)?;
-        format!("{prefix}{name}").parse().ok()
-    };
-    let named = rows(table).filter_map(lump);
+    let named = rows(table).filter_map(|row| lump(prefix, row));
     [LumpName::default()].into_iter().chain(named).collect()
+}
+
+fn lump(prefix: &str, row: &str) -> Option<LumpName> {
+    let name = row.split_whitespace().nth(1)?;
+    format!("{prefix}{name}").parse().ok()
 }
 
 fn ammunition(row: &str) -> Option<AmmoDefinition> {
@@ -166,21 +236,28 @@ pub(crate) fn thing_number_by_name(name: &str) -> Option<u32> {
     })
 }
 
-/// The things by number.
+/// The things by number. Number 0 is no thing.
 fn things() -> Slots<ActorDefinition> {
-    let mut things: Vec<ActorDefinition> = Vec::new();
-    for row in rows(THINGS) {
+    let mut slots = Slots::default();
+    for (number, (_, thing)) in (1..).zip(thing_rows(THINGS)) {
+        slots.set(number, thing);
+    }
+    slots
+}
+
+/// The things of a table with their numbers.
+fn thing_rows(table: &str) -> Vec<(u32, ActorDefinition)> {
+    let mut things: Vec<(u32, ActorDefinition)> = Vec::new();
+    for row in rows(table) {
         if let Some(heading) = row.strip_prefix("thing ") {
             let mut words = heading.split_whitespace();
-            let Some(number) = words.next().and_then(|it| it.parse().ok())
-            else {
+            let Some(number) = words.next().and_then(row_number) else {
                 continue;
             };
             let class = words.nth(1).and_then(actor_class);
-            things.push(ActorDefinition::empty(
-                class.unwrap_or(ActorClass::Thing(number)),
-            ));
-        } else if let Some(thing) = things.last_mut() {
+            let class = class.unwrap_or(ActorClass::Thing(number));
+            things.push((number, ActorDefinition::empty(class)));
+        } else if let Some((_, thing)) = things.last_mut() {
             for (key, value) in
                 row.split_whitespace().filter_map(|it| it.split_once('='))
             {
@@ -188,12 +265,7 @@ fn things() -> Slots<ActorDefinition> {
             }
         }
     }
-    // Number 0 is no thing.
-    let mut slots = Slots::default();
-    for (number, thing) in (1..).zip(things) {
-        slots.set(number, thing);
-    }
-    slots
+    things
 }
 
 /// The classes without a thing number.
@@ -248,7 +320,7 @@ pub(super) fn actor_class(name: &str) -> Option<ActorClass> {
 fn read_property(actor: &mut ActorDefinition, key: &str, value: &str) {
     let number = || value.parse().unwrap_or_default();
     let state = || state_id(value).unwrap_or_default();
-    let sound = || SoundId(value.parse().unwrap_or_default());
+    let sound = || SoundId(row_number(value).unwrap_or_default());
     match key {
         "editor" => actor.editor_number = value.parse().ok(),
         "drop" => actor.drop_item = value.parse().ok(),
@@ -261,6 +333,15 @@ fn read_property(actor: &mut ActorDefinition, key: &str, value: &str) {
         "damage" => actor.damage = number(),
         "pain_chance" => actor.pain_chance = number(),
         "reaction" => actor.reaction_time = number(),
+        "groups" => {
+            let mut groups =
+                numbers(value).map(|it| Some(it).filter(|&it| it != 0));
+            actor.groups = ThingGroups {
+                infighting: groups.next().flatten(),
+                projectile: groups.next().flatten(),
+                splash: groups.next().flatten(),
+            };
+        }
         "mbf21" => {
             let flags = value.split(',').filter_map(Mbf21Flag::from_name);
             let bits = flags.fold(0, |bits, flag| bits | flag.bit());

@@ -151,7 +151,7 @@ impl ResourceStore {
             .filter(|&mount| !self.is_base_iwad(mount))
             .and_then(|mount| self.declared_level(mount))
             .map(CompatLevel::standard)
-            .filter(|it| !it.includes(CompatibilityStandard::NEWEST));
+            .filter(|it| !it.includes(CompatibilityStandard::DEFAULT));
         let Some((standard, made)) = older.and_then(|standard| {
             Some((standard, self.older_definitions.get(standard as usize)?))
         }) else {

@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 
 use super::read::{
-    AMMUNITION, MUSIC, SOUNDS, SPRITES, STATES, THINGS, WEAPONS, rows,
+    AMMUNITION, ID24_SOUNDS, ID24_SPRITES, ID24_STATES, ID24_THINGS, MUSIC,
+    SOUNDS, SPRITES, STATES, THINGS, WEAPONS, row_number, rows,
 };
 use super::{Cheat, GameDefinitions, SoundId, SpriteId, StateId};
 use crate::actors::{ActionFunction, ActorClass, StateLabel, WeaponType};
@@ -50,6 +51,66 @@ fn every_row_reads_and_is_numbered_in_order() {
             assert!(game.state(state).is_some(), "{key}={value}");
         }
     }
+}
+
+#[test]
+fn every_row_of_id24_reads_and_what_it_names_exists() {
+    let (doom, game) =
+        (GameDefinitions::builtin(), GameDefinitions::with_id24());
+    let added = |id24: usize, doom: usize| id24 - doom;
+    assert_eq!(rows(ID24_STATES).count(), 465);
+    assert_eq!(added(game.states().count(), doom.states().count()), 465);
+    assert_eq!(rows(ID24_SPRITES).count(), 44);
+    let sprites =
+        added(game.sprites.iter().count(), doom.sprites.iter().count());
+    assert_eq!(sprites, 44);
+    assert_eq!(rows(ID24_SOUNDS).count(), 37);
+    let sounds = added(game.sounds.iter().count(), doom.sounds.iter().count());
+    assert_eq!(sounds, 37);
+    let things = added(game.things.iter().count(), doom.things.iter().count());
+    assert_eq!(things, 61);
+    // An unread one would leave a state without its action function.
+    let unknown = rows(ID24_STATES)
+        .filter_map(|row| row.split_whitespace().nth(6))
+        .find(|&it| it != "-" && ActionFunction::from_name(it).is_none());
+    assert_eq!(unknown, None);
+    // Arguments with such a number stand for a thing, a state or a sound.
+    let arguments = rows(ID24_STATES)
+        .filter_map(|row| row.split_once("args=")?.1.split(',').next())
+        .chain(rows(ID24_THINGS).flat_map(|row| {
+            let values = row.split_whitespace();
+            values.filter_map(|it| it.strip_prefix("rip_sound="))
+        }))
+        .filter_map(row_number)
+        .filter(|number| (0x9000_0000..0x9001_0000).contains(number));
+    for number in arguments {
+        let known = game.thing(number).is_some()
+            || game.state(StateId(number)).is_some()
+            || game.sound_lump(SoundId(number)).is_some();
+        assert!(known, "{}", number.cast_signed());
+    }
+}
+
+#[test]
+fn id24_s_rows_keep_their_marks_and_arguments() {
+    let game = GameDefinitions::with_id24();
+    // The ghoul throws its ball from below its middle.
+    let state = game.state(StateId((-1_879_048_138_i32).cast_unsigned()));
+    let state = state.unwrap();
+    assert_eq!((state.bright, state.fast, state.tics), (true, false, 4));
+    assert_eq!(state.action, Some(ActionFunction::MonsterProjectile));
+    let arguments = [0, 1, 4, 5].map(|it| state.arguments.get(it));
+    let ball = Some(-1_879_048_180);
+    assert_eq!(arguments, [ball, Some(0), Some(-524_288), None]);
+    // The shocktrooper runs faster on Nightmare.
+    let trooper = game.map_thing(0x9003).unwrap();
+    assert!(game.state(trooper.states.see).unwrap().fast);
+    let tyrant = game.map_thing(0x9005).unwrap();
+    assert_eq!(
+        (tyrant.groups.infighting, tyrant.groups.splash),
+        (None, Some(2))
+    );
+    assert!(tyrant.flags.count_kill);
 }
 
 #[test]

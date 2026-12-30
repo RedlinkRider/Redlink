@@ -204,7 +204,8 @@ pub struct WeaponFirstStates {
 /// ```
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameDefinitions {
-    /// The newest standard whose content this holds; `None` for all of it.
+    /// The newest standard whose content this holds; `None` for
+    /// [`CompatibilityStandard::DEFAULT`].
     limit: Option<CompatibilityStandard>,
     states: Slots<State>,
     sprites: Slots<LumpName>,
@@ -235,6 +236,7 @@ pub struct GameDefinitions {
 }
 
 static BUILTIN: LazyLock<GameDefinitions> = LazyLock::new(read::builtin);
+static WITH_ID24: LazyLock<GameDefinitions> = LazyLock::new(read::with_id24);
 
 impl GameDefinitions {
     /// The original game's definitions, with the states Boom and MBF add.
@@ -242,6 +244,22 @@ impl GameDefinitions {
     #[must_use]
     pub fn builtin() -> &'static Self {
         &BUILTIN
+    }
+
+    /// As [`Self::builtin`], with what ID24 adds. A game has it only if one of
+    /// its WADs asks for ID24.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    ///
+    /// // The ghoul.
+    /// let ghoul = GameDefinitions::with_id24().map_thing(0x9000);
+    /// assert_eq!(ghoul.map(|thing| thing.health), Some(50));
+    /// assert!(GameDefinitions::builtin().map_thing(0x9000).is_none());
+    /// ```
+    #[must_use]
+    pub fn with_id24() -> &'static Self {
+        &WITH_ID24
     }
 
     /// The state with this number, if there is one. See the [example](Self).

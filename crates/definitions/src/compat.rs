@@ -79,8 +79,9 @@ pub enum CompatibilityStandard {
 }
 
 impl CompatibilityStandard {
-    /// The newest standard that added anything Redlink's tables hold.
-    pub const NEWEST: Self = Self::Mbf21;
+    /// The standard whose content a game has that names none. Only ID24's has
+    /// to be asked for.
+    pub const DEFAULT: Self = Self::Mbf21;
 
     /// Whether content made for `older` works under this standard. Each
     /// standard adds to the one before it; only rules may change back.

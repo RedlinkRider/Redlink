@@ -68,6 +68,9 @@ impl GameDefinitions {
     /// ```
     #[must_use]
     pub fn builtin_for(standard: CompatibilityStandard) -> Self {
+        if standard.includes(CompatibilityStandard::Id24) {
+            return Self::with_id24().clone();
+        }
         let mut game = Self::builtin().clone();
         game.limit = Some(standard);
         if let Some(rows) = rows(standard) {
@@ -226,7 +229,7 @@ impl GameDefinitions {
     /// See the [example](Self::builtin_for).
     #[must_use]
     pub fn newest_standard(&self) -> CompatibilityStandard {
-        self.limit.unwrap_or(CompatibilityStandard::NEWEST)
+        self.limit.unwrap_or(CompatibilityStandard::DEFAULT)
     }
 }
 

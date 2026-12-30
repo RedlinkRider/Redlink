@@ -1,10 +1,10 @@
 use super::*;
-use crate::CompatibilityStandard::{Boom, Mbf, Vanilla};
+use crate::CompatibilityStandard::{Boom, Id24, Mbf, Vanilla};
 use crate::SoundId;
 
 #[test]
 fn an_older_game_lacks_nothing_its_own_content_refers_to() {
-    for standard in [Vanilla, Boom, Mbf] {
+    for standard in [Vanilla, Boom, Mbf, Id24] {
         let game = GameDefinitions::builtin_for(standard);
         for state in game.states() {
             assert!(game.sprite(state.sprite).is_some(), "{state:?}");
