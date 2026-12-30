@@ -116,6 +116,7 @@ fn runtime_sectors(
             light_level: sector.light_level,
             special: decode_sector_special(sector.special, map.format, profile),
             tag: sector.tag,
+            colormap: None,
             sound_target: None,
         })
         .collect()

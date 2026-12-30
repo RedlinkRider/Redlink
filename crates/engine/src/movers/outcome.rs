@@ -88,6 +88,13 @@ pub enum UseOutcome {
         /// Index of the linedef encountered by the use trace.
         line: usize,
     },
+    /// `count` tagged sectors got a colormap.
+    ColormapsSet {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+        /// Number of sectors.
+        count: usize,
+    },
     /// A line asked for a song, whether or not it names one.
     MusicChanged {
         /// Index of the linedef encountered by the use trace.
@@ -164,9 +171,8 @@ impl UseOutcome {
             | Self::FloorsChanged { line, count: 0 }
             | Self::CeilingsStarted { line, count: 0 }
             | Self::PlatformsStarted { line, count: 0 }
-            | Self::ElevatorsStarted { line, count: 0 } => {
-                Self::NoEffect { line }
-            }
+            | Self::ElevatorsStarted { line, count: 0 }
+            | Self::ColormapsSet { line, count: 0 } => Self::NoEffect { line },
             started => started,
         }
     }
@@ -187,6 +193,7 @@ impl UseOutcome {
                 | Self::MoversStopped { .. }
                 | Self::Teleported { .. }
                 | Self::LightActionTriggered { .. }
+                | Self::ColormapsSet { .. }
                 | Self::MusicChanged { .. }
                 | Self::ExitRequested { .. }
         )

@@ -1,10 +1,12 @@
 //! Line intersections shared by use tracing and accepted movement.
 
+use serde::{Deserialize, Serialize};
+
 use super::position::{CONTACT_TOLERANCE, box_segment_contact};
 use super::{MapPoint, RuntimeLevel};
 
 /// A linedef crossed by a movement or trace segment.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct LineCrossing {
     /// Index of the crossed linedef in the runtime level.
     pub line: usize,

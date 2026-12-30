@@ -14,6 +14,7 @@ use crate::compat::{CompatLevel, GameFamily};
 use crate::level::deep_water::water_controls;
 use crate::level::friction::sector_friction;
 use crate::level::light_transfer::borrowed_lights;
+use crate::level::sector_colormap::start_sector_colormaps;
 use crate::specials::{decode_line_special, decode_sector_special};
 use redlink_definitions::GameDefinitions;
 
@@ -303,6 +304,7 @@ impl RuntimeLevel {
 
     /// Makes the level as it is now the one its map starts with.
     pub(crate) fn set_test_start(&mut self) {
+        start_sector_colormaps(&self.lines, &mut self.sectors);
         self.initial_lines.clone_from(&self.lines);
         self.initial_sectors.clone_from(&self.sectors);
         self.sector_friction = sector_friction(&self.lines, &self.sectors);

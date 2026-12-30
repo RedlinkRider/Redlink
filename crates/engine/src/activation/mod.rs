@@ -340,6 +340,10 @@ impl SectorMovers {
                 self.request_reset_exit(kind);
                 UseOutcome::ExitRequested { line, kind }
             }
+            LineAction::SetColormap => {
+                let count = level.set_sector_colormaps(at);
+                UseOutcome::ColormapsSet { line, count }.unless_none()
+            }
             LineAction::ChangeMusic(change) => {
                 let from_front = at.from_front;
                 self.request_music(MusicChange { line, from_front, change });

@@ -9,6 +9,7 @@ use redlink_definitions::{GameDefinitions, GameMission};
 use super::super::deep_water::water_controls;
 use super::super::friction::sector_friction;
 use super::super::light_transfer::borrowed_lights;
+use super::super::sector_colormap::start_sector_colormaps;
 use super::grid::{build_line_grid, build_thing_grid};
 use super::moving::{MovingSectors, lift_tags};
 use super::sector_index::SectorIndex;
@@ -53,7 +54,7 @@ impl RuntimeLevel {
     pub(super) fn new(parts: LevelParts) -> Self {
         let LevelParts {
             lines,
-            sectors,
+            mut sectors,
             subsectors,
             nodes,
             things,
@@ -62,6 +63,7 @@ impl RuntimeLevel {
             profile,
             definitions,
         } = parts;
+        start_sector_colormaps(&lines, &mut sectors);
         let (line_grid, overflow_lines) = build_line_grid(&lines);
         let (thing_grid, overflow_blocking_things) =
             build_thing_grid(definitions, &things);

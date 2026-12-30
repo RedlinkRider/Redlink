@@ -459,6 +459,26 @@ fn id24_s_music_lines_loop_or_reset_and_count_through_the_triggers() {
 }
 
 #[test]
+fn id24_s_first_colormap_line_works_from_the_start_and_the_others_when_set_off()
+{
+    use Activation::{Gun, Switch, Walk};
+    let triggers = [Walk, Switch, Gun]
+        .into_iter()
+        .flat_map(|by| [Some((by, false)), Some((by, true))]);
+    for (number, expected) in (2075..).zip([None].into_iter().chain(triggers)) {
+        for level in [CompatLevel::Mbf21, CompatLevel::Id24] {
+            let colormap = line(number, level);
+            assert_eq!(colormap.action, LineAction::SetColormap);
+            let trigger = colormap.trigger;
+            let when = trigger.map(|it| (it.activation, it.repeatable));
+            assert_eq!(when, expected, "line {number}");
+        }
+        let mbf = line(number, CompatLevel::Mbf);
+        assert_eq!(mbf.action, LineAction::Unknown);
+    }
+}
+
+#[test]
 fn lines_224_to_226_push_under_boom_rules() {
     for (number, action) in [
         (224, PushAction::Wind),

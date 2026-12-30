@@ -2,7 +2,7 @@
 
 use super::load::LevelOptions;
 use crate::compat::CompatibilityProfile;
-use crate::level::PositionQueryInput;
+use crate::level::{LineCrossing, PositionQueryInput};
 use crate::random::GameplayRandom;
 use crate::specials::{
     KeyColor, KeyItem, LineSpecial, SectorSpecial, decode_line_special,
@@ -256,6 +256,10 @@ pub struct RuntimeSector {
     pub special: SectorSpecial,
     /// Tag that tagged line actions select this sector by.
     pub tag: i32,
+    /// The line that gave the sector its colormap, and the side it was set off
+    /// from: the upper texture of its front side names the colormap if that is
+    /// the front, and else the lower one. A name of no colormap clears it.
+    pub colormap: Option<LineCrossing>,
     /// Who monsters here last heard attacking. Source: `soundtarget`.
     pub(crate) sound_target: Option<ActorTarget>,
 }
@@ -274,6 +278,7 @@ impl RuntimeSector {
             light_level: 255,
             special: SectorSpecial::NONE,
             tag: 0,
+            colormap: None,
             sound_target: None,
         }
     }

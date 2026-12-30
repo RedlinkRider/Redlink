@@ -11,6 +11,7 @@ mod load;
 mod position;
 mod report;
 mod runtime;
+mod sector_colormap;
 mod sky_transfer;
 mod teleport;
 mod translucent_lines;

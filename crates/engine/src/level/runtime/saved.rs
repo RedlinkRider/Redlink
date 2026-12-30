@@ -13,7 +13,7 @@ use super::{
     ActorTarget, BossBrain, RuntimeActor, RuntimeLevel, RuntimeSector,
     RuntimeSectorId, RuntimeThingId,
 };
-use crate::level::LevelOptions;
+use crate::level::{LevelOptions, LineCrossing};
 use crate::random::GameplayRandom;
 use crate::specials::SectorSpecial;
 
@@ -64,6 +64,9 @@ struct SavedSector {
     /// The sector's special if play changed it, else that of the map.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     changed_special: Option<SectorSpecial>,
+    /// What gave the sector its colormap if play changed it, else the map.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    changed_colormap: Option<LineCrossing>,
     sound_target: Option<ActorTarget>,
 }
 
@@ -77,6 +80,9 @@ impl SavedSector {
             ceiling_flat: sector.ceiling_flat,
             light_level: sector.light_level,
             changed_special: changed.then_some(sector.special),
+            changed_colormap: sector
+                .colormap
+                .filter(|_| sector.colormap != initial.colormap),
             sound_target: sector.sound_target,
         }
     }
@@ -89,6 +95,9 @@ impl SavedSector {
         sector.light_level = self.light_level;
         if let Some(special) = self.changed_special {
             sector.special = special;
+        }
+        if self.changed_colormap.is_some() {
+            sector.colormap = self.changed_colormap;
         }
         sector.sound_target = self.sound_target;
     }
@@ -159,6 +168,9 @@ impl RuntimeLevel {
         let (saved, map) = (sectors.len(), self.sectors.len());
         if saved != map {
             return Err(RestoreError::SectorCount { saved, map });
+        }
+        for by in sectors.iter().filter_map(|it| it.changed_colormap) {
+            self.check_line(by.line)?;
         }
         for (sector, saved) in self.sectors.iter_mut().zip(sectors) {
             saved.apply(sector);

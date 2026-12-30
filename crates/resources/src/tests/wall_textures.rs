@@ -326,7 +326,7 @@ fn a_song_that_a_music_line_names_is_no_texture() {
 }
 
 #[test]
-fn a_colormap_that_line_242_names_is_no_texture() {
+fn a_colormap_that_a_line_names_is_no_texture() {
     let picture = [7; 100];
     // The same name outside the markers is a picture, though broken here.
     let named = |special, marked| {
@@ -343,6 +343,12 @@ fn a_colormap_that_line_242_names_is_no_texture() {
         middle_is_found(special, "REDMAP", lumps)
     };
     assert!(!named(242, true));
+    let marked: &[(&str, &[u8])] =
+        &[("C_START", b""), ("REDMAP", &[0; 8704]), ("C_END", b"")];
+    for special in [2075, 2081] {
+        assert!(!is_found(special, 4, "REDMAP", marked));
+        assert!(!is_found(special, 12, "REDMAP", marked));
+    }
     assert!(named(242, false));
     assert!(named(1, true));
     assert!(!middle_is_a_texture(242, "WATERMAP", 100));

@@ -764,6 +764,9 @@ pub enum LineAction {
     /// Play the song that a texture of the line's front side names. Source:
     /// ID24's lines 2057 to 2068 and 2087 to 2098.
     ChangeMusic(SongChange),
+    /// Draw the sectors with the line's tag in the colormap that a texture of
+    /// its front side names. Source: ID24's lines 2075 to 2081.
+    SetColormap,
     /// Start elevators, which move floor and ceiling together.
     Elevator(ElevatorTarget),
     /// Start a platform action.

@@ -38,6 +38,8 @@ pub(super) fn numbered_line_special(raw: i32) -> Option<LineSpecial> {
             };
             (Some(once(class)), LineAction::ResetExit(exit))
         }
+        2075 => (None, LineAction::SetColormap),
+        2076..=2081 => (Some(each_way(raw - 2076)), LineAction::SetColormap),
         2082 | 2083 => {
             let texels_per_tic = if raw == 2082 { 1 } else { -1 };
             let both_sides = true;
