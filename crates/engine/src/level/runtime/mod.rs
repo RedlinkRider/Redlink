@@ -325,6 +325,8 @@ pub struct RuntimeLine {
     /// The texture offsets the map gives that sidedef, in map units to the
     /// right and down.
     pub front_offsets: [i32; 2],
+    /// The map's index of the linedef's back sidedef.
+    pub back_sidedef: Option<usize>,
 }
 
 impl RuntimeLine {

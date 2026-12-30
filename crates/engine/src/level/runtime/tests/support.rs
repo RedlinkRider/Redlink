@@ -45,6 +45,7 @@ impl RuntimeLevel {
                 tag: 0,
                 front_sidedef: None,
                 front_offsets: [0; 2],
+                back_sidedef: None,
             })
             .collect();
         let blockmap_origin = super::super::blockmap::lowest_corner(
@@ -361,6 +362,16 @@ impl RuntimeLevel {
     ) {
         self.lines[line].front_sidedef = Some(sidedef);
         self.lines[line].front_offsets = offsets;
+    }
+
+    /// Gives a test line a back sidedef.
+    #[cfg(test)]
+    pub(crate) fn set_test_line_back_sidedef(
+        &mut self,
+        line: usize,
+        sidedef: usize,
+    ) {
+        self.lines[line].back_sidedef = Some(sidedef);
     }
 
     /// Sets a test line's tag.

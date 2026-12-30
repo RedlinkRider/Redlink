@@ -362,6 +362,7 @@ pub(super) fn line_special(
             trigger: None,
             action: LineAction::Scroll(ScrollAction::Wall {
                 texels_per_tic: 1,
+                both_sides: false,
             }),
         },
         _ => LineSpecial::unknown(raw),

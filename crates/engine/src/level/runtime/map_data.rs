@@ -158,6 +158,7 @@ fn runtime_lines(
                 .front
                 .and_then(|side| sidedefs.get(side))
                 .map_or([0; 2], |side| [side.x_offset, side.y_offset]),
+            back_sidedef: line.back,
         });
     }
     Ok(lines)

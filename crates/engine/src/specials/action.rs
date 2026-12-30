@@ -671,13 +671,22 @@ pub enum ScrollAction {
     Wall {
         /// Texels per tic; the texture moves left for positive ones.
         texels_per_tic: i8,
+        /// Whether the back side scrolls along with the front, the same way
+        /// across the map. Source: ID24's lines 2082 and 2083.
+        both_sides: bool,
     },
     /// The walls of its front side, by that side's texture offsets each tic.
     WallByOffsets,
     /// The front walls of the other lines with its tag, by an eighth of the
     /// texture offsets of the line's own front side. Source: MBF21's lines 1024
     /// to 1026.
-    TaggedWallsByOffsets(ScrollDrive),
+    TaggedWallsByOffsets {
+        /// When they scroll.
+        drive: ScrollDrive,
+        /// Whether their back sides scroll along, as in [`Self::Wall`].
+        /// Source: ID24's lines 2084 to 2086.
+        both_sides: bool,
+    },
     /// What has the line's tag, in the line's direction, by a 32nd of its
     /// length. Source: Boom's `P_SpawnScrollers`.
     Tagged {

@@ -231,17 +231,24 @@ fn start(
         let side = ScrolledSurface::Side(line.front_sidedef?);
         Some(Target::Surface(side))
     };
+    let back = |line: &RuntimeLine| {
+        let side = ScrolledSurface::Side(line.back_sidedef?);
+        Some(Target::Surface(side))
+    };
     let along = [line.end.x - line.start.x, line.end.y - line.start.y];
     let speed @ [x, y] = scaled(along, SPEED_PER_LENGTH);
     let by_offsets = {
         let [x, y] = line.front_offsets.map(f64::from);
         [-x, y]
     };
-    let (effect, drive) = match action {
-        ScrollAction::Wall { texels_per_tic } => {
+    let drive = match action {
+        ScrollAction::Wall { texels_per_tic, both_sides } => {
+            let speed = [f64::from(texels_per_tic), 0.0];
             if let Some(side) = side(line) {
-                let speed = [f64::from(texels_per_tic), 0.0];
                 add(side, speed, Drive::Constant);
+            }
+            if let Some(side) = back(line).filter(|_| both_sides) {
+                add(side, seen_from_behind(speed), Drive::Constant);
             }
             return;
         }
@@ -251,8 +258,8 @@ fn start(
             }
             return;
         }
-        ScrollAction::TaggedWallsByOffsets(drive) => (None, drive),
-        ScrollAction::Tagged { effect, drive } => (Some(effect), drive),
+        ScrollAction::TaggedWallsByOffsets { drive, .. }
+        | ScrollAction::Tagged { drive, .. } => drive,
     };
     let control = || Control::new(level, line.front?);
     let drive = match drive {
@@ -270,19 +277,27 @@ fn start(
                 .flatten()
         })
     };
-    match effect {
-        None => {
-            for (side, _) in other_walls() {
-                add(side, scaled(by_offsets, SPEED_PER_OFFSET), drive);
+    match action {
+        ScrollAction::Wall { .. } | ScrollAction::WallByOffsets => {}
+        ScrollAction::TaggedWallsByOffsets { both_sides, .. } => {
+            let speed = scaled(by_offsets, SPEED_PER_OFFSET);
+            for (side, wall) in other_walls() {
+                add(side, speed, drive);
+                if let Some(side) = back(wall).filter(|_| both_sides) {
+                    add(side, seen_from_behind(speed), drive);
+                }
             }
         }
-        Some(ScrollEffect::Ceiling) => {
+        ScrollAction::Tagged { effect: ScrollEffect::Ceiling, .. } => {
             for sector in sectors() {
                 let ceiling = ScrolledSurface::Ceiling(sector);
                 add(Target::Surface(ceiling), [-x, y], drive);
             }
         }
-        Some(ScrollEffect::Floor { scrolls, carries }) => {
+        ScrollAction::Tagged {
+            effect: ScrollEffect::Floor { scrolls, carries },
+            ..
+        } => {
             for sector in sectors().filter(|_| scrolls) {
                 let floor = ScrolledSurface::Floor(sector);
                 add(Target::Surface(floor), [-x, y], drive);
@@ -292,12 +307,18 @@ fn start(
                 add(Target::Bodies(sector), push, drive);
             }
         }
-        Some(ScrollEffect::Walls) => {
+        ScrollAction::Tagged { effect: ScrollEffect::Walls, .. } => {
             for (side, wall) in other_walls() {
                 add(side, turned_to_wall(speed, wall), drive);
             }
         }
     }
+}
+
+/// The scrolling of a line's back side that goes the same way across the map as
+/// `speed` does on its front.
+const fn seen_from_behind([x, y]: [f64; 2]) -> [f64; 2] {
+    [-x, y]
 }
 
 /// The scrolling of `wall` for a `speed` across the map: what runs along the

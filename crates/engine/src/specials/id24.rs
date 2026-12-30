@@ -5,7 +5,8 @@
 
 use super::doom::{self, Class};
 use super::{
-    ExitKind, FlatPlacement, LineAction, LineSpecial, PlacedFlats, Trigger,
+    ExitKind, FlatPlacement, LineAction, LineSpecial, PlacedFlats,
+    ScrollAction, ScrollDrive, Trigger,
 };
 
 /// Translates a numbered line special that ID24 added. `None` for any other
@@ -31,6 +32,28 @@ pub(super) fn numbered_line_special(raw: i32) -> Option<LineSpecial> {
                 _ => (ExitKind::Secret, raw - 2072),
             };
             (Some(once(class)), LineAction::ResetExit(exit))
+        }
+        2082 | 2083 => {
+            let texels_per_tic = if raw == 2082 { 1 } else { -1 };
+            let both_sides = true;
+            (
+                None,
+                LineAction::Scroll(ScrollAction::Wall {
+                    texels_per_tic,
+                    both_sides,
+                }),
+            )
+        }
+        2084..=2086 => {
+            let drive = match raw {
+                2084 => ScrollDrive::Constant,
+                2085 => ScrollDrive::Displacement,
+                _ => ScrollDrive::Accelerative,
+            };
+            let both_sides = true;
+            let walls =
+                ScrollAction::TaggedWallsByOffsets { drive, both_sides };
+            (None, LineAction::Scroll(walls))
         }
         _ => return None,
     };

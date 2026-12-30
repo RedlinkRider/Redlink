@@ -222,7 +222,7 @@ fn numbered_boom_scrollers_come_in_three_series() {
         ScrollEffect::Walls,
     ];
     let mut scrollers = vec![
-        (85, ScrollAction::Wall { texels_per_tic: -1 }),
+        (85, ScrollAction::Wall { texels_per_tic: -1, both_sides: false }),
         (255, ScrollAction::WallByOffsets),
     ];
     for (first, drive) in [
@@ -402,7 +402,8 @@ fn lines_1024_to_1026_scroll_under_mbf21_s_rules() {
         (1025, ScrollDrive::Displacement),
         (1026, ScrollDrive::Accelerative),
     ] {
-        let scroll = ScrollAction::TaggedWallsByOffsets(drive);
+        let scroll =
+            ScrollAction::TaggedWallsByOffsets { drive, both_sides: false };
         let mbf21 = line(number, CompatLevel::Mbf21);
         assert_eq!(mbf21.action, LineAction::Scroll(scroll));
         assert_eq!(mbf21.trigger, None);

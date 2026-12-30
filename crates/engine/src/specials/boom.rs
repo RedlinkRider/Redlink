@@ -264,7 +264,8 @@ fn numbered_scroll(
 ) -> Option<LineSpecial> {
     let (first, drive) = match raw {
         85 => {
-            let left = ScrollAction::Wall { texels_per_tic: -1 };
+            let left =
+                ScrollAction::Wall { texels_per_tic: -1, both_sides: false };
             return Some(scroll(raw, left));
         }
         255 => return Some(scroll(raw, ScrollAction::WallByOffsets)),
@@ -276,7 +277,7 @@ fn numbered_scroll(
             };
             return Some(scroll(
                 raw,
-                ScrollAction::TaggedWallsByOffsets(drive),
+                ScrollAction::TaggedWallsByOffsets { drive, both_sides: false },
             ));
         }
         214..=218 => (214, ScrollDrive::Accelerative),

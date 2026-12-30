@@ -74,6 +74,7 @@ What they use comes first, the rest of the specification after it:
     specification's test map were refused without it. On MAP04 and MAP33 a flat is found nowhere at all.
   - [x] 2048 to 2056: shifted and turned flats of floors and ceilings.
   - [x] 2069 to 2074: exits that reset the inventory.
+  - [x] 2082 to 2086: walls that scroll on both sides.
 - [ ] **8. `ID24HACKED`.** The new weapons and ammunition first, then the new things and fields. Extends the [patch
   reader](../architecture/resources.md#redlink-resources).
 - [ ] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.

@@ -143,6 +143,42 @@ fn mbf21_scrolls_other_walls_by_an_eighth_of_the_line_s_offsets() {
     }
 }
 
+/// ID24's lines, on both sides of a wall: how far each has moved after two tics,
+/// the control sector's rise by 8, and one more.
+#[test]
+fn id24_scrolls_the_back_side_the_same_way_across_the_map() {
+    for (special, scrolled, [x, y]) in [
+        (2082, LINE, [3., 0.]),
+        (2083, LINE, [-3., 0.]),
+        (2084, WALL, [-9., -12.]),
+        (2085, WALL, [-24., -32.]),
+        (2086, WALL, [-24., -32.]),
+    ] {
+        let mut level = level(special);
+        for compat in [CompatLevel::Mbf, CompatLevel::Mbf21] {
+            level.set_test_profile(CompatibilityProfile::new(
+                GameFamily::Doom,
+                compat,
+            ));
+            level.set_test_line_special(LINE, special);
+            level.set_test_line_sidedef(LINE, 20, [24, -32]);
+            level.set_test_line_back_sidedef(LINE, 30);
+            level.set_test_line_sidedef(WALL, 21, [0, 0]);
+            level.set_test_line_back_sidedef(WALL, 31);
+            level.set_test_line_tag(WALL, TAG);
+            let mut scrollers = Scrollers::new(&level);
+            run(&mut scrollers, &mut level, 2);
+            move_control(&mut level, 8., 0.);
+            run(&mut scrollers, &mut level, 1);
+            let side = |side| ScrolledSurface::Side(10 + scrolled + side);
+            let expected = [(side(0), [x, y]), (side(10), [-x, y])];
+            let expected: &[_] =
+                if compat == CompatLevel::Mbf { &[] } else { &expected };
+            assert_eq!(offsets(&scrollers), expected, "{special}");
+        }
+    }
+}
+
 #[test]
 fn a_displacement_scroller_follows_its_control_sector() {
     let mut level = level(246);
