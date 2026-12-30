@@ -230,6 +230,7 @@ The feature set and the options also decide [the rules of the maps](line-special
 
 `ResourceStore::sky_definitions` reads the last `SKYDEFS` lump: how skies are placed, which have fire or a second layer,
 and the flats that show one. A bad sky or flat is left out and logged with its line; the others count.
+The engine learns the flats from the `GameDefinitions`, as shots vanish in every sky.
 
 All of ID24's JSON lumps share a frame of `type`, `version` and `data`, which `json_lump.rs` checks. A lump of another
 type or a newer version is ignored as a whole, as the specification asks. Unlike there, a missing `metadata` or an extra

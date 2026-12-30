@@ -148,3 +148,24 @@ fn what_does_not_belong_is_named_but_costs_nothing_else() {
         ]
     );
 }
+
+#[test]
+fn the_last_lump_counts_and_the_game_knows_its_flats() {
+    let lump_with = |flat: &str| {
+        format!(
+            "{{\"type\": \"skydefs\", \"version\": \"1.0.0\", \"data\": \
+             {{\"flatmapping\": [{{\"flat\": \"{flat}\", \"sky\": \"S\"}}]}}}}"
+        )
+    };
+    let mut store = ResourceStore::new();
+    assert!(store.sky_definitions().flats.is_empty());
+    for flat in ["F_OLD", "F_NEW"] {
+        let text = lump_with(flat);
+        let wad = crate::tests::wad(&[("SKYDEFS", text.as_bytes())]);
+        store.mount_wad_bytes("sky.wad", wad).unwrap();
+        assert!(store.sky_definitions().flats.contains_key(&lump(flat)));
+    }
+    let game = store.game_definitions();
+    assert!(game.is_sky_flat(lump("F_NEW")));
+    assert!(!game.is_sky_flat(lump("F_OLD")));
+}

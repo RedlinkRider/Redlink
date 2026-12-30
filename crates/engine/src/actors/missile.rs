@@ -16,7 +16,6 @@ use redlink_definitions::actors::{ActorClass, Mbf21Flag, StateLabel};
 
 /// Height above the shooter's feet that missiles start at.
 const SPAWN_HEIGHT: f64 = 32.0;
-const SKY_FLAT: &str = "F_SKY1";
 
 /// What a missile met on one move.
 enum Impact {
@@ -516,7 +515,7 @@ impl RuntimeLevel {
     pub(super) fn has_sky_ceiling(&self, sector: RuntimeSectorId) -> bool {
         self.sector(sector)
             .and_then(|sector| sector.ceiling_flat)
-            .is_some_and(|flat| flat.as_str() == SKY_FLAT)
+            .is_some_and(|flat| self.definitions().is_sky_flat(flat))
     }
 }
 

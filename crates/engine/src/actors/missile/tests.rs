@@ -323,6 +323,17 @@ fn a_wall_below_the_sky_behind_it_swallows_shots_in_doom_alone() {
 }
 
 #[test]
+fn a_flat_that_a_wad_makes_a_sky_swallows_shots() {
+    let (mut level, _) = room(false);
+    let clouds = redlink_resources::LumpName::parse("F_CLOUDS").unwrap();
+    let sector = level.sector_id(0).unwrap();
+    level.sector_mut(sector).unwrap().ceiling_flat = Some(clouds);
+    assert!(!level.has_sky_ceiling(sector));
+    level.patch_test_definitions(|game| game.add_sky_flat(clouds));
+    assert!(level.has_sky_ceiling(sector));
+}
+
+#[test]
 fn a_missile_a_patch_gives_gravity_falls_and_so_does_its_explosion() {
     let (mut level, shooter) = room(true);
     level.patch_test_definitions(|game| {

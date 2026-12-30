@@ -3,7 +3,7 @@
 //! The files are part of the program, so the tests check that every row
 //! reads; a row that does not is left out.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::Deserialize;
 use serde::de::IntoDeserializer;
@@ -63,6 +63,7 @@ pub(super) fn builtin() -> GameDefinitions {
         strings: HashMap::new(),
         par_seconds: HashMap::new(),
         map_entries: HashMap::new(),
+        sky_flats: HashSet::new(),
         episodes: EpisodeList::default(),
         cheats: codes_and_names().map(|(code, _)| code.to_owned()).collect(),
     }

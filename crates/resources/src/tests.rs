@@ -19,7 +19,7 @@ mod sprites;
 mod titles;
 mod wall_textures;
 
-fn wad(lumps: &[(&str, &[u8])]) -> Vec<u8> {
+pub(crate) fn wad(lumps: &[(&str, &[u8])]) -> Vec<u8> {
     let mut bytes = b"PWAD".to_vec();
     bytes.extend_from_slice(&(lumps.len() as i32).to_le_bytes());
     let directory_offset =

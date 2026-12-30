@@ -246,10 +246,15 @@ pub struct GameDefinitions {
     par_seconds: HashMap<String, u16>,
     /// What WADs say about maps, by map name.
     map_entries: HashMap<LumpName, MapEntry>,
+    /// Flats that show a sky, besides `F_SKY1`.
+    sky_flats: HashSet<LumpName>,
     episodes: EpisodeList,
     /// The codes of [`Cheat::ALL`].
     cheats: Vec<String>,
 }
+
+/// The flat that shows the sky of the map.
+const SKY_FLAT: &str = "F_SKY1";
 
 static BUILTIN: LazyLock<GameDefinitions> = LazyLock::new(read::builtin);
 static WITH_ID24: LazyLock<GameDefinitions> = LazyLock::new(read::with_id24);
@@ -748,6 +753,31 @@ impl GameDefinitions {
     /// [example](MapEntry).
     pub fn replace_map_entry(&mut self, map: LumpName, entry: MapEntry) {
         self.map_entries.insert(map, entry);
+    }
+
+    /// Whether a floor or ceiling with this flat shows a sky, where shots
+    /// vanish: `F_SKY1`, and the flats [added](Self::add_sky_flat).
+    ///
+    /// ```
+    /// use redlink_definitions::{GameDefinitions, LumpName};
+    ///
+    /// let mut game = GameDefinitions::builtin().clone();
+    /// let clouds = LumpName::parse("F_CLOUDS")?;
+    /// assert!(game.is_sky_flat(LumpName::parse("F_SKY1")?));
+    /// assert!(!game.is_sky_flat(clouds));
+    /// game.add_sky_flat(clouds);
+    /// assert!(game.is_sky_flat(clouds));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn is_sky_flat(&self, flat: LumpName) -> bool {
+        flat.as_str() == SKY_FLAT || self.sky_flats.contains(&flat)
+    }
+
+    /// Makes a flat show a sky, as a WAD can. See the
+    /// [example](Self::is_sky_flat).
+    pub fn add_sky_flat(&mut self, flat: LumpName) {
+        self.sky_flats.insert(flat);
     }
 
     /// What WADs make of the episodes in the New Game menu. See the

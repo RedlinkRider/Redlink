@@ -97,7 +97,7 @@ What they use comes first, the rest of the specification after it:
 - [ ] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.
   - [x] Reading the lump.
   - [x] Other flats as skies.
-  - [ ] Shots that vanish in them.
+  - [x] Shots that vanish in them.
   - [ ] Placement, scale and scrolling.
   - [ ] A second sky in front.
   - [ ] Fire.

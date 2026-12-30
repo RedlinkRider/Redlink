@@ -101,7 +101,8 @@ impl ResourceStore {
     /// first the `DEHACKED` lumps of all WADs in the order they were mounted,
     /// then the [patch files](Self::mount_patch_path). Also what the
     /// `UMAPINFO` lumps say about maps; for each map the entry of the WAD
-    /// mounted last counts.
+    /// mounted last counts. The flats that a `SKYDEFS` lump makes a sky are
+    /// among them, too.
     ///
     /// What ID24 adds is there only if a `GAMECONF` lump asks for ID24, or if
     /// one of the patches [shows](Patch::standard) that it needs it.
@@ -135,13 +136,15 @@ impl ResourceStore {
             } else {
                 GameDefinitions::builtin()
             };
-            if !patched && maps.is_empty() {
+            let skies = &self.sky_definitions().flats;
+            if !patched && maps.is_empty() && skies.is_empty() {
                 return builtin;
             }
             let mut game = builtin.clone();
             self.apply_patches(&mut game, apply);
             umapinfo::log(&maps, self);
             umapinfo::apply(maps, self, &mut game);
+            skies.keys().for_each(|&flat| game.add_sky_flat(flat));
             Box::leak(Box::new(game))
         })
     }
@@ -171,6 +174,8 @@ impl ResourceStore {
             let mut game = GameDefinitions::builtin_for(standard);
             self.apply_patches(&mut game, apply_older);
             umapinfo::apply(self.map_entry_lumps(), self, &mut game);
+            let skies = &self.sky_definitions().flats;
+            skies.keys().for_each(|&flat| game.add_sky_flat(flat));
             Box::leak(Box::new(game))
         })
     }
