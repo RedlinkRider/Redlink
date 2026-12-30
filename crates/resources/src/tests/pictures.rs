@@ -305,3 +305,53 @@ fn columns_can_share_a_post_chain() {
         }
     }
 }
+
+#[test]
+fn a_high_resolution_picture_stands_for_those_mounted_before_it() {
+    let classic = picture_with_posts(1, &[(0, 1, 5)]);
+    let detailed = png(&[[200, 30, 40, 255], [190, 50, 60, 255]], None);
+    let mut names = 1_i32.to_le_bytes().to_vec();
+    names.extend_from_slice(b"PATCH\0\0\0");
+    let mut store = ResourceStore::new();
+    let base: &[(&str, &[u8])] = &[
+        ("PLAYPAL", &playpal()),
+        ("PNAMES", &names),
+        ("TEXTURE1", &texture_x_with_size("WALL", 1, 1)),
+        ("P_START", b""),
+        ("PATCH", &classic),
+        ("P_END", b""),
+    ];
+    let base = store.mount_wad_bytes("base.wad", wad(base)).unwrap();
+    let palette = global_palette(&store);
+    let name = |name| LumpName::parse(name).unwrap();
+    let source = |store: &ResourceStore| {
+        store.decode_wall_textures().unwrap().source(name("WALL")).unwrap()
+    };
+    assert_eq!(source(&store), base);
+    assert!(
+        store.decode_high_resolution(name("WALL"), base, &palette).is_none()
+    );
+
+    let pack: &[(&str, &[u8])] = &[
+        ("HI_START", b""),
+        ("WALL", &detailed),
+        ("BROKEN", b"\x89PNG"),
+        ("HI_END", b""),
+    ];
+    let pack = store.mount_wad_bytes("pack.wad", wad(pack)).unwrap();
+    let found = store.decode_high_resolution(name("WALL"), base, &palette);
+    assert_eq!(found.unwrap().width, 2);
+    let own = store.decode_high_resolution(name("WALL"), pack, &palette);
+    assert!(own.is_some());
+    let broken = store.decode_high_resolution(name("BROKEN"), base, &palette);
+    assert!(broken.is_none());
+
+    // A wall painted anew later on.
+    let later: &[(&str, &[u8])] =
+        &[("P_START", b""), ("PATCH", &classic), ("P_END", b"")];
+    let later = store.mount_wad_bytes("later.wad", wad(later)).unwrap();
+    assert_eq!(source(&store), later);
+    assert!(
+        store.decode_high_resolution(name("WALL"), later, &palette).is_none()
+    );
+}

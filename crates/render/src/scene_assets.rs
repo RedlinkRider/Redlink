@@ -4,8 +4,9 @@
 use std::collections::BTreeMap;
 
 use redlink_resources::{
-    ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet, ResourceStore,
-    SkyDefinition, SkyKind, SkyLayer, Translucency, WallTextureCatalog,
+    ColormapSet, FlatCatalog, IndexedImage, Namespace, Palette, PaletteSet,
+    ResourceStore, SkyDefinition, SkyKind, SkyLayer, Translucency,
+    WallTextureCatalog,
 };
 
 use crate::mesh::{
@@ -35,6 +36,12 @@ pub struct MaterialTexels {
 }
 
 impl MaterialTexels {
+    /// Width and height in texels.
+    #[must_use]
+    pub fn size(&self) -> [u32; 2] {
+        [self.width, self.height].map(u32::from)
+    }
+
     /// Interleaves an indexed image's pixels and coverage into renderer texels.
     /// Supply one index and one coverage byte per pixel. Only paired bytes
     /// are copied. The renderer validates the resulting size on upload.
@@ -156,6 +163,9 @@ pub struct MaterialSky {
 pub struct SceneAssets {
     /// The texels of every scene material, in `MapScene::materials` order.
     pub materials: Vec<MaterialTexels>,
+    /// The high-resolution pictures of those that have one, to be drawn at
+    /// the size of the ordinary ones.
+    pub high_resolution: Vec<Option<MaterialTexels>>,
     /// How every translucent one of them mixes with what lies behind it.
     pub translucency: Vec<Option<Translucency>>,
     /// How those of them look in the sky that a WAD defines as one.
@@ -254,6 +264,7 @@ impl SceneAssets {
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             materials,
+            high_resolution: high_resolution(scene, sources),
             translucency: material_translucency(scene, sources),
             skies: material_skies(scene, sources),
             colormap_rows: u32::try_from(sources.colormaps.maps().len())
@@ -318,19 +329,26 @@ impl Renderer<'_> {
             .iter()
             .map(render_vertex)
             .collect::<Result<Vec<_>, _>>()?;
+        let maximum = self.max_texture_dimension_2d();
         let materials: Vec<_> = assets
             .materials
             .iter()
+            .zip(&assets.high_resolution)
             .zip(&scene.materials)
             .zip(&assets.translucency)
             .zip(&assets.skies)
-            .map(|(((material, descriptor), &translucency), sky)| {
+            .map(|(((pictures, descriptor), &translucency), sky)| {
+                let (ordinary, detailed) = pictures;
+                let picture = detailed
+                    .as_ref()
+                    .filter(|it| u32::from(it.width.max(it.height)) <= maximum)
+                    .unwrap_or(ordinary);
                 RenderSceneMaterial {
-                    width: u32::from(material.width),
-                    height: u32::from(material.height),
-                    texels: &material.texels,
-                    colors: material.colors.as_deref(),
-                    drawn_size: None,
+                    width: u32::from(picture.width),
+                    height: u32::from(picture.height),
+                    texels: &picture.texels,
+                    colors: picture.colors.as_deref(),
+                    drawn_size: Some(ordinary.size()),
                     sky_projection: SkyProjection {
                         source: match descriptor.kind {
                             SceneMaterialKind::Sky => SkySource::Map,
@@ -380,6 +398,27 @@ fn sky_front(sky: &MaterialSky) -> Option<SkyFront<'_>> {
         height: u32::from(image.height),
         texels: &image.texels,
     })
+}
+
+/// The high-resolution picture that takes the place of each material of
+/// `scene`, if a WAD brings one.
+fn high_resolution(
+    scene: &MapScene,
+    sources: SceneSources<'_>,
+) -> Vec<Option<MaterialTexels>> {
+    let SceneSources { textures, resources, palette, .. } = sources;
+    let materials = scene.materials.iter().map(|material| {
+        let name = material.name;
+        let texture = textures.source(name);
+        let flat = resources.find(Namespace::Flats, name).map(|id| id.mount());
+        let source = match material.kind {
+            SceneMaterialKind::Flat => flat.or(texture),
+            _ => texture.or(flat),
+        };
+        let image = resources.decode_high_resolution(name, source?, palette)?;
+        Some(MaterialTexels::from_image(&image))
+    });
+    materials.collect()
 }
 
 /// How a WAD lays each wall texture of `scene` that it defines as a sky. An

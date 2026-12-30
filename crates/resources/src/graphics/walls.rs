@@ -14,7 +14,9 @@ use super::{
     diagnostic_palette_colors, diagnostic_picture, picture_dimensions,
     sequence,
 };
-use crate::{LumpName, Namespace, ResourceError, ResourceId, ResourceStore};
+use crate::{
+    LumpName, MountId, Namespace, ResourceError, ResourceId, ResourceStore,
+};
 
 /// Boom's line that makes others translucent.
 const TRANSLUCENT_LINE: i32 = 260;
@@ -50,6 +52,8 @@ struct WallTexture {
     /// one of this texture's patch pictures failed.
     diagnostic: Option<(u8, u8)>,
     image: OnceLock<IndexedImage>,
+    /// The latest mount that one of its patches is from.
+    newest_patch: Option<MountId>,
 }
 
 /// One patch of a wall texture: an index into the catalog's patches and
@@ -131,6 +135,22 @@ impl WallTextureCatalog {
     pub fn get(&self, name: LumpName) -> Option<&IndexedImage> {
         let texture = self.textures.get(&name)?;
         Some(texture.image.get_or_init(|| texture.compose(&self.patches)))
+    }
+
+    /// The WAD that brings the texture's pixels: the latest mounted of those
+    /// that bring its patches.
+    ///
+    /// ```
+    /// use redlink_resources::{LumpName, ResourceStore};
+    ///
+    /// fn painted_by(store: &ResourceStore, texture: LumpName) -> Option<&str> {
+    ///     let source = store.decode_wall_textures().ok()?.source(texture)?;
+    ///     store.mount_source(source)
+    /// }
+    /// ```
+    #[must_use]
+    pub fn source(&self, name: LumpName) -> Option<MountId> {
+        self.textures.get(&name)?.newest_patch
     }
 
     /// Texture height from the definition, without composing any pixels.
@@ -437,6 +457,7 @@ impl ResourceStore {
             placements: Vec::new(),
             diagnostic: None,
             image: OnceLock::from(image),
+            newest_patch: Some(id.mount()),
         })
     }
 }
@@ -478,6 +499,7 @@ fn wall_texture(
     })?;
 
     let mut placements = Vec::with_capacity(definition.patches.len());
+    let mut newest_patch = None;
     for placement in &definition.patches {
         let index = usize::try_from(placement.patch).map_err(|_| {
             format!("{name} has negative PNAMES index {}", placement.patch)
@@ -495,6 +517,7 @@ fn wall_texture(
                     patch_name.as_str()
                 )
             })?;
+        newest_patch = newest_patch.max(Some(patch_id.mount()));
         placements.push(PatchPlacement {
             patch: patches.slot(patch_id),
             x: i32::from(placement.origin_x),
@@ -508,6 +531,7 @@ fn wall_texture(
         placements,
         diagnostic: None,
         image: OnceLock::new(),
+        newest_patch,
     })
 }
 

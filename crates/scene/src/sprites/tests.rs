@@ -54,6 +54,12 @@ fn mirrored_monster_images_reverse_texels_and_origin_offset() {
             ],
             colors: Some((1..=6).map(|it| [it; 4]).collect()),
         },
+        detailed: Some(MaterialTexels {
+            width: 2,
+            height: 1,
+            texels: vec![20, 255, 21, 0],
+            colors: None,
+        }),
         offset: [1, 7],
     };
     let mirrored = mirror_sprite_image(&image).unwrap();
@@ -66,6 +72,7 @@ fn mirrored_monster_images_reverse_texels_and_origin_offset() {
     );
     let colors = mirrored.texels.colors.unwrap();
     assert_eq!(colors, [3, 2, 1, 6, 5, 4].map(|it| [it; 4]));
+    assert_eq!(mirrored.detailed.unwrap().texels, [21, 0, 20, 255]);
     assert_eq!(mirrored.offset, [2, 7]);
 }
 
@@ -313,6 +320,7 @@ fn headless_renderer() -> Option<Renderer<'static>> {
 fn lit(rows: u32) -> SceneAssets {
     SceneAssets {
         materials: Vec::new(),
+        high_resolution: Vec::new(),
         translucency: Vec::new(),
         skies: Vec::new(),
         colormap: vec![0; 256 * 4 * rows as usize],

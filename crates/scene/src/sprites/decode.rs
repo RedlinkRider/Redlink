@@ -111,9 +111,13 @@ impl WorldThingSprites {
 }
 
 impl SpriteImage {
-    fn from_image(image: &IndexedImage) -> Self {
+    fn from_image(
+        image: &IndexedImage,
+        detailed: Option<&IndexedImage>,
+    ) -> Self {
         Self {
             texels: MaterialTexels::from_image(image),
+            detailed: detailed.map(MaterialTexels::from_image),
             offset: [i32::from(image.left_offset), i32::from(image.top_offset)],
         }
     }
@@ -314,7 +318,13 @@ impl<'a> SpriteDecoder<'a> {
         };
         match self.resources.decode_picture_with_palette(id, self.palette) {
             Ok(image) => {
-                self.add_image((name, false), SpriteImage::from_image(&image))
+                let detailed = self.resources.decode_high_resolution(
+                    name,
+                    id.mount(),
+                    self.palette,
+                );
+                let image = SpriteImage::from_image(&image, detailed.as_ref());
+                self.add_image((name, false), image)
             }
             Err(error) => {
                 warn!(?thing_type, %error, "map-thing spawn sprite could not be decoded");
@@ -417,9 +427,20 @@ pub(super) fn actor_sprite_frames(
 }
 
 pub(super) fn mirror_sprite_image(image: &SpriteImage) -> Option<SpriteImage> {
-    let width = usize::from(image.texels.width);
+    Some(SpriteImage {
+        texels: mirrored(&image.texels)?,
+        detailed: image.detailed.as_ref().and_then(mirrored),
+        offset: [
+            i32::from(image.texels.width) - image.offset[0],
+            image.offset[1],
+        ],
+    })
+}
+
+fn mirrored(image: &MaterialTexels) -> Option<MaterialTexels> {
+    let width = usize::from(image.width);
     let row_bytes = width.checked_mul(2).filter(|bytes| *bytes != 0)?;
-    let source = &image.texels.texels;
+    let source = &image.texels;
     if !source.len().is_multiple_of(row_bytes) {
         return None;
     }
@@ -429,19 +450,14 @@ pub(super) fn mirror_sprite_image(image: &SpriteImage) -> Option<SpriteImage> {
             texels.extend_from_slice(pixel);
         }
     }
-    let colors = image.texels.colors.as_ref().map(|colors| {
-        colors.chunks_exact(width).flat_map(|row| row.iter().rev()).copied()
+    let colors = image.colors.as_ref().map(|colors| {
+        let rows = colors.chunks_exact(width);
+        rows.flat_map(|row| row.iter().rev()).copied().collect()
     });
-    Some(SpriteImage {
-        texels: MaterialTexels {
-            width: image.texels.width,
-            height: image.texels.height,
-            texels,
-            colors: colors.map(Iterator::collect),
-        },
-        offset: [
-            i32::from(image.texels.width) - image.offset[0],
-            image.offset[1],
-        ],
+    Some(MaterialTexels {
+        width: image.width,
+        height: image.height,
+        texels,
+        colors,
     })
 }

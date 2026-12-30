@@ -4,6 +4,7 @@
 use crate::{LumpName, png};
 
 mod flats;
+mod high_resolution;
 mod mixing;
 mod named_colormaps;
 mod palette;

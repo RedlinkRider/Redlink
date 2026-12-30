@@ -11,7 +11,8 @@ version 3 only (`GPL-3.0-only`) before.
 - Remove `--record` and `--play-demo` (`-record` and `-playdemo`), which only logged a warning.
   Playing back historical demos is no longer planned.
 - `SceneMaterial`, `MaterialTexels`, `WorldSpriteImage` and `ScreenImage` of `redlink-render` have a
-  field `colors`, for true colors.
+  field `colors`, for true colors, and all but `MaterialTexels` have `drawn_size`, for pictures of more
+  detail. `SceneAssets` has `high_resolution`, the pictures of that kind.
 - `SceneMaterial::translucency` of `redlink-render` replaces `opacity`: a share of the front and one
   of what lies behind. Its `sky_projection` is a structure, whose `source` is what it was before.
 
@@ -104,6 +105,8 @@ version 3 only (`GPL-3.0-only`) before.
 - PNG pictures show in their true colors: walls, floors, skies, things, weapons, menus and screens,
   also in the dark, under colored light and when hurt or invulnerable. Those with only colors of the
   palette look as before.
+- Pictures between ZDoom's markers `HI_START` and `HI_END` show in place of the ordinary ones of their
+  names, at their size, on walls and floors and for things.
 - Stories that do not fit the page shrink, and very long ones scroll as they are typed.
 
 ### Fixed bugs

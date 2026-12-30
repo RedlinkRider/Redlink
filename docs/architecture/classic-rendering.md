@@ -75,6 +75,16 @@ Alternatives considered:
 * **A lookup table over all colors for each row.** Follows a row more closely, but is made again for each palette, and
   steps from one color to the next where the palette has few.
 
+### High-resolution pictures
+
+A WAD can bring larger versions of pictures between ZDoom's markers `HI_START` and `HI_END`. Everything that measures a
+picture, such as the alignment of walls, menus and the reach of a thing, uses the ordinary one. Only the texels come from
+the larger one, and `drawn_size` tells the renderer what size they fill. So play and layouts do not depend on it.
+
+The larger pictures are kept beside the ordinary ones. If those of things or of screens do not fit into one texture of
+the graphics card, or a wall's is too large for one, the ordinary ones are drawn. The loading screen and a sky in front
+of another always use the ordinary ones. Skies on fire do, too, as the fire is made for that size.
+
 F11 steps through five gamma correction levels, from off, and says which in the original's words (`GAMMALVL0` to
 `GAMMALVL4`). Options > Display steps the same level both ways without the message, as its row shows the level. The
 renderer brightens every palette it receives, so the scene, automap, sprites, weapon, status bar and menus brighten

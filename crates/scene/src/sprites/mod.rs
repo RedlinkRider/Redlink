@@ -14,12 +14,15 @@ use redlink_render::mesh::WaterView;
 use redlink_render::{CameraPose, MaterialTexels, SceneAssets};
 use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
 use redlink_resources::{LumpName, Translucency};
+use tracing::warn;
 
 use crate::SectorColormaps;
 use crate::deep_water::lighting_sector;
 
 struct SpriteImage {
     texels: MaterialTexels,
+    /// The high-resolution picture to draw at the size of the ordinary one.
+    detailed: Option<MaterialTexels>,
     offset: [i32; 2],
 }
 
@@ -330,23 +333,25 @@ impl WorldThingSprites {
             .iter()
             .map(SpriteImage::reach)
             .fold(0.0, |reach, image| reach.max(image));
-        let images: Vec<_> = self
-            .images
-            .iter()
-            .map(|image| WorldSpriteImage {
-                width: u32::from(image.texels.width),
-                height: u32::from(image.texels.height),
-                offset: image.offset,
-                texels: &image.texels.texels,
-                colors: image.texels.colors.as_deref(),
-                drawn_size: None,
-            })
-            .collect();
-        renderer.set_world_sprite_images(
-            &images,
-            &assets.colormap,
-            assets.colormap_rows,
-        )?;
+        let mut upload = |detailed| {
+            let images: Vec<_> =
+                self.images.iter().map(|image| image.shown(detailed)).collect();
+            renderer.set_world_sprite_images(
+                &images,
+                &assets.colormap,
+                assets.colormap_rows,
+            )
+        };
+        let detailed = self.images.iter().any(|it| it.detailed.is_some());
+        match upload(true) {
+            Err(RenderError::WorldSpriteAtlasTooLarge) if detailed => {
+                warn!(
+                    "high-resolution pictures of things do not fit the graphics card; using the ordinary ones"
+                );
+                upload(false)?;
+            }
+            result => result?,
+        }
         self.uploaded = self
             .placements
             .iter()
@@ -589,6 +594,21 @@ fn frame_for_tick(
 }
 
 impl SpriteImage {
+    /// Its high-resolution picture if `detailed`, or else the ordinary one.
+    fn shown(&self, detailed: bool) -> WorldSpriteImage<'_> {
+        let detailed = self.detailed.as_ref().filter(|_| detailed);
+        let picture = detailed.unwrap_or(&self.texels);
+        let [width, height] = picture.size();
+        WorldSpriteImage {
+            width,
+            height,
+            offset: self.offset,
+            texels: &picture.texels,
+            colors: picture.colors.as_deref(),
+            drawn_size: Some(self.texels.size()),
+        }
+    }
+
     /// How far the image extends sideways from where its thing stands.
     fn reach(&self) -> f64 {
         let left = self.offset[0];

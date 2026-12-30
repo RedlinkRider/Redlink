@@ -99,6 +99,7 @@ fn fire_replaces_its_texture_on_walls_and_in_front_of_skies() {
     };
     let mut assets = SceneAssets {
         materials: vec![still.clone(); 3],
+        high_resolution: vec![Some(still.clone()); 3],
         translucency: vec![None; 3],
         skies: vec![Some(sky), None, None],
         colormap: Vec::new(),
@@ -114,6 +115,11 @@ fn fire_replaces_its_texture_on_walls_and_in_front_of_skies() {
     assert_eq!(assets.materials[1].texels, fire.texels());
     let front = assets.skies[0].as_ref().unwrap().front.as_ref().unwrap();
     assert_eq!(front.1.texels, fire.texels());
+    // Its high-resolution picture would not burn.
+    assert_eq!(
+        assets.high_resolution,
+        [Some(still.clone()), None, Some(still.clone())]
+    );
     // A flat of that name is another picture.
     assert_eq!([&assets.materials[0], &assets.materials[2]], [&still; 2]);
 }

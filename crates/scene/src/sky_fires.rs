@@ -54,7 +54,7 @@ impl SkyFires {
         let mut light = |name, place, image: &mut MaterialTexels| {
             let Some(SkyKind::Fire(fire)) = skies.sky(name).map(|it| &it.kind)
             else {
-                return;
+                return false;
             };
             let size = [image.width, image.height].map(usize::from);
             let fire =
@@ -62,11 +62,17 @@ impl SkyFires {
             image.texels = fire.texels();
             image.colors = None;
             fire.places.push(place);
+            true
         };
-        let textures = materials.iter().zip(&mut assets.materials);
-        for (index, (material, image)) in textures.enumerate() {
-            if !matches!(material.kind, SceneMaterialKind::Flat) {
-                light(material.name, (index, MaterialLayer::Texture), image);
+        let textures = materials
+            .iter()
+            .zip(&mut assets.materials)
+            .zip(&mut assets.high_resolution);
+        for (index, ((material, image), detailed)) in textures.enumerate() {
+            if !matches!(material.kind, SceneMaterialKind::Flat)
+                && light(material.name, (index, MaterialLayer::Texture), image)
+            {
+                *detailed = None;
             }
         }
         for (index, sky) in assets.skies.iter_mut().enumerate() {

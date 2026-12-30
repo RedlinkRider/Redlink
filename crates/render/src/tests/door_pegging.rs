@@ -208,6 +208,7 @@ fn door_scene() -> (MapScene, SceneAssets) {
     let light_row = (0..=u8::MAX).flat_map(|index| [index, !index, 128, 255]);
     let assets = SceneAssets {
         materials,
+        high_resolution: vec![None; scene.materials.len()],
         translucency: vec![None; scene.materials.len()],
         skies: vec![None; scene.materials.len()],
         colormap: light_row.collect::<Vec<_>>().repeat(32),

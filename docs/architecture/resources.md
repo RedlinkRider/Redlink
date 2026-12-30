@@ -126,7 +126,7 @@ lumps already contain palette indices and need no palette during decoding.
 Classic `PNAMES` plus `TEXTURE1`/`TEXTURE2` definitions are composed into a mount-aware wall-texture catalog. Later
 definitions replace earlier definitions with the same name, while patch pictures resolve through the final mounted
 namespace. This permits a PWAD texture to reuse or override an IWAD patch without synthesizing a merged WAD. A picture
-between ZDoom's markers `HI_START` and `HI_END` is a larger version of the picture of its name. It does not replace that one yet, and is only used as a patch where nothing else has the name. A mount's
+between ZDoom's markers `HI_START` and `HI_END` is a larger version of the picture of its name: a wall texture, flat, sprite or screen picture. `ResourceStore::decode_high_resolution` finds it for that one, unless a WAD mounted later brings a new picture, which it does not stand for. [It is drawn](classic-rendering.md#high-resolution-pictures) at the size and with the offsets of the ordinary picture. As a patch it is only used where nothing else has the name. A mount's
 latest `PNAMES` table applies to its texture definitions; a mount without one inherits the last earlier table. The
 catalog validates every definition, bounds composites by `crustywad`'s configured pixel limit, and resolves every
 referenced patch. Patch pictures decode in parallel across the available cores. A malformed definition or unresolved
