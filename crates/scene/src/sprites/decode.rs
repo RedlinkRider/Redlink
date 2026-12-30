@@ -189,6 +189,7 @@ impl<'a> SpriteDecoder<'a> {
                 light_level: sector.light_level,
                 colormap: 0,
                 fuzz: false,
+                translucency: None,
             },
             images,
             bright: first.bright,

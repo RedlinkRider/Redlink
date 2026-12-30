@@ -1,6 +1,8 @@
 //! Data the renderer is given: scene geometry, materials and lighting,
 //! automap lines and viewport-space pictures.
 
+use redlink_resources::Translucency;
+
 use crate::BlendOrder;
 
 /// Renderer-facing textured scene vertex.
@@ -336,6 +338,9 @@ pub struct WorldSprite {
     /// Drawn as fuzz, a darkened, shifted copy of what is behind it, as the
     /// spectre is. Source: `MF_SHADOW`.
     pub fuzz: bool,
+    /// How it mixes with what is behind it, unless it is solid or drawn as
+    /// fuzz. Source: Boom's `MF_TRANSLUCENT`.
+    pub translucency: Option<Translucency>,
 }
 
 /// How the map is viewed. Lengths are in frame heights, so the view does not

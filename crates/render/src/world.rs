@@ -39,6 +39,7 @@ struct GpuSprite {
     light_level: i32,
     floor_height: f32,
     colormap: u32,
+    shares: [f32; 2],
 }
 
 pub(super) struct WorldSprites {
@@ -48,10 +49,16 @@ pub(super) struct WorldSprites {
     material_layout: wgpu::BindGroupLayout,
     pipeline: wgpu::RenderPipeline,
     pipeline_with_ids: Option<wgpu::RenderPipeline>,
+    /// Blends translucent sprites over the finished scene, without writing
+    /// depth or surface IDs: what is behind them stays in sight.
+    translucent: wgpu::RenderPipeline,
+    translucent_with_ids: Option<wgpu::RenderPipeline>,
     material: Option<WorldMaterial>,
     sprites: InstanceBuffer,
-    /// Sprites drawn lit, before the fuzz sprites in the instance buffer.
+    /// Solid sprites, which come first in the instance buffer.
     opaque_count: u32,
+    /// Where the translucent sprites after them end; fuzz sprites follow.
+    translucent_end: u32,
     gpu_sprites: Vec<GpuSprite>,
     /// The fuzz pipeline, when the surface can be copied.
     fuzz: Option<wgpu::RenderPipeline>,
@@ -104,7 +111,7 @@ impl WorldSprites {
     }
 
     pub(super) const fn has_fuzz(&self) -> bool {
-        self.fuzz.is_some() && self.opaque_count < self.sprites.count()
+        self.fuzz.is_some() && self.translucent_end < self.sprites.count()
     }
 
     /// Draws the fuzz sprites over the scene copy bound by `copy`, tested
@@ -142,7 +149,7 @@ impl WorldSprites {
         pass.set_bind_group(1, &material.bind_group, &[]);
         pass.set_bind_group(2, copy, &[]);
         pass.set_vertex_buffer(0, buffer.slice(..));
-        pass.draw(0..6, self.opaque_count..self.sprites.count());
+        pass.draw(0..6, self.translucent_end..self.sprites.count());
     }
 
     pub(super) fn new(
@@ -188,21 +195,31 @@ impl WorldSprites {
                 ],
                 immediate_size: 0,
             });
-        let pipeline =
-            create_pipeline(device, &shader, &layout, surface_format, false);
-        let pipeline_with_ids = supports_surface_ids.then(|| {
-            create_pipeline(device, &shader, &layout, surface_format, true)
-        });
+        let create = |ids, translucent| {
+            create_pipeline(
+                device,
+                &shader,
+                &layout,
+                surface_format,
+                ids,
+                translucent,
+            )
+        };
         Self {
             camera_layout,
             camera_buffer,
             camera_bind_group,
             material_layout,
-            pipeline,
-            pipeline_with_ids,
+            pipeline: create(false, false),
+            pipeline_with_ids: supports_surface_ids
+                .then(|| create(true, false)),
+            translucent: create(false, true),
+            translucent_with_ids: supports_surface_ids
+                .then(|| create(true, true)),
             material: None,
             sprites: sprite_buffer(),
             opaque_count: 0,
+            translucent_end: 0,
             gpu_sprites: Vec::new(),
             fuzz: None,
         }
@@ -224,11 +241,22 @@ impl WorldSprites {
                 ],
                 immediate_size: 0,
             });
-        self.pipeline =
-            create_pipeline(device, &shader, &layout, surface_format, false);
-        self.pipeline_with_ids = supports_surface_ids.then(|| {
-            create_pipeline(device, &shader, &layout, surface_format, true)
-        });
+        let create = |ids, translucent| {
+            create_pipeline(
+                device,
+                &shader,
+                &layout,
+                surface_format,
+                ids,
+                translucent,
+            )
+        };
+        self.pipeline = create(false, false);
+        self.pipeline_with_ids =
+            supports_surface_ids.then(|| create(true, false));
+        self.translucent = create(false, true);
+        self.translucent_with_ids =
+            supports_surface_ids.then(|| create(true, true));
     }
 
     /// Rewrites the lit palette with another PLAYPAL palette's rows.
@@ -351,10 +379,17 @@ impl WorldSprites {
         self.gpu_sprites.clear();
         self.gpu_sprites.reserve(sprites.len());
         let fuzz = self.fuzz.is_some();
-        let lit = sprites.iter().filter(|sprite| !(fuzz && sprite.fuzz));
-        let fuzzy = sprites.iter().filter(|sprite| fuzz && sprite.fuzz);
-        let opaque_count = sprites.len() - fuzzy.clone().count();
-        for sprite in lit.chain(fuzzy) {
+        let group = |sprite: &WorldSprite| match sprite.translucency {
+            _ if sprite.fuzz => usize::from(fuzz) * 2,
+            Some(_) => 1,
+            None => 0,
+        };
+        let of_group = |wanted| {
+            sprites.iter().filter(move |&sprite| group(sprite) == wanted)
+        };
+        let opaque_count = of_group(0).count();
+        let translucent_end = opaque_count + of_group(1).count();
+        for sprite in of_group(0).chain(of_group(1)).chain(of_group(2)) {
             let image = usize::try_from(sprite.image)
                 .ok()
                 .and_then(|image| material.images.get(image))
@@ -372,13 +407,16 @@ impl WorldSprites {
                 light_level: sprite.light_level,
                 floor_height: sprite.floor_height,
                 colormap: sprite.colormap,
+                shares: sprite
+                    .translucency
+                    .map_or([1.0, 0.0], |it| [it.front, it.back]),
             });
         }
         self.sprites
             .write(device, queue, &self.gpu_sprites)
             .map_err(|_| RenderError::InvalidWorldSprite)?;
-        self.opaque_count = u32::try_from(opaque_count)
-            .map_err(|_| RenderError::InvalidWorldSprite)?;
+        [self.opaque_count, self.translucent_end] =
+            [opaque_count, translucent_end].map(|count| count as u32);
         Ok(())
     }
 
@@ -441,6 +479,42 @@ impl WorldSprites {
         pass.set_vertex_buffer(0, buffer.slice(..));
         pass.draw(0..6, 0..self.opaque_count);
     }
+
+    /// Where the translucent sprites are on the map, in their own order.
+    pub(super) fn translucent_points(
+        &self,
+    ) -> impl ExactSizeIterator<Item = [f32; 2]> {
+        let [start, end] =
+            [self.opaque_count, self.translucent_end].map(|it| it as usize);
+        let sprites = self.gpu_sprites.get(start..end).unwrap_or_default();
+        sprites.iter().map(|sprite| {
+            let [x, _, z] = sprite.position;
+            [x, -z]
+        })
+    }
+
+    /// Blends one of the translucent sprites, by its place among them, over
+    /// what `pass` has drawn.
+    pub(super) fn draw_translucent(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        surface_ids: bool,
+        index: usize,
+    ) {
+        let (Some(material), Some(buffer)) =
+            (&self.material, self.sprites.buffer())
+        else {
+            return;
+        };
+        let pipeline =
+            self.translucent_with_ids.as_ref().filter(|_| surface_ids);
+        pass.set_pipeline(pipeline.unwrap_or(&self.translucent));
+        pass.set_bind_group(0, &self.camera_bind_group, &[]);
+        pass.set_bind_group(1, &material.bind_group, &[]);
+        pass.set_vertex_buffer(0, buffer.slice(..));
+        let instance = self.opaque_count + index as u32;
+        pass.draw(0..6, instance..instance + 1);
+    }
 }
 
 const fn sprite_buffer() -> InstanceBuffer {
@@ -475,10 +549,15 @@ fn create_pipeline(
     layout: &wgpu::PipelineLayout,
     format: wgpu::TextureFormat,
     surface_ids: bool,
+    translucent: bool,
 ) -> wgpu::RenderPipeline {
     let color = Some(wgpu::ColorTargetState {
         format,
-        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+        blend: Some(if translucent {
+            wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING
+        } else {
+            wgpu::BlendState::ALPHA_BLENDING
+        }),
         write_mask: wgpu::ColorWrites::ALL,
     });
     let with_ids = [
@@ -486,14 +565,21 @@ fn create_pipeline(
         Some(wgpu::ColorTargetState {
             format: crate::visibility::ID_FORMAT,
             blend: None,
-            write_mask: wgpu::ColorWrites::ALL,
+            write_mask: if translucent {
+                wgpu::ColorWrites::empty()
+            } else {
+                wgpu::ColorWrites::ALL
+            },
         }),
     ];
     let targets: &[Option<wgpu::ColorTargetState>] =
         if surface_ids { &with_ids } else { std::slice::from_ref(&color) };
-    let fragment =
-        if surface_ids { "fragment_with_surface" } else { "fragment_main" };
-    sprite_pipeline(device, shader, layout, targets, (fragment, true))
+    let fragment = match (translucent, surface_ids) {
+        (true, _) => "fragment_translucent",
+        (false, true) => "fragment_with_surface",
+        (false, false) => "fragment_main",
+    };
+    sprite_pipeline(device, shader, layout, targets, (fragment, !translucent))
 }
 
 /// A world-sprite pipeline with the given fragment entry point and whether
@@ -550,6 +636,11 @@ fn sprite_pipeline(
                         format: wgpu::VertexFormat::Uint32,
                         offset: 52,
                         shader_location: 6,
+                    },
+                    wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Float32x2,
+                        offset: 56,
+                        shader_location: 7,
                     },
                 ],
             })],

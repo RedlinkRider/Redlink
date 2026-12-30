@@ -574,9 +574,10 @@ original (they draw garbage); Redlink draws the composed texture.
 
 ### Translucency
 
-A material with an `opacity` below 1 is mixed with what lies behind it, by a blending pipeline. Such batches are
-drawn after the scene and its sprites, tested against the depth buffer without writing it, so sprites show through them
-and cover them as they stand. They write no surface IDs either: the automap gets what lies behind them.
+A material with an `opacity` below 1 is mixed with what lies behind it, by a blending pipeline. So is a sprite with a
+`translucency`, which gives the share of the sprite and that of what lies behind it. Both are drawn after the solid
+scene and its solid sprites, tested against the depth buffer without writing it, so sprites show through them and cover
+them as they stand. They write no surface IDs either: the automap gets what lies behind them.
 
 Lines made [translucent](line-specials.md#translucent-lines) have such a material
 (`SceneMaterialKind::TranslucentWall`). Their middle textures are cut where the BSP cuts the line, into the segs the
@@ -585,6 +586,8 @@ original draws, and each part has a batch of its own.
 They must be drawn far to near. `BlendOrder` keeps the partitions of the map's BSP that separate leaves with translucent
 batches and walks them from the camera each frame, which gives the original's order (`R_RenderBSPNode`, `R_DrawMasked`).
 Sorting by distance fails where a long wall passes a short one. A scene without translucent batches does no work.
+Translucent sprites take their places in the same walk, by the leaf they stand in. There they come after its walls, which
+all face into the leaf, and among each other by distance.
 They are culled on the CPU even where the GPU culls the rest, as each is drawn by itself in an order that changes.
 
 Limitations:

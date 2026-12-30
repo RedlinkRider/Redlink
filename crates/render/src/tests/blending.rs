@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use redlink_resources::{MapNode, MapNodeChild};
+use redlink_resources::{MapNode, MapNodeChild, Translucency};
 
 use crate::{
     BlendOrder, HeightLimit, RendererSelection, SceneBatch, SceneColormap,
@@ -57,15 +57,19 @@ fn colormap() -> Vec<u8> {
 fn upload(renderer: &mut Renderer) {
     let vertices: Vec<_> = WALLS.into_iter().flat_map(wall).collect();
     let (south, north) = ([0, 1, 2, 0, 2, 3], [0, 2, 1, 0, 3, 2]);
+    // Each side of a wall is a batch, in the leaf that it faces.
     let sides = [
-        north.to_vec(),
-        [south, north].concat(),
-        [south, north].concat(),
-        south.to_vec(),
+        (SOUTH_WALL, north),
+        (RED, south),
+        (RED, north),
+        (GREEN, south),
+        (GREEN, north),
+        (NORTH_WALL, south),
     ];
     let mut indices = Vec::new();
     let mut batches = Vec::new();
-    for ((material, base), side) in (0..).zip((0..).step_by(4)).zip(sides) {
+    for (material, side) in sides {
+        let base = material as u32 * 4;
         batches.push(SceneBatch {
             material,
             first_index: indices.len() as u32,
@@ -85,16 +89,21 @@ fn upload(renderer: &mut Renderer) {
             opacity: if [RED, GREEN].contains(&index) { OPACITY } else { 1.0 },
         })
         .collect();
-    // Between the translucent walls, running east: south is on its right.
-    let partition = MapNode {
+    // Along each translucent wall, running east: south is on its right.
+    let partition = |wall: usize, right, left| MapNode {
         x: 0,
-        y: -BETWEEN as i32,
+        y: -WALLS[wall] as i32,
         dx: 64,
         dy: 0,
-        right: MapNodeChild::Subsector(0),
-        left: MapNodeChild::Subsector(1),
+        right,
+        left,
     };
-    let leaves = BTreeMap::from([(0, vec![RED]), (1, vec![GREEN])]);
+    let leaf = MapNodeChild::Subsector;
+    let nodes = [
+        partition(GREEN, leaf(1), leaf(2)),
+        partition(RED, leaf(0), MapNodeChild::Node(0)),
+    ];
+    let leaves = BTreeMap::from([(0, vec![1]), (1, vec![2, 3]), (2, vec![4])]);
     renderer
         .set_scene(SceneUpload {
             vertices: &vertices,
@@ -102,7 +111,7 @@ fn upload(renderer: &mut Renderer) {
             materials: &materials,
             batches: &batches,
             clusters: &[],
-            blend_order: &BlendOrder::new(&[partition], &leaves),
+            blend_order: &BlendOrder::new(&nodes, &leaves),
             plane_heights: &[0.0, 128.0],
             sector_lights: &[255],
             scroll_count: 0,
@@ -113,25 +122,42 @@ fn upload(renderer: &mut Renderer) {
 
 /// The colour of surfaces given near to far, the last one opaque.
 fn blended(near_to_far: &[usize]) -> [f32; 3] {
+    let shares = |_| Translucency { front: OPACITY, back: 1.0 - OPACITY };
+    mixed(near_to_far, shares)
+}
+
+/// As [`blended`], with the shares of each surface.
+fn mixed(
+    near_to_far: &[usize],
+    shares: impl Fn(usize) -> Translucency,
+) -> [f32; 3] {
     let linear = |index: usize| {
         COLORS[index].map(|channel| (f32::from(channel) / 255.0).powf(2.2))
     };
     let (last, others) = near_to_far.split_last().unwrap();
     let mixed = others.iter().rev().fold(linear(*last), |behind, &index| {
         let over = linear(index);
+        let Translucency { front, back } = shares(index);
         std::array::from_fn(|channel| {
-            over[channel] * OPACITY + behind[channel] * (1.0 - OPACITY)
+            over[channel] * front + behind[channel] * back
         })
     });
     mixed.map(|channel| channel.powf(1.0 / 2.2) * 255.0)
 }
 
 fn assert_shows(renderer: &mut Renderer, near_to_far: &[usize]) {
+    assert_color(renderer, blended(near_to_far), near_to_far);
+}
+
+fn assert_color(
+    renderer: &mut Renderer,
+    expected: [f32; 3],
+    near_to_far: &[usize],
+) {
     let shot = renderer.screenshot().unwrap();
     let (pixels, _) = shot.rgba.as_chunks::<4>();
     let middle = (shot.height / 2 * shot.width + shot.width / 2) as usize;
     let [red, green, blue, _] = pixels[middle].map(f32::from);
-    let expected = blended(near_to_far);
     let off = |(seen, expected): (f32, f32)| (seen - expected).abs() > 6.0;
     assert!(
         ![red, green, blue].into_iter().zip(expected).any(off),
@@ -177,6 +203,7 @@ fn translucent_walls_blend_far_to_near_over_walls_and_sprites() {
         light_level: 255,
         colormap: 0,
         fuzz: false,
+        translucency: None,
     };
     renderer.set_world_sprites(&[sprite]).unwrap();
     assert_shows(&mut renderer, &[GREEN, SPRITE]);
@@ -186,4 +213,34 @@ fn translucent_walls_blend_far_to_near_over_walls_and_sprites() {
     let near = WorldSprite { position: [0.0, 32.0, -40.0], ..sprite };
     renderer.set_world_sprites(&[near]).unwrap();
     assert_shows(&mut renderer, &[SPRITE]);
+
+    // A translucent one takes its place among the walls, seen from either
+    // side, and may glow.
+    let usual = Translucency { front: OPACITY, back: 1.0 - OPACITY };
+    let glow = Translucency { front: 0.5, back: 0.9 };
+    for own in [usual, glow] {
+        let translucency = Some(own);
+        let shares = |index| if index == SPRITE { own } else { usual };
+        let between = WorldSprite { translucency, ..sprite };
+        let near = WorldSprite { translucency, ..near };
+        for (sprite, from_south, from_north) in [
+            (
+                between,
+                [RED, SPRITE, GREEN, NORTH_WALL],
+                [GREEN, SPRITE, RED, SOUTH_WALL],
+            ),
+            (
+                near,
+                [SPRITE, RED, GREEN, NORTH_WALL],
+                [GREEN, RED, SPRITE, SOUTH_WALL],
+            ),
+        ] {
+            renderer.set_world_sprites(&[sprite]).unwrap();
+            let views = [(south, -1.0, from_south), (north, 1.0, from_north)];
+            for (eye, direction, seen) in views {
+                renderer.set_camera(eye, [0.0, 0.0, direction], 0).unwrap();
+                assert_color(&mut renderer, mixed(&seen, shares), &seen);
+            }
+        }
+    }
 }

@@ -176,6 +176,7 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
                     light_level: 160,
                     colormap: 0,
                     fuzz: true,
+                    translucency: None,
                 },
                 WorldSprite {
                     image: 0,
@@ -184,6 +185,7 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
                     light_level: 160,
                     colormap: 0,
                     fuzz: false,
+                    translucency: None,
                 },
             ],
         )
@@ -482,6 +484,7 @@ fn world_sprite_row(
         light_level,
         colormap: first_row,
         fuzz: false,
+        translucency: None,
     };
     sprites.set_sprites(&device, &queue, &[sprite]).unwrap();
     let (width, height) = (64, 48);

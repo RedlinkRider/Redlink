@@ -898,6 +898,7 @@ impl<'window> Renderer<'window> {
     ///         light_level: 160,
     ///         colormap: 0,
     ///         fuzz: false,
+    ///         translucency: None,
     ///     }])
     /// }
     /// ```

@@ -34,6 +34,8 @@ struct SpriteInput {
     @location(4) light_level: i32,
     @location(5) floor_height: f32,
     @location(6) first_row: u32,
+    // Shares of the sprite and of what is behind it, if translucent.
+    @location(7) shares: vec2<f32>,
 };
 
 struct VertexOutput {
@@ -46,6 +48,7 @@ struct VertexOutput {
     @location(5) @interpolate(flat) floor_height: f32,
     // First row of its sector's colormap.
     @location(6) @interpolate(flat) first_row: u32,
+    @location(7) @interpolate(flat) shares: vec2<f32>,
 };
 
 struct SurfaceOutput {
@@ -77,6 +80,7 @@ fn vertex_main(
     output.world_height = world.y;
     output.floor_height = sprite.floor_height;
     output.first_row = sprite.first_row;
+    output.shares = sprite.shares;
     return output;
 }
 
@@ -115,6 +119,12 @@ fn fragment_with_surface(input: VertexOutput) -> SurfaceOutput {
     output.color = shade(input);
     output.surface_id = 0xffffffffu;
     return output;
+}
+
+// Blended by adding the scene times one minus alpha.
+@fragment
+fn fragment_translucent(input: VertexOutput) -> @location(0) vec4<f32> {
+    return vec4(shade(input).rgb * input.shares.x, 1.0 - input.shares.y);
 }
 
 // Shadow sprites show the scene behind them, shifted and darkened.

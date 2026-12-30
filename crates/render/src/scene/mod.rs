@@ -33,10 +33,12 @@ pub use shading::{
 use table::{SCROLL_VALUES, SceneTable, scroll_values};
 use web_time::Instant;
 
+use crate::blend_order::Blended;
 use crate::gpu;
 use crate::mesh::TextureShift;
 use crate::view::{PixelRect, perspective};
 use crate::visibility::{NO_SURFACE, surface_words};
+use crate::world::WorldSprites;
 use crate::{
     BlendOrder, HeightLimit, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
     SceneCluster, SceneUpload, SceneVertex, ViewLight,
@@ -99,8 +101,8 @@ pub(super) struct UploadedScene {
     pub(super) batch_materials: Vec<usize>,
     clipped_steps: Vec<bool>,
     blend_order: BlendOrder,
-    /// Batches of the blend order, far to near as last drawn.
-    far_to_near: Vec<usize>,
+    /// What blends over the scene, far to near as last drawn.
+    blended: Vec<Blended>,
     /// Where the camera is on the map.
     eye: [f32; 2],
     culling: SceneCulling,
@@ -186,28 +188,34 @@ impl UploadedScene {
         self.culling_stats += stats;
     }
 
-    /// Blends the translucent batches that may be in view over the scene and
-    /// its sprites, far to near.
+    /// Blends the translucent batches that may be in view and the translucent
+    /// ones of `sprites` over the scene, far to near.
     pub(super) fn draw_blended(
         &mut self,
         pass: &mut wgpu::RenderPass<'_>,
         pipelines: &ScenePipelines,
+        sprites: &WorldSprites,
+        surface_ids: bool,
     ) {
-        if self.blend_order.is_empty() {
+        let points = sprites.translucent_points();
+        if self.blend_order.is_empty() && points.len() == 0 {
             return;
         }
         let started = Instant::now();
         let mut stats = CullingStats::default();
-        self.blend_order.far_to_near(self.eye, &mut self.far_to_near);
-        pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-        pass.set_index_buffer(
-            self.index_buffer.slice(..),
-            wgpu::IndexFormat::Uint32,
-        );
-        pass.set_pipeline(&pipelines.blended);
-        pass.set_bind_group(0, &self.camera_bind_group, &[]);
+        self.blend_order.with_sprites(self.eye, points, &mut self.blended);
+        // The material bound for batches; `None` also after a sprite, which
+        // binds buffers of its own.
         let mut bound = None;
-        for &index in &self.far_to_near {
+        for &blended in &self.blended {
+            let index = match blended {
+                Blended::Batch(index) => index,
+                Blended::Sprite(index) => {
+                    sprites.draw_translucent(pass, surface_ids, index);
+                    bound = None;
+                    continue;
+                }
+            };
             let (Some(batch), Some(&material)) =
                 (self.batches.get(index), self.batch_materials.get(index))
             else {
@@ -221,6 +229,15 @@ impl UploadedScene {
                 continue;
             };
             self.culling.visible_ranges(index, batch, &mut stats, |range| {
+                if bound.is_none() {
+                    pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+                    pass.set_index_buffer(
+                        self.index_buffer.slice(..),
+                        wgpu::IndexFormat::Uint32,
+                    );
+                    pass.set_pipeline(&pipelines.blended);
+                    pass.set_bind_group(0, &self.camera_bind_group, &[]);
+                }
                 if bound != Some(material) {
                     pass.set_bind_group(1, bind_group, &[]);
                     pass.set_blend_constant(wgpu::Color {
@@ -467,7 +484,7 @@ impl UploadedScene {
                 .map(|batch| batch.material)
                 .collect(),
             blend_order: blend_order.clone(),
-            far_to_near: Vec::new(),
+            blended: Vec::new(),
             eye: [0.0; 2],
             culling,
             culling_stats: CullingStats::default(),

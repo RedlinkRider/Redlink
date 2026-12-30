@@ -477,6 +477,7 @@ impl WorldThingSprites {
             light_level,
             colormap,
             fuzz: actor.flags().shadow,
+            translucency: None,
         })
     }
 
