@@ -454,7 +454,6 @@ fn misc_takes_every_classic_property() {
     assert_eq!(problems, [""; 0]);
     let expected = MiscDefinition {
         initial_health: 1,
-        initial_bullets: 2,
         max_health: 3,
         max_armor: 4,
         green_armor_class: 5,
@@ -470,6 +469,7 @@ fn misc_takes_every_classic_property() {
         monsters_infight: true,
     };
     assert_eq!(game.misc(), expected);
+    assert_eq!(game.ammo(AmmoType::Bullets).initial, 2);
     assert_eq!(game.weapon(WeaponType::Bfg9000).ammo_use, 15);
 }
 

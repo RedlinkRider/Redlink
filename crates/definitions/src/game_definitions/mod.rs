@@ -7,10 +7,11 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 
 pub use actor::{
-    ActorDefinition, ActorSounds, AmmoDefinition, MiscDefinition, Respawning,
-    SoundId, WeaponDefinition,
+    ActorDefinition, ActorSounds, MiscDefinition, Respawning, SoundId,
+    WeaponDefinition,
 };
 
+pub use ammunition::{AmmoDefinition, AmmoSource};
 pub use arguments::StateArguments;
 pub use cheat::Cheat;
 pub use groups::ThingGroups;
@@ -30,6 +31,7 @@ use crate::{
 };
 
 mod actor;
+mod ammunition;
 mod arguments;
 mod cheat;
 mod groups;
@@ -610,10 +612,10 @@ impl GameDefinitions {
     /// use redlink_definitions::{GameDefinitions, MiscDefinition};
     ///
     /// let mut game = GameDefinitions::builtin().clone();
-    /// assert_eq!(game.misc().initial_bullets, 50);
-    /// let unarmed = MiscDefinition { initial_bullets: 0, ..game.misc() };
-    /// game.replace_misc(unarmed);
-    /// assert_eq!(game.misc(), unarmed);
+    /// assert_eq!(game.misc().initial_health, 100);
+    /// let weak = MiscDefinition { initial_health: 1, ..game.misc() };
+    /// game.replace_misc(weak);
+    /// assert_eq!(game.misc(), weak);
     /// ```
     pub const fn replace_misc(&mut self, misc: MiscDefinition) {
         self.misc = misc;

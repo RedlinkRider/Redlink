@@ -160,13 +160,13 @@ impl Ammunition {
 }
 
 impl PlayerInventory {
-    pub(super) const fn new(game: &'static GameDefinitions) -> Self {
+    pub(super) fn new(game: &'static GameDefinitions) -> Self {
         let misc = game.misc();
         Self {
             health: misc.initial_health,
             armor: 0,
             armor_class: 0,
-            ammo: Ammunition::new(misc.initial_bullets),
+            ammo: Ammunition::new(game.ammo(AmmoType::Bullets).initial),
             backpack: false,
             weapons: weapon_bit(WeaponType::Fist)
                 | weapon_bit(WeaponType::Pistol),
@@ -194,7 +194,7 @@ impl PlayerInventory {
     }
 
     /// What the player starts a new game of the same definitions with.
-    pub(super) const fn for_new_game(self) -> Self {
+    pub(super) fn for_new_game(self) -> Self {
         Self::new(self.game.0)
     }
 

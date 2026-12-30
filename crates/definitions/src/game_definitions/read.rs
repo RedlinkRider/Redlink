@@ -196,6 +196,8 @@ fn ammunition(row: &str) -> Option<AmmoDefinition> {
     Some(AmmoDefinition {
         max: columns.next()?.parse().ok()?,
         per_clip: columns.next()?.parse().ok()?,
+        initial: columns.next()?.parse().ok()?,
+        ..AmmoDefinition::default()
     })
 }
 

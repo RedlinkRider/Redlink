@@ -533,7 +533,12 @@ fn change_misc(game: &mut GameDefinitions, property: &Property) -> Change {
     let class = || Ok(u8::try_from(amount()?).unwrap_or(u8::MAX));
     match property.name.to_ascii_lowercase().as_str() {
         "initial health" => misc.initial_health = amount()?,
-        "initial bullets" => misc.initial_bullets = amount()?,
+        "initial bullets" => {
+            let initial = amount()?;
+            let bullets = game.ammo(AmmoType::Bullets);
+            let changed = AmmoDefinition { initial, ..bullets };
+            game.replace_ammo(AmmoType::Bullets, changed);
+        }
         "max health" => misc.max_health = amount()?,
         "max armor" => misc.max_armor = amount()?,
         "green armor class" => misc.green_armor_class = class()?,

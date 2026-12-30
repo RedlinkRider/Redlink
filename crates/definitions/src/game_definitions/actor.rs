@@ -243,8 +243,6 @@ impl ActorDefinition {
 pub struct MiscDefinition {
     /// Health at the start of a game.
     pub initial_health: u16,
-    /// Bullets at the start of a game.
-    pub initial_bullets: u16,
     /// The most health that health bonuses add up to.
     pub max_health: u16,
     /// The most armor that armor bonuses add up to.
@@ -277,7 +275,6 @@ impl Default for MiscDefinition {
     fn default() -> Self {
         Self {
             initial_health: 100,
-            initial_bullets: 50,
             max_health: 200,
             max_armor: 200,
             green_armor_class: 1,
@@ -293,17 +290,6 @@ impl Default for MiscDefinition {
             monsters_infight: false,
         }
     }
-}
-
-/// How much of a kind of ammunition there is to carry and to find. Source:
-/// `maxammo` and `clipammo`. See the
-/// [example](super::GameDefinitions::replace_ammo).
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct AmmoDefinition {
-    /// The most the player can carry; a backpack doubles it.
-    pub max: u16,
-    /// What a clip or its like gives. Boxes and weapons give several.
-    pub per_clip: u16,
 }
 
 /// The ammunition a weapon uses and where its states start. Source:

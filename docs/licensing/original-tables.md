@@ -12,7 +12,7 @@ hold facts and numbers only: no engine code, and none of the original's tables o
 | `music.txt` | song names | 1 to 67, `S_music` in `sounds.c` | none |
 | `cheats.txt` | codes, and their names in patches | 17 in `st_stuff.c` and `am_map.c` | none |
 | `weapons.txt` | ammunition and first states | 0 to 8, `weaponinfo` in `d_items.c` | none |
-| `ammunition.txt` | the most to carry and what a clip gives | 0 to 3, `maxammo` and `clipammo` in `p_inter.c` | none |
+| `ammunition.txt` | the most to carry, what a clip gives and what the player starts with | 0 to 3, `maxammo` and `clipammo` in `p_inter.c`, `G_PlayerReborn` | none |
 
 - **Source of the rows of Doom:** id Software's `linuxdoom-1.10`, from the [released Doom
   source](https://github.com/id-Software/DOOM). Its README says "Licensed under the GNU General Public License 2.0". Its

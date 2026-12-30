@@ -347,7 +347,7 @@ fn an_owned_weapon_without_ammo_stays_where_it_lies() {
 #[test]
 fn a_patch_changes_what_ammunition_and_weapons_give() {
     let mut game = GameDefinitions::builtin().clone();
-    let ammo = AmmoDefinition { max: 60, per_clip: 7 };
+    let ammo = AmmoDefinition { max: 60, per_clip: 7, ..Default::default() };
     game.replace_ammo(AmmoType::Cells, ammo);
     // The shotgun uses cells, and the pistol nothing.
     for (weapon, ammo_type) in [
@@ -377,7 +377,6 @@ fn a_patch_changes_starting_health_and_what_armor_and_spheres_give() {
     let mut game = GameDefinitions::builtin().clone();
     game.replace_misc(MiscDefinition {
         initial_health: 80,
-        initial_bullets: 0,
         max_health: 90,
         max_armor: 250,
         blue_armor_class: 3,
@@ -388,6 +387,9 @@ fn a_patch_changes_starting_health_and_what_armor_and_spheres_give() {
         idfa_armor_class: 1,
         ..game.misc()
     });
+    let bullets = game.ammo(AmmoType::Bullets);
+    let none = AmmoDefinition { initial: 0, ..bullets };
+    game.replace_ammo(AmmoType::Bullets, none);
     let mut inventory = PlayerInventory::new(Box::leak(Box::new(game)));
     let start = (inventory.health(), inventory.ammo(AmmoType::Bullets));
     assert_eq!(start, (80, 0));

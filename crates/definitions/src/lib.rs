@@ -54,9 +54,9 @@ pub use compat::{
 };
 pub use finales::{FinaleText, finale_text};
 pub use game_definitions::{
-    ActorDefinition, ActorSounds, AmmoDefinition, Cheat, FirstStates,
-    GameDefinitions, ItemPickup, MiscDefinition, NameTable, Respawning,
-    SoundId, SpriteId, State, StateArguments, StateId, ThingGroups,
+    ActorDefinition, ActorSounds, AmmoDefinition, AmmoSource, Cheat,
+    FirstStates, GameDefinitions, ItemPickup, MiscDefinition, NameTable,
+    Respawning, SoundId, SpriteId, State, StateArguments, StateId, ThingGroups,
     WeaponDefinition, WeaponFirstStates,
 };
 pub use game_messages::GameMessage;
