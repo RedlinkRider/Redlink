@@ -54,6 +54,8 @@ impl ScreenPicture {
 #[derive(Clone, Debug, Default)]
 pub struct ScreenPictures {
     pictures: Vec<(LumpName, ScreenPicture)>,
+    /// Each with its lump and its palette translation.
+    translated: Vec<([LumpName; 2], ScreenPicture)>,
     border_fill: Option<u32>,
     border_picture: Option<ScreenPicture>,
 }
@@ -70,7 +72,17 @@ impl ScreenPictures {
                 .find(|(_, picture)| picture.image == image)
                 .map(|(_, picture)| *picture)
         });
-        Self { pictures, border_fill, border_picture }
+        Self { pictures, translated: Vec::new(), border_fill, border_picture }
+    }
+
+    /// Adds pictures in other colors, each with the names of its lump and of
+    /// its palette translation.
+    #[must_use]
+    pub fn with_translated(
+        self,
+        translated: Vec<([LumpName; 2], ScreenPicture)>,
+    ) -> Self {
+        Self { translated, ..self }
     }
 
     #[must_use]
@@ -89,6 +101,23 @@ impl ScreenPictures {
             .iter()
             .find(|(candidate, _)| *candidate == name)
             .map(|(_, picture)| *picture)
+    }
+
+    /// The picture in the colors of `translation`, or in its own if there is
+    /// none or it cannot be had.
+    #[must_use]
+    pub fn get_in(
+        &self,
+        name: LumpName,
+        translation: Option<LumpName>,
+    ) -> Option<ScreenPicture> {
+        translation
+            .and_then(|table| {
+                let key = [name, table];
+                self.translated.iter().find(|(it, _)| *it == key)
+            })
+            .map(|(_, picture)| *picture)
+            .or_else(|| self.get(name))
     }
 
     /// Builds a layout font from the available classic Doom glyph pictures.

@@ -427,6 +427,15 @@ fn load_mounted_startup_scene(
     ));
     let mut pictures =
         screen::DecodedPictures::load(resources, &picture_names, &palette);
+    pictures.add_translated(
+        resources,
+        &crate::map_progression::translated_pictures(
+            resources,
+            iwad_profile.map_naming_scheme,
+            map_name,
+        ),
+        &palette,
+    );
     let entry = game.map_entry(map_name.as_str());
     if let Some(name) = entry.and_then(|entry| entry.story_backdrop) {
         pictures.prefer_flat(resources, name, &palette);

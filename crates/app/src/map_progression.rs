@@ -1,8 +1,11 @@
 //! Which map follows another, and the pictures the intermission and finale
 //! screens need for it.
 
+use std::collections::BTreeSet;
+
 use redlink_definitions::{
-    Ending, GameDefinitions, GameMission, MapNamingScheme, parse_episode_map,
+    CastFrame, Ending, FinaleDefinition, FinaleKind, GameDefinitions,
+    GameMission, MapNamingScheme, parse_episode_map,
 };
 use redlink_engine::{CheatAction, ExitKind, MapExitRoute};
 use redlink_resources::{LumpName, Namespace, ResourceStore};
@@ -85,12 +88,46 @@ fn ending_picture_names(
             names.push(cast_background(game));
             names.extend(cast_picture_names(game, resources).map(Some));
         }
-        Ending::Classic
-        | Ending::Picture(_)
-        | Ending::Demon
-        | Ending::Own(_) => {}
+        Ending::Own(own) => match &own.kind {
+            FinaleKind::Picture => {}
+            FinaleKind::BunnyScroll(bunny) => {
+                names.push(Some(bunny.other_picture));
+                names.extend(bunny.closing_pictures.iter().copied().map(Some));
+            }
+            FinaleKind::CastCall(_) => {
+                names.extend(cast_frames(own).map(|it| Some(it.picture)));
+            }
+        },
+        Ending::Classic | Ending::Picture(_) | Ending::Demon => {}
     }
     names
+}
+
+/// The frames of a WAD's own cast call; none for another ending.
+pub(super) fn cast_frames(
+    ending: &FinaleDefinition,
+) -> impl Iterator<Item = &CastFrame> {
+    let cast = match &ending.kind {
+        FinaleKind::CastCall(cast) => &cast[..],
+        _ => &[],
+    };
+    cast.iter().flat_map(|member| member.alive.iter().chain(&member.death))
+}
+
+/// The pictures that endings after `current` show in other colors, each with
+/// its palette translation.
+pub(super) fn translated_pictures(
+    resources: &ResourceStore,
+    naming_scheme: MapNamingScheme,
+    current: LumpName,
+) -> BTreeSet<[LumpName; 2]> {
+    [ExitKind::Normal, ExitKind::Secret]
+        .into_iter()
+        .map(|exit| map_exit_route(resources, naming_scheme, current, exit))
+        .filter_map(|route| route.own_ending())
+        .flat_map(cast_frames)
+        .filter_map(|frame| Some([frame.picture, frame.translation?]))
+        .collect()
 }
 
 /// The episode map's animation frames, splat and pointers. Source:
@@ -118,7 +155,7 @@ fn episode_map_picture_names(map: LumpName) -> impl Iterator<Item = String> {
     frames.chain(markers)
 }
 
-/// The picture that ends the game after `map`: a WAD's own or that of the
+/// The picture that ends the game, or is behind what does, after `map`: a WAD's own or that of the
 /// episode. Source: `F_Drawer`.
 pub(super) fn finale_picture(
     edition: &str,
@@ -126,8 +163,10 @@ pub(super) fn finale_picture(
     map: LumpName,
     ending: Ending,
 ) -> Option<LumpName> {
-    if let Ending::Picture(picture) = ending {
-        return Some(picture);
+    match ending {
+        Ending::Picture(picture) => return Some(picture),
+        Ending::Own(own) => return Some(own.background),
+        _ => {}
     }
     let name = match (naming_scheme, map.as_str().get(..2)?) {
         (MapNamingScheme::Numbered, _) => "ENDPIC",

@@ -1,5 +1,7 @@
 //! Named classic pictures drawn in screen UI space.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use redlink_render::{RenderError, Renderer, ScreenImage};
 use redlink_resources::{
     IndexedImage, LumpName, Namespace, Palette, ResourceId, ResourceStore,
@@ -34,6 +36,8 @@ pub(crate) struct DecodedPictures {
 
 struct DecodedPicture {
     name: LumpName,
+    /// The palette translation whose colors it has.
+    translation: Option<LumpName>,
     texels: MaterialTexels,
     /// The high-resolution picture to draw at the size of the ordinary one.
     detailed: Option<MaterialTexels>,
@@ -53,6 +57,7 @@ impl DecodedPicture {
             resources.decode_high_resolution(name, id.mount(), palette);
         Self {
             name,
+            translation: None,
             texels: MaterialTexels::from_image(image),
             detailed: detailed.as_ref().map(MaterialTexels::from_image),
             offset: [image.left_offset, image.top_offset],
@@ -86,31 +91,8 @@ impl DecodedPictures {
         let mut entries: Vec<_> = names
             .iter()
             .filter_map(|&name| {
-                let id = resources
-                    .find(Namespace::Global, name)
-                    .or_else(|| resources.find(Namespace::Sprites, name))
-                    .or_else(|| resources.find(Namespace::Patches, name));
-                let flat = id.is_none();
-                let Some(id) =
-                    id.or_else(|| resources.find(Namespace::Flats, name))
-                else {
-                    warn!(picture = name.as_str(), "screen picture is missing");
-                    return None;
-                };
-                let decoded = if flat {
-                    resources.decode_flat(id)
-                } else {
-                    resources.decode_picture_with_palette(id, palette)
-                };
-                match decoded {
-                    Ok(image) => Some(DecodedPicture::new(
-                        resources, id, name, &image, palette,
-                    )),
-                    Err(error) => {
-                        warn!(%error, "screen picture could not be decoded");
-                        None
-                    }
-                }
+                let (id, image) = decode_named(resources, name, palette)?;
+                Some(DecodedPicture::new(resources, id, name, &image, palette))
             })
             .collect();
         let commercial = LumpName::parse("MAP01")
@@ -144,6 +126,38 @@ impl DecodedPictures {
         Self { entries, border_flat }
     }
 
+    /// Adds the pictures of `looks` in the colors of the palette translation
+    /// that each has beside its name.
+    pub(crate) fn add_translated(
+        &mut self,
+        resources: &ResourceStore,
+        looks: &BTreeSet<[LumpName; 2]>,
+        palette: &Palette,
+    ) {
+        let mut tables = BTreeMap::new();
+        for &[name, translation] in looks {
+            let table = tables
+                .entry(translation)
+                .or_insert_with(|| resources.palette_translation(translation));
+            let Some(table) = table else { continue };
+            let Some((id, image)) = decode_named(resources, name, palette)
+            else {
+                continue;
+            };
+            let detailed =
+                resources.decode_high_resolution(name, id.mount(), palette);
+            let texels =
+                |image| MaterialTexels::from_image(&table.apply(image));
+            self.entries.push(DecodedPicture {
+                name,
+                translation: Some(translation),
+                offset: [image.left_offset, image.top_offset],
+                texels: texels(image),
+                detailed: detailed.map(texels),
+            });
+        }
+    }
+
     /// Replaces the picture `name` by the flat of the same name, if there is
     /// one. A story's backdrop is a flat wherever it can be.
     pub(crate) fn prefer_flat(
@@ -156,7 +170,9 @@ impl DecodedPictures {
             .find(Namespace::Flats, name)
             .and_then(|id| Some((id, resources.decode_flat(id).ok()?)));
         if let Some((id, image)) = flat {
-            self.entries.retain(|entry| entry.name != name);
+            self.entries.retain(|entry| {
+                entry.name != name || entry.translation.is_some()
+            });
             self.entries.push(DecodedPicture::new(
                 resources, id, name, &image, palette,
             ));
@@ -225,28 +241,57 @@ impl DecodedPictures {
             }
             return Err(error);
         }
-        let pictures: Vec<_> = entries
-            .into_iter()
-            .zip(0_u32..)
-            .map(|(entry, image)| {
-                (
-                    entry.name,
-                    ScreenPicture {
-                        image,
-                        width: entry.texels.width,
-                        height: entry.texels.height,
-                        offset: entry.offset,
-                    },
-                )
-            })
-            .collect();
+        let (mut pictures, mut translated) = (Vec::new(), Vec::new());
+        for (entry, image) in entries.into_iter().zip(0_u32..) {
+            let picture = ScreenPicture {
+                image,
+                width: entry.texels.width,
+                height: entry.texels.height,
+                offset: entry.offset,
+            };
+            match entry.translation {
+                None => pictures.push((entry.name, picture)),
+                Some(table) => translated.push(([entry.name, table], picture)),
+            }
+        }
         let border_fill = self.border_flat.and_then(|name| {
             pictures
                 .iter()
                 .find(|(candidate, _)| *candidate == name)
                 .map(|(_, picture)| picture.image)
         });
-        Ok(ScreenPictures::new(pictures, border_fill))
+        Ok(ScreenPictures::new(pictures, border_fill)
+            .with_translated(translated))
+    }
+}
+
+/// Finds and decodes the picture or flat `name`. `None`, with a warning in
+/// the log, if it is missing or malformed.
+fn decode_named(
+    resources: &ResourceStore,
+    name: LumpName,
+    palette: &Palette,
+) -> Option<(ResourceId, IndexedImage)> {
+    let id = resources
+        .find(Namespace::Global, name)
+        .or_else(|| resources.find(Namespace::Sprites, name))
+        .or_else(|| resources.find(Namespace::Patches, name));
+    let flat = id.is_none();
+    let Some(id) = id.or_else(|| resources.find(Namespace::Flats, name)) else {
+        warn!(picture = name.as_str(), "screen picture is missing");
+        return None;
+    };
+    let decoded = if flat {
+        resources.decode_flat(id)
+    } else {
+        resources.decode_picture_with_palette(id, palette)
+    };
+    match decoded {
+        Ok(image) => Some((id, image)),
+        Err(error) => {
+            warn!(%error, "screen picture could not be decoded");
+            None
+        }
     }
 }
 

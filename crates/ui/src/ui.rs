@@ -28,6 +28,7 @@ enum UiElement {
         position: [f32; 2],
         visible: bool,
         mirrored: bool,
+        shade: ScreenShade,
     },
     Animation(ScreenAnimation),
 }
@@ -169,6 +170,7 @@ impl ScreenUiBuilder {
             position,
             visible: true,
             mirrored: false,
+            shade: ScreenShade::Plain,
         })
     }
 
@@ -183,7 +185,17 @@ impl ScreenUiBuilder {
             position,
             visible: true,
             mirrored: true,
+            shade: ScreenShade::Plain,
         })
+    }
+
+    /// Colors a picture otherwise than plain.
+    pub fn shade_picture(&mut self, id: ScreenUiId, color: ScreenShade) {
+        if let Some(Some(UiElement::Picture { shade, .. })) =
+            self.ui.elements.get_mut(id.0)
+        {
+            *shade = color;
+        }
     }
 
     pub fn animation(
@@ -353,7 +365,13 @@ impl ScreenUi {
                         },
                     ));
                 }
-                UiElement::Picture { picture, position, visible, mirrored } => {
+                UiElement::Picture {
+                    picture,
+                    position,
+                    visible,
+                    mirrored,
+                    shade,
+                } => {
                     if *visible {
                         let width = if *mirrored {
                             f32::from(picture.width)
@@ -368,7 +386,7 @@ impl ScreenUi {
                                 position[1] * self.scale[1],
                             ],
                             scale: [direction * self.scale[0], self.scale[1]],
-                            shade: ScreenShade::Plain,
+                            shade: *shade,
                             framed: false,
                         });
                     }
