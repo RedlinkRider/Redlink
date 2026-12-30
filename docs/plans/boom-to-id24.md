@@ -101,7 +101,10 @@ What they use comes first, the rest of the specification after it:
   - [x] Placement, scale and scrolling.
   - [x] A second sky in front.
   - [x] Fire.
-- [ ] **10. Screens.** Finales, `DEMOLOOP`, translations, `SBARDEF` status bars and interlevel lumps.
+- [ ] **10. Colors, endings and title pages.** Translations and the original's color flags; the endings that `endfinale`
+  names; `DEMOLOOP`.
+- [ ] **11. Status bars.** `SBARDEF`.
+- [ ] **12. Screens between maps.** Interlevel lumps.
 
 Helion shows the way for `GAMECONF`, `SKYDEFS`, `SBARDEF`, translations, the weapons and some of the line specials. It
 has nothing for the new monsters, interlevel and finale lumps and `DEMOLOOP`: these follow the specification and its

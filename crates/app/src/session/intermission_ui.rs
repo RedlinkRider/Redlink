@@ -1,7 +1,9 @@
 //! Lays out the intermission and finale pages.
 
+use redlink_definitions::{CastFrame, FinaleDefinition, FinaleKind};
 use redlink_engine::{CastCall, IntermissionMap, StatsCount};
-use redlink_resources::LumpName;
+use redlink_render::ScreenShade;
+use redlink_resources::{LumpName, Translucency};
 
 use super::Session;
 use super::intermission::StoryBackdrop;
@@ -40,6 +42,50 @@ fn flat_tiles(width: u16, height: u16) -> impl Iterator<Item = [f32; 2]> {
 /// sides to fill a wide screen.
 fn background_origin(background: ScreenPicture) -> [f32; 2] {
     [(320.0 - f32::from(background.width)) * 0.5, 0.0]
+}
+
+/// The pictures of the bunny's page: two that scroll by from left to right,
+/// and those that close it.
+struct BunnyPage {
+    left: Option<ScreenPicture>,
+    /// How far to the left of the right picture it starts.
+    left_reach: f32,
+    right: Option<ScreenPicture>,
+    closing: Vec<Option<ScreenPicture>>,
+    closing_at: [f32; 2],
+    /// Whether the pictures go on beyond the page of 320 by 200.
+    fills_wide_screens: bool,
+}
+
+impl BunnyPage {
+    /// What shows after `tics`, and where.
+    fn at(&self, tics: u32) -> impl Iterator<Item = (ScreenPicture, [f32; 2])> {
+        let tics = i32::try_from(tics).unwrap_or(i32::MAX);
+        let scrolled = (320 - (tics - 230) / 2).clamp(0, 320) as f32;
+        let seam = 320.0 - scrolled;
+        let left = self.left.map(|it| (it, [seam - self.left_reach, 0.0]));
+        let right = self.right.map(|it| (it, [seam, 0.0]));
+        let stage = usize::try_from((tics - 1180) / 5).unwrap_or(0);
+        let closing = self
+            .closing
+            .get(stage.min(self.closing.len().saturating_sub(1)))
+            .copied()
+            .flatten()
+            .filter(|_| tics >= 1130)
+            .map(|it| {
+                let [x, y] = it.offset.map(f32::from);
+                (it, [self.closing_at[0] - x, self.closing_at[1] - y])
+            });
+        [left, right, closing].into_iter().flatten()
+    }
+}
+
+/// Where a member of the cast is drawn. A mirrored one is mirrored about the
+/// place it stands on.
+fn cast_origin(picture: ScreenPicture, mirrored: bool) -> [f32; 2] {
+    let [x, y] = picture.offset.map(f32::from);
+    let x = if mirrored { f32::from(picture.width) - x } else { x };
+    [160.0 - x, 170.0 - y]
 }
 
 /// Where the first title row starts. Source: `WI_TITLEY`.
@@ -381,32 +427,54 @@ impl Session {
     }
 
     /// Scrolls from the bunny's second picture to its first, then spells
-    /// out the end. Source: `F_BunnyScroll`.
-    pub(super) fn build_bunny_ui(&self, tics: u32) -> Option<ScreenUi> {
-        let font = self.screen_pictures.as_ref()?.font();
-        let mut builder = ScreenUiBuilder::new(font);
-        builder.framed();
-        let tics = i32::try_from(tics).unwrap_or(i32::MAX);
-        let scrolled = (320 - (tics - 230) / 2).clamp(0, 320) as f32;
-        for (name, left) in [("PFUB2", -scrolled), ("PFUB1", 320.0 - scrolled)]
-        {
-            if let Some(picture) = self.picture(name) {
-                builder.picture(picture, [left, 0.0]);
+    /// out the end. A WAD's own ending has other pictures. Source:
+    /// `F_BunnyScroll`.
+    pub(super) fn build_bunny_ui(
+        &self,
+        own: Option<&FinaleDefinition>,
+        tics: u32,
+    ) -> Option<ScreenUi> {
+        let pictures = self.screen_pictures.as_ref()?;
+        let page = match own.map(|own| (&own.kind, own.background)) {
+            Some((FinaleKind::BunnyScroll(bunny), right)) => {
+                let both =
+                    [bunny.other_picture, right].map(|it| pictures.get(it));
+                let [left, right] = both;
+                BunnyPage {
+                    left,
+                    left_reach: left.map_or(320.0, |it| f32::from(it.width)),
+                    right,
+                    fills_wide_screens: both
+                        .iter()
+                        .all(|it| it.is_some_and(|it| it.width > 320)),
+                    closing: bunny
+                        .closing_pictures
+                        .iter()
+                        .map(|&it| pictures.get(it))
+                        .collect(),
+                    closing_at: bunny.position.map(|it| it as f32),
+                }
             }
+            _ => BunnyPage {
+                left: self.picture("PFUB2"),
+                left_reach: 320.0,
+                fills_wide_screens: false,
+                right: self.picture("PFUB1"),
+                closing: (0..=6)
+                    .map(|stage| self.picture(&format!("END{stage}")))
+                    .collect(),
+                closing_at: [
+                    (320.0 - 13.0 * 8.0) / 2.0,
+                    (200.0 - 8.0 * 8.0) / 2.0,
+                ],
+            },
+        };
+        let mut builder = ScreenUiBuilder::new(pictures.font());
+        if !page.fills_wide_screens {
+            builder.framed();
         }
-        if tics >= 1130 {
-            let stage =
-                if tics < 1180 { 0 } else { ((tics - 1180) / 5).min(6) };
-            if let Some(end) = self.picture(&format!("END{stage}")) {
-                let [x, y] = end.offset.map(f32::from);
-                builder.picture(
-                    end,
-                    [
-                        (320.0 - 13.0 * 8.0) / 2.0 - x,
-                        (200.0 - 8.0 * 8.0) / 2.0 - y,
-                    ],
-                );
-            }
+        for (picture, origin) in page.at(tics) {
+            builder.picture(picture, origin);
         }
         Some(builder.build())
     }
@@ -436,6 +504,35 @@ impl Session {
             }
         }
         builder.centered_text(cast.name(), [160.0, 180.0]);
+        Some(builder.build())
+    }
+
+    /// A frame of a WAD's own cast over its background, with the name of who
+    /// it is beneath. Without `shares` it is solid.
+    pub(super) fn build_own_cast_ui(
+        &self,
+        background: Option<ScreenPicture>,
+        name: &str,
+        frame: &CastFrame,
+        shares: Option<Translucency>,
+    ) -> Option<ScreenUi> {
+        let pictures = self.screen_pictures.as_ref()?;
+        let mut builder = ScreenUiBuilder::new(pictures.font());
+        if let Some(background) = background {
+            builder.picture(background, background_origin(background));
+        }
+        if let Some(it) = pictures.get_in(frame.picture, frame.translation) {
+            let origin = cast_origin(it, frame.mirrored);
+            let id = if frame.mirrored {
+                builder.mirrored_picture(it, origin)
+            } else {
+                builder.picture(it, origin)
+            };
+            if let Some(shares) = shares {
+                builder.shade_picture(id, ScreenShade::Translucent(0, shares));
+            }
+        }
+        builder.centered_text(name, [160.0, 180.0]);
         Some(builder.build())
     }
 
@@ -482,6 +579,9 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
+    use super::{BunnyPage, cast_origin};
+    use crate::screen::ScreenPicture;
+
     use super::{flat_tiles, second_title_row, title_top};
 
     #[test]
@@ -512,5 +612,50 @@ mod tests {
         for (x, y) in [(-53.5, 0.0), (373.4, 199.9), (-200.0, -100.0)] {
             assert!(covers(x, y), "{x}, {y}");
         }
+    }
+
+    const fn picture(
+        image: u32,
+        width: u16,
+        offset: [i16; 2],
+    ) -> ScreenPicture {
+        ScreenPicture { image, width, height: 200, offset }
+    }
+
+    /// The images that show after some tics, and their left edges.
+    fn bunny(page: &BunnyPage, tics: u32) -> Vec<(u32, f32)> {
+        page.at(tics).map(|(it, [x, _])| (it.image, x)).collect()
+    }
+
+    #[test]
+    fn the_bunnys_page_scrolls_and_then_closes() {
+        let page = BunnyPage {
+            left: Some(picture(1, 426, [0; 2])),
+            left_reach: 426.0,
+            right: Some(picture(2, 426, [0; 2])),
+            closing: vec![
+                Some(picture(3, 104, [0; 2])),
+                None,
+                Some(picture(5, 104, [4, 0])),
+            ],
+            closing_at: [108.0, 68.0],
+            fills_wide_screens: true,
+        };
+        assert_eq!(bunny(&page, 0), [(1, -426.0), (2, 0.0)]);
+        assert_eq!(bunny(&page, 550), [(1, -266.0), (2, 160.0)]);
+        let end = [(1, -106.0), (2, 320.0)];
+        assert_eq!(bunny(&page, 1129), end);
+        // Wide pictures cover a 16:9 screen, 427 across, all the way.
+        assert_eq!(bunny(&page, 1130), [end[0], end[1], (3, 108.0)]);
+        assert_eq!(bunny(&page, 1185), end);
+        assert_eq!(bunny(&page, 1190), [end[0], end[1], (5, 104.0)]);
+        assert_eq!(bunny(&page, 9000), [end[0], end[1], (5, 104.0)]);
+    }
+
+    #[test]
+    fn a_mirrored_cast_member_stands_where_the_other_does() {
+        let walker = picture(1, 50, [20, 60]);
+        assert_eq!(cast_origin(walker, false), [140.0, 110.0]);
+        assert_eq!(cast_origin(walker, true), [130.0, 110.0]);
     }
 }

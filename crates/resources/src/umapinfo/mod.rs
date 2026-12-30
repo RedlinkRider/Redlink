@@ -4,7 +4,9 @@
 
 use std::fmt;
 
-use redlink_definitions::GameDefinitions;
+use std::collections::BTreeSet;
+
+use redlink_definitions::{Ending, FinaleDefinition, GameDefinitions, Setting};
 use tracing::{info, warn};
 
 use crate::{LumpName, MountId, ResourceStore};
@@ -44,6 +46,24 @@ impl ResourceStore {
             .last()
     }
 
+    /// The ending in the lump `name`, if a map's entry names it. All are read
+    /// at once and stay in memory until the program ends, as the
+    /// [definitions](Self::game_definitions) that name them do.
+    fn own_ending(&self, name: LumpName) -> Option<&'static FinaleDefinition> {
+        let read = || {
+            let lumps = self.map_entry_lumps();
+            let entries = lumps.iter().flat_map(|(_, it)| &it.entries);
+            let names: BTreeSet<_> =
+                entries.filter_map(|(_, entry)| entry.finale).collect();
+            let endings = names.into_iter().filter_map(|name| {
+                let ending: &_ = Box::leak(Box::new(self.finale(name)?));
+                Some((name, ending))
+            });
+            endings.collect()
+        };
+        self.own_endings.get_or_init(read).get(&name).copied()
+    }
+
     /// The `UMAPINFO` lump of each WAD that has one, with the WAD's name, in
     /// the order they were mounted.
     pub(crate) fn map_entry_lumps(&self) -> Vec<(&str, MapEntries)> {
@@ -64,7 +84,11 @@ pub(crate) fn apply(
     store: &ResourceStore,
     game: &mut GameDefinitions,
 ) {
-    for (map, entry) in lumps.into_iter().flat_map(|(_, it)| it.entries) {
+    for (map, mut entry) in lumps.into_iter().flat_map(|(_, it)| it.entries) {
+        // One that cannot be used leaves the ending that the others give.
+        if let Some(own) = entry.finale.and_then(|it| store.own_ending(it)) {
+            entry.ending = Some(Setting::Given(Ending::Own(own)));
+        }
         game.episodes_mut().add(map, &entry);
         game.replace_map_entry(map, entry);
     }

@@ -50,6 +50,9 @@ pub struct MapEntry {
     /// How the game ends after the normal exit. Source: the last of the keys
     /// that start with `end`; [`Setting::Cleared`] if it is `false`.
     pub ending: Option<Setting<Ending>>,
+    /// The lump of an ending of the WAD's own, which goes before `ending`.
+    /// Source: ID24's `endfinale`.
+    pub finale: Option<LumpName>,
     /// The palette of the ending's picture. Source: `endpalette`.
     pub ending_palette: Option<LumpName>,
     /// Whether to leave out the tallies before an ending. Source:

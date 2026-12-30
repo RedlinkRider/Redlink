@@ -310,6 +310,8 @@ Extended DeHackEd patches and custom translucency tables are still unsupported.
   than `F_SKY1`. Shots vanish in them, too.
 - The `SKYDEFS` lump can place, stretch and scroll any sky, put a second one in
   front of it, and set it on fire as in the PlayStation version of Doom.
+- Maps can end with a WAD's own cast call, picture or bunny's page, which ID24's `endfinale` names in
+  `UMAPINFO`, as after `MAP30` of Dominus Diabolicus.
 
 - Draw the skies that MBF's lines 271 and 272 give single sectors, with their offsets, scrolling and
   animation, in every sky mode.

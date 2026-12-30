@@ -203,6 +203,7 @@ fn set(
         "endbunny" => entry.ending = ending(Ending::Bunny)?,
         "endcast" => entry.ending = ending(Ending::CastCall)?,
         "enddemon" => entry.ending = ending(Ending::Demon)?,
+        "endfinale" => entry.finale = lump()?,
         "endpalette" => entry.ending_palette = lump()?,
         "nointermission" => entry.no_intermission = Some(switch()?),
         "intertext" => entry.story = Some(story()?),

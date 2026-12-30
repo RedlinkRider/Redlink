@@ -1,12 +1,12 @@
 //! Mounts WADs and looks up their entries, later mounts first.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::OnceLock;
 
 use crustywad::Wad;
 use crustywad::map::MapGroup;
-use redlink_definitions::GameDefinitions;
+use redlink_definitions::{FinaleDefinition, GameDefinitions};
 use thiserror::Error;
 use tracing::{debug, info};
 
@@ -288,6 +288,9 @@ pub struct ResourceStore {
     pub(crate) older_definitions: [OnceLock<&'static GameDefinitions>; 5],
     /// Read on first use after the last mount.
     pub(crate) sky_definitions: OnceLock<SkyDefinitions>,
+    /// The endings that maps name, read on first use after the last mount.
+    pub(crate) own_endings:
+        OnceLock<BTreeMap<LumpName, &'static FinaleDefinition>>,
 }
 
 impl std::fmt::Debug for ResourceStore {

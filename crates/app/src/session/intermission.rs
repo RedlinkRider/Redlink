@@ -1,13 +1,15 @@
 //! The intermission and finale on screen: the engine runs them, and the app
 //! draws the page they show and loads the map they lead to.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use redlink_definitions::FinaleDefinition;
 use redlink_engine::{
     ExitKind, FinalePage, Intermission, IntermissionInput, IntermissionMap,
     IntermissionPage, LevelOptions, PlayerInventory, SkillLevel,
 };
-use redlink_resources::{LumpName, Namespace};
+use redlink_resources::{LumpName, Namespace, ResourceStore, Translucency};
 
 use super::{CampaignTransition, Session};
 use crate::map_progression;
@@ -52,6 +54,16 @@ impl IntermissionState {
         self.map
     }
 
+    /// The ending of a WAD's own that shows now.
+    pub(super) fn own_ending(&self) -> Option<&'static FinaleDefinition> {
+        self.pictures.own_ending.filter(|_| match self.intermission.page() {
+            IntermissionPage::Finale(page) => {
+                !matches!(page, FinalePage::Text(_))
+            }
+            _ => false,
+        })
+    }
+
     pub(super) fn bunny_scroll(&self) -> bool {
         matches!(
             self.intermission.page(),
@@ -60,13 +72,15 @@ impl IntermissionState {
     }
 }
 
-#[derive(Clone, Copy)]
 struct IntermissionPictures {
     /// Behind the tallies, and behind the page that names the next map.
     tallies: PageBackground,
     entering: PageBackground,
     story_backdrop: Option<StoryBackdrop>,
     finale_art: Option<ScreenPicture>,
+    own_ending: Option<&'static FinaleDefinition>,
+    /// How the frames of a WAD's own cast mix with what is behind them.
+    mixing: HashMap<LumpName, Translucency>,
 }
 
 /// What is behind a story.
@@ -98,6 +112,23 @@ impl PageBackground {
             Self::Own(picture) => (Some(picture), None),
         }
     }
+}
+
+/// Measures the mixing tables that the frames of a cast name.
+fn mixing_tables(
+    resources: &ResourceStore,
+    ending: &FinaleDefinition,
+) -> HashMap<LumpName, Translucency> {
+    let Ok((_, palette)) = resources.decode_game_palettes() else {
+        return HashMap::new();
+    };
+    let names: HashSet<_> = map_progression::cast_frames(ending)
+        .filter_map(|frame| frame.transparency)
+        .collect();
+    names
+        .into_iter()
+        .filter_map(|it| Some((it, resources.translucency(it, &palette)?)))
+        .collect()
 }
 
 impl Session {
@@ -208,8 +239,13 @@ impl Session {
                 })
                 .and_then(picture)
                 .or(background),
+            own_ending: route.own_ending(),
+            mixing: route
+                .own_ending()
+                .map(|ending| mixing_tables(resources, ending))
+                .unwrap_or_default(),
         };
-        let Some(ui) = self.build_page_ui(&intermission, map, pictures) else {
+        let Some(ui) = self.build_page_ui(&intermission, map, &pictures) else {
             return;
         };
         self.state = SessionState::Intermission(Box::new(IntermissionState {
@@ -256,7 +292,7 @@ impl Session {
     fn rebuild_page(&mut self) {
         let SessionState::Intermission(state) = &self.state else { return };
         let ui =
-            self.build_page_ui(&state.intermission, state.map, state.pictures);
+            self.build_page_ui(&state.intermission, state.map, &state.pictures);
         if let (Some(ui), SessionState::Intermission(state)) =
             (ui, &mut self.state)
         {
@@ -268,13 +304,15 @@ impl Session {
         &self,
         intermission: &Intermission,
         finished: LumpName,
-        pictures: IntermissionPictures,
+        pictures: &IntermissionPictures,
     ) -> Option<ScreenUi> {
-        let IntermissionPictures {
+        let &IntermissionPictures {
             tallies,
             entering,
             story_backdrop,
             finale_art,
+            own_ending,
+            ref mixing,
         } = pictures;
         let episode_map = intermission.episode_map();
         match intermission.page() {
@@ -297,11 +335,16 @@ impl Session {
                     intermission.story(),
                     text,
                 ),
-                FinalePage::Art | FinalePage::OwnCast(..) => {
-                    self.build_finale_ui(finale_art, false)
+                FinalePage::Art => self.build_finale_ui(finale_art, false),
+                FinalePage::BunnyScroll(tics) => {
+                    self.build_bunny_ui(own_ending, tics)
                 }
-                FinalePage::BunnyScroll(tics) => self.build_bunny_ui(tics),
                 FinalePage::Cast(cast) => self.build_cast_ui(cast),
+                FinalePage::OwnCast(name, frame) => {
+                    let table = frame.transparency;
+                    let shares = table.and_then(|it| mixing.get(&it).copied());
+                    self.build_own_cast_ui(finale_art, name, frame, shares)
+                }
                 FinalePage::TheEnd => self.build_finale_ui(finale_art, true),
             },
         }

@@ -4,6 +4,8 @@ use redlink_definitions::{
 };
 
 use super::read::MapEntries;
+use crate::ResourceStore;
+use crate::tests::wad;
 
 fn lump(name: &str) -> LumpName {
     LumpName::parse(name).unwrap()
@@ -30,7 +32,7 @@ fn every_key_of_an_entry_is_read() {
         } */
         music = "A_SONG"  exitpic = "EXIT"  enterpic = "ENTER"
         partime = 120
-        endgame = true  endpalette = "PAL"  nointermission = TRUE
+        endgame = true  endfinale = "DFINALE"  endpalette = "PAL"  nointermission = TRUE
         intertext = "One,", "",
             "two }"
         intertextsecret = clear
@@ -62,6 +64,7 @@ fn every_key_of_an_entry_is_read() {
         enter_picture: Some(lump("ENTER")),
         par_seconds: Some(120),
         ending: Some(Setting::Given(Ending::Classic)),
+        finale: Some(lump("DFINALE")),
         ending_palette: Some(lump("PAL")),
         no_intermission: Some(true),
         story: Some(Setting::Given("One,\n\ntwo }".to_owned())),
@@ -102,6 +105,30 @@ fn the_last_ending_counts() {
         Some(Setting::Cleared)
     );
     assert_eq!(ending("music = \"D_E1M1\""), None);
+}
+
+#[test]
+fn a_wads_own_ending_goes_before_the_others_if_it_can_be_used() {
+    let finale = br#"{"type": "finale", "version": "1.0.0", "data": {
+        "type": 0, "music": "D_VICTOR", "background": "CREDIT"
+    }}"#;
+    let map = "map MAP07 { endfinale = \"MYEND\" endcast = true }";
+    for (lump, usable) in [(&finale[..], true), (b"{}", false)] {
+        let mut store = ResourceStore::new();
+        let bytes = wad(&[("UMAPINFO", map.as_bytes()), ("MYEND", lump)]);
+        store.mount_wad_bytes("end.wad", bytes).unwrap();
+        let entry = store.game_definitions().map_entry("MAP07").unwrap();
+        match entry.ending {
+            Some(Setting::Given(Ending::Own(own))) => {
+                assert!(usable);
+                assert_eq!(own.background.as_str(), "CREDIT");
+            }
+            other => {
+                assert!(!usable);
+                assert_eq!(other, Some(Setting::Given(Ending::CastCall)));
+            }
+        }
+    }
 }
 
 #[test]

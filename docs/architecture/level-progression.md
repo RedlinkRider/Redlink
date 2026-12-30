@@ -55,6 +55,12 @@ of its own, with `endgame`, `endpic`, `endcast` and `endbunny`; the last of thes
 go on. They only count for the normal exit, and the page that names a next map is left out. `nointermission` says
 whether the tallies show before an ending; without it only the `ExM8` maps leave them out.
 
+ID24's `endfinale` names a lump with [an ending of the WAD's own](resources.md#gameconf-and-json-lumps), which goes
+before all of these; if the lump cannot be used, they count. Its cast call shows the frames that the lump lists for each
+member over and over until a press shows those of its death. Its pictures and the bunny's page work like the original's,
+with other pictures and sounds. If the lump sets `donextmap` and there is a next map, that follows: after a press on a
+picture or the bunny's page, or once the last member of the cast has died.
+
 The definitions crate's `CAST_CALL` data names each actor class in `castorder`'s order; each walks its `See` states,
 attacks after twelve state changes, alternating melee and missile, and dies on Attack or Use, as `F_CastTicker` and
 `F_CastResponder` do. The original restarts the cast when Attack or Use is pressed and kills on other keys; Redlink

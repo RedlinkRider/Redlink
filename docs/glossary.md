@@ -613,6 +613,9 @@ behavior](#monster-behavior).
   `PFUB1`, `PFUB2`, `END0` to `END6`; `F_BunnyScroll`.
 * **Cast call.** Doom II's closing roll of monsters, each named under its
   picture. Source: `CC_*`, `F_StartCast`.
+* **Finale lump.** ID24's lump that defines an ending of a WAD's own: a
+  picture, a bunny scroll or a cast call. `endfinale` in `UMAPINFO` names it.
+  Source: the ID24 specification. Code: `FinaleDefinition`.
 * **Quit message.** The line the quit confirmation picks to plead with the
   player. Source: `endmsg` in `dstrings.c`; named `QUITMSG1` to `QUITMSG14`
   in the community `LANGUAGE` convention.
