@@ -1,0 +1,17 @@
+// The strings that ID24 adds, which every game shares, under its names.
+// Source: the ID24 specification 0.99.2, ID24HACKED; see
+// docs/licensing/original-strings.md.
+// Format: as in common.txt.
+
+ID24_GOTINCINERATOR = "You got the incinerator!";
+ID24_GOTCALAMITYBLADE = "You got the calamity blade! Hot damn!";
+ID24_GOTFUELCAN = "Picked up a fuel can.";
+ID24_GOTFUELTANK = "Picked up a fuel tank.";
+ID24_COLOR_GREEN = "Green";
+ID24_COLOR_INDIGO = "Indigo";
+ID24_COLOR_BROWN = "Brown";
+ID24_COLOR_RED = "Red";
+ID24_COLOR_YELLOW = "Yellow";
+ID24_COLOR_BLUE = "Blue";
+ID24_COLOR_NAVY = "Navy";
+ID24_COLOR_MAGENTA = "Magenta";

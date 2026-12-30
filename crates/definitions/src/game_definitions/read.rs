@@ -155,6 +155,7 @@ fn state(row: &str, sprites: &Slots<LumpName>) -> Option<State> {
         next,
         misc,
         arguments,
+        translucency: None,
     })
 }
 
@@ -246,7 +247,7 @@ fn things() -> Slots<ActorDefinition> {
 }
 
 /// The things of a table with their numbers.
-fn thing_rows(table: &str) -> Vec<(u32, ActorDefinition)> {
+fn thing_rows(table: &'static str) -> Vec<(u32, ActorDefinition)> {
     let mut things: Vec<(u32, ActorDefinition)> = Vec::new();
     for row in rows(table) {
         if let Some(heading) = row.strip_prefix("thing ") {
@@ -317,7 +318,7 @@ pub(super) fn actor_class(name: &str) -> Option<ActorClass> {
     ActorClass::deserialize(name).ok()
 }
 
-fn read_property(actor: &mut ActorDefinition, key: &str, value: &str) {
+fn read_property(actor: &mut ActorDefinition, key: &str, value: &'static str) {
     let number = || value.parse().unwrap_or_default();
     let state = || state_id(value).unwrap_or_default();
     let sound = || SoundId(row_number(value).unwrap_or_default());
@@ -333,6 +334,13 @@ fn read_property(actor: &mut ActorDefinition, key: &str, value: &str) {
         "damage" => actor.damage = number(),
         "pain_chance" => actor.pain_chance = number(),
         "reaction" => actor.reaction_time = number(),
+        "respawn_tics" => actor.respawning.min_tics = number(),
+        "respawn_dice" => actor.respawning.dice = number(),
+        "pickup_ammo" => actor.pickup.ammo = row_number(value),
+        "pickup_category" => actor.pickup.ammo_category = row_number(value),
+        "pickup_weapon" => actor.pickup.weapon = row_number(value),
+        "pickup_sound" => actor.pickup.sound = sound(),
+        "pickup_message" => actor.pickup.message = Some(value),
         "groups" => {
             let mut groups =
                 numbers(value).map(|it| Some(it).filter(|&it| it != 0));

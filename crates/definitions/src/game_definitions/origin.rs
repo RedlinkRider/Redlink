@@ -166,6 +166,7 @@ impl GameDefinitions {
             next: id,
             misc: [0; 2],
             arguments: StateArguments::default(),
+            translucency: None,
         };
         let extends = self.takes_new_number(id.0);
         self.state(id).copied().or_else(|| extends.then(new))

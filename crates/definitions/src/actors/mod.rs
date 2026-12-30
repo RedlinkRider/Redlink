@@ -16,6 +16,7 @@ use crate::CompatibilityStandard;
 
 mod actions;
 mod boss_death;
+mod id24_flags;
 mod mbf21_flags;
 mod states;
 mod weapons;
@@ -24,6 +25,7 @@ pub use actions::{ActionFunction, SPAWN_FLY_MONSTERS};
 pub use boss_death::{
     BossDeathEffect, BossDeathSpecial, KEEN_DEATH_EFFECT, boss_death_specials,
 };
+pub use id24_flags::{Id24Flag, Id24Flags};
 pub use mbf21_flags::{Mbf21Flag, Mbf21Flags};
 pub use states::StateLabel;
 pub use weapons::{AmmoType, WEAPONS, WeaponFlag, WeaponFlags, WeaponType};
@@ -280,6 +282,8 @@ pub struct ActorFlags {
     pub friend: bool,
     /// Those of MBF21, a word of their own.
     pub mbf21: Mbf21Flags,
+    /// Those of ID24, a word of their own.
+    pub id24: Id24Flags,
 }
 
 const VANILLA: CompatibilityStandard = CompatibilityStandard::Vanilla;
@@ -356,6 +360,7 @@ impl ActorFlags {
             bounces: bits & 0x2000_0000 != 0,
             friend: bits & 0x4000_0000 != 0,
             mbf21: self.mbf21,
+            id24: self.id24,
         }
     }
 

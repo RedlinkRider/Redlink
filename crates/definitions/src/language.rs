@@ -5,16 +5,18 @@ use std::sync::LazyLock;
 
 type Strings = LazyLock<HashMap<&'static str, String>>;
 
-const FILES: [&str; 6] = [
+const FILES: [&str; 7] = [
     include_str!("../language/common.txt"),
     include_str!("../language/doom.txt"),
     include_str!("../language/doom2.txt"),
     include_str!("../language/tnt.txt"),
     include_str!("../language/plutonia.txt"),
     include_str!("../language/boom.txt"),
+    include_str!("../language/id24.txt"),
 ];
-static COMMON: Strings =
-    LazyLock::new(|| entries(FILES[0]).chain(entries(FILES[5])).collect());
+static COMMON: Strings = LazyLock::new(|| {
+    [FILES[0], FILES[5], FILES[6]].into_iter().flat_map(entries).collect()
+});
 static DOOM: Strings = LazyLock::new(|| entries(FILES[1]).collect());
 static DOOM_II: Strings = LazyLock::new(|| entries(FILES[2]).collect());
 static TNT: Strings = LazyLock::new(|| entries(FILES[3]).collect());

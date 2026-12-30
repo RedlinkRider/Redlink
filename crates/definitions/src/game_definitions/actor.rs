@@ -1,6 +1,7 @@
 //! The properties of one actor class.
 
-use super::{FirstStates, ThingGroups};
+use super::{FirstStates, ItemPickup, ThingGroups};
+use crate::LumpName;
 use crate::actors::{ActorClass, ActorFlags, AmmoType, WeaponFlags};
 
 /// The number of a sound effect, as in DeHackEd; 0 is none. See the
@@ -128,6 +129,44 @@ pub struct ActorDefinition {
     pub states: FirstStates,
     /// The sounds it makes.
     pub sounds: ActorSounds,
+    /// What touching it gives, if a patch says so.
+    pub pickup: ItemPickup,
+    /// When it rises again where monsters do.
+    pub respawning: Respawning,
+    /// How much of its damage it does to who fired it, or to itself. Source:
+    /// ID24's `Self damage factor`.
+    pub self_damage: f64,
+    /// The lump that changes its colors. Source: ID24's `Translation`.
+    pub translation: Option<LumpName>,
+}
+
+/// When a killed monster rises again on Nightmare.
+///
+/// ```
+/// use redlink_definitions::GameDefinitions;
+///
+/// let game = GameDefinitions::with_id24();
+/// let imp = game.map_thing(3001).ok_or("no imp")?.respawning;
+/// assert_eq!((imp.min_tics, imp.dice), (420, 4));
+/// // The tyrant of a boss fight.
+/// let tyrant = game.map_thing(0x9006).ok_or("no tyrant")?.respawning;
+/// assert_eq!((tyrant.min_tics, tyrant.dice), (2_100, 64));
+/// # Ok::<(), &'static str>(())
+/// ```
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Respawning {
+    /// The tics it is dead for at least. Source: ID24's `Min respawn tics`.
+    pub min_tics: i32,
+    /// After them it rises at the first try, once in 32 tics, whose random
+    /// number from 0 to 255 is not above this. Source: ID24's `Respawn dice`.
+    pub dice: i32,
+}
+
+impl Default for Respawning {
+    /// Source: `P_MobjThinker`.
+    fn default() -> Self {
+        Self { min_tics: 420, dice: 4 }
+    }
 }
 
 impl ActorDefinition {
@@ -151,6 +190,10 @@ impl ActorDefinition {
             drop_item: None,
             states: FirstStates::default(),
             sounds: ActorSounds::default(),
+            pickup: ItemPickup::default(),
+            respawning: Respawning::default(),
+            self_damage: 1.0,
+            translation: None,
         }
     }
 

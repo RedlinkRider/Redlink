@@ -7,13 +7,14 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 
 pub use actor::{
-    ActorDefinition, ActorSounds, AmmoDefinition, MiscDefinition, SoundId,
-    WeaponDefinition,
+    ActorDefinition, ActorSounds, AmmoDefinition, MiscDefinition, Respawning,
+    SoundId, WeaponDefinition,
 };
 
 pub use arguments::StateArguments;
 pub use cheat::Cheat;
 pub use groups::ThingGroups;
+pub use item::ItemPickup;
 pub use names::NameTable;
 pub(crate) use read::thing_number_by_name;
 
@@ -32,6 +33,7 @@ mod actor;
 mod arguments;
 mod cheat;
 mod groups;
+mod item;
 mod names;
 mod origin;
 mod read;
@@ -113,6 +115,9 @@ pub struct State {
     pub misc: [i32; 2],
     /// What its action function takes, if that is one of MBF21's.
     pub arguments: StateArguments,
+    /// The lump that says how it mixes with what is behind it. Source: ID24's
+    /// `Tranmap`.
+    pub translucency: Option<LumpName>,
 }
 
 impl State {
