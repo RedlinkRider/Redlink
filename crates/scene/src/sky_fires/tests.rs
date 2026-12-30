@@ -87,7 +87,12 @@ fn fire_replaces_its_texture_on_walls_and_in_front_of_skies() {
         material("FIRE", SceneMaterialKind::Wall),
         material("FIRE", SceneMaterialKind::Flat),
     ];
-    let still = MaterialTexels { width: 8, height: 8, texels: vec![1; 128] };
+    let still = MaterialTexels {
+        width: 8,
+        height: 8,
+        texels: vec![1; 128],
+        colors: Some(vec![[1; 4]; 64]),
+    };
     let sky = MaterialSky {
         layer: layer("CLOUDS"),
         front: Some((layer("FIRE"), still.clone())),

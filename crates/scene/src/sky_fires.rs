@@ -60,6 +60,7 @@ impl SkyFires {
             let fire =
                 fires.entry(name).or_insert_with(|| Fire::new(size, fire));
             image.texels = fire.texels();
+            image.colors = None;
             fire.places.push(place);
         };
         let textures = materials.iter().zip(&mut assets.materials);

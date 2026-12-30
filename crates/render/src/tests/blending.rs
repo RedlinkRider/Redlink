@@ -86,6 +86,7 @@ fn upload(renderer: &mut Renderer) {
             width: 1,
             height: 1,
             texels,
+            colors: None,
             sky_projection: Default::default(),
             cut_out: false,
             translucency: [RED, GREEN]

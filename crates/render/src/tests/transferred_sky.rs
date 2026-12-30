@@ -61,6 +61,7 @@ fn upload(
                 width: WIDTH as u32,
                 height: HEIGHT as u32,
                 texels: &texels,
+                colors: None,
                 sky_projection,
                 cut_out: false,
                 translucency: None,

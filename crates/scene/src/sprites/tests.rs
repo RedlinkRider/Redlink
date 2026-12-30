@@ -52,6 +52,7 @@ fn mirrored_monster_images_reverse_texels_and_origin_offset() {
                 1, 255, 2, 255, 3, 255, 4, 255, 5, 255, 6, 255, 7, 255, 8, 255,
                 9, 255, 10, 255, 11, 255, 12, 255,
             ],
+            colors: None,
         },
         offset: [1, 7],
     };

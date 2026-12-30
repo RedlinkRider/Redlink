@@ -16,6 +16,11 @@ fn material_texels_pair_each_palette_index_with_its_coverage() {
 
     assert_eq!(
         MaterialTexels::from_image(&image),
-        MaterialTexels { width: 2, height: 1, texels: vec![7, 255, 9, 0] }
+        MaterialTexels {
+            width: 2,
+            height: 1,
+            texels: vec![7, 255, 9, 0],
+            colors: None
+        }
     );
 }

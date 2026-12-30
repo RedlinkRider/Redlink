@@ -21,7 +21,7 @@ use crate::{
 };
 
 /// A material as the renderer takes it: a palette index and a coverage
-/// byte per texel.
+/// byte per texel, and the true colors of a picture that has any.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MaterialTexels {
     /// Material width in texels.
@@ -30,6 +30,8 @@ pub struct MaterialTexels {
     pub height: u16,
     /// Row-major palette index and coverage byte pairs.
     pub texels: Vec<u8>,
+    /// As in [`SceneMaterial::colors`](crate::SceneMaterial::colors).
+    pub colors: Option<Vec<[u8; 4]>>,
 }
 
 impl MaterialTexels {
@@ -59,6 +61,7 @@ impl MaterialTexels {
                 .zip(&image.coverage)
                 .flat_map(|(index, coverage)| [*index, *coverage])
                 .collect(),
+            colors: image.colors.clone(),
         }
     }
 }
@@ -326,6 +329,7 @@ impl Renderer<'_> {
                     width: u32::from(material.width),
                     height: u32::from(material.height),
                     texels: &material.texels,
+                    colors: material.colors.as_deref(),
                     sky_projection: SkyProjection {
                         source: match descriptor.kind {
                             SceneMaterialKind::Sky => SkySource::Map,

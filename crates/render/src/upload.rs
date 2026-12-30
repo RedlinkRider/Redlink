@@ -179,7 +179,7 @@ pub enum SkySource {
     },
 }
 
-/// Palette-indexed texture supplied during scene upload.
+/// Texture supplied during scene upload.
 #[derive(Clone, Copy, Debug)]
 pub struct SceneMaterial<'a> {
     /// Texture width in pixels.
@@ -189,6 +189,10 @@ pub struct SceneMaterial<'a> {
     /// Two bytes per texel, row-major: the palette index, then coverage
     /// (0 is transparent, 255 opaque).
     pub texels: &'a [u8],
+    /// For a true color texture, a color per texel: sRGB, and 255 where it
+    /// replaces that of the palette index, else 0. Light changes it as it
+    /// changes the palette, as closely as one matrix per light row can.
+    pub colors: Option<&'a [[u8; 4]]>,
     /// How this material is projected as sky, instead of by plane UVs.
     pub sky_projection: SkyProjection<'a>,
     /// Whether transparent texels are cut out; otherwise they show palette

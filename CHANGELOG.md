@@ -10,6 +10,7 @@ version 3 only (`GPL-3.0-only`) before.
 - Raise the format of saved games to 3: Redlink refuses saves made with v0.12.0.
 - Remove `--record` and `--play-demo` (`-record` and `-playdemo`), which only logged a warning.
   Playing back historical demos is no longer planned.
+- `SceneMaterial` and `MaterialTexels` of `redlink-render` have a field `colors`, for true colors.
 - `SceneMaterial::translucency` of `redlink-render` replaces `opacity`: a share of the front and one
   of what lies behind. Its `sky_projection` is a structure, whose `source` is what it was before.
 

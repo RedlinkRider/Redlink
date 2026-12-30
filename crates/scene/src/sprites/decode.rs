@@ -434,6 +434,7 @@ pub(super) fn mirror_sprite_image(image: &SpriteImage) -> Option<SpriteImage> {
             width: image.texels.width,
             height: image.texels.height,
             texels,
+            colors: None,
         },
         offset: [
             i32::from(image.texels.width) - image.offset[0],
