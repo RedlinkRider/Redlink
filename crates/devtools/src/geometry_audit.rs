@@ -19,7 +19,7 @@ use self::polygon::{
     Bounds, Polygon, centroid, doubled_area, left_of, split_by_wall,
     wide_enough, without,
 };
-use self::walls::{WallFinding, WallMap, WallReport};
+use self::walls::{SKY_FLAT, WallFinding, WallMap, WallReport};
 use crate::DevToolError;
 use crate::level::{LevelScene, load_level_scene};
 use crate::view_coverage::sector_toward;
@@ -198,7 +198,15 @@ fn audit_walls(level: &LevelScene) -> WallReport {
         .deep_water()
         .map(|(sector, control)| (sector.index(), control.index()))
         .collect();
-    WallMap::new(&loaded.map, moving, water).audit(
+    let mut walls = WallMap::new(&loaded.map, moving, water);
+    // Every sky hides walls alike, so give all of them the same flat.
+    let sky = LumpName::parse(SKY_FLAT).ok();
+    for sector in &mut walls.sectors {
+        if sector.ceiling_flat.is_some_and(|flat| scene.is_sky_flat(flat)) {
+            sector.ceiling_flat = sky;
+        }
+    }
+    walls.audit(
         (&scene.vertices, &scene.indices),
         |name| loaded.textures.height(name).map(f64::from),
         |heights| {

@@ -36,6 +36,8 @@ fn a_chosen_sky_texture_replaces_the_classic_one_if_it_is_mounted() {
 }
 
 static NO_OWN_SKIES: BTreeMap<usize, OwnSky> = BTreeMap::new();
+static NO_MAPPED_SKIES: MappedSkies =
+    MappedSkies { planes: BTreeMap::new(), flats: BTreeMap::new() };
 
 /// A sky whose texture is the fixture catalog's only wall texture.
 pub(super) fn fixture_sky(tops: &[Option<usize>]) -> Sky<'_> {
@@ -44,6 +46,7 @@ pub(super) fn fixture_sky(tops: &[Option<usize>]) -> Sky<'_> {
         texture: LumpName::parse("WALLA").unwrap(),
         tops,
         own: &NO_OWN_SKIES,
+        mapped: &NO_MAPPED_SKIES,
     }
 }
 
@@ -369,10 +372,84 @@ fn every_sky_surface_of_a_sector_shows_the_sky_of_its_own() {
                 sky.flat,
                 kind,
                 Some(sky),
-                sky.own(0),
+                sky.own(ScenePlane { sector: 0, kind }),
                 inputs.pictures
             ),
             Some((own[&0].material, SurfaceKind::Sky))
+        );
+    }
+}
+
+#[test]
+fn mapped_flats_show_skies_of_their_own_on_floors_and_ceilings() {
+    let name = |name| LumpName::parse(name).unwrap();
+    let textures = texture_catalog_with(&["SKY1", "SKY2", "SKY3"]);
+    let flats = flat_catalog(&["F_TWO", "F_THREE", "F_LOST", "FLOOR0"]);
+    let sector = |floor, ceiling| MapSector {
+        floor_flat: Some(name(floor)),
+        ceiling_flat: Some(name(ceiling)),
+        ..bounds(0, 128)
+    };
+    let mut sectors = [
+        sector("F_TWO", "F_THREE"),
+        sector("FLOOR0", SKY_FLAT),
+        sector("F_LOST", "F_TWO"),
+    ];
+    let mapped = MappedSkies::take_from(
+        &mut sectors,
+        &[
+            (name("F_TWO"), name("SKY2")),
+            (name("F_THREE"), name("SKY3")),
+            (name("F_LOST"), name("NOSUCH")),
+        ]
+        .into(),
+        &textures,
+    );
+    let tops = sky_group_tops(&sectors, [(0, 1), (1, 2)].into_iter());
+    assert_eq!(tops, [Some(0); 3]);
+
+    // A line gives sector 0 a sky, which only `F_SKY1` would show.
+    let own = own_sky(false);
+    let texture = name("SKY1");
+    let sky = Sky { texture, own: &own, mapped: &mapped, ..fixture_sky(&tops) };
+    let pictures = Pictures { textures: &textures, flats: &flats };
+    let shown = |plane: ScenePlane| {
+        let sector = sectors[plane.sector];
+        let flat = match plane.kind {
+            PlaneKind::Floor => sector.floor_flat,
+            PlaneKind::Ceiling => sector.ceiling_flat,
+        };
+        let own = sky.own(plane);
+        let flat = flat.unwrap();
+        let (material, surface) =
+            plane_surface(flat, plane.kind, Some(sky), own, pictures).unwrap();
+        (material.name.to_string(), surface == SurfaceKind::Sky)
+    };
+    for (plane, texture, is_sky) in [
+        (ScenePlane::floor(0), "SKY2", true),
+        (ScenePlane::ceiling(0), "SKY3", true),
+        (ScenePlane::floor(1), "FLOOR0", false),
+        (ScenePlane::ceiling(1), "SKY1", true),
+        (ScenePlane::floor(2), "F_LOST", false),
+        (ScenePlane::ceiling(2), "SKY2", true),
+    ] {
+        assert_eq!(shown(plane), (texture.to_owned(), is_sky), "{plane:?}");
+    }
+
+    // A plane that changes finds the sky by the flat it gets.
+    let fixture = WallFixture::new(&[], &sectors);
+    let inputs = SceneInputs { sky: Some(sky), pictures, ..fixture.inputs() };
+    let mut mesh = MeshBuffers::default();
+    let plane = ScenePlane::floor(1);
+    mesh.plane_batches.push(ScenePlaneBatch { plane, batch: 0, own_sky: None });
+    let materials = add_plane_materials(&inputs, &mut mesh);
+    let kind = SceneMaterialKind::Sky;
+    for (flat, texture) in
+        [("F_TWO", "SKY2"), ("F_THREE", "SKY3"), (SKY_FLAT, "SKY1")]
+    {
+        assert_eq!(
+            mesh.materials[materials[&name(flat)]],
+            SceneMaterial { name: name(texture), kind }
         );
     }
 }

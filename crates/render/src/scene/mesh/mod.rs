@@ -29,7 +29,7 @@ pub use owner::SurfaceOwner;
 pub(crate) use pictures::Pictures;
 use planes::append_planes;
 use sky::{
-    OwnSky, SKY_FLAT, Sky, own_skies, sky_group_tops, sky_texture,
+    MappedSkies, OwnSky, SKY_FLAT, Sky, own_skies, sky_group_tops, sky_texture,
     spread_map_sky,
 };
 pub use switches::SceneSwitch;
@@ -427,7 +427,7 @@ pub struct SkyTransfer {
 struct ScenePlaneBatch {
     plane: ScenePlane,
     batch: usize,
-    /// The material of the sky that the plane's sector has of its own.
+    /// The material of the sky that a line gives the plane's sector.
     own_sky: Option<usize>,
 }
 
@@ -462,6 +462,7 @@ struct ScenePlaneBatch {
 /// };
 /// let assets = SceneAssets::decode(&scene, sources)?;
 /// assert_eq!(assets.materials.len(), scene.materials.len());
+/// assert!(scene.is_sky_flat(LumpName::parse("F_SKY1")?));
 ///
 /// // The material of each batch ten seconds into the level.
 /// let mut materials = Vec::new();
@@ -583,6 +584,12 @@ impl MapScene {
             }
         }
         self.scroll_deep_water(view, out);
+    }
+
+    /// Whether a plane with this flat shows a sky. See the [example](Self).
+    #[must_use]
+    pub fn is_sky_flat(&self, flat: LumpName) -> bool {
+        self.deep_water.is_sky_flat(flat)
     }
 
     /// The entry of `surface` in `table`, one of [`Self::texture_scrolls`].
@@ -728,6 +735,9 @@ pub struct SurfaceTraits {
     pub sky_texture: Option<LumpName>,
     /// The sectors with a sky of their own.
     pub skies: BTreeMap<usize, SkyTransfer>,
+    /// Flats that show a sky, besides `F_SKY1`, each with its texture. One
+    /// that is not mounted leaves the flat as it is.
+    pub sky_flats: BTreeMap<LumpName, LumpName>,
     /// The control sector of every sector with deep water, whose planes it
     /// shows; see [`WaterView`].
     pub deep_water: BTreeMap<usize, usize>,
@@ -788,9 +798,14 @@ impl SceneInputs<'_> {
         TextureScroll { entry, texture_width: FLAT_SIZE }
     }
 
-    /// The sky that `sector` has instead of the map's.
-    fn own_sky(&self, sector: usize) -> Option<&OwnSky> {
-        self.sky?.own(sector)
+    /// The sky that `plane` shows instead of the map's.
+    fn own_sky(&self, plane: ScenePlane) -> Option<&OwnSky> {
+        self.sky?.own(plane)
+    }
+
+    /// The sky that a line gives `sector` instead of the map's.
+    fn transferred_sky(&self, sector: usize) -> Option<&OwnSky> {
+        self.sky?.transferred(sector)
     }
 }
 
@@ -806,8 +821,9 @@ impl SceneInputs<'_> {
 /// where adjacent sector heights differ, preserving the opening between them.
 /// Classic texture offsets and upper/lower pegging flags determine repeating UV
 /// coordinates. A middle texture on a two-sided line is drawn once in the
-/// opening. Planes whose flat is `F_SKY1`, and upper spans between two such
-/// ceilings, become sky surfaces.
+/// opening. Planes whose flat is `F_SKY1` or one of
+/// [`SurfaceTraits::sky_flats`], and upper spans between two such ceilings,
+/// become sky surfaces.
 /// See the [example](MapScene).
 ///
 /// # Errors
@@ -832,12 +848,15 @@ pub fn build_map_scene(
         .map(|side| without_undefined_textures(side, pictures))
         .collect();
     let mut sectors: Vec<_> = map.sectors().collect();
-    let deep_water = DeepWater::new(
+    let mut deep_water = DeepWater::new(
         &traits.deep_water,
         &traits.borrowed_lights,
         sectors.len(),
     );
     deep_water.add_seen_sectors(&mut sectors, &mut sidedefs);
+    let mapped_skies =
+        MappedSkies::take_from(&mut sectors, &traits.sky_flats, textures);
+    deep_water.sky_flats = mapped_skies.flats.keys().copied().collect();
     let links: Vec<_> = map
         .linedefs()
         .filter_map(|line| {
@@ -871,7 +890,8 @@ pub fn build_map_scene(
     );
     let sky = texture.and_then(|texture| {
         let flat = LumpName::parse(SKY_FLAT).ok()?;
-        Some(Sky { flat, texture, tops: &sky_tops, own: &own_skies })
+        let (tops, own, mapped) = (&sky_tops, &own_skies, &mapped_skies);
+        Some(Sky { flat, texture, tops, own, mapped })
     });
     let inputs = SceneInputs {
         vertices: &vertices,
@@ -1129,6 +1149,11 @@ fn add_plane_materials(
         plane_materials
             .entry(name)
             .or_insert_with(|| mesh.material_index(material));
+    }
+    if let Some(sky) = inputs.sky {
+        for (&name, &material) in &sky.mapped.flats {
+            plane_materials.insert(name, mesh.material_index(material));
+        }
     }
     plane_materials
 }

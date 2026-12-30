@@ -22,7 +22,7 @@ use super::polygon::{
 const TWO_SIDED: u32 = 0x04;
 /// `ML_DONTPEGBOTTOM`: a masked middle stands on the floor.
 const LOWER_UNPEGGED: u32 = 0x10;
-const SKY_FLAT: &str = "F_SKY1";
+pub(super) const SKY_FLAT: &str = "F_SKY1";
 /// How tall a wall is made to check that moving sectors uncover it.
 const STEP: f32 = 64.0;
 const EYE_HEIGHT: f32 = 41.0;

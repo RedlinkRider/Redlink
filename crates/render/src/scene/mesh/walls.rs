@@ -265,8 +265,9 @@ impl WallBuilder<'_> {
             sky: true,
             part: WallPart::Top,
         };
-        let texture =
-            sky.own(side.sector).map_or(sky.texture, |own| own.material.name);
+        let texture = sky
+            .own(ScenePlane::ceiling(side.sector))
+            .map_or(sky.texture, |own| own.material.name);
         self.append_span(ends, span, side, texture)
     }
 
@@ -351,7 +352,7 @@ impl WallBuilder<'_> {
         let Some(material) = super::planes::changing_plane_material(
             flat,
             self.inputs.sky,
-            self.inputs.own_sky(source.sector),
+            self.inputs.own_sky(source),
             self.inputs.pictures,
         ) else {
             return Ok(());
@@ -382,7 +383,7 @@ impl WallBuilder<'_> {
             vertex(left, top as f32, span.top),
         ])?;
         if self.inputs.changing_planes.contains(&source) {
-            let own_sky = self.inputs.own_sky(source.sector);
+            let own_sky = self.inputs.transferred_sky(source.sector);
             let own_sky =
                 own_sky.map(|sky| self.mesh.material_index(sky.material));
             self.mesh.plane_batches.push(ScenePlaneBatch {
@@ -467,8 +468,9 @@ impl WallBuilder<'_> {
             colormap: self.inputs.colormap_row(side.sector),
             surface: if span.sky { SurfaceKind::Sky } else { ends.surface() },
         };
+        let ceiling = ScenePlane::ceiling(side.sector);
         let own_sky =
-            self.inputs.own_sky(side.sector).filter(|_| span.sky).copied();
+            self.inputs.own_sky(ceiling).filter(|_| span.sky).copied();
         let scroll = own_sky
             .map_or_else(|| self.scroll(texture.width), |sky| sky.scroll);
         let vertex = |[x, z]: [f32; 2], y: f32, u, height| SceneVertex {

@@ -185,6 +185,10 @@ places and not in others, and Redlink places its sky surfaces to match:
   Redlink emits a sky surface from the neighbour's ceiling to the group's height in the first two cases and nothing in
   the last.
 
+ID24's `SKYDEFS` can make any other flat a sky, on floors and ceilings, with a texture of its own (`MappedSkies`). While
+the scene is built such a plane counts as `F_SKY1`, so all of the above holds for it, too, and next to other skies.
+`F_SKY1` itself always shows the map's sky, or the one a line gives the sector.
+
 The sky texture is the `skytexture` that `UMAPINFO` gives the map (`ResourceStore::map_sky`), if it is mounted. Otherwise
 it follows the map name as in the original: `SKY1`–`SKY4` by episode for `ExMy` maps, and `SKY1`, `SKY2` or `SKY3` for
 `MAPxx` below 12, below 21 and from 21. When that texture is not mounted, sky ceilings stay empty as before.

@@ -8,7 +8,7 @@
 //! sector* after the map's own ones, which its walls and planes follow, and
 //! only the rows of the live tables for it change.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use redlink_resources::{LumpName, MapSector, MapSidedef};
 
@@ -44,6 +44,8 @@ pub(super) struct DeepWater {
     water: Vec<WaterSector>,
     /// The sector whose light each plane of the map borrows, if any.
     borrowed_lights: BTreeMap<ScenePlane, usize>,
+    /// Flats of the map that show a sky, besides [`SKY_FLAT`].
+    pub(super) sky_flats: BTreeSet<LumpName>,
 }
 
 impl DeepWater {
@@ -59,7 +61,12 @@ impl DeepWater {
             .filter(|water| water.sector.max(water.control) < map_sectors)
             .collect();
         let borrowed_lights = borrowed_lights.clone();
-        Self { map_sectors, water, borrowed_lights }
+        let sky_flats = BTreeSet::new();
+        Self { map_sectors, water, borrowed_lights, sky_flats }
+    }
+
+    pub(super) fn is_sky_flat(&self, flat: LumpName) -> bool {
+        flat.as_str() == SKY_FLAT || self.sky_flats.contains(&flat)
     }
 
     /// The sector that stands for `sector` in the mesh.
@@ -192,7 +199,7 @@ impl DeepWater {
                 | (WaterView::Above, PlaneKind::Floor)
         ) && shown.sector != plane.sector;
         let name = flat(shown);
-        if is_surface && name.is_some_and(|name| name.as_str() == SKY_FLAT) {
+        if is_surface && name.is_some_and(|name| self.is_sky_flat(name)) {
             let kind = match plane.kind {
                 PlaneKind::Floor => PlaneKind::Ceiling,
                 PlaneKind::Ceiling => PlaneKind::Floor,

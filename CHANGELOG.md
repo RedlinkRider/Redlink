@@ -291,6 +291,8 @@ Extended DeHackEd patches and custom translucency tables are still unsupported.
   Frames can name a table of their own with ID24's `Tranmap`.
 - Translucent lines mix with what lies behind them as the table they name says, as in `cchest4.wad`,
   or as the WAD's `TRANMAP` does.
+- Floors and ceilings can show skies of their own, which ID24's `SKYDEFS` lump gives to other flats
+  than `F_SKY1`.
 
 - Draw the skies that MBF's lines 271 and 272 give single sectors, with their offsets, scrolling and
   animation, in every sky mode.

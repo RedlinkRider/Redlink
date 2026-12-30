@@ -159,6 +159,7 @@ pub(super) fn add_animations(
             &[
                 SceneMaterialKind::Wall,
                 SceneMaterialKind::MaskedWall,
+                SceneMaterialKind::Sky,
                 SceneMaterialKind::TransferredSky { mirrored: false },
                 SceneMaterialKind::TransferredSky { mirrored: true },
                 SceneMaterialKind::Flat,

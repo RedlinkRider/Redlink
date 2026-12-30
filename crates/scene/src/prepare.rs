@@ -63,11 +63,12 @@ pub fn build_level_mesh(
         textures,
         flats,
         &TextureRules::with_definitions(animated.as_deref(), switches),
-        &surface_traits(
-            level,
-            translucent_walls(resources, map, level),
-            resources.map_sky(map.name()),
-        ),
+        &SurfaceTraits {
+            translucent: translucent_walls(resources, map, level),
+            sky_texture: resources.map_sky(map.name()),
+            sky_flats: sky_flats(resources, textures),
+            ..surface_traits(level)
+        },
     )?)
 }
 
@@ -96,13 +97,25 @@ fn log_unknown_flats(
     }
 }
 
-/// What the lines and sectors of a level can do to its surfaces, and its
-/// `sky_texture`.
-fn surface_traits(
-    level: &RuntimeLevel,
-    translucent: BTreeMap<usize, Option<LumpName>>,
-    sky_texture: Option<LumpName>,
-) -> SurfaceTraits {
+/// The flats that `SKYDEFS` makes a sky, with their textures. Logs those whose
+/// texture is missing and leaves them out.
+fn sky_flats(
+    resources: &ResourceStore,
+    textures: &WallTextureCatalog,
+) -> BTreeMap<LumpName, LumpName> {
+    let mut flats = resources.sky_definitions().flats.clone();
+    flats.retain(|flat, texture| {
+        let found = textures.height(*texture).is_some();
+        if !found {
+            warn!(%flat, %texture, "SKYDEFS: no such texture for this flat");
+        }
+        found
+    });
+    flats
+}
+
+/// What the lines and sectors of a level can do to its surfaces.
+fn surface_traits(level: &RuntimeLevel) -> SurfaceTraits {
     let scrolling = scrolling_surfaces(level).into_iter().map(drawn_surface);
     SurfaceTraits {
         moving: movable_sectors(level),
@@ -111,8 +124,6 @@ fn surface_traits(
         placed: placed_planes(level),
         borrowed_lights: borrowed_lights(level),
         sector_colormaps: names_sector_colormaps(level),
-        translucent,
-        sky_texture,
         skies: sky_transfers(level)
             .into_iter()
             .map(|(sector, sky)| {
@@ -124,6 +135,7 @@ fn surface_traits(
             .deep_water()
             .map(|(sector, control)| (sector.index(), control.index()))
             .collect(),
+        ..SurfaceTraits::default()
     }
 }
 

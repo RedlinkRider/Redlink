@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, VecDeque, btree_map::Entry};
 use redlink_resources::{LumpName, MapSector, MapSidedef, WallTextureCatalog};
 
 use super::{
-    SceneMaterial, SceneMaterialKind, ScrollingSurface, SkyTransfer,
-    TextureScroll,
+    SceneMaterial, SceneMaterialKind, ScenePlane, ScrollingSurface,
+    SkyTransfer, TextureScroll,
 };
 
 /// Flat that marks a plane as open sky.
@@ -23,10 +23,58 @@ pub(super) struct Sky<'a> {
     pub(super) tops: &'a [Option<usize>],
     /// The skies of the sectors that have one of their own.
     pub(super) own: &'a BTreeMap<usize, OwnSky>,
+    /// The planes whose flat shows a sky of its own.
+    pub(super) mapped: &'a MappedSkies,
 }
 
-/// The sky of one sector, taken from a sidedef. Source: MBF's lines 271 and
-/// 272, as `R_DrawPlanes` draws them.
+/// The planes and flats that ID24's `SKYDEFS` makes a sky other than the
+/// map's.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct MappedSkies {
+    pub(super) planes: BTreeMap<ScenePlane, OwnSky>,
+    /// The material of each such flat of the map.
+    pub(super) flats: BTreeMap<LumpName, SceneMaterial>,
+}
+
+impl MappedSkies {
+    /// Finds the planes with one of `flats`, which come with the texture of
+    /// their sky, and gives them [`SKY_FLAT`] instead, so that all rules for
+    /// the sky hold for them. A flat whose texture nothing defines stays.
+    pub(super) fn take_from(
+        sectors: &mut [MapSector],
+        flats: &BTreeMap<LumpName, LumpName>,
+        textures: &WallTextureCatalog,
+    ) -> Self {
+        let mut mapped = Self::default();
+        let Ok(sky_flat) = LumpName::parse(SKY_FLAT) else { return mapped };
+        for (index, sector) in sectors.iter_mut().enumerate() {
+            for (plane, flat) in [
+                (ScenePlane::floor(index), &mut sector.floor_flat),
+                (ScenePlane::ceiling(index), &mut sector.ceiling_flat),
+            ] {
+                let Some(name) = *flat else { continue };
+                let Some(&texture) = flats
+                    .get(&name)
+                    .filter(|&&texture| textures.get(texture).is_some())
+                else {
+                    continue;
+                };
+                let kind = SceneMaterialKind::Sky;
+                let material = SceneMaterial { name: texture, kind };
+                let scroll = TextureScroll::default();
+                let sky = OwnSky { material, offsets: [0.0; 2], scroll };
+                mapped.planes.insert(plane, sky);
+                mapped.flats.insert(name, material);
+                *flat = Some(sky_flat);
+            }
+        }
+        mapped
+    }
+}
+
+/// The sky of one sector or plane that is not the map's. Sources: MBF's lines
+/// 271 and 272, as `R_DrawPlanes` draws them, which take it from a sidedef,
+/// and [`MappedSkies`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct OwnSky {
     pub(super) material: SceneMaterial,
@@ -114,9 +162,15 @@ impl<'a> Sky<'a> {
         self.tops.get(sector).copied().flatten()
     }
 
-    /// The sky of its own that `sector` has instead of the map's.
-    pub(super) fn own(&self, sector: usize) -> Option<&'a OwnSky> {
+    /// The sky that a line gives `sector` instead of the map's.
+    pub(super) fn transferred(&self, sector: usize) -> Option<&'a OwnSky> {
         self.own.get(&sector)
+    }
+
+    /// The sky that `plane` shows instead of the map's.
+    pub(super) fn own(&self, plane: ScenePlane) -> Option<&'a OwnSky> {
+        let mapped = self.mapped.planes.get(&plane);
+        mapped.or_else(|| self.transferred(plane.sector))
     }
 }
 

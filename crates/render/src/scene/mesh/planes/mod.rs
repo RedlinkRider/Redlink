@@ -310,7 +310,7 @@ impl<'a> PlaneBuilder<'a> {
             PlaneKind::Ceiling => (sector.ceiling_height, sector.ceiling_flat),
         };
         let Some(flat) = flat else { return Ok(()) };
-        let own_sky = self.inputs.own_sky(plane.sector);
+        let own_sky = self.inputs.own_sky(plane);
         let drawn = match changing_plane_material(flat, sky, own_sky, pictures)
         {
             Some(material) if changing => Some((material, SurfaceKind::Plane)),
@@ -341,6 +341,7 @@ impl<'a> PlaneBuilder<'a> {
         };
         for piece in &part.pieces {
             if changing {
+                let own_sky = self.inputs.transferred_sky(plane.sector);
                 let own_sky =
                     own_sky.map(|sky| mesh.material_index(sky.material));
                 mesh.plane_batches.push(ScenePlaneBatch {
@@ -362,7 +363,7 @@ impl<'a> PlaneBuilder<'a> {
 }
 
 /// Material for a plane whose projection can change with its flat. `own_sky`
-/// is the sky its sector has instead of the map's; here it is drawn without
+/// is the sky it shows instead of the map's; here it is drawn without
 /// the offsets of its sidedef.
 pub(super) fn changing_plane_material(
     flat: LumpName,
