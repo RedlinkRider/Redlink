@@ -156,7 +156,7 @@ that the action function does not take; the specification has the game stop ther
 
 If a WAD's `GAMECONF` or a patch asks for ID24, the game has ID24's 61 things, such as the ghoul and the tyrant, with their
 states, sprites and sounds. Their pictures and sounds are in `id24res.wad` or Freedoom's `fd24res.wad`; without a picture
-a thing cannot be seen, but is there. What should be see-through is solid. The incinerator and the calamity blade are on
+a thing cannot be seen, but is there. The incinerator and the calamity blade are on
 keys 8 and 9 and burn fuel: 10 in a can, 50 in a tank, 20 with a weapon and 150 at most, or 300 with a backpack. The
 specification names no amounts, so these are Helion's. `IDFA` gives the two only where ID24 is asked for.
 Patches for ID24 can give a weapon a number key and priorities, say when it can be chosen and what the player starts with.
@@ -164,6 +164,11 @@ They can also add weapons and ammunition under numbers of their own. There is ro
 ammunition with the known ones; the log names those that do not fit.
 `Carousel icon` is read, but there is no such menu. New ammunition changes weapons by priority under ID24, as in Helion,
 and by number under MBF21.
+
+Things with Boom's `TRANSLUCENT` flag show what is behind them. They cover 66% of it, Boom's default, unless the WAD
+brings a `TRANMAP`: its table may also make them glow. Redlink mixes true colors by the shares it measures in the table,
+so single colors can differ a little. Boom makes some of Doom's own things translucent, too, such as plasma; here only
+a patch does.
 
 Patches for ID24 may add strings whose names start with `USER_`. The `Pickup` properties say what [an item](../architecture/actors.md)
 gives, and `ID24 Bits` whether it stays and whether a monster rises again. `Min respawn tics`, `Respawn dice` and

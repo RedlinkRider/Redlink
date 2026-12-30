@@ -15,7 +15,7 @@ use redlink_render::{
     CameraPose, MaterialTexels, RenderError, Renderer, RendererSelection,
     SceneAssets, SurfaceSize,
 };
-use redlink_resources::ResourceStore;
+use redlink_resources::{ResourceStore, Translucency};
 
 /// Full-surface 320x200 view.
 const VIEW_TANGENTS_320_200: [f32; 2] = [1.2, 0.625];
@@ -460,4 +460,68 @@ fn a_thing_is_lit_by_the_planes_of_its_sector() {
     assert_eq!(frame.light_on_bodies(&level, closet), Some(150));
     let room = level.thing(level.things().next().unwrap().id).unwrap().sector;
     assert_eq!(frame.light_on_bodies(&level, room), Some(100));
+}
+
+/// How the imp and the stimpack of the room mix with what is behind them,
+/// after `change` to the game.
+fn translucencies(
+    change: impl FnOnce(&mut GameDefinitions),
+) -> Option<[Option<Translucency>; 2]> {
+    let mut renderer = headless_renderer()?;
+    let mut game = GameDefinitions::builtin().clone();
+    change(&mut game);
+    let map = room::map();
+    let profile = RuntimeLevel::start_profile(&map, CompatLevel::Boom);
+    let level = RuntimeLevel::start(
+        &map,
+        profile,
+        Box::leak(Box::new(game)),
+        &|_| None,
+        &[],
+        Default::default(),
+        None,
+    )
+    .unwrap();
+    let mut sprites = sprites_of(&level, &["STIMA0", "TROOA0"]);
+    sprites.upload(&mut renderer, &lit(32)).unwrap();
+    // Both are southwest of the northeast corner.
+    let angle = (-135.0_f64).to_radians();
+    let frame = ThingFrame {
+        camera: CameraPose::from_map(100.0, 100.0, 41.0, angle, 0.0).unwrap(),
+        view_tangents: VIEW_TANGENTS_320_200,
+        water_view: WaterView::Between,
+        plane_heights: &[0.0, 128.0, 0.0, 0.0],
+        sector_lights: &[160, 160],
+        sector_colormaps: &NO_COLORMAPS,
+        interpolation_alpha: 1.0,
+    };
+    sprites.sync(&level, 0, frame, &mut renderer).unwrap();
+    // The things that lie still come first.
+    let [stimpack, imp] = sprites.uploaded[..] else {
+        panic!("saw {:?}", sprites.uploaded);
+    };
+    Some([imp.translucency, stimpack.translucency])
+}
+
+/// Marks the thing with this editor number translucent.
+fn make_translucent(game: &mut GameDefinitions, editor_number: u16) {
+    let number = (1..200)
+        .find(|&it| {
+            game.thing(it).unwrap().editor_number == Some(editor_number)
+        })
+        .unwrap();
+    let mut thing = *game.thing(number).unwrap();
+    thing.flags.translucent = true;
+    game.replace_thing(number, thing);
+}
+
+#[test]
+fn things_with_the_translucent_flag_mix_with_what_is_behind_them() {
+    let usual = Some(Translucency::default());
+    let Some(solid) = translucencies(|_| {}) else { return };
+    assert_eq!(solid, [None, None]);
+    let imp = translucencies(|game| make_translucent(game, 3001));
+    assert_eq!(imp, Some([usual, None]));
+    let stimpack = translucencies(|game| make_translucent(game, 2011));
+    assert_eq!(stimpack, Some([None, usual]));
 }

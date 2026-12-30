@@ -13,6 +13,7 @@ use redlink_engine::{
 use redlink_render::mesh::WaterView;
 use redlink_render::{CameraPose, MaterialTexels, SceneAssets};
 use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
+use redlink_resources::Translucency;
 
 use crate::SectorColormaps;
 use crate::deep_water::lighting_sector;
@@ -290,6 +291,8 @@ pub struct WorldThingSprites {
     cells: Vec<ThingCell>,
     /// Farthest any image reaches sideways from where its thing stands.
     reach: f64,
+    /// How translucent things mix with what is behind them.
+    translucency: Translucency,
 }
 
 impl std::fmt::Debug for WorldThingSprites {
@@ -477,7 +480,10 @@ impl WorldThingSprites {
             light_level,
             colormap,
             fuzz: actor.flags().shadow,
-            translucency: None,
+            translucency: actor
+                .flags()
+                .translucent
+                .then_some(self.translucency),
         })
     }
 

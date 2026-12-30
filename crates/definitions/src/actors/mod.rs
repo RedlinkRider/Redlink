@@ -291,6 +291,9 @@ pub struct ActorFlags {
     pub touchy: bool,
     /// Fights for the player. Source: MBF's `MF_FRIEND`.
     pub friend: bool,
+    /// Drawn mixed with what is behind it, unless `shadow` is set. Source:
+    /// Boom's `MF_TRANSLUCENT`.
+    pub translucent: bool,
     /// Those of MBF21, a word of their own.
     pub mbf21: Mbf21Flags,
     /// Those of ID24, a word of their own.
@@ -370,6 +373,7 @@ impl ActorFlags {
             touchy: bits & 0x1000_0000 != 0,
             bounces: bits & 0x2000_0000 != 0,
             friend: bits & 0x4000_0000 != 0,
+            translucent: bits & 0x8000_0000 != 0,
             mbf21: self.mbf21,
             id24: self.id24,
         }
@@ -460,6 +464,7 @@ impl From<ActorFlags> for u64 {
             (flags.touchy, 0x1000_0000),
             (flags.bounces, 0x2000_0000),
             (flags.friend, 0x4000_0000),
+            (flags.translucent, 0x8000_0000),
         ]
         .into_iter()
         .filter(|&(set, _)| set)

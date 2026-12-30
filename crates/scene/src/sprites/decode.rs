@@ -8,6 +8,7 @@ use redlink_engine::{MapPoint, RuntimeLevel, RuntimeThing};
 use redlink_render::{MaterialTexels, WorldSprite};
 use redlink_resources::{
     IndexedImage, LumpName, MapFormat, Namespace, Palette, ResourceStore,
+    Translucency,
 };
 use tracing::warn;
 
@@ -41,6 +42,7 @@ impl WorldThingSprites {
             next: Vec::new(),
             cells: Vec::new(),
             reach: 0.0,
+            translucency: resources.default_translucency(palette),
         };
         if level.map_format() != Some(MapFormat::Doom) {
             // TODO: Add format-specific thing appearance tables before
@@ -49,9 +51,10 @@ impl WorldThingSprites {
         }
         let mut decoder =
             SpriteDecoder::new(level.definitions(), resources, palette);
+        let usual = result.translucency;
         let placements: Vec<_> = level
             .things()
-            .filter_map(|thing| decoder.placement(level, thing))
+            .filter_map(|thing| decoder.placement(level, thing, usual))
             .collect();
         for placement in placements {
             if level.thing_is_loose(placement.id) {
@@ -136,6 +139,7 @@ impl<'a> SpriteDecoder<'a> {
         &mut self,
         level: &RuntimeLevel,
         thing: &RuntimeThing,
+        usual: Translucency,
     ) -> Option<ThingPlacement> {
         let thing_type = thing.type_id;
         let game = self.game;
@@ -189,7 +193,7 @@ impl<'a> SpriteDecoder<'a> {
                 light_level: sector.light_level,
                 colormap: 0,
                 fuzz: false,
-                translucency: None,
+                translucency: definition.flags.translucent.then_some(usual),
             },
             images,
             bright: first.bright,

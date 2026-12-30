@@ -436,6 +436,7 @@ fn read_flag(flags: &mut ActorFlags, name: &str) {
         "BOUNCES" => &mut flags.bounces,
         "TOUCHY" => &mut flags.touchy,
         "FRIEND" => &mut flags.friend,
+        "TRANSLUCENT" => &mut flags.translucent,
         _ => return,
     };
     *flag = true;
