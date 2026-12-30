@@ -579,6 +579,10 @@ A material with an `opacity` below 1 is mixed with what lies behind it, by a ble
 scene and its solid sprites, tested against the depth buffer without writing it, so sprites show through them and cover
 them as they stand. They write no surface IDs either: the automap gets what lies behind them.
 
+Things are translucent by Boom's `TRANSLUCENT` flag, and single frames by ID24's `Tranmap`, which goes before it.
+`WorldThingSprites` measures the tables once. A weapon in hand is drawn on the screen, over everything else, by a
+pipeline of its own that takes the same shares.
+
 Lines made [translucent](line-specials.md#translucent-lines) have such a material
 (`SceneMaterialKind::TranslucentWall`). Their middle textures are cut where the BSP cuts the line, into the segs the
 original draws, and each part has a batch of its own.

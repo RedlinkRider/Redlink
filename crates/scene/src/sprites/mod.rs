@@ -13,7 +13,7 @@ use redlink_engine::{
 use redlink_render::mesh::WaterView;
 use redlink_render::{CameraPose, MaterialTexels, SceneAssets};
 use redlink_render::{RenderError, Renderer, WorldSprite, WorldSpriteImage};
-use redlink_resources::Translucency;
+use redlink_resources::{LumpName, Translucency};
 
 use crate::SectorColormaps;
 use crate::deep_water::lighting_sector;
@@ -23,12 +23,13 @@ struct SpriteImage {
     offset: [i32; 2],
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct SpriteFrame {
     /// Its picture from each of the eight directions.
     images: [u32; 8],
     duration_tics: u32,
     bright: bool,
+    translucency: Option<Translucency>,
 }
 
 /// Light level that draws a sprite at full brightness.
@@ -174,6 +175,7 @@ impl ThingPlacement {
             images: self.images,
             duration_tics: 0,
             bright: self.bright,
+            translucency: self.sprite.translucency,
         };
         let frame = frame_for_tick(&self.frames, fallback, level_tics);
         WorldSprite {
@@ -183,6 +185,7 @@ impl ThingPlacement {
                 .copied()
                 .unwrap_or(self.sprite.image),
             light_level: if frame.bright { FULL_BRIGHT } else { light_level },
+            translucency: frame.translucency,
             ..self.sprite
         }
     }
@@ -293,6 +296,8 @@ pub struct WorldThingSprites {
     reach: f64,
     /// How translucent things mix with what is behind them.
     translucency: Translucency,
+    /// The same for the tables that single frames name.
+    frame_translucencies: HashMap<LumpName, Translucency>,
 }
 
 impl std::fmt::Debug for WorldThingSprites {
@@ -348,6 +353,14 @@ impl WorldThingSprites {
             })
             .collect();
         renderer.set_world_sprites(&self.uploaded)
+    }
+
+    /// How a frame that names this mixing table mixes with what is behind it,
+    /// as any without one if the table is missing; `None` if no frame names
+    /// it. See the [example](Self).
+    #[must_use]
+    pub fn frame_translucency(&self, table: LumpName) -> Option<Translucency> {
+        self.frame_translucencies.get(&table).copied()
     }
 
     /// Advances spawn pictures, hides collected map pickups and draws every
@@ -480,10 +493,10 @@ impl WorldThingSprites {
             light_level,
             colormap,
             fuzz: actor.flags().shadow,
-            translucency: actor
-                .flags()
-                .translucent
-                .then_some(self.translucency),
+            translucency: state
+                .and_then(|state| state.translucency())
+                .and_then(|table| self.frame_translucency(table))
+                .or(actor.flags().translucent.then_some(self.translucency)),
         })
     }
 

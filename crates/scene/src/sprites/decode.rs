@@ -43,6 +43,7 @@ impl WorldThingSprites {
             cells: Vec::new(),
             reach: 0.0,
             translucency: resources.default_translucency(palette),
+            frame_translucencies: HashMap::new(),
         };
         if level.map_format() != Some(MapFormat::Doom) {
             // TODO: Add format-specific thing appearance tables before
@@ -52,9 +53,22 @@ impl WorldThingSprites {
         let mut decoder =
             SpriteDecoder::new(level.definitions(), resources, palette);
         let usual = result.translucency;
+        let tables: HashSet<_> = level
+            .definitions()
+            .states()
+            .filter_map(|state| state.translucency)
+            .collect();
+        result.frame_translucencies = tables
+            .into_iter()
+            .map(|name| {
+                let own = resources.translucency(name, palette);
+                (name, own.unwrap_or(usual))
+            })
+            .collect();
+        let tables = &result.frame_translucencies;
         let placements: Vec<_> = level
             .things()
-            .filter_map(|thing| decoder.placement(level, thing, usual))
+            .filter_map(|thing| decoder.placement(level, thing, usual, tables))
             .collect();
         for placement in placements {
             if level.thing_is_loose(placement.id) {
@@ -140,6 +154,7 @@ impl<'a> SpriteDecoder<'a> {
         level: &RuntimeLevel,
         thing: &RuntimeThing,
         usual: Translucency,
+        tables: &HashMap<LumpName, Translucency>,
     ) -> Option<ThingPlacement> {
         let thing_type = thing.type_id;
         let game = self.game;
@@ -147,6 +162,11 @@ impl<'a> SpriteDecoder<'a> {
         let spawn = definition.states.spawn;
         let first = game.state(spawn)?;
         let images = self.state_images(first, thing_type)?;
+        let translucency = |state: &State| {
+            let own = state.translucency.and_then(|name| tables.get(&name));
+            let usual = definition.flags.translucent.then_some(usual);
+            own.copied().or(usual)
+        };
         let cycle: Vec<_> = game
             .following_states([spawn])
             .into_iter()
@@ -160,6 +180,7 @@ impl<'a> SpriteDecoder<'a> {
                 images: self.state_images(state, thing_type).unwrap_or(images),
                 duration_tics: u32::try_from(state.tics).unwrap_or(0),
                 bright: state.bright,
+                translucency: translucency(state),
             })
             .collect();
         let Some(sector) = level.sector(thing.sector) else {
@@ -193,7 +214,7 @@ impl<'a> SpriteDecoder<'a> {
                 light_level: sector.light_level,
                 colormap: 0,
                 fuzz: false,
-                translucency: definition.flags.translucent.then_some(usual),
+                translucency: translucency(first),
             },
             images,
             bright: first.bright,

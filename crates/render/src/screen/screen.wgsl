@@ -35,6 +35,8 @@ struct SpriteInput {
     @location(2) rect: vec4<u32>,
     // Palette row, or a gold translation when bit 16 is set.
     @location(3) palette_row: u32,
+    // Shares of the image and of what is behind it: 1 and 0 for a solid one.
+    @location(4) shares: vec2<f32>,
 };
 
 struct VertexOutput {
@@ -43,6 +45,7 @@ struct VertexOutput {
     @location(0) local: vec2<f32>,
     @location(1) @interpolate(flat) rect: vec4<u32>,
     @location(2) @interpolate(flat) palette_row: u32,
+    @location(3) @interpolate(flat) shares: vec2<f32>,
 };
 
 @vertex
@@ -69,6 +72,7 @@ fn vertex_main(
     output.local = local;
     output.rect = sprite.rect;
     output.palette_row = sprite.palette_row;
+    output.shares = sprite.shares;
     return output;
 }
 
@@ -99,7 +103,9 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
     if (input.palette_row & 0x10000u) != 0u {
         return vec4(textureLoad(palette, vec2(gold_translation(index), 0u), 0).rgb, 1.0);
     }
-    return vec4(textureLoad(palette, vec2(index, input.palette_row), 0).rgb, 1.0);
+    let color = textureLoad(palette, vec2(index, input.palette_row), 0).rgb;
+    // Blended by adding the scene times one minus alpha.
+    return vec4(color * input.shares.x, 1.0 - input.shares.y);
 }
 
 // An invisible player's weapon shows the scene behind it, shifted and

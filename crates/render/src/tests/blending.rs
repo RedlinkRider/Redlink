@@ -6,8 +6,8 @@ use redlink_resources::{MapNode, MapNodeChild, Translucency};
 
 use crate::{
     BlendOrder, HeightLimit, RendererSelection, SceneBatch, SceneColormap,
-    SceneMaterial, SceneUpload, SceneVertex, SurfaceKind, SurfaceSize,
-    WorldSprite, WorldSpriteImage,
+    SceneMaterial, SceneUpload, SceneVertex, ScreenImage, ScreenShade,
+    ScreenSprite, SurfaceKind, SurfaceSize, WorldSprite, WorldSpriteImage,
 };
 
 type Renderer = crate::Renderer<'static>;
@@ -243,4 +243,23 @@ fn translucent_walls_blend_far_to_near_over_walls_and_sprites() {
             }
         }
     }
+
+    // So does a weapon in front of everything.
+    renderer.set_world_sprites(&[]).unwrap();
+    renderer.set_camera(south, [0.0, 0.0, -1.0], 0).unwrap();
+    let texels = [SPRITE as u8, 255];
+    let image = ScreenImage { width: 1, height: 1, texels: &texels };
+    renderer.set_screen_images(&[image], &colormap()).unwrap();
+    let weapon = ScreenSprite {
+        image: 0,
+        position: [0.0; 2],
+        scale: [400.0, 200.0],
+        shade: ScreenShade::Translucent(0, usual),
+        framed: false,
+    };
+    renderer.set_screen_sprites(&[weapon]).unwrap();
+    assert_shows(&mut renderer, &[SPRITE, RED, GREEN, NORTH_WALL]);
+    let solid = ScreenSprite { shade: ScreenShade::Colormap(0), ..weapon };
+    renderer.set_screen_sprites(&[solid]).unwrap();
+    assert_shows(&mut renderer, &[SPRITE]);
 }

@@ -284,7 +284,7 @@ pub struct ScreenSprite {
 }
 
 /// How a screen image is coloured.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum ScreenShade {
     /// The plain palette, as for the status bar and menus.
     #[default]
@@ -292,6 +292,9 @@ pub enum ScreenShade {
     /// A colormap row of the lit palette rows uploaded after the plain
     /// palette, as for the weapon.
     Colormap(u32),
+    /// As `Colormap` with this row, mixed with what is behind it, as for a
+    /// weapon whose frame says so. Source: ID24's `Tranmap`.
+    Translucent(u32, Translucency),
     /// Translate the Doom font red shades into the plain palette’s gold shades.
     GoldTranslation,
     /// Fuzz over the scene, as for an invisible player's weapon; plain

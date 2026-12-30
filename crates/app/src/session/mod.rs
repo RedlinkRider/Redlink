@@ -785,14 +785,18 @@ impl Session {
             runtime.interpolation_alpha(),
             self.accessibility.weapon_bob_scale(),
         );
+        let position = crate::weapon_sprite::weapon_position(
+            screen_width,
+            screen_blocks,
+            offset.map(|offset| offset as f32),
+        );
         crate::weapon_sprite::append(
             self.screen_sprites.next(),
             pictures,
             &weapon,
             light,
-            offset,
-            screen_width,
-            screen_blocks,
+            position,
+            |table| self.world_things.as_ref()?.frame_translucency(table),
         );
     }
 

@@ -6,7 +6,7 @@ use super::{
     direction_index, frame_for_tick, sprite_in_view, world_position,
 };
 use crate::SectorColormaps;
-use redlink_definitions::GameDefinitions;
+use redlink_definitions::{GameDefinitions, State};
 use redlink_engine::{
     CompatLevel, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, World,
 };
@@ -15,7 +15,7 @@ use redlink_render::{
     CameraPose, MaterialTexels, RenderError, Renderer, RendererSelection,
     SceneAssets, SurfaceSize,
 };
-use redlink_resources::{ResourceStore, Translucency};
+use redlink_resources::{LumpName, ResourceStore, Translucency};
 
 /// Full-surface 320x200 view.
 const VIEW_TANGENTS_320_200: [f32; 2] = [1.2, 0.625];
@@ -72,6 +72,7 @@ fn spawn_animation_uses_level_tics_and_loops_after_its_frame_durations() {
         images: [image; 8],
         duration_tics,
         bright,
+        translucency: None,
     };
     let frames = [frame(3, 6, false), frame(8, 4, true)];
     let fallback = frame(1, 0, false);
@@ -225,9 +226,13 @@ fn sprite_wad(names: &[&str]) -> Vec<u8> {
     let mut lumps = vec![("PLAYPAL", vec![0; 768]), ("S_START", vec![])];
     lumps.extend(names.iter().map(|name| (*name, picture.clone())));
     lumps.push(("S_END", vec![]));
+    wad_of(&lumps)
+}
+
+fn wad_of(lumps: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let mut directory = Vec::new();
     let mut data: Vec<u8> = Vec::new();
-    for (name, bytes) in &lumps {
+    for (name, bytes) in lumps {
         directory.extend((12 + data.len() as u32).to_le_bytes());
         directory.extend((bytes.len() as u32).to_le_bytes());
         let mut field = [0; 8];
@@ -482,7 +487,16 @@ fn translucencies(
         None,
     )
     .unwrap();
-    let mut sprites = sprites_of(&level, &["STIMA0", "TROOA0"]);
+    let mut resources = ResourceStore::new();
+    let pictures = sprite_wad(&["STIMA0", "TROOA0"]);
+    resources.mount_wad_bytes("test.wad", pictures).unwrap();
+    // Shows only what is behind, in a palette of greys.
+    let table = (0..=255).flat_map(|back| [back; 256]).collect();
+    let greys = (0..=255).flat_map(|grey| [grey; 3]).collect();
+    let lumps = [("GLASS", table), ("PLAYPAL", greys)];
+    resources.mount_wad_bytes("table.wad", wad_of(&lumps)).unwrap();
+    let (_, palette) = resources.decode_game_palettes().unwrap();
+    let mut sprites = WorldThingSprites::decode(&resources, &level, &palette);
     sprites.upload(&mut renderer, &lit(32)).unwrap();
     // Both are southwest of the northeast corner.
     let angle = (-135.0_f64).to_radians();
@@ -524,4 +538,27 @@ fn things_with_the_translucent_flag_mix_with_what_is_behind_them() {
     assert_eq!(imp, Some([usual, None]));
     let stimpack = translucencies(|game| make_translucent(game, 2011));
     assert_eq!(stimpack, Some([None, usual]));
+}
+
+/// Lets the first frame of the thing with this editor number name `table`.
+fn name_table(game: &mut GameDefinitions, editor_number: u16, table: &str) {
+    let spawn = game.map_thing(editor_number).unwrap().states.spawn;
+    let translucency = Some(LumpName::parse(table).unwrap());
+    let state = State { translucency, ..*game.state(spawn).unwrap() };
+    game.replace_state(spawn, state);
+}
+
+#[test]
+fn a_frame_mixes_as_the_table_it_names_says() {
+    let glass = Some(Translucency { front: 0.0, back: 1.0 });
+    let both = translucencies(|game| {
+        make_translucent(game, 3001);
+        name_table(game, 3001, "GLASS");
+        name_table(game, 2011, "GLASS");
+    });
+    let Some(both) = both else { return };
+    assert_eq!(both, [glass; 2]);
+    // One that is missing counts as the usual one.
+    let missing = translucencies(|game| name_table(game, 2011, "NOTHING"));
+    assert_eq!(missing, Some([None, Some(Translucency::default())]));
 }

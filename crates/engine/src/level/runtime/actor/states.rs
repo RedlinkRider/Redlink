@@ -2,7 +2,7 @@
 
 use redlink_definitions::actors::{ActionFunction, ActorClass, StateLabel};
 use redlink_definitions::{
-    ActorDefinition, GameDefinitions, State, StateArguments, StateId,
+    ActorDefinition, GameDefinitions, LumpName, State, StateArguments, StateId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -174,6 +174,14 @@ impl ActorState {
     #[must_use]
     pub fn is_bright(&self) -> bool {
         self.numbered().is_some_and(|state| state.bright)
+    }
+
+    /// The lump that says how this state mixes with what is behind it, if it
+    /// has one of its own. Source: ID24's `Tranmap`. See the
+    /// [example](Self).
+    #[must_use]
+    pub fn translucency(&self) -> Option<LumpName> {
+        self.numbered()?.translucency
     }
 
     /// Action function this state runs on entry. See the [example](Self).

@@ -286,6 +286,7 @@ Extended DeHackEd patches and custom translucency tables are still unsupported.
   order and with monsters and items behind them.
 - Things that a patch marks `TRANSLUCENT` show what is behind them, as in Eviternity II and Dominus
   Diabolicus. If the WAD brings a `TRANMAP`, they mix as it says and may glow.
+  Frames can name a table of their own with ID24's `Tranmap`.
 
 - Draw the skies that MBF's lines 271 and 272 give single sectors, with their offsets, scrolling and
   animation, in every sky mode.

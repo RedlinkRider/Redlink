@@ -92,7 +92,7 @@ What they use comes first, the rest of the specification after it:
   - [x] Weapons and ammunition that a patch adds.
 - [ ] **See-through things**, once step 8 is done.
   - [x] The `TRANSLUCENT` flag, with the WAD's `TRANMAP`.
-  - [ ] `Tranmap` of frames.
+  - [x] `Tranmap` of frames.
   - [ ] The tables that see-through lines name.
 - [ ] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.
 - [ ] **10. Screens.** Finales, `DEMOLOOP`, translations, `SBARDEF` status bars and interlevel lumps.

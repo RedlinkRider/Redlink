@@ -59,6 +59,7 @@ struct GpuSprite {
     scale: [f32; 2],
     rect: [u32; 4],
     palette_row: u32,
+    shares: [f32; 2],
 }
 
 #[repr(C)]
@@ -270,17 +271,23 @@ impl ScreenRenderer {
                 }
                 let palette_row = match sprite.shade {
                     ScreenShade::GoldTranslation => Some(0x10000),
-                    ScreenShade::Colormap(row) => {
+                    ScreenShade::Colormap(row)
+                    | ScreenShade::Translucent(row, _) => {
                         row.checked_add(1).filter(|row| *row < palette_rows)
                     }
                     ScreenShade::Plain | ScreenShade::Fuzz => Some(0),
                 }
                 .ok_or(RenderError::InvalidScreenSprite)?;
+                let shares = match sprite.shade {
+                    ScreenShade::Translucent(_, it) => [it.front, it.back],
+                    _ => [1.0, 0.0],
+                };
                 Ok(GpuSprite {
                     position: sprite.position,
                     scale: sprite.scale,
                     rect: *rect,
                     palette_row,
+                    shares,
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -290,8 +297,12 @@ impl ScreenRenderer {
         self.runs.clear();
         for (index, sprite) in (0..self.sprites.count()).zip(sprites) {
             let fuzz = sprite.shade == ScreenShade::Fuzz;
-            let in_view =
-                fuzz || matches!(sprite.shade, ScreenShade::Colormap(_));
+            let in_view = matches!(
+                sprite.shade,
+                ScreenShade::Fuzz
+                    | ScreenShade::Colormap(_)
+                    | ScreenShade::Translucent(..)
+            );
             let framed = sprite.framed;
             match self.runs.last_mut() {
                 Some(run)

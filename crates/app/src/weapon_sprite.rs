@@ -5,7 +5,7 @@ use redlink_engine::{ActorState, PlayerWeapon};
 use redlink_render::{
     ScreenShade, ScreenSprite, SurfaceKind, classic_colormap_row,
 };
-use redlink_resources::{LumpName, Namespace, ResourceStore};
+use redlink_resources::{LumpName, Namespace, ResourceStore, Translucency};
 
 use crate::screen::ScreenPictures;
 
@@ -64,53 +64,49 @@ pub(crate) struct WeaponLight {
     pub(crate) fuzz: bool,
 }
 
-/// Appends the weapon and its flash, moved by the offset, in the view of `screen_blocks` on a
-/// screen `screen_width` wide: centred, and scaled with a reduced view, as
-/// `pspritescale` does. The renderer clips them to the view.
+/// Appends the weapon and its flash at a [`weapon_position`]. The renderer
+/// clips them to the view. `translucency` says how a frame that names a
+/// mixing table mixes with the view.
 pub(crate) fn append(
     output: &mut Vec<ScreenSprite>,
     pictures: &ScreenPictures,
     weapon: &PlayerWeapon,
     light: WeaponLight,
-    [offset_x, offset_y]: [f64; 2],
-    screen_width: f32,
-    screen_blocks: u8,
+    (draw_at, scale): ([f32; 2], f32),
+    translucency: impl Fn(LumpName) -> Option<Translucency>,
 ) {
-    let (draw_at, scale) = weapon_position(
-        screen_width,
-        screen_blocks,
-        [offset_x as f32, offset_y as f32],
-    );
     for state in std::iter::once(weapon.state())
         .chain(weapon.flash().filter(|_| light.flash))
     {
         let Some(picture) = frame_picture(pictures, state) else { continue };
+        let row = light.fixed_colormap.map_or_else(
+            || {
+                light.first_row
+                    + weapon_colormap_row(
+                        state.is_bright(),
+                        light.light_level,
+                        light.light_steps,
+                    )
+            },
+            u32::from,
+        );
         output.push(ScreenSprite {
-            shade: if light.fuzz {
-                ScreenShade::Fuzz
-            } else {
-                ScreenShade::Colormap(light.fixed_colormap.map_or_else(
-                    || {
-                        light.first_row
-                            + weapon_colormap_row(
-                                state.is_bright(),
-                                light.light_level,
-                                light.light_steps,
-                            )
-                    },
-                    u32::from,
-                ))
+            shade: match state.translucency().and_then(&translucency) {
+                _ if light.fuzz => ScreenShade::Fuzz,
+                Some(shares) => ScreenShade::Translucent(row, shares),
+                None => ScreenShade::Colormap(row),
             },
             ..picture.sprite_at(draw_at, scale)
         });
     }
 }
 
-/// Where a weapon picture's origin is drawn and its scale: classic
+/// Where a weapon picture's origin is drawn, moved by the offset, and its
+/// scale, on a screen `screen_width` wide: classic
 /// `R_DrawPSprite` places it relative to the middle of the view, as on a 320
 /// by 200 view, scaled by the reduced view's size. The view's middle is
 /// above the status bar below `screen_blocks` 11.
-fn weapon_position(
+pub(crate) fn weapon_position(
     screen_width: f32,
     screen_blocks: u8,
     [offset_x, offset_y]: [f32; 2],
