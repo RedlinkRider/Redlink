@@ -73,6 +73,7 @@ What they use comes first, the rest of the specification after it:
   - [x] Any wall texture on a floor and any flat on a wall. MAP04, MAP22 and MAP33 of Eye Juice Mixtape and the
     specification's test map were refused without it. On MAP04 and MAP33 a flat is found nowhere at all.
   - [x] 2048 to 2056: shifted and turned flats of floors and ceilings.
+  - [x] 2069 to 2074: exits that reset the inventory.
 - [ ] **8. `ID24HACKED`.** The new weapons and ammunition first, then the new things and fields. Extends the [patch
   reader](../architecture/resources.md#redlink-resources).
 - [ ] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.

@@ -94,8 +94,7 @@ impl RuntimeLine {
 }
 
 fn can_be_boss_action(line: &RuntimeLine) -> bool {
-    let has_target =
-        line.tag != 0 || matches!(line.special.action, LineAction::Exit(_));
+    let has_target = line.tag != 0 || line.special.action.exits();
     line.works_by_itself()
         && has_target
         && !matches!(line.special.action, LineAction::Teleport(_))

@@ -1,4 +1,5 @@
 use super::World;
+use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::{
     BeholdPower, ExitKind, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel,
     SimulationRate, TicInput,
@@ -294,6 +295,47 @@ fn a_body_sliding_over_an_exit_starts_the_next_level_fresh() {
     )
     .unwrap();
     assert_eq!(next.inventory(), fresh);
+}
+
+#[test]
+fn a_reset_exit_leaves_the_inventory_behind_if_it_comes_first() {
+    for (specials, resets) in [([2069, 52], true), ([52, 2069], false)] {
+        let at = |x| (point(x, 512.), point(x, -512.), Some(0), Some(0), 0);
+        let mut level = RuntimeLevel::test_level(
+            &[(0., 128.)],
+            &[at(0.), at(1.)],
+            point(-20., 0.),
+        );
+        level.set_test_profile(CompatibilityProfile::new(
+            GameFamily::Doom,
+            CompatLevel::Id24,
+        ));
+        for (line, special) in specials.into_iter().enumerate() {
+            level.set_test_line_special(line, special);
+        }
+        let mut body = PlayerBody::spawn(&level).unwrap();
+        let fresh = body.inventory();
+        body.give_all_weapons(true);
+        body.apply_damage(30);
+        body.thrust([12., 0.]);
+        let mut world = World::new(level, body);
+
+        let step = SimulationRate::DEFAULT.step_seconds();
+        let exit = (0..35).find_map(|_| {
+            world.advance(PlayerCommand::default(), false, step).exit_request
+        });
+        assert_eq!(exit, Some(ExitKind::Normal));
+        // The status bar keeps showing it until the level is gone.
+        let carried = world.body().inventory();
+        assert!(carried.health() < 100);
+        let next = PlayerBody::spawn_with_inventory(
+            world.level(),
+            world.body().inventory_for_next_level(),
+        )
+        .unwrap();
+        let expected = if resets { fresh } else { carried.for_next_level() };
+        assert_eq!(next.inventory(), expected);
+    }
 }
 
 /// Source: `G_Ticker` handles `ga_completed` before another tic runs.

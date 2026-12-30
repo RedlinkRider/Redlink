@@ -412,6 +412,24 @@ fn lines_1024_to_1026_scroll_under_mbf21_s_rules() {
 }
 
 #[test]
+fn id24_s_exits_reset_the_inventory_under_mbf21_s_rules_too() {
+    use Activation::{Gun, Switch, Walk};
+    for (first, kind) in [(2069, ExitKind::Normal), (2072, ExitKind::Secret)] {
+        for (number, activation) in (first..).zip([Walk, Switch, Gun]) {
+            for level in [CompatLevel::Mbf21, CompatLevel::Id24] {
+                let exit = line(number, level);
+                assert_eq!(exit.action, LineAction::ResetExit(kind));
+                let trigger = exit.trigger.unwrap();
+                assert_eq!(trigger.activation, activation, "line {number}");
+                assert!(!trigger.repeatable && !trigger.monsters);
+            }
+            let mbf = line(number, CompatLevel::Mbf);
+            assert_eq!(mbf.action, LineAction::Unknown);
+        }
+    }
+}
+
+#[test]
 fn lines_224_to_226_push_under_boom_rules() {
     for (number, action) in [
         (224, PushAction::Wind),

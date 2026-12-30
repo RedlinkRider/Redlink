@@ -3,12 +3,15 @@
 //! The numbers and what they do are facts from the ID24 specification, version
 //! 0.99.2 (`Mapping_Additions.md`).
 
-use super::{FlatPlacement, LineAction, LineSpecial, PlacedFlats};
+use super::doom::{self, Class};
+use super::{
+    ExitKind, FlatPlacement, LineAction, LineSpecial, PlacedFlats, Trigger,
+};
 
 /// Translates a numbered line special that ID24 added. `None` for any other
 /// number.
 pub(super) fn numbered_line_special(raw: i32) -> Option<LineSpecial> {
-    let action = match raw {
+    let (trigger, action) = match raw {
         2048..=2056 => {
             let flats = match (raw - 2048) % 3 {
                 0 => PlacedFlats::Floor,
@@ -20,9 +23,26 @@ pub(super) fn numbered_line_special(raw: i32) -> Option<LineSpecial> {
                 2051..=2053 => FlatPlacement::Turn,
                 _ => FlatPlacement::ShiftAndTurn,
             };
-            LineAction::PlaceFlats(flats, placement)
+            (None, LineAction::PlaceFlats(flats, placement))
+        }
+        2069..=2074 => {
+            let (exit, class) = match raw {
+                2069..=2071 => (ExitKind::Normal, raw - 2069),
+                _ => (ExitKind::Secret, raw - 2072),
+            };
+            (Some(once(class)), LineAction::ResetExit(exit))
         }
         _ => return None,
     };
-    Some(LineSpecial { raw, trigger: None, action })
+    Some(LineSpecial { raw, trigger, action })
+}
+
+/// The trigger of the first, second and third line of three that work once.
+const fn once(line: i32) -> Trigger {
+    let class = match line {
+        0 => Class::W1,
+        1 => Class::S1,
+        _ => Class::G1,
+    };
+    doom::trigger(class, false)
 }

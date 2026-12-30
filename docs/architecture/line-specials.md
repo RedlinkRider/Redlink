@@ -214,7 +214,9 @@ same. A player without room there, a monster and a voodoo doll arrive on the lin
 
 Classic exits 11 and 51 request the normal and secret routes on switch use and consume the switch. Walk exits 52 and 124
 request those routes without clearing the line. Boom's 197 and 198 request them when the player shoots the line, and
-are consumed. The engine retains the first request until the host consumes it. The app
+are consumed. ID24's 2069 to 2074 (crossed, used or shot, each once, to the next or the secret map) also leave behind
+what the player carries, who starts the next map as in a new game. The status bar shows the old inventory until the
+level is gone. The engine retains the first request until the host consumes it. The app
 freezes simulation and releases the active map scene as soon as it accepts a campaign exit, then advances the profile's
 intermission and mounted-resource map transition. It keeps the final intermission page visible while the next map loads.
 
@@ -452,6 +454,9 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
     the sector bit.
 * **Implemented**: classic linedef lighting over player crossing or switch use, as listed above. Engine tests cover the
   brightness settings, slow strobe and sector special clearing, and a light button with no target.
+* **Implemented**: exits that reset the inventory, ID24's 2069 to 2074.
+  * Evidence: `specials/decode/tests.rs` covers the lines, `world/tests.rs` what the player takes along, and
+    `actors/boss_death/tests.rs` such an exit as a boss action.
 * **Unsupported**: Heretic, Hexen, Strife and UDMF special numbering. Their specials translate to `Unknown`.
 
 ## References and provenance

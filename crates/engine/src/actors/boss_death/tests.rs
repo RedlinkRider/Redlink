@@ -209,13 +209,16 @@ fn a_wads_boss_action_waits_for_the_last_of_its_thing() {
 #[test]
 fn boss_actions_that_cannot_work_are_left_out() {
     let boom = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Boom);
-    let kept = |special, tag| {
+    let kept_by = |profile, special, tag| {
         let (mut level, _) = boss_room("MAP01", &[]);
-        level.set_test_profile(boom);
+        level.set_test_profile(profile);
         let action = action(Boss::Thing(22), special, tag);
         level.set_boss_actions("MAP01", &[action]);
         level.boss_actions == [action]
     };
+    let kept = |special, tag| kept_by(boom, special, tag);
+    let id24 = CompatibilityProfile::new(GameFamily::Doom, CompatLevel::Id24);
+    assert!(kept_by(id24, 2070, 0) && !kept(2070, 0));
     // Used, crossed and generalized lines work.
     for special in [LOWER_FLOOR, 38, 24_792] {
         assert!(kept(special, 5), "{special}");

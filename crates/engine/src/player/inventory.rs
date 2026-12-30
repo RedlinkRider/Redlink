@@ -188,9 +188,14 @@ impl PlayerInventory {
     #[must_use]
     pub fn for_next_level(self) -> Self {
         if self.health == 0 {
-            return Self::new(self.game.0);
+            return self.for_new_game();
         }
         Self { powers: PlayerPowers::new(), pending_weapon: None, ..self }
+    }
+
+    /// What the player starts a new game of the same definitions with.
+    pub(super) const fn for_new_game(self) -> Self {
+        Self::new(self.game.0)
     }
 
     /// Whether the god mode cheat is on. See the [example](Self).

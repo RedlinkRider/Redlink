@@ -749,6 +749,9 @@ pub enum LineAction {
     Teleport(TeleportAction),
     /// Request a normal or secret exit.
     Exit(ExitKind),
+    /// Request an exit that takes away what the player carries, health
+    /// included. Source: ID24's lines 2069 to 2074.
+    ResetExit(ExitKind),
     /// Start elevators, which move floor and ceiling together.
     Elevator(ElevatorTarget),
     /// Start a platform action.
@@ -788,6 +791,11 @@ pub enum LineAction {
 }
 
 impl LineAction {
+    /// Whether the line ends the level.
+    pub(crate) const fn exits(self) -> bool {
+        matches!(self, Self::Exit(_) | Self::ResetExit(_))
+    }
+
     /// Whether the line lets floors carry what stands on them.
     pub(crate) const fn carries(self) -> bool {
         matches!(

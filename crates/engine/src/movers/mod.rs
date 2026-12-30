@@ -102,6 +102,9 @@ pub struct SectorMovers {
     /// Not saved: every tic takes it.
     #[serde(skip)]
     exit: Option<ExitKind>,
+    /// Whether `exit` takes away what the player carries. Not saved, as `exit`.
+    #[serde(skip)]
+    exit_resets: bool,
     /// The lock the player last met without its key. Not saved: every tic
     /// takes it.
     #[serde(skip)]
@@ -133,6 +136,7 @@ impl SectorMovers {
             pushers: Pushers::new(level),
             switches: Switches::default(),
             exit: None,
+            exit_resets: false,
             refused_lock: None,
             steps: 0,
             previous_planes: level.sectors().map(plane_heights).collect(),
@@ -296,6 +300,18 @@ impl SectorMovers {
         self.exit.get_or_insert(kind);
     }
 
+    /// Asks for the level to end, and for the player to start the next one with
+    /// nothing. The first request of a tic stands.
+    pub(crate) fn request_reset_exit(&mut self, kind: ExitKind) {
+        self.exit_resets |= self.exit.is_none();
+        self.request_exit(kind);
+    }
+
+    /// Whether the exit requested takes away what the player carries.
+    pub(crate) const fn exit_resets(&self) -> bool {
+        self.exit_resets
+    }
+
     /// Whether the level is about to end.
     pub(crate) const fn is_exit_requested(&self) -> bool {
         self.exit.is_some()
@@ -303,6 +319,7 @@ impl SectorMovers {
 
     /// Consumes the first exit requested since the last call.
     pub(crate) fn take_exit_request(&mut self) -> Option<ExitKind> {
+        self.exit_resets = false;
         self.exit.take()
     }
 

@@ -178,6 +178,10 @@ pub struct PlayerBody {
     tic_builder: TicCommandBuilder,
     keys: PlayerKeys,
     inventory: PlayerInventory,
+    /// Whether the exit just taken leaves the inventory behind. Not saved: no
+    /// game is saved between the exit and the next level.
+    #[serde(skip)]
+    loses_inventory: bool,
     /// Whether the player's centre is in an exit sector, where no damage
     /// takes the last point of health. Source: `P_DamageMobj`.
     in_exit_sector: bool,
@@ -310,6 +314,7 @@ impl PlayerBody {
             tic_builder: TicCommandBuilder::default(),
             keys: PlayerKeys::default(),
             inventory,
+            loses_inventory: false,
             in_exit_sector: false,
             absolute_god_mode: false,
             damage_count: 0,
@@ -335,11 +340,22 @@ impl PlayerBody {
     }
 
     /// Inventory carried into the next level after level-local power effects
-    /// expire. Key cards stay behind, as in `G_PlayerFinishLevel`.
+    /// expire. Key cards stay behind, as in `G_PlayerFinishLevel`. An exit
+    /// that resets the inventory leaves what a new game starts with.
     /// See the [example](Self).
     #[must_use]
     pub fn inventory_for_next_level(self) -> PlayerInventory {
-        self.inventory.for_next_level()
+        if self.loses_inventory {
+            self.inventory.for_new_game()
+        } else {
+            self.inventory.for_next_level()
+        }
+    }
+
+    /// Leaves the inventory behind at the exit just taken. It shows until the
+    /// level is gone.
+    pub(crate) const fn lose_inventory_at_exit(&mut self) {
+        self.loses_inventory = true;
     }
 
     /// Checks the carried cards and skulls against a door lock.

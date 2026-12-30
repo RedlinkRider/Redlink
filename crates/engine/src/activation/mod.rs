@@ -240,7 +240,7 @@ impl SectorMovers {
         else {
             return;
         };
-        if matches!(special.action, LineAction::Exit(_))
+        if special.action.exits()
             && walker.is_some_and(|body| !body.is_alive())
             && !level.profile().dead_players_exit()
         {
@@ -331,6 +331,10 @@ impl SectorMovers {
             }
             LineAction::Exit(kind) => {
                 self.request_exit(kind);
+                UseOutcome::ExitRequested { line, kind }
+            }
+            LineAction::ResetExit(kind) => {
+                self.request_reset_exit(kind);
                 UseOutcome::ExitRequested { line, kind }
             }
             LineAction::Door(door) => match door.target {
