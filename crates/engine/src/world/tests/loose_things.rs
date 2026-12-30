@@ -245,7 +245,8 @@ fn a_monster_drops_its_item_whatever_editor_number_a_patch_gives_it() {
     world.level_mut().damage_actor(zombieman, 20, None);
     let drop = actor(&world, 9_001).unwrap();
     assert!(drop.is_dropped());
-    assert_eq!(drop.pickup(game), Some(crate::DoomPickupKind::BulletClip));
+    let gives = drop.pickup(game).map(|it| it.by_sprite);
+    assert_eq!(gives, Some(crate::DoomPickupKind::BulletClip));
     // It goes through its states like any other item.
     run(&mut world, 22);
     assert!(actor(&world, 9_001).is_none());

@@ -4,6 +4,7 @@ use super::*;
 use crate::BeholdPower;
 
 mod damage;
+mod item_fields;
 mod movement;
 mod pickups;
 mod slide;

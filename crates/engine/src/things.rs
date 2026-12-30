@@ -1,8 +1,8 @@
 //! What touching the items of a map gives.
 
 use crate::specials::{KeyColor, KeyItem};
-use redlink_definitions::GameDefinitions;
-use redlink_definitions::actors::WeaponType;
+use redlink_definitions::actors::{Id24Flag, WeaponType};
+use redlink_definitions::{ActorDefinition, GameDefinitions, ItemPickup};
 
 /// A classic pickup with an implemented inventory effect.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -86,7 +86,7 @@ pub fn doom_pickup_kind(
 }
 
 /// What touching an item that shows `sprite`, by its original name, gives.
-pub(crate) fn pickup_of_sprite(sprite: &str) -> Option<DoomPickupKind> {
+fn pickup_of_sprite(sprite: &str) -> Option<DoomPickupKind> {
     Some(match sprite {
         "ARM1" => DoomPickupKind::GreenArmor,
         "ARM2" => DoomPickupKind::BlueArmor,
@@ -120,6 +120,31 @@ pub(crate) fn pickup_of_sprite(sprite: &str) -> Option<DoomPickupKind> {
         "SGN2" => DoomPickupKind::Weapon(WeaponType::SuperShotgun),
         _ => return None,
     })
+}
+
+/// An item as the player touches it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct TouchedItem {
+    /// What it gives by its sprite.
+    pub(crate) by_sprite: DoomPickupKind,
+    pub(crate) fields: ItemPickup,
+    /// Whether it lies there for good.
+    pub(crate) stays: bool,
+}
+
+impl TouchedItem {
+    /// `sprite` is the original name of what the item shows now. `None` if it
+    /// is a key or nothing to pick up.
+    pub(crate) fn new(
+        thing: &ActorDefinition,
+        sprite: Option<&str>,
+    ) -> Option<Self> {
+        Some(Self {
+            by_sprite: pickup_of_sprite(sprite?)?,
+            fields: thing.pickup,
+            stays: thing.flags.id24.has(Id24Flag::StaysInSinglePlayer),
+        })
+    }
 }
 
 /// The key that an editor number places. Source: `P_TouchSpecialThing`.

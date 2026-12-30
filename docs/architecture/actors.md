@@ -156,6 +156,10 @@ An item that is shootable or has such states stays an item, but is a loose thing
 goes through the states and gives what its current picture stands for, as in `P_TouchSpecialThing`. Dropped items do the
 same. An item whose states end is gone.
 
+A patch for ID24 can give an item a message, sound and flash of its own (`TouchedItem`). An item with
+`SPECIALSTAYSSINGLE` stays; a weapon or key that stays is taken only if the player lacks it. This follows Helion, as the
+specification leaves it open.
+
 Hitscan action functions name `BulletPuff` and `Blood` among the classes they spawn, so their pictures load with the
 attacker or weapon. The engine spawns the actors of a map from these definitions.
 

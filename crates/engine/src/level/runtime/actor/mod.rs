@@ -7,7 +7,7 @@ use super::{
     SightBody, SkillLevel,
 };
 use crate::level::PositionQueryInput;
-use crate::things::{DoomPickupKind, doom_pickup_kind, pickup_of_sprite};
+use crate::things::TouchedItem;
 use redlink_definitions::actors::{ActorFlags, StateLabel};
 use redlink_definitions::{ActorDefinition, GameDefinitions, ThingGroups};
 use serde::{Deserialize, Serialize};
@@ -369,17 +369,20 @@ impl RuntimeActor {
     /// What the player gets by touching this actor, if it is an item, dropped
     /// or loose. One with states gives what it shows now. Source:
     /// `P_TouchSpecialThing`.
-    pub(crate) fn pickup(
-        &self,
-        game: &GameDefinitions,
-    ) -> Option<DoomPickupKind> {
+    pub(crate) fn pickup(&self, game: &GameDefinitions) -> Option<TouchedItem> {
         let Some(state) = self.state else {
-            return doom_pickup_kind(game, self.type_id?);
+            let item = game.static_thing(self.type_id?)?;
+            let sprite = game.state(item.states.spawn)?.sprite;
+            return TouchedItem::new(
+                item,
+                GameDefinitions::original_sprite(sprite),
+            )
+            .filter(|_| item.flags.special);
         };
         if !self.flags.special {
             return None;
         }
-        pickup_of_sprite(state.original_sprite()?)
+        TouchedItem::new(state.definition(), state.original_sprite())
     }
 
     /// This actor's own flags. Those of its class are only the first ones.

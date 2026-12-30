@@ -406,7 +406,11 @@ impl RuntimeLevel {
     }
 
     #[cfg(test)]
-    pub(crate) fn set_test_key(&mut self, position: MapPoint, type_id: u16) {
+    pub(crate) fn set_test_key(
+        &mut self,
+        position: MapPoint,
+        type_id: u16,
+    ) -> RuntimeThingId {
         let sector = self.point_sector(position).unwrap();
         let (color, item) =
             crate::things::key_kind(self.definitions(), type_id).unwrap();
@@ -421,5 +425,6 @@ impl RuntimeLevel {
             sector,
         });
         self.keys.push(KeyPickup { id, position, sector, color, item });
+        id
     }
 }

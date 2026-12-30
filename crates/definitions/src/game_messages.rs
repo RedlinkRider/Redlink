@@ -18,6 +18,9 @@ use crate::GameDefinitions;
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GameMessage {
+    /// The string with this source name, which a patch gives an item. Source:
+    /// ID24's `Pickup message`.
+    Named(&'static str),
     /// Message for picking up green armor.
     GreenArmor,
     /// Message for picking up blue armor.
@@ -306,6 +309,7 @@ impl GameMessage {
 
     const fn source_name(self) -> &'static str {
         match self {
+            Self::Named(name) => name,
             Self::GreenArmor => "GOTARMOR",
             Self::BlueArmor => "GOTMEGA",
             Self::HealthBonus => "GOTHTHBONUS",

@@ -1,9 +1,10 @@
 //! Player contacts with pickups and crossed linedefs.
 
 use redlink_definitions::SoundEffect;
+use redlink_definitions::actors::Id24Flag;
 use std::ops::ControlFlow;
 
-use redlink_definitions::GameMessage;
+use redlink_definitions::{GameDefinitions, GameMessage, ItemPickup};
 
 use super::{PlayerBody, PlayerCommand, offset_between};
 use crate::level::line_trace::body_crossings;
@@ -12,10 +13,8 @@ use crate::level::{
     RuntimeLevel, RuntimeThing, RuntimeThingId,
 };
 use crate::specials::{KeyColor, KeyItem};
-use crate::things::{DoomPickupKind, doom_pickup_kind};
+use crate::things::{DoomPickupKind, TouchedItem};
 
-/// Pickup flash added per item. Source: `BONUSADD`.
-const BONUS_ADD: u8 = 6;
 /// How far from the body's centre an item is touched, along either axis: the
 /// radii of the player and of an item. Source: `PIT_CheckThing`.
 const ITEM_REACH: f64 = PLAYER_RADIUS + 20.0;
@@ -195,15 +194,30 @@ impl PlayerBody {
             let Some(message) = key_message(key.color, key.item) else {
                 continue;
             };
-            level.keys.retain(|other| other.id != key.id);
-            if let Some(actor) = actor {
-                level.remove_actor(actor);
+            let thing = level
+                .thing(key.id)
+                .and_then(|it| level.definitions().static_thing(it.type_id));
+            let fields = thing.map(|it| it.pickup).unwrap_or_default();
+            let stays = thing.is_some_and(|it| {
+                it.flags.id24.has(Id24Flag::StaysInSinglePlayer)
+            });
+            if stays && self.keys.has(key.color, key.item) {
+                continue;
             }
-            level.mark_thing_collected(key.id);
+            if !stays {
+                level.keys.retain(|other| other.id != key.id);
+                if let Some(actor) = actor {
+                    level.remove_actor(actor);
+                }
+                level.mark_thing_collected(key.id);
+            }
             self.keys.give(key.color, key.item);
-            level.emit_centered_sound(SoundEffect::ItemPickup);
-            self.flash_for_pickup();
-            messages.push(message);
+            messages.extend(self.show_pickup(
+                level,
+                &fields,
+                SoundEffect::ItemPickup,
+                Some(message),
+            ));
         }
         messages
     }
@@ -216,7 +230,11 @@ impl PlayerBody {
         let mut touched = by.touched_things(level);
         touched.extend(by.touched_item_actors(level));
         let mut messages = Vec::new();
-        for (source, pickup) in touched {
+        for (source, item) in touched {
+            let pickup = item.by_sprite;
+            if item.stays && self.owns(pickup) {
+                continue;
+            }
             let badly_injured = self.inventory.health() < 25;
             let dropped = matches!(source, PickupSource::Actor(id) if level
                 .actor(id)
@@ -225,32 +243,61 @@ impl PlayerBody {
                 continue;
             }
             match source {
+                _ if item.stays => {}
                 PickupSource::Thing(id) => _ = level.mark_thing_collected(id),
                 PickupSource::Actor(id) => level.collect_item_actor(id),
             }
-            self.flash_for_pickup();
-            level.emit_centered_sound(match pickup {
-                DoomPickupKind::Weapon(_) => SoundEffect::WeaponPickup,
-                DoomPickupKind::SoulSphere
-                | DoomPickupKind::MegaSphere
-                | DoomPickupKind::Invulnerability
-                | DoomPickupKind::Berserk
-                | DoomPickupKind::Invisibility
-                | DoomPickupKind::RadiationSuit
-                | DoomPickupKind::ComputerMap
-                | DoomPickupKind::LightAmplification => {
-                    SoundEffect::PowerPickup
-                }
-                _ => SoundEffect::ItemPickup,
-            });
-            messages.extend(pickup_message(pickup, badly_injured));
+            messages.extend(self.show_pickup(
+                level,
+                &item.fields,
+                pickup_sound(pickup),
+                pickup_message(pickup, badly_injured),
+            ));
         }
         messages
     }
 
-    /// Tints the view gold for an item picked up.
-    fn flash_for_pickup(&mut self) {
-        self.bonus_count = self.bonus_count.saturating_add(BONUS_ADD);
+    /// Whether the player has what an item gives for good. One that stays
+    /// where it is gives it only once, as in Helion.
+    fn owns(&self, item: DoomPickupKind) -> bool {
+        matches!(item, DoomPickupKind::Weapon(weapon)
+            if self.inventory.owns_weapon(weapon))
+    }
+
+    /// Tints the view gold and plays a sound for an item picked up: those of
+    /// its fields, or else `sound` and `message`.
+    fn show_pickup(
+        &mut self,
+        level: &mut RuntimeLevel,
+        fields: &ItemPickup,
+        sound: SoundEffect,
+        message: Option<GameMessage>,
+    ) -> Option<GameMessage> {
+        let flash = i32::from(self.bonus_count).saturating_add(fields.flash);
+        let most = i32::from(u8::MAX);
+        self.bonus_count = u8::try_from(flash.clamp(0, most)).unwrap_or(0);
+        let game: &'static GameDefinitions = level.definitions();
+        level.emit_centered_sound(game.sound(fields.sound).unwrap_or(sound));
+        let own = fields.message;
+        own.filter(|name| game.common_string(name).is_some())
+            .map(GameMessage::Named)
+            .or(message)
+    }
+}
+
+/// The sound of an item whose fields name none.
+const fn pickup_sound(item: DoomPickupKind) -> SoundEffect {
+    match item {
+        DoomPickupKind::Weapon(_) => SoundEffect::WeaponPickup,
+        DoomPickupKind::SoulSphere
+        | DoomPickupKind::MegaSphere
+        | DoomPickupKind::Invulnerability
+        | DoomPickupKind::Berserk
+        | DoomPickupKind::Invisibility
+        | DoomPickupKind::RadiationSuit
+        | DoomPickupKind::ComputerMap
+        | DoomPickupKind::LightAmplification => SoundEffect::PowerPickup,
+        _ => SoundEffect::ItemPickup,
     }
 }
 
@@ -277,7 +324,7 @@ impl Collector {
     fn touched_things(
         self,
         level: &RuntimeLevel,
-    ) -> Vec<(PickupSource, DoomPickupKind)> {
+    ) -> Vec<(PickupSource, TouchedItem)> {
         let (min, max) = self.position.box_around(PLAYER_RADIUS);
         let candidates = level.thing_candidates(min, max);
         let game = level.definitions();
@@ -285,8 +332,13 @@ impl Collector {
             if level.thing_collected(thing.id) {
                 return None;
             }
-            let pickup = doom_pickup_kind(game, thing.type_id)?;
             let definition = game.static_thing(thing.type_id)?;
+            if !definition.flags.special {
+                return None;
+            }
+            let sprite = game.state(definition.states.spawn)?.sprite;
+            let sprite = GameDefinitions::original_sprite(sprite);
+            let pickup = TouchedItem::new(definition, sprite)?;
             let sector = level.sector(thing.sector)?;
             let bottom = definition.feet_z(
                 sector.floor_height,
@@ -304,7 +356,7 @@ impl Collector {
     fn touched_item_actors(
         self,
         level: &RuntimeLevel,
-    ) -> Vec<(PickupSource, DoomPickupKind)> {
+    ) -> Vec<(PickupSource, TouchedItem)> {
         let mut touched: Vec<_> = level
             .actors_near(self.position, ITEM_REACH)
             .filter(|actor| self.touches(actor.position(), actor.feet_z()))

@@ -42,6 +42,19 @@ impl PlayerKeys {
         yellow: ColorKeys::BOTH,
     };
 
+    pub(super) const fn has(self, color: KeyColor, item: KeyItem) -> bool {
+        let keys = match color {
+            KeyColor::Red => self.red,
+            KeyColor::Blue => self.blue,
+            KeyColor::Yellow => self.yellow,
+        };
+        match item {
+            KeyItem::Card => keys.card,
+            KeyItem::Skull => keys.skull,
+            KeyItem::Either => keys.any(),
+        }
+    }
+
     pub(super) const fn give(&mut self, color: KeyColor, item: KeyItem) {
         let keys = match color {
             KeyColor::Red => &mut self.red,
@@ -58,18 +71,7 @@ impl PlayerKeys {
     pub(super) fn opens(self, lock: KeyLock) -> bool {
         let colors = [self.red, self.blue, self.yellow];
         match lock {
-            KeyLock::Color { color, item } => {
-                let keys = match color {
-                    KeyColor::Red => self.red,
-                    KeyColor::Blue => self.blue,
-                    KeyColor::Yellow => self.yellow,
-                };
-                match item {
-                    KeyItem::Card => keys.card,
-                    KeyItem::Skull => keys.skull,
-                    KeyItem::Either => keys.any(),
-                }
-            }
+            KeyLock::Color { color, item } => self.has(color, item),
             KeyLock::Any => colors.into_iter().any(ColorKeys::any),
             KeyLock::All { by_color: true } => {
                 colors.into_iter().all(ColorKeys::any)
