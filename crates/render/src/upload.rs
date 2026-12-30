@@ -296,7 +296,7 @@ pub enum MapLineSet {
     Markers,
 }
 
-/// A paletted image drawn on the viewport-sized screen.
+/// An image drawn on the viewport-sized screen.
 #[derive(Clone, Copy, Debug)]
 pub struct ScreenImage<'a> {
     /// Width in texels.
@@ -306,6 +306,9 @@ pub struct ScreenImage<'a> {
     /// Two bytes per texel, row-major: the palette index, then coverage
     /// (below 128 is transparent).
     pub texels: &'a [u8],
+    /// As in [`SceneMaterial::colors`]. Where [`ScreenShade::GoldTranslation`]
+    /// changes the palette index, it replaces the color, too.
+    pub colors: Option<&'a [[u8; 4]]>,
 }
 
 /// One uploaded [`ScreenImage`] placed in viewport logical coordinates.

@@ -60,6 +60,11 @@ hurt player, for which the matrices are fitted again. A row that lights each col
 keeps the reds, can only be followed on average. Row 0 of the game's palette shows true colors as they are. The gamma
 correction is a curve, so the shader applies it after the matrix; the color blind filter is part of the fit.
 
+Things have their pictures in one atlas, and so do screens, menus and the weapon. Each gets a second atlas for true
+colors, with the pictures in the same places, only if one of them has any. A selected menu line turns the reds of the
+font into gold; a true color takes the gold of the palette index nearest to it, or stays if that is not one of these
+reds.
+
 The nearest palette index of every texel is uploaded as well. The caps of a sky are found by it, and a sky in front of
 another is still drawn in palette colors only. A true color texel takes six bytes of graphics memory instead of two.
 

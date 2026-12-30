@@ -455,6 +455,7 @@ fn loading_image(image: &IndexedImage) -> LoadingImage {
             .zip(&image.coverage)
             .flat_map(|(index, coverage)| [*index, *coverage])
             .collect(),
+        colors: image.colors.clone(),
         offset: [image.left_offset, image.top_offset],
     }
 }
@@ -488,6 +489,7 @@ mod tests {
             width,
             height,
             texels: vec![0; (width * height * 2) as usize],
+            colors: None,
             offset: [0, 0],
         }
     }

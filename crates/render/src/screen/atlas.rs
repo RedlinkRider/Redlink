@@ -3,6 +3,7 @@
 use super::ScreenRenderer;
 use crate::gpu;
 use crate::image::validate_texel_data;
+use crate::tint::Tints;
 use crate::{PALETTE_SIZE, RenderError, ScreenImage};
 
 /// Width of atlas shelves when no image is wider.
@@ -11,6 +12,8 @@ const ATLAS_WIDTH: u32 = 1024;
 pub(super) struct Atlas {
     _texture: wgpu::Texture,
     pub(super) palette: wgpu::Texture,
+    /// Light on true colors, if an image has any.
+    pub(super) tints: Option<Tints>,
     pub(super) bind_group: wgpu::BindGroup,
     pub(super) rects: Vec<[u32; 4]>,
     pub(super) palette_rows: u32,
@@ -25,6 +28,7 @@ impl ScreenRenderer {
         queue: &wgpu::Queue,
         images: &[ScreenImage<'_>],
         palette: &[u8],
+        tints: Option<Tints>,
     ) -> Result<(), RenderError> {
         let row_bytes = PALETTE_SIZE as usize * 4;
         let palette_rows = u32::try_from(palette.len() / row_bytes)
@@ -33,13 +37,9 @@ impl ScreenRenderer {
             return Err(RenderError::InvalidScreenPalette);
         }
         for image in images {
-            validate_texel_data(
-                image.width,
-                image.height,
-                2,
-                image.texels.len(),
-            )
-            .map_err(|_| RenderError::InvalidScreenImage)?;
+            let size = [image.width, image.height];
+            validate(size, image.texels, image.colors)
+                .map_err(|_| RenderError::InvalidScreenImage)?;
         }
         let maximum = device.limits().max_texture_dimension_2d;
         let sizes: Vec<_> =
@@ -66,34 +66,32 @@ impl ScreenRenderer {
             wgpu::TextureFormat::Rgba8UnormSrgb,
             palette,
         );
-        let view = |texture: &wgpu::Texture| {
-            texture.create_view(&wgpu::TextureViewDescriptor::default())
-        };
+        let colors = upload_colors(
+            device,
+            queue,
+            atlas_size,
+            rects.iter().zip(images.iter().map(|image| image.colors)),
+        );
+        let views = views([
+            &texture,
+            &palette_texture,
+            colors.as_ref().unwrap_or(&Tints::unused(device)),
+            tints.as_ref().map_or(&Tints::unused(device), Tints::texture),
+        ]);
+        let mut entries = vec![wgpu::BindGroupEntry {
+            binding: 0,
+            resource: self.uniform.as_entire_binding(),
+        }];
+        entries.extend(view_entries(&views));
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Redlink screen bindings"),
             layout: &self.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: self.uniform.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&view(
-                        &texture,
-                    )),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&view(
-                        &palette_texture,
-                    )),
-                },
-            ],
+            entries: &entries,
         });
         self.atlas = Some(Atlas {
             _texture: texture,
             palette: palette_texture,
+            tints,
             bind_group,
             rects,
             palette_rows,
@@ -134,6 +132,35 @@ pub(crate) fn pack(
         }
         width = width.saturating_mul(2).min(maximum);
     }
+}
+
+/// Fails if an image does not have a texel, and a color if any, per pixel.
+pub(crate) fn validate(
+    [width, height]: [u32; 2],
+    texels: &[u8],
+    colors: Option<&[[u8; 4]]>,
+) -> Result<(), RenderError> {
+    validate_texel_data(width, height, 2, texels.len())?;
+    colors.map_or(Ok(()), |colors| {
+        validate_texel_data(width, height, 4, colors.as_flattened().len())
+    })
+}
+
+/// The textures of an atlas: texels, palette, true colors and tints.
+pub(crate) fn views(textures: [&wgpu::Texture; 4]) -> [wgpu::TextureView; 4] {
+    textures.map(|texture| {
+        texture.create_view(&wgpu::TextureViewDescriptor::default())
+    })
+}
+
+/// Binds them, from binding 1 on.
+pub(crate) fn view_entries(
+    views: &[wgpu::TextureView; 4],
+) -> impl Iterator<Item = wgpu::BindGroupEntry<'_>> {
+    (1..).zip(views).map(|(binding, view)| wgpu::BindGroupEntry {
+        binding,
+        resource: wgpu::BindingResource::TextureView(view),
+    })
 }
 
 /// Uploads the true colors of the images of an atlas, each in the rectangle

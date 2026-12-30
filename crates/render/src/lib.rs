@@ -43,7 +43,7 @@
 //! # fn screen(renderer: &mut Renderer<'_>, palette: &[u8]) -> Result<(), redlink_render::RenderError> {
 //! let pixels = [12_u8, 255];
 //! renderer.set_screen_images(
-//!     &[ScreenImage { width: 1, height: 1, texels: &pixels }],
+//!     &[ScreenImage { width: 1, height: 1, texels: &pixels, colors: None }],
 //!     palette,
 //! )?;
 //! renderer.set_screen_sprites(&[ScreenSprite {
@@ -838,8 +838,16 @@ impl<'window> Renderer<'window> {
         images: &[ScreenImage<'_>],
         palette: &[u8],
     ) -> Result<(), RenderError> {
+        let true_colors = images.iter().any(|image| image.colors.is_some());
+        let tints = self.tints(true_colors, palette);
         let palette = self.displayed(palette);
-        self.screen.set_images(&self.device, &self.queue, images, &palette)
+        self.screen.set_images(
+            &self.device,
+            &self.queue,
+            images,
+            &palette,
+            tints,
+        )
     }
 
     /// Replaces the images placed in viewport logical space, drawn over the
@@ -917,6 +925,11 @@ impl<'window> Renderer<'window> {
         plain: &[u8],
         lit: &[u8],
     ) -> Result<(), RenderError> {
+        if let Some(tints) = self.screen.tints() {
+            let filter = self.color_blind_filter;
+            let rows = [plain, lit].concat();
+            tints.set_palette(&self.queue, &rows, filter, self.gamma);
+        }
         let plain = self.displayed(plain).into_owned();
         let map_palette = bytemuck::try_from_bytes::<[[u8; 4]; 256]>(&plain)
             .map_err(|_| RenderError::InvalidScreenPalette)?;

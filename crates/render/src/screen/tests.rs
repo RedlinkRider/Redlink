@@ -26,8 +26,7 @@ fn screen_shader_is_valid_wgsl() {
 #[test]
 fn border_shader_is_valid_wgsl() {
     use wgpu::naga::{front::wgsl, valid};
-    let module =
-        wgsl::parse_str(include_str!("../screen_border.wgsl")).unwrap();
+    let module = wgsl::parse_str(super::BORDER_SHADER).unwrap();
     valid::Validator::new(
         valid::ValidationFlags::all(),
         valid::Capabilities::empty(),

@@ -10,7 +10,8 @@ version 3 only (`GPL-3.0-only`) before.
 - Raise the format of saved games to 3: Redlink refuses saves made with v0.12.0.
 - Remove `--record` and `--play-demo` (`-record` and `-playdemo`), which only logged a warning.
   Playing back historical demos is no longer planned.
-- `SceneMaterial` and `MaterialTexels` of `redlink-render` have a field `colors`, for true colors.
+- `SceneMaterial`, `MaterialTexels`, `WorldSpriteImage` and `ScreenImage` of `redlink-render` have a
+  field `colors`, for true colors.
 - `SceneMaterial::translucency` of `redlink-render` replaces `opacity`: a share of the front and one
   of what lies behind. Its `sky_projection` is a structure, whose `source` is what it was before.
 
@@ -100,8 +101,9 @@ version 3 only (`GPL-3.0-only`) before.
 - ID24's lines 2082 to 2086 scroll both sides of a wall.
 - `bossaction` in UMAPINFO also takes the DeHackEd number of a thing, as ID24 allows.
 - ID24's exits 2069 to 2074 take away what the player carries.
-- PNG pictures on walls, floors, ceilings and skies show in their true colors, also in the dark and
-  under colored light. Those with only colors of the palette look as before.
+- PNG pictures show in their true colors: walls, floors, skies, things, weapons, menus and screens,
+  also in the dark, under colored light and when hurt or invulnerable. Those with only colors of the
+  palette look as before.
 - Stories that do not fit the page shrink, and very long ones scroll as they are typed.
 
 ### Fixed bugs

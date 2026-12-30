@@ -160,6 +160,7 @@ impl DecodedPictures {
                 width: u32::from(texels.width),
                 height: u32::from(texels.height),
                 texels: &texels.texels,
+                colors: texels.colors.as_deref(),
             })
             .collect();
         let colours: Vec<u8> = (0..=u8::MAX)

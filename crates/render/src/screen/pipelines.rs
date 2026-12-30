@@ -1,6 +1,6 @@
 //! The pipelines for screen sprites, the border and screen flashes.
 
-use super::{GpuSprite, SCREEN_SHADER};
+use super::{BORDER_SHADER, GpuSprite, SCREEN_SHADER};
 use crate::gpu;
 
 pub(super) fn create_pipeline(
@@ -83,7 +83,10 @@ pub(super) fn create_border_pipeline(
     gpu::fullscreen_pipeline(
         device,
         "Redlink screen-border pipeline",
-        wgpu::include_wgsl!("../screen_border.wgsl"),
+        wgpu::ShaderModuleDescriptor {
+            label: Some("Redlink screen-border shader"),
+            source: wgpu::ShaderSource::Wgsl(BORDER_SHADER.into()),
+        },
         &[Some(atlas_layout), Some(border_layout)],
         format,
         None,

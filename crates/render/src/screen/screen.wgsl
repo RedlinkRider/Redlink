@@ -20,6 +20,15 @@ var atlas: texture_2d<f32>;
 @group(0) @binding(2)
 var palette: texture_2d<f32>;
 
+// The true colors of the texels of `atlas`, in sRGB: alpha is 0 where the
+// palette index counts instead. A single texel if no image has any.
+@group(0) @binding(3)
+var true_colors: texture_2d<f32>;
+
+// What each row of the palette does to them; see tint.rs.
+@group(0) @binding(4)
+var tints: texture_2d<f32>;
+
 // The copy of the scene fuzz samples, and its parameters.
 @group(1) @binding(0)
 var scene_copy: texture_2d<f32>;
@@ -100,10 +109,19 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
     let index = u32(sample.r * 255.0 + 0.5);
+    var shown = index;
     if (input.palette_row & 0x10000u) != 0u {
-        return vec4(textureLoad(palette, vec2(gold_translation(index), 0u), 0).rgb, 1.0);
+        shown = gold_translation(index);
     }
-    let color = textureLoad(palette, vec2(index, input.palette_row), 0).rgb;
+    let row = input.palette_row & 0xffffu;
+    var color = textureLoad(palette, vec2(shown, row), 0).rgb;
+    // A true color near one that turns into gold does so, too.
+    if shown == index && all(texel < textureDimensions(true_colors)) {
+        let own = textureLoad(true_colors, texel, 0);
+        if own.a >= 0.5 {
+            color = tinted(tints, own.rgb, i32(row));
+        }
+    }
     // Blended by adding the scene times one minus alpha.
     return vec4(color * input.shares.x, 1.0 - input.shares.y);
 }

@@ -2,8 +2,9 @@
 
 use crate::{
     BlendOrder, ColorBlindFilter, HeightLimit, RendererSelection, SceneBatch,
-    SceneColormap, SceneMaterial, SceneUpload, SceneVertex, SurfaceKind,
-    SurfaceSize, ViewLight, WorldSprite, WorldSpriteImage,
+    SceneColormap, SceneMaterial, SceneUpload, SceneVertex, ScreenImage,
+    ScreenShade, ScreenSprite, SurfaceKind, SurfaceSize, ViewLight,
+    WorldSprite, WorldSpriteImage,
 };
 
 type Renderer = crate::Renderer<'static>;
@@ -92,6 +93,10 @@ fn halves(renderer: &mut Renderer, row: u32) -> [[u8; 4]; 2] {
         ..ViewLight::default()
     });
     renderer.set_camera([0.0, 32.0, 0.0], [0.0, 0.0, -1.0], 0).unwrap();
+    seen(renderer)
+}
+
+fn seen(renderer: &mut Renderer) -> [[u8; 4]; 2] {
     let shot = renderer.screenshot().unwrap();
     let (pixels, _) = shot.rgba.as_chunks::<4>();
     let middle = (shot.height / 2 * shot.width) as usize;
@@ -132,6 +137,15 @@ fn place_sprite(renderer: &mut Renderer) {
     renderer.set_world_sprites(&[sprite]).unwrap();
 }
 
+fn renderer() -> Option<Renderer> {
+    let size = SurfaceSize::new(64, 48);
+    Renderer::new_headless(size, RendererSelection::Auto)
+        .inspect_err(|error| {
+            eprintln!("SKIPPED: no headless renderer: {error}");
+        })
+        .ok()
+}
+
 #[test]
 fn light_changes_true_colors_as_it_changes_the_palette() {
     check(|renderer| upload_wall(renderer, Some(&COLORS)));
@@ -146,16 +160,7 @@ fn light_changes_true_color_sprites_too() {
 }
 
 fn check(upload: impl Fn(&mut Renderer)) {
-    let mut renderer = match Renderer::new_headless(
-        SurfaceSize::new(64, 48),
-        RendererSelection::Auto,
-    ) {
-        Ok(renderer) => renderer,
-        Err(error) => {
-            eprintln!("SKIPPED: no headless renderer: {error}");
-            return;
-        }
-    };
+    let Some(mut renderer) = renderer() else { return };
     renderer.set_screen_blocks(12);
     let alike = |renderer: &mut Renderer, what: &str| {
         for row in 0..ROWS {
@@ -197,4 +202,58 @@ fn check(upload: impl Fn(&mut Renderer)) {
     for (a, b) in palette.iter().zip(own) {
         assert!(a.abs_diff(b) <= 24, "{palette:?} {own:?}");
     }
+}
+
+#[test]
+fn screen_pictures_show_true_colors() {
+    let Some(mut renderer) = renderer() else { return };
+    upload_wall(&mut renderer, None);
+    renderer.set_screen_blocks(12);
+    renderer.set_camera([0.0, 32.0, 0.0], [0.0, 0.0, -1.0], 0).unwrap();
+    // Dark red letters of the menu font, which turn into gold.
+    const RED: u8 = 180;
+    let image = |texels, colors| ScreenImage {
+        width: 2,
+        height: 1,
+        texels,
+        colors: Some(colors),
+    };
+    let lit = lit(|it| it);
+    let palette = [&lit[..1024], &lit].concat();
+    let images = [
+        image(&TEXELS, &COLORS),
+        image(&[RED, 255, RED, 255], &[[0; 4], [150, 30, 20, 255]]),
+    ];
+    renderer.set_screen_images(&images, &palette).unwrap();
+    let mut show = |image, shade| {
+        let sprite = ScreenSprite {
+            image,
+            position: [0.0; 2],
+            scale: [134.0, 200.0],
+            shade,
+            framed: false,
+        };
+        renderer.set_screen_sprites(&[sprite]).unwrap();
+        seen(&mut renderer)
+    };
+    assert_eq!(show(0, ScreenShade::Plain), [COLOR; 2]);
+    // The palette half is one of the reds of the font.
+    assert_eq!(show(0, ScreenShade::GoldTranslation)[1], COLOR);
+    for row in 0..ROWS {
+        let [palette, own] = show(0, ScreenShade::Colormap(row));
+        for (a, b) in palette.iter().zip(own) {
+            assert!(a.abs_diff(b) <= 2, "{row}: {palette:?} {own:?}");
+        }
+    }
+    assert_eq!(show(1, ScreenShade::Plain)[1], [150, 30, 20, 255]);
+    let [gold, own] = show(1, ScreenShade::GoldTranslation);
+    assert_eq!(gold, own);
+
+    // Around a smaller view, tiled.
+    renderer.set_screen_sprites(&[]).unwrap();
+    renderer.set_screen_border_fill(Some(0)).unwrap();
+    renderer.set_screen_blocks(3);
+    renderer.set_camera([0.0, 32.0, 0.0], [0.0, 0.0, -1.0], 0).unwrap();
+    let shot = renderer.screenshot().unwrap();
+    assert_eq!(shot.rgba[..4 * 16], COLOR.repeat(16));
 }

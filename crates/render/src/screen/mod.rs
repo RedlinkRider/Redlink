@@ -9,6 +9,7 @@
 use bytemuck::{Pod, Zeroable};
 
 use crate::gpu::{self, InstanceBuffer};
+use crate::tint::Tints;
 use crate::view::PixelRect;
 use crate::{RenderError, ScreenFlash, ScreenShade, ScreenSprite, SurfaceSize};
 
@@ -44,9 +45,17 @@ pub(super) struct ScreenTarget<'a> {
     pub(super) scene_copy: Option<&'a wgpu::BindGroup>,
 }
 
-/// The screen shader with the shared fuzz functions.
-pub(super) const SCREEN_SHADER: &str =
-    concat!(include_str!("screen.wgsl"), include_str!("../fuzz.wgsl"));
+/// The screen shader with the shared functions for fuzz and true colors.
+pub(super) const SCREEN_SHADER: &str = concat!(
+    include_str!("screen.wgsl"),
+    include_str!("../fuzz.wgsl"),
+    include_str!("../tint.wgsl"),
+);
+
+const BORDER_SHADER: &str = concat!(
+    include_str!("../screen_border.wgsl"),
+    include_str!("../tint.wgsl")
+);
 
 /// Logical height used by screen layouts, independent of surface resolution.
 const SCREEN_HEIGHT: f32 = 200.0;
@@ -118,6 +127,8 @@ impl ScreenRenderer {
                     gpu::uniform_entry(0, wgpu::ShaderStages::VERTEX),
                     gpu::texture_entry(1),
                     gpu::texture_entry(2),
+                    gpu::texture_entry(3),
+                    gpu::texture_entry(4),
                 ],
             });
         let uniform = gpu::uniform_buffer(
@@ -325,6 +336,10 @@ impl ScreenRenderer {
 
     /// Rewrites the plain palette and its lit rows with another PLAYPAL
     /// palette's.
+    pub(super) fn tints(&self) -> Option<&Tints> {
+        self.atlas.as_ref()?.tints.as_ref()
+    }
+
     pub(super) fn set_palette(
         &self,
         queue: &wgpu::Queue,

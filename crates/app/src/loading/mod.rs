@@ -26,6 +26,7 @@ pub(crate) struct LoadingImage {
     width: u32,
     height: u32,
     texels: Vec<u8>,
+    colors: Option<Vec<[u8; 4]>>,
     offset: [i16; 2],
 }
 
@@ -144,6 +145,7 @@ impl LoadingScreen {
                 width: viewport_width,
                 height: HEIGHT,
                 texels: background,
+                colors: None,
                 offset: [0, 0],
             },
         );
@@ -213,6 +215,7 @@ impl LoadingScreen {
                 width: image.width,
                 height: image.height,
                 texels: &image.texels,
+                colors: image.colors.as_deref(),
             })
             .collect();
         if let Err(error) =
@@ -329,6 +332,7 @@ mod tests {
             width: 4,
             height: 1,
             texels: vec![10, 255, 11, 255, 12, 255, 13, 255],
+            colors: None,
             offset: [0, 0],
         };
         let image = tile_background(&flat, 330, 1);

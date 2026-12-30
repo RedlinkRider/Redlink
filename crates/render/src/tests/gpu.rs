@@ -77,9 +77,10 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
     )
     .screen;
     let texels = [7, 255, 9, 0];
-    let image = ScreenImage { width: 2, height: 1, texels: &texels };
+    let image =
+        ScreenImage { width: 2, height: 1, texels: &texels, colors: None };
     let palette = [0; 1024];
-    screen.set_images(&device, &queue, &[image], &palette).unwrap();
+    screen.set_images(&device, &queue, &[image], &palette, None).unwrap();
     let sprite = ScreenSprite {
         image: 0,
         position: [10.0, 20.0],
@@ -103,9 +104,13 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
     let upside_down = ScreenSprite { scale: [1.0, -1.0], ..sprite };
     assert!(screen.set_sprites(&device, &queue, &[upside_down]).is_err());
     let short = ScreenImage { texels: &texels[..3], ..image };
-    assert!(screen.set_images(&device, &queue, &[short], &palette).is_err());
     assert!(
-        screen.set_images(&device, &queue, &[image], &palette[..4]).is_err()
+        screen.set_images(&device, &queue, &[short], &palette, None).is_err()
+    );
+    assert!(
+        screen
+            .set_images(&device, &queue, &[image], &palette[..4], None)
+            .is_err()
     );
 }
 
@@ -323,8 +328,9 @@ fn a_fuzz_weapon_draws_over_the_scene_copy_on_an_available_adapter() {
     let mut copy = crate::fuzz::SceneCopy::new(&device, format);
     screen.set_fuzz(&device, format, Some(&copy.layout));
     let texels = [7, 255, 9, 0];
-    let image = ScreenImage { width: 2, height: 1, texels: &texels };
-    screen.set_images(&device, &queue, &[image], &[0; 1024]).unwrap();
+    let image =
+        ScreenImage { width: 2, height: 1, texels: &texels, colors: None };
+    screen.set_images(&device, &queue, &[image], &[0; 1024], None).unwrap();
     let sprite = ScreenSprite {
         image: 0,
         position: [10.0, 20.0],

@@ -4,7 +4,6 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, camera::rh};
 
 use crate::gpu::{self, InstanceBuffer};
-use crate::image::validate_texel_data;
 use crate::screen::atlas;
 use crate::tint::Tints;
 use crate::view::PixelRect;
@@ -305,19 +304,9 @@ impl WorldSprites {
             return Err(RenderError::InvalidWorldSpriteImage);
         }
         for image in images {
-            validate_texel_data(
-                image.width,
-                image.height,
-                2,
-                image.texels.len(),
-            )
-            .and_then(|()| {
-                image.colors.map_or(Ok(()), |colors| {
-                    let bytes = colors.as_flattened().len();
-                    validate_texel_data(image.width, image.height, 4, bytes)
-                })
-            })
-            .map_err(|_| RenderError::InvalidWorldSpriteImage)?;
+            let size = [image.width, image.height];
+            atlas::validate(size, image.texels, image.colors)
+                .map_err(|_| RenderError::InvalidWorldSpriteImage)?;
         }
         let maximum = device.limits().max_texture_dimension_2d;
         let sizes: Vec<_> =
@@ -351,23 +340,13 @@ impl WorldSprites {
             atlas_size,
             rects.iter().zip(images.iter().map(|image| image.colors)),
         );
-        let unused = Tints::unused(device);
-        let views = [
+        let views = atlas::views([
             &texture,
             &palette_texture,
-            colors.as_ref().unwrap_or(&unused),
-            tints.as_ref().map_or(&unused, Tints::texture),
-        ]
-        .map(|texture| {
-            texture.create_view(&wgpu::TextureViewDescriptor::default())
-        });
-        let entries: Vec<_> = (1..)
-            .zip(&views)
-            .map(|(binding, view)| wgpu::BindGroupEntry {
-                binding,
-                resource: wgpu::BindingResource::TextureView(view),
-            })
-            .collect();
+            colors.as_ref().unwrap_or(&Tints::unused(device)),
+            tints.as_ref().map_or(&Tints::unused(device), Tints::texture),
+        ]);
+        let entries: Vec<_> = atlas::view_entries(&views).collect();
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Redlink world-sprite textures"),
             layout: &self.material_layout,
