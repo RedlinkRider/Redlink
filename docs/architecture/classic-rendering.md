@@ -47,6 +47,29 @@ The player's view palette (see the glossary) switches the whole screen to anothe
 rewritten in place from colours prepared for all 14 palettes at load. The pain, pickup and radiation suit tints use
 PLAYPAL's own colours.
 
+### Decision: true colors under the COLORMAP
+
+A PNG may have colors that the palette lacks. Such a picture is uploaded with a second texture that holds them, and the
+shader takes the color from there where it has one. This is decided for each picture by itself: one in Doom's own format,
+or one that only uses colors of the palette, is drawn as described above.
+
+The `COLORMAP` does not say what becomes of another color in the dark. `Tints` therefore sums up each of its rows as one
+matrix: the least-squares fit from the palette's colors to those that the row gives them. This follows whatever a WAD
+puts there: its own ramps of darkness, the colormap of a colored sector, invulnerability's grays, and the red view of a
+hurt player, for which the matrices are fitted again. A row that lights each color in its own way, as one that only
+keeps the reds, can only be followed on average. Row 0 of the game's palette shows true colors as they are. The gamma
+correction is a curve, so the shader applies it after the matrix; the color blind filter is part of the fit.
+
+The nearest palette index of every texel is uploaded as well. The caps of a sky are found by it, and a sky in front of
+another is still drawn in palette colors only. A true color texel takes six bytes of graphics memory instead of two.
+
+Alternatives considered:
+
+* **One brightness factor per row.** Simpler, but colored sectors, damage and invulnerability would leave true color
+  pictures as they are.
+* **A lookup table over all colors for each row.** Follows a row more closely, but is made again for each palette, and
+  steps from one color to the next where the palette has few.
+
 F11 steps through five gamma correction levels, from off, and says which in the original's words (`GAMMALVL0` to
 `GAMMALVL4`). Options > Display steps the same level both ways without the message, as its row shows the level. The
 renderer brightens every palette it receives, so the scene, automap, sprites, weapon, status bar and menus brighten

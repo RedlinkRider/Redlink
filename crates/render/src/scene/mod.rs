@@ -36,6 +36,7 @@ use web_time::Instant;
 use crate::blend_order::Blended;
 use crate::gpu;
 use crate::mesh::TextureShift;
+use crate::tint::Tints;
 use crate::view::{PixelRect, perspective};
 use crate::visibility::{NO_SURFACE, surface_words};
 use crate::world::WorldSprites;
@@ -116,6 +117,8 @@ pub(super) struct UploadedScene {
     sector_lights: SceneTable<i32>,
     texture_scrolls: SceneTable<i32>,
     colormap: wgpu::Texture,
+    /// Light on true colors, if a material has any.
+    pub(super) tints: Option<Tints>,
     pub(super) camera_bind_group: wgpu::BindGroup,
     /// Bitset words covering the largest surface ID; zero without IDs.
     pub(super) surface_words: u32,
@@ -323,9 +326,9 @@ impl UploadedScene {
     pub(super) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        camera_layout: &wgpu::BindGroupLayout,
-        material_layout: &wgpu::BindGroupLayout,
+        [camera_layout, material_layout]: [&wgpu::BindGroupLayout; 2],
         data: SceneUpload<'_>,
+        tints: Option<Tints>,
         backend: RendererBackend,
         step_edges: &[(u32, [f32; 4])],
     ) -> Result<Self, RenderError> {
@@ -436,7 +439,10 @@ impl UploadedScene {
             plane_table.binding(),
             light_table.binding(),
             scroll_table.binding(),
-            &colormap,
+            [
+                &colormap,
+                tints.as_ref().map_or(&Tints::unused(device), Tints::texture),
+            ],
         );
         let materials = materials
             .iter()
@@ -484,6 +490,7 @@ impl UploadedScene {
             sector_lights: light_table,
             texture_scrolls: scroll_table,
             colormap,
+            tints,
             camera_bind_group,
             surface_words,
         })
@@ -655,10 +662,11 @@ fn create_camera_bind_group(
     plane_heights: wgpu::BindingResource<'_>,
     sector_lights: wgpu::BindingResource<'_>,
     texture_scrolls: wgpu::BindingResource<'_>,
-    colormap: &wgpu::Texture,
+    palettes: [&wgpu::Texture; 2],
 ) -> wgpu::BindGroup {
-    let colormap =
-        colormap.create_view(&wgpu::TextureViewDescriptor::default());
+    let [colormap, tints] = palettes.map(|texture| {
+        texture.create_view(&wgpu::TextureViewDescriptor::default())
+    });
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Redlink scene camera bindings"),
         layout,
@@ -671,6 +679,10 @@ fn create_camera_bind_group(
                 resource: wgpu::BindingResource::TextureView(&colormap),
             },
             wgpu::BindGroupEntry { binding: 4, resource: texture_scrolls },
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: wgpu::BindingResource::TextureView(&tints),
+            },
         ],
     })
 }

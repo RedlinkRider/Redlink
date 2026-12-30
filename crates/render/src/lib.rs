@@ -101,6 +101,7 @@ pub use crate::screen::{
 };
 use crate::timing::GpuTimer;
 pub use crate::timing::{GpuTimings, PassTime};
+use crate::tint::Tints;
 pub use crate::view::{
     DEFAULT_FIELD_OF_VIEW_DEGREES, FIELD_OF_VIEW_RANGE_DEGREES, ViewLight,
 };
@@ -124,6 +125,7 @@ mod scene_assets;
 mod screen;
 mod surface;
 mod timing;
+mod tint;
 mod upload;
 mod view;
 mod visibility;
@@ -451,6 +453,16 @@ impl<'window> Renderer<'window> {
         scene: SceneUpload<'_>,
         step_edges: &[(u32, [f32; 4])],
     ) -> Result<(), RenderError> {
+        let true_colors = scene.materials.iter().any(|it| it.colors.is_some());
+        let tints = true_colors.then(|| {
+            Tints::new(
+                &self.device,
+                &self.queue,
+                scene.colormap.pixels,
+                self.color_blind_filter,
+                self.gamma,
+            )
+        });
         let colormap = self.displayed(scene.colormap.pixels);
         let scene = SceneUpload {
             colormap: SceneColormap { pixels: &colormap, ..scene.colormap },
@@ -459,9 +471,9 @@ impl<'window> Renderer<'window> {
         let mut scene = UploadedScene::new(
             &self.device,
             &self.queue,
-            &self.camera_layout,
-            &self.material_layout,
+            [&self.camera_layout, &self.material_layout],
             scene,
+            tints,
             self.backend,
             step_edges,
         )?;
@@ -916,6 +928,12 @@ impl<'window> Renderer<'window> {
         let plain = self.displayed(plain).into_owned();
         let map_palette = bytemuck::try_from_bytes::<[[u8; 4]; 256]>(&plain)
             .map_err(|_| RenderError::InvalidScreenPalette)?;
+        if let Some(tints) =
+            self.scene.as_ref().and_then(|scene| scene.tints.as_ref())
+        {
+            let filter = self.color_blind_filter;
+            tints.set_palette(&self.queue, lit, filter, self.gamma);
+        }
         let lit = self.displayed(lit);
         let lit = lit.as_ref();
         if let Some(scene) = &self.scene {

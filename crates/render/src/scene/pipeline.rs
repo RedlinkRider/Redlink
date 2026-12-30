@@ -33,6 +33,7 @@ pub(crate) fn create_camera_layout(
                 wgpu::ShaderStages::VERTEX,
                 scene_table_binding(backend),
             ),
+            gpu::texture_entry(5),
         ],
     })
 }
@@ -68,6 +69,7 @@ pub(crate) fn create_material_layout(
                 count: None,
             },
             gpu::filterable_texture_entry(3),
+            gpu::filterable_texture_entry(4),
         ],
     })
 }

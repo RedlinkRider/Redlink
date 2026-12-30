@@ -134,7 +134,12 @@ pub(super) fn upload_material(
     let front_edges = covered_rows(front_image);
     let contents = MaterialUniform {
         sky_caps: sky_cap_indices(material, lit_row),
-        projection: [projection_code(source), 0, 0, 0],
+        projection: [
+            projection_code(source),
+            u32::from(material.colors.is_some()),
+            0,
+            0,
+        ],
         shares: [front, back, 0.0, 0.0],
         sky_layer: layer_uniform(layer),
         sky_moved: [0.0; 4],
@@ -165,6 +170,8 @@ pub(super) fn upload_material(
         (material.width, material.height, material.texels),
     )?;
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let colors = upload_colors(device, queue, material)?
+        .create_view(&wgpu::TextureViewDescriptor::default());
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("Redlink wall material sampler"),
         address_mode_u: wgpu::AddressMode::Repeat,
@@ -193,6 +200,10 @@ pub(super) fn upload_material(
             wgpu::BindGroupEntry {
                 binding: 3,
                 resource: wgpu::BindingResource::TextureView(&front_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::TextureView(&colors),
             },
         ],
     });
@@ -223,6 +234,29 @@ fn upload_texels(
         [width, height],
         wgpu::TextureFormat::Rg8Unorm,
         texels,
+    ))
+}
+
+/// Uploads the true colors, or one texel to bind for a material without any.
+/// The shader needs them as they are, not in linear light.
+fn upload_colors(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    material: &SceneMaterial<'_>,
+) -> Result<wgpu::Texture, RenderError> {
+    let (width, height, colors) =
+        material.colors.map_or((1, 1, &[[0; 4]][..]), |colors| {
+            (material.width, material.height, colors)
+        });
+    let colors = colors.as_flattened();
+    crate::image::validate_texel_data(width, height, 4, colors.len())?;
+    Ok(gpu::upload_texture(
+        device,
+        queue,
+        "Redlink true color material",
+        [width, height],
+        wgpu::TextureFormat::Rgba8Unorm,
+        colors,
     ))
 }
 

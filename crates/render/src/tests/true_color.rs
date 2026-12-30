@@ -1,0 +1,151 @@
+//! Pictures with colors of their own, beside the same in palette colors.
+
+use crate::{
+    BlendOrder, ColorBlindFilter, HeightLimit, RendererSelection, SceneBatch,
+    SceneColormap, SceneMaterial, SceneUpload, SceneVertex, SurfaceKind,
+    SurfaceSize, ViewLight,
+};
+
+type Renderer = crate::Renderer<'static>;
+
+const ROWS: u32 = 33;
+/// The palette index and the color that both halves of the wall show.
+const INDEX: u8 = 0b1011_0110;
+const COLOR: [u8; 4] = [180, 180, 170, 255];
+
+/// Colors of all kinds under 32 rows of darkness and one of inverted grays.
+fn lit(change: impl Fn([f32; 3]) -> [f32; 3]) -> Vec<u8> {
+    let row = |row: u32| {
+        let change = &change;
+        (0..=u8::MAX).flat_map(move |index| {
+            let color = [
+                f32::from(index >> 5) * 36.0,
+                f32::from((index >> 2) % 8) * 36.0,
+                f32::from(index % 4) * 85.0,
+            ];
+            let [red, green, blue] = change(if row < 32 {
+                color.map(|it| it * (32 - row) as f32 / 32.0)
+            } else {
+                [255.0 - color.iter().sum::<f32>() / 3.0; 3]
+            })
+            .map(|it| it.round() as u8);
+            [red, green, blue, 255]
+        })
+    };
+    (0..ROWS).flat_map(row).collect()
+}
+
+/// A wall whose left half has palette colors and whose right half has colors
+/// of its own over another index.
+fn upload(renderer: &mut Renderer) {
+    let vertices = [[-1.0, 0.0], [1.0, 0.0], [1.0, 1.0], [-1.0, 1.0]].map(
+        |[x, up]: [f32; 2]| SceneVertex {
+            position: [256.0 * x, 0.0, -64.0],
+            uv: [0.5 + 0.5 * x, 0.5],
+            height_plane: up as u32,
+            height_limit: HeightLimit::None,
+            texture_anchor: None,
+            masked: None,
+            light_sector: 0,
+            colormap: None,
+            surface: SurfaceKind::Wall,
+            surface_id: None,
+            scroll: crate::mesh::TextureScroll::default(),
+        },
+    );
+    renderer
+        .set_scene(SceneUpload {
+            vertices: &vertices,
+            indices: &[0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2],
+            materials: &[SceneMaterial {
+                width: 2,
+                height: 1,
+                texels: &[INDEX, 255, 3, 255],
+                colors: Some(&[[0; 4], COLOR]),
+                sky_projection: Default::default(),
+                cut_out: false,
+                translucency: None,
+            }],
+            batches: &[SceneBatch {
+                material: 0,
+                first_index: 0,
+                index_count: 12,
+            }],
+            clusters: &[],
+            blend_order: &BlendOrder::default(),
+            plane_heights: &[-64.0, 128.0],
+            sector_lights: &[255],
+            scroll_count: 0,
+            colormap: SceneColormap { rows: ROWS, pixels: &lit(|it| it) },
+        })
+        .unwrap();
+}
+
+/// The colors of the left and the right half under a colormap row.
+fn halves(renderer: &mut Renderer, row: u32) -> [[u8; 4]; 2] {
+    renderer.set_view_light(ViewLight {
+        fixed_colormap: Some(row),
+        ..ViewLight::default()
+    });
+    renderer.set_camera([0.0, 32.0, 0.0], [0.0, 0.0, -1.0], 0).unwrap();
+    let shot = renderer.screenshot().unwrap();
+    let (pixels, _) = shot.rgba.as_chunks::<4>();
+    let middle = (shot.height / 2 * shot.width) as usize;
+    let quarter = shot.width as usize / 4;
+    [pixels[middle + quarter], pixels[middle + 3 * quarter]]
+}
+
+#[test]
+fn light_changes_true_colors_as_it_changes_the_palette() {
+    let mut renderer = match Renderer::new_headless(
+        SurfaceSize::new(64, 48),
+        RendererSelection::Auto,
+    ) {
+        Ok(renderer) => renderer,
+        Err(error) => {
+            eprintln!("SKIPPED: no headless renderer: {error}");
+            return;
+        }
+    };
+    renderer.set_screen_blocks(12);
+    let alike = |renderer: &mut Renderer, what: &str| {
+        for row in 0..ROWS {
+            let [palette, own] = halves(renderer, row);
+            for (a, b) in palette.iter().zip(own) {
+                assert!(
+                    a.abs_diff(b) <= 2,
+                    "{what} {row}: {palette:?} {own:?}"
+                );
+            }
+        }
+    };
+    upload(&mut renderer);
+    assert_eq!(halves(&mut renderer, 0), [COLOR; 2]);
+    alike(&mut renderer, "plain");
+
+    // The red view of a hurt player, and back.
+    let red =
+        lit(|[red, green, blue]| [red / 2.0 + 127.0, green / 2.0, blue / 2.0]);
+    let plain = lit(|it| it);
+    renderer.set_palette(&red[..1024], &red).unwrap();
+    alike(&mut renderer, "red");
+    renderer.set_palette(&plain[..1024], &plain).unwrap();
+    assert_eq!(halves(&mut renderer, 0), [COLOR; 2]);
+
+    renderer.set_gamma(3);
+    renderer.set_palette(&plain[..1024], &plain).unwrap();
+    alike(&mut renderer, "gamma");
+    // A scene uploaded with gamma correction looks the same.
+    let before = halves(&mut renderer, 5);
+    upload(&mut renderer);
+    assert_eq!(halves(&mut renderer, 5), before);
+
+    // The filter works in linear light, so the fit is less close.
+    renderer.set_gamma(0);
+    renderer.set_color_blind_filter(ColorBlindFilter::Deuteranopia);
+    renderer.set_palette(&plain[..1024], &plain).unwrap();
+    let [palette, own] = halves(&mut renderer, 0);
+    for (a, b) in palette.iter().zip(own) {
+        assert!(a.abs_diff(b) <= 24, "{palette:?} {own:?}");
+    }
+}

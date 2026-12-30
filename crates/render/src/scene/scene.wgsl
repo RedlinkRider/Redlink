@@ -20,6 +20,10 @@ var<uniform> camera: Camera;
 @group(0) @binding(3)
 var colormap: texture_2d<f32>;
 
+// What each of those rows does to true colors; see tint.rs.
+@group(0) @binding(5)
+var tints: texture_2d<f32>;
+
 // Must match `NO_PLANE`, the limit modes and the surface codes in vertex.rs.
 const SURFACE_DARK_WALL: i32 = 1;
 const SURFACE_BRIGHT_WALL: i32 = 2;
@@ -62,6 +66,7 @@ var wall_sampler: sampler;
 struct Material {
     top: vec4<f32>,
     bottom: vec4<f32>,
+    // How it is projected as sky, and whether it has true colors.
     projection: vec4<u32>,
     // Shares of the material and of what lies behind it, if translucent.
     shares: vec4<f32>,
@@ -82,6 +87,10 @@ var<uniform> material: Material;
 // The sky in front, like `wall_texture`.
 @group(1) @binding(3)
 var front_texture: texture_2d<f32>;
+
+// True colors in sRGB. Alpha is 0 where the palette index counts instead.
+@group(1) @binding(4)
+var true_colors: texture_2d<f32>;
 
 // Must match `SKY_CAP_FADE_ROWS` in shading.rs.
 const SKY_CAP_FADE_ROWS: f32 = 28.0;
@@ -391,6 +400,26 @@ fn front_sky_index(direction: vec3<f32>, placed: vec2<f32>) -> i32 {
     return select(-1, index, texel.g >= 0.5 && index != 0);
 }
 
+// A true color under a colormap row, in linear light.
+fn tinted(color: vec3<f32>, row: i32) -> vec3<f32> {
+    let own = vec4(color, 1.0);
+    let lit = clamp(
+        vec3(
+            dot(textureLoad(tints, vec2(0, row), 0), own),
+            dot(textureLoad(tints, vec2(1, row), 0), own),
+            dot(textureLoad(tints, vec2(2, row), 0), own),
+        ),
+        vec3(0.0),
+        vec3(1.0),
+    );
+    let shown = pow(lit, vec3(textureLoad(tints, vec2(3, row), 0).x));
+    return select(
+        pow((shown + 0.055) / 1.055, vec3(2.4)),
+        shown / 12.92,
+        shown <= vec3(0.04045),
+    );
+}
+
 // A shaded texel and whether the texture covers it.
 struct Shaded {
     color: vec4<f32>,
@@ -487,7 +516,13 @@ fn shade(input: VertexOutput) -> Shaded {
     if camera.lighting.y >= 0 && (!sky || camera.lighting.z != 0) {
         row = camera.lighting.y;
     }
-    let color = textureLoad(colormap, vec2(index, row), 0).rgb;
+    var color = textureLoad(colormap, vec2(index, row), 0).rgb;
+    if material.projection.y != 0u && front_index < 0 {
+        let own = textureSampleLevel(true_colors, wall_sampler, uv, 0.0);
+        if own.a >= 0.5 {
+            color = tinted(own.rgb, row);
+        }
+    }
     if cap_weight <= 0.0 {
         return Shaded(vec4(color, 1.0), covered);
     }

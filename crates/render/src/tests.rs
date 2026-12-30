@@ -130,6 +130,7 @@ mod hall_of_mirrors;
 mod sector_colormaps;
 mod texture_scroll;
 mod transferred_sky;
+mod true_color;
 
 #[test]
 fn only_immediate_or_mailbox_presentation_is_unpaced() {

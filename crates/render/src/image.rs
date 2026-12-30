@@ -227,8 +227,13 @@ pub(super) fn rewrite_palette_rows(
 /// Gamma correction levels, from off. Source: `usegamma`.
 pub const GAMMA_LEVELS: u8 = 5;
 
-/// RGBA8 palette colours brightened by gamma `level`, whose curve raises
-/// each colour to the power `1 / (1 + level / 4)`. The curves are
+/// The power that gamma `level` raises each colour to.
+pub(super) fn gamma_exponent(level: u8) -> f32 {
+    1.0 / (1.0 + f32::from(level.min(GAMMA_LEVELS - 1)) / 4.0)
+}
+
+/// RGBA8 palette colours brightened by gamma `level`: raised to the power
+/// `1 / (1 + level / 4)`. The curves are
 /// Redlink's own, rising like the original's five levels.
 pub(super) fn gamma_corrected(
     pixels: &[u8],
@@ -237,7 +242,7 @@ pub(super) fn gamma_corrected(
     if level == 0 {
         return std::borrow::Cow::Borrowed(pixels);
     }
-    let exponent = 1.0 / (1.0 + f32::from(level.min(GAMMA_LEVELS - 1)) / 4.0);
+    let exponent = gamma_exponent(level);
     let curve: Vec<u8> = (0..=u8::MAX)
         .map(|value| {
             (255.0 * (f32::from(value) / 255.0).powf(exponent)).round() as u8
