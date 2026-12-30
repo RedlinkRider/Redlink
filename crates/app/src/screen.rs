@@ -1,7 +1,9 @@
 //! Named classic pictures drawn in screen UI space.
 
 use redlink_render::{RenderError, Renderer, ScreenImage};
-use redlink_resources::{LumpName, Namespace, Palette, ResourceStore};
+use redlink_resources::{
+    IndexedImage, LumpName, Namespace, Palette, ResourceId, ResourceStore,
+};
 pub(crate) use redlink_ui::{ScreenFont, ScreenPicture, ScreenPictures};
 use tracing::warn;
 
@@ -26,8 +28,50 @@ impl ScreenArt {
 
 /// Pictures decoded at load time, awaiting upload.
 pub(crate) struct DecodedPictures {
-    entries: Vec<(LumpName, MaterialTexels, [i16; 2])>,
+    entries: Vec<DecodedPicture>,
     border_flat: Option<LumpName>,
+}
+
+struct DecodedPicture {
+    name: LumpName,
+    texels: MaterialTexels,
+    /// The high-resolution picture to draw at the size of the ordinary one.
+    detailed: Option<MaterialTexels>,
+    offset: [i16; 2],
+}
+
+impl DecodedPicture {
+    /// The picture `image` of the lump `id`, and what a WAD brings for it.
+    fn new(
+        resources: &ResourceStore,
+        id: ResourceId,
+        name: LumpName,
+        image: &IndexedImage,
+        palette: &Palette,
+    ) -> Self {
+        let detailed =
+            resources.decode_high_resolution(name, id.mount(), palette);
+        Self {
+            name,
+            texels: MaterialTexels::from_image(image),
+            detailed: detailed.as_ref().map(MaterialTexels::from_image),
+            offset: [image.left_offset, image.top_offset],
+        }
+    }
+
+    /// Its high-resolution picture if `detailed`, or else the ordinary one.
+    fn shown(&self, detailed: bool) -> ScreenImage<'_> {
+        let detailed = self.detailed.as_ref().filter(|_| detailed);
+        let picture = detailed.unwrap_or(&self.texels);
+        let [width, height] = picture.size();
+        ScreenImage {
+            width,
+            height,
+            texels: &picture.texels,
+            colors: picture.colors.as_deref(),
+            drawn_size: Some(self.texels.size()),
+        }
+    }
 }
 
 impl DecodedPictures {
@@ -46,26 +90,21 @@ impl DecodedPictures {
                     .find(Namespace::Global, name)
                     .or_else(|| resources.find(Namespace::Sprites, name))
                     .or_else(|| resources.find(Namespace::Patches, name));
-                let decoded = match id {
-                    Some(id) => {
-                        resources.decode_picture_with_palette(id, palette)
-                    }
-                    None => match resources.find(Namespace::Flats, name) {
-                        Some(id) => resources.decode_flat(id),
-                        None => {
-                            warn!(
-                                picture = name.as_str(),
-                                "screen picture is missing"
-                            );
-                            return None;
-                        }
-                    },
+                let flat = id.is_none();
+                let Some(id) =
+                    id.or_else(|| resources.find(Namespace::Flats, name))
+                else {
+                    warn!(picture = name.as_str(), "screen picture is missing");
+                    return None;
+                };
+                let decoded = if flat {
+                    resources.decode_flat(id)
+                } else {
+                    resources.decode_picture_with_palette(id, palette)
                 };
                 match decoded {
-                    Ok(image) => Some((
-                        name,
-                        MaterialTexels::from_image(&image),
-                        [image.left_offset, image.top_offset],
+                    Ok(image) => Some(DecodedPicture::new(
+                        resources, id, name, &image, palette,
                     )),
                     Err(error) => {
                         warn!(%error, "screen picture could not be decoded");
@@ -90,7 +129,7 @@ impl DecodedPictures {
             let id = resources.find(Namespace::Flats, name)?;
             match resources.decode_flat(id) {
                 Ok(image) => {
-                    entries.push((name, MaterialTexels::from_image(&image), [0, 0]));
+                    entries.push(DecodedPicture::new(resources, id, name, &image, palette));
                     Some(name)
                 }
                 Err(error) => {
@@ -111,14 +150,16 @@ impl DecodedPictures {
         &mut self,
         resources: &ResourceStore,
         name: LumpName,
+        palette: &Palette,
     ) {
         let flat = resources
             .find(Namespace::Flats, name)
-            .and_then(|id| resources.decode_flat(id).ok());
-        if let Some(image) = flat {
-            self.entries.retain(|(entry, ..)| *entry != name);
-            let texels = MaterialTexels::from_image(&image);
-            self.entries.push((name, texels, [0, 0]));
+            .and_then(|id| Some((id, resources.decode_flat(id).ok()?)));
+        if let Some((id, image)) = flat {
+            self.entries.retain(|entry| entry.name != name);
+            self.entries.push(DecodedPicture::new(
+                resources, id, name, &image, palette,
+            ));
         }
     }
 
@@ -134,7 +175,7 @@ impl DecodedPictures {
         let pixel_budget = u64::from(maximum) * u64::from(maximum);
         let mut used_pixels = 0_u64;
         let mut entries = Vec::with_capacity(self.entries.len());
-        for entry @ (name, texels, _) in &self.entries {
+        for entry @ DecodedPicture { name, texels, .. } in &self.entries {
             let width = u32::from(texels.width);
             let height = u32::from(texels.height);
             let pixels = u64::from(width) * u64::from(height);
@@ -154,16 +195,6 @@ impl DecodedPictures {
             used_pixels += pixels;
             entries.push(entry);
         }
-        let images: Vec<_> = entries
-            .iter()
-            .map(|(_, texels, _)| ScreenImage {
-                width: u32::from(texels.width),
-                height: u32::from(texels.height),
-                texels: &texels.texels,
-                colors: texels.colors.as_deref(),
-                drawn_size: None,
-            })
-            .collect();
         let colours: Vec<u8> = (0..=u8::MAX)
             .flat_map(|index| {
                 let [red, green, blue] = palette.color(index);
@@ -171,7 +202,21 @@ impl DecodedPictures {
             })
             .chain(lit_palette.iter().copied())
             .collect();
-        if let Err(error) = renderer.set_screen_images(&images, &colours) {
+        let mut send = |detailed| {
+            let images: Vec<_> =
+                entries.iter().map(|entry| entry.shown(detailed)).collect();
+            renderer.set_screen_images(&images, &colours)
+        };
+        let mut sent = send(true);
+        if matches!(sent, Err(RenderError::ScreenAtlasTooLarge))
+            && entries.iter().any(|entry| entry.detailed.is_some())
+        {
+            warn!(
+                "high-resolution screen pictures do not fit the graphics card; using the ordinary ones"
+            );
+            sent = send(false);
+        }
+        if let Err(error) = sent {
             if matches!(error, RenderError::ScreenAtlasTooLarge) {
                 warn!(
                     "screen pictures do not fit the GPU atlas; continuing without screen artwork"
@@ -183,14 +228,14 @@ impl DecodedPictures {
         let pictures: Vec<_> = entries
             .into_iter()
             .zip(0_u32..)
-            .map(|((name, texels, offset), image)| {
+            .map(|(entry, image)| {
                 (
-                    *name,
+                    entry.name,
                     ScreenPicture {
                         image,
-                        width: texels.width,
-                        height: texels.height,
-                        offset: *offset,
+                        width: entry.texels.width,
+                        height: entry.texels.height,
+                        offset: entry.offset,
                     },
                 )
             })

@@ -429,7 +429,7 @@ fn load_mounted_startup_scene(
         screen::DecodedPictures::load(resources, &picture_names, &palette);
     let entry = game.map_entry(map_name.as_str());
     if let Some(name) = entry.and_then(|entry| entry.story_backdrop) {
-        pictures.prefer_flat(resources, name);
+        pictures.prefer_flat(resources, name, &palette);
     }
     let mut world = Box::new(World::new(level, player));
     let saved = match options.saved {
