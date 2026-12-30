@@ -459,7 +459,7 @@ impl PlayerBody {
     }
 
     /// Changes to the weapon in number key `slot`, as classic Doom's keys 1 to
-    /// 7 do. See the [example](Self).
+    /// 7 do. ID24's weapons are in 8 and 9. See the [example](Self).
     pub fn select_weapon_slot(&mut self, slot: u8) {
         if self.is_alive() {
             self.inventory.select_slot(slot);

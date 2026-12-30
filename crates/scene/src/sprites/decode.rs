@@ -329,9 +329,9 @@ const INVISIBLE_SPRITE: &str = "TNT1";
 /// spawn and drop, and what the player's weapons spawn.
 fn actor_keys(level: &RuntimeLevel) -> impl Iterator<Item = ActorImagesKey> {
     let game = level.definitions();
-    let weapon_effects = WEAPONS
-        .iter()
-        .flat_map(|&weapon| game.spawned_classes(weapon))
+    let weapon_effects = game
+        .weapon_types()
+        .flat_map(|weapon| game.spawned_classes(weapon.class()))
         .chain([ActorClass::TeleportFog])
         .map(ActorImagesKey::Class);
     let actors = level.actors().flat_map(|actor| -> Vec<_> {

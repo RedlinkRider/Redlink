@@ -24,6 +24,8 @@ const CONFIGURABLE_ACTIONS: &[(&str, Action)] = &[
     ("weapon_5", Action::WeaponSlot(5)),
     ("weapon_6", Action::WeaponSlot(6)),
     ("weapon_7", Action::WeaponSlot(7)),
+    ("weapon_8", Action::WeaponSlot(8)),
+    ("weapon_9", Action::WeaponSlot(9)),
 ];
 
 pub(crate) const DEFAULT_BINDINGS: &[(KeyCode, &[Action])] = &[
@@ -49,6 +51,8 @@ pub(crate) const DEFAULT_BINDINGS: &[(KeyCode, &[Action])] = &[
     (KeyCode::Digit5, &[Action::WeaponSlot(5)]),
     (KeyCode::Digit6, &[Action::WeaponSlot(6)]),
     (KeyCode::Digit7, &[Action::WeaponSlot(7)]),
+    (KeyCode::Digit8, &[Action::WeaponSlot(8)]),
+    (KeyCode::Digit9, &[Action::WeaponSlot(9)]),
     (KeyCode::ControlLeft, &[Action::Attack, Action::Down]),
 ];
 

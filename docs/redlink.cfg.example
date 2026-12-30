@@ -92,6 +92,8 @@ redlink_bind_weapon_4 Digit4
 redlink_bind_weapon_5 Digit5
 redlink_bind_weapon_6 Digit6
 redlink_bind_weapon_7 Digit7
+redlink_bind_weapon_8 Digit8
+redlink_bind_weapon_9 Digit9
 # Player action mouse buttons. Separate up to four buttons with commas; use "none" to clear.
 redlink_mouse_forward none
 redlink_mouse_backward none
@@ -110,6 +112,8 @@ redlink_mouse_weapon_4 none
 redlink_mouse_weapon_5 none
 redlink_mouse_weapon_6 none
 redlink_mouse_weapon_7 none
+redlink_mouse_weapon_8 none
+redlink_mouse_weapon_9 none
 
 # Developer switches. They do nothing in a build without developer tools.
 # Show the view's position, eye height and angle.

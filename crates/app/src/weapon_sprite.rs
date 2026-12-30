@@ -1,7 +1,6 @@
 //! The weapon sprite and its flash drawn in the player's view.
 
 use redlink_definitions::GameDefinitions;
-use redlink_definitions::actors::WeaponType;
 use redlink_engine::{ActorState, PlayerWeapon};
 use redlink_render::{
     ScreenShade, ScreenSprite, SurfaceKind, classic_colormap_row,
@@ -25,7 +24,7 @@ pub(crate) fn picture_names(
     resources: &ResourceStore,
 ) -> Vec<LumpName> {
     let mut names = Vec::new();
-    for weapon in WeaponType::ALL {
+    for weapon in game.weapon_types() {
         let first = game.weapon_states(weapon);
         let states = game.following_states([
             first.select,

@@ -1,5 +1,5 @@
 use redlink_definitions::actors::{
-    ActorClass, StateLabel, WeaponFlag, WeaponFlags,
+    ActionFunction, ActorClass, StateLabel, WeaponFlag, WeaponFlags,
 };
 use redlink_definitions::{
     GameDefinitions, SoundEffect, State, StateId, WeaponDefinition,
@@ -633,4 +633,89 @@ fn only_silent_weapons_alert_nobody() {
         step(&mut weapon, true, true, &mut inventory);
         assert_eq!(weapon.take_noise(), !silent);
     }
+}
+
+#[test]
+fn the_new_weapons_are_on_keys_8_and_9() {
+    let mut inventory = PlayerInventory::new(GameDefinitions::with_id24());
+    inventory.select_slot(8);
+    assert_eq!(inventory.pending_weapon(), None);
+    inventory.give_all_weapons(false);
+    assert_eq!(inventory.ammo(AmmoType::Fuel), 150);
+    let (keys, weapons) =
+        ([8, 9], [WeaponType::Incinerator, WeaponType::CalamityBlade]);
+    for (key, weapon) in keys.into_iter().zip(weapons) {
+        inventory.select_slot(key);
+        assert_eq!(inventory.bring_up_weapon(), weapon);
+        assert_eq!(inventory.ready_ammo(), Some(AmmoType::Fuel));
+    }
+    for kind in [AmmoType::Bullets, AmmoType::Shells, AmmoType::Cells] {
+        inventory.set_ammo(kind, 0);
+    }
+    inventory.set_ammo(AmmoType::Rockets, 0);
+    // The chainsaw comes before both.
+    inventory.change_for_ammo();
+    assert_eq!(inventory.pending_weapon(), Some(WeaponType::Chainsaw));
+}
+
+#[test]
+fn an_empty_weapon_changes_to_one_with_enough_fuel() {
+    let mut inventory = PlayerInventory::new(GameDefinitions::with_id24());
+    for weapon in [WeaponType::Incinerator, WeaponType::CalamityBlade] {
+        give(&mut inventory, DoomPickupKind::Weapon(weapon));
+    }
+    inventory.set_ammo(AmmoType::Bullets, 0);
+    let mut best = |fuel| {
+        inventory.set_ammo(AmmoType::Fuel, fuel);
+        inventory.change_for_ammo();
+        inventory.pending_weapon()
+    };
+    assert_eq!(best(1), Some(WeaponType::Incinerator));
+    assert_eq!(best(0), Some(WeaponType::Fist));
+}
+
+#[test]
+fn only_id24_has_the_new_weapons() {
+    let mut inventory = PlayerInventory::new(GameDefinitions::builtin());
+    inventory.give_all_weapons(false);
+    assert!(!inventory.owns_weapon(WeaponType::Incinerator));
+    assert_eq!(inventory.ammo(AmmoType::Fuel), 0);
+    let before = inventory;
+    inventory.select_slot(8);
+    inventory.select_slot(9);
+    assert_eq!(inventory, before);
+}
+
+#[test]
+fn the_incinerator_burns_fuel_while_attack_is_held() {
+    let game = GameDefinitions::with_id24();
+    let mut inventory = PlayerInventory::new(game);
+    give(&mut inventory, DoomPickupKind::Weapon(WeaponType::Incinerator));
+    let mut weapon = PlayerWeapon::bring_up(game, &mut inventory).unwrap();
+    for _ in 0..20 {
+        step(&mut weapon, false, true, &mut inventory);
+    }
+    assert_eq!(weapon.state().label().unwrap(), StateLabel::Ready);
+    // A flame comes with its sound in the same tic, unlike other shots.
+    let is_flame = |attack: &WeaponAttack| {
+        let flame = ActionFunction::WeaponProjectile;
+        matches!(attack, WeaponAttack::Custom { action, .. } if *action == flame)
+    };
+    let mut fired = 0;
+    for level_tics in 0..35 {
+        let mut input = WeaponInput {
+            attack: true,
+            alive: true,
+            bob: 0.0,
+            level_tics,
+            inventory: &mut inventory,
+            random: &mut GameplayRandom::new_game(),
+            attacks: Vec::new(),
+        };
+        weapon.tic(&mut input);
+        fired += input.attacks.iter().filter(|it| is_flame(it)).count();
+    }
+    assert!(fired > 1);
+    let used = usize::from(20 - inventory.ammo(AmmoType::Fuel));
+    assert_eq!(used, fired);
 }

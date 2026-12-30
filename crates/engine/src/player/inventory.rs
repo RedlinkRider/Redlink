@@ -385,11 +385,14 @@ impl PlayerInventory {
         slot: u8,
         always_allow_fists: bool,
     ) {
-        let Some(&weapon) =
-            WeaponType::ALL.get(usize::from(slot.wrapping_sub(1)))
-        else {
-            return;
+        let number = match slot {
+            1..=7 => u32::from(slot) - 1,
+            // The two of ID24.
+            8 => 0x9000_0000,
+            9 => 0x9000_0001,
+            _ => return,
         };
+        let Some(weapon) = WeaponType::numbered(number) else { return };
         let weapon = match weapon {
             WeaponType::Fist
                 if self.can_select(WeaponType::Chainsaw)
@@ -404,7 +407,6 @@ impl PlayerInventory {
             {
                 WeaponType::SuperShotgun
             }
-            WeaponType::Chainsaw | WeaponType::SuperShotgun => return,
             weapon => weapon,
         };
         if self.can_select(weapon) && weapon != self.ready_weapon {

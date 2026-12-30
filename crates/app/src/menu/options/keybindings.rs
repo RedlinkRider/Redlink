@@ -35,6 +35,8 @@ pub(super) const ROWS: &[Entry] = &[
     Entry::Action("Weapon Slot 5", Action::WeaponSlot(5)),
     Entry::Action("Weapon Slot 6", Action::WeaponSlot(6)),
     Entry::Action("Weapon Slot 7", Action::WeaponSlot(7)),
+    Entry::Action("Weapon Slot 8", Action::WeaponSlot(8)),
+    Entry::Action("Weapon Slot 9", Action::WeaponSlot(9)),
     Entry::Heading(""),
     Entry::Heading("Shortcuts"),
     Entry::Heading("Mouse"),
