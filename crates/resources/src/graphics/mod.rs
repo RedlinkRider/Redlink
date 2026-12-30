@@ -4,6 +4,7 @@
 use crate::{LumpName, png};
 
 mod flats;
+mod mixing;
 mod named_colormaps;
 mod palette;
 mod picture;
@@ -11,6 +12,7 @@ mod sprites;
 mod walls;
 
 pub use flats::FlatCatalog;
+pub use mixing::Translucency;
 pub use palette::{ColormapSet, Palette, PaletteSet};
 pub use sprites::SpriteRotation;
 pub(crate) use sprites::SpriteRotations;

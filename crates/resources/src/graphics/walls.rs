@@ -20,8 +20,6 @@ use crate::{LumpName, Namespace, ResourceError, ResourceId, ResourceStore};
 const TRANSLUCENT_LINE: i32 = 260;
 /// Boom's line that gives sectors deep water.
 const DEEP_WATER_LINE: i32 = 242;
-/// A palette index for every pair of palette indices.
-const MIXING_TABLE_SIZE: usize = 256 * 256;
 
 /// Mount-aware collection of classic Doom wall textures.
 ///
@@ -347,8 +345,9 @@ impl ResourceStore {
             .filter_map(|line| Some((line.special, sidedefs.get(line.front?)?)))
             .flat_map(|(special, side)| match special {
                 TRANSLUCENT_LINE => {
-                    let table =
-                        side.middle.filter(|&name| self.is_mixing_table(name));
+                    let table = side
+                        .middle
+                        .filter(|&name| self.names_mixing_table(name));
                     [table, None, None]
                 }
                 DEEP_WATER_LINE => {
@@ -369,14 +368,6 @@ impl ResourceStore {
             })
             .flatten()
             .collect()
-    }
-
-    fn is_mixing_table(&self, name: LumpName) -> bool {
-        name.as_str() == "TRANMAP"
-            || self
-                .find_latest_patch(name)
-                .and_then(|id| self.bytes(id).ok())
-                .is_some_and(|bytes| bytes.len() == MIXING_TABLE_SIZE)
     }
 
     /// Finds the patches for this map's texture names without a definition.

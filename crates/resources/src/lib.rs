@@ -60,7 +60,7 @@ pub use genmidi::{
 };
 pub use graphics::{
     ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet,
-    SpriteRotation, WallTextureCatalog,
+    SpriteRotation, Translucency, WallTextureCatalog,
 };
 pub use iwad::IwadProfile;
 pub use map::{DecodedMap, LoadedMap, RawMapLump};

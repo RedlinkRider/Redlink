@@ -8,6 +8,7 @@ mod genmidi;
 mod launch;
 mod maps;
 mod midi;
+mod mixing;
 mod mounting;
 mod music;
 mod music_selection;
