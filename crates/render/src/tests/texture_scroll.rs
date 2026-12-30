@@ -133,7 +133,7 @@ fn upload(renderer: &mut Renderer) {
                 texels: &texels,
                 sky_projection: Default::default(),
                 cut_out: true,
-                opacity: 1.0,
+                translucency: None,
             }],
             batches: &[SceneBatch {
                 material: 0,
@@ -269,7 +269,7 @@ fn a_picture_of_any_size_covers_a_floor_texel_by_texel_shifted_and_turned() {
                 texels: &texels,
                 sky_projection: Default::default(),
                 cut_out: false,
-                opacity: 1.0,
+                translucency: None,
             }],
             batches: &[SceneBatch {
                 material: 0,
@@ -342,7 +342,7 @@ fn the_flat_at_the_far_edge_shows_below_an_open_step() {
         texels,
         sky_projection: Default::default(),
         cut_out: false,
-        opacity: 1.0,
+        translucency: None,
     });
     let colormap = [255, 0, 0, 255, 0, 255, 0, 255].repeat(128 * 32);
     renderer

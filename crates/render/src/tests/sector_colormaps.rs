@@ -89,7 +89,7 @@ fn upload(renderer: &mut Renderer, colormap: Option<u32>, lights: &[i32]) {
                 texels: &[7, 255],
                 sky_projection: Default::default(),
                 cut_out: false,
-                opacity: 1.0,
+                translucency: None,
             }],
             batches: &[SceneBatch {
                 material: 0,

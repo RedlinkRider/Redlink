@@ -20,7 +20,9 @@ const RED: usize = 1;
 const GREEN: usize = 2;
 const NORTH_WALL: usize = 3;
 const SPRITE: usize = 4;
-const OPACITY: f32 = 0.66;
+const USUAL: Translucency = Translucency { front: 0.66, back: 0.34 };
+/// The green wall glows.
+const GLOW: Translucency = Translucency { front: 0.4, back: 0.8 };
 
 /// Scene Z of each wall, by material. South is toward positive Z.
 const WALLS: [f32; 4] = [-20.0, -60.0, -80.0, -100.0];
@@ -86,7 +88,9 @@ fn upload(renderer: &mut Renderer) {
             texels,
             sky_projection: Default::default(),
             cut_out: false,
-            opacity: if [RED, GREEN].contains(&index) { OPACITY } else { 1.0 },
+            translucency: [RED, GREEN]
+                .contains(&index)
+                .then(|| shares_of(index)),
         })
         .collect();
     // Along each translucent wall, running east: south is on its right.
@@ -122,8 +126,12 @@ fn upload(renderer: &mut Renderer) {
 
 /// The colour of surfaces given near to far, the last one opaque.
 fn blended(near_to_far: &[usize]) -> [f32; 3] {
-    let shares = |_| Translucency { front: OPACITY, back: 1.0 - OPACITY };
-    mixed(near_to_far, shares)
+    mixed(near_to_far, shares_of)
+}
+
+/// How each surface mixes if it is translucent.
+fn shares_of(surface: usize) -> Translucency {
+    if surface == GREEN { GLOW } else { USUAL }
 }
 
 /// As [`blended`], with the shares of each surface.
@@ -216,11 +224,10 @@ fn translucent_walls_blend_far_to_near_over_walls_and_sprites() {
 
     // A translucent one takes its place among the walls, seen from either
     // side, and may glow.
-    let usual = Translucency { front: OPACITY, back: 1.0 - OPACITY };
-    let glow = Translucency { front: 0.5, back: 0.9 };
-    for own in [usual, glow] {
+    for own in [USUAL, GLOW] {
         let translucency = Some(own);
-        let shares = |index| if index == SPRITE { own } else { usual };
+        let shares =
+            |index| if index == SPRITE { own } else { shares_of(index) };
         let between = WorldSprite { translucency, ..sprite };
         let near = WorldSprite { translucency, ..near };
         for (sprite, from_south, from_north) in [
@@ -254,7 +261,7 @@ fn translucent_walls_blend_far_to_near_over_walls_and_sprites() {
         image: 0,
         position: [0.0; 2],
         scale: [400.0, 200.0],
-        shade: ScreenShade::Translucent(0, usual),
+        shade: ScreenShade::Translucent(0, USUAL),
         framed: false,
     };
     renderer.set_screen_sprites(&[weapon]).unwrap();

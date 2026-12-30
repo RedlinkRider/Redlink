@@ -55,17 +55,19 @@ var wall_texture: texture_2d<f32>;
 @group(1) @binding(1)
 var wall_sampler: sampler;
 
-// Palette indices, in red, of the colours a sky drawn with this material
+// At the top and bottom: palette indices, in red, of the colours a sky drawn with this material
 // fades into at its top and bottom edges. Alpha holds the edge's texture row: the sky's first row,
 // and one past its last; rows outside them are transparent.
-struct SkyCaps {
+struct Material {
     top: vec4<f32>,
     bottom: vec4<f32>,
     projection: vec4<u32>,
+    // Shares of the material and of what lies behind it, if translucent.
+    shares: vec4<f32>,
 };
 
 @group(1) @binding(2)
-var<uniform> sky_caps: SkyCaps;
+var<uniform> material: Material;
 
 // Must match `SKY_CAP_FADE_ROWS` in shading.rs.
 const SKY_CAP_FADE_ROWS: f32 = 28.0;
@@ -276,7 +278,7 @@ fn sky_row(direction: vec3<f32>, edges: vec2<f32>) -> f32 {
     }
     let height = f32(textureDimensions(wall_texture).y);
     var horizon = 100.0;
-    if sky_caps.projection.x >= PROJECT_TRANSFERRED {
+    if material.projection.x >= PROJECT_TRANSFERRED {
         horizon = height - TRANSFERRED_SKY_ROWS_BELOW;
     } else if camera.lighting.w == SKY_DYNAMIC {
         horizon += max(height - 128.0, 0.0);
@@ -335,7 +337,7 @@ struct Shaded {
 }
 
 fn shade(input: VertexOutput) -> Shaded {
-    let sky = input.light.y == SURFACE_SKY || sky_caps.projection.x != 0u;
+    let sky = input.light.y == SURFACE_SKY || material.projection.x != 0u;
     var uv = input.uv;
     var depth = input.depth;
     if input.projection_height != 0.0 {
@@ -363,15 +365,15 @@ fn shade(input: VertexOutput) -> Shaded {
         );
     }
     var cap_weight = 0.0;
-    var cap_index = i32(sky_caps.top.r);
+    var cap_index = i32(material.top.r);
     if sky {
-        let edges = vec2(sky_caps.top.a, sky_caps.bottom.a);
+        let edges = vec2(material.top.a, material.bottom.a);
         let row = sky_row(input.view_offset, edges);
         var texel = vec2(
             sky_column(input.view_offset),
             sky_texture_row(row, edges),
         );
-        if sky_caps.projection.x >= PROJECT_TRANSFERRED {
+        if material.projection.x >= PROJECT_TRANSFERRED {
             // Mirrors `transferred_sky_texel` in shading.rs.
             if input.light.y == SURFACE_SKY {
                 let rows = max(edges.y - edges.x, 1.0);
@@ -379,14 +381,14 @@ fn shade(input: VertexOutput) -> Shaded {
                 texel.x += input.uv.x / TRANSFERRED_SKY_OFFSET_PER_COLUMN;
                 texel.y = edges.x + (moved - floor(moved)) * rows;
             }
-            if sky_caps.projection.x == PROJECT_TRANSFERRED_UNMIRRORED {
+            if material.projection.x == PROJECT_TRANSFERRED_UNMIRRORED {
                 texel.x = -texel.x;
             }
         }
         uv = texel / vec2<f32>(textureDimensions(wall_texture));
         cap_weight = sky_cap_weight(row, edges);
         if row > 0.5 * (edges.x + edges.y) {
-            cap_index = i32(sky_caps.bottom.r);
+            cap_index = i32(material.bottom.r);
         }
     }
     // Red is the palette index and green the coverage of the texel.
@@ -425,6 +427,17 @@ fn fragment_masked(input: VertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
     return shaded.color;
+}
+
+// As masked ones. Blended by adding the scene times one minus alpha.
+@fragment
+fn fragment_translucent(input: VertexOutput) -> @location(0) vec4<f32> {
+    let shaded = shade(input);
+    if !shaded.covered || any(input.step_sides < vec2(0.0)) {
+        discard;
+    }
+    let shares = material.shares;
+    return vec4(shaded.color.rgb * shares.x, 1.0 - shares.y);
 }
 
 // Used on frames that sample visibility: also records the surface ID.

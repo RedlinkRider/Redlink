@@ -574,8 +574,8 @@ original (they draw garbage); Redlink draws the composed texture.
 
 ### Translucency
 
-A material with an `opacity` below 1 is mixed with what lies behind it, by a blending pipeline. So is a sprite with a
-`translucency`, which gives the share of the sprite and that of what lies behind it. Both are drawn after the solid
+A material or a sprite with a `translucency` is mixed with what lies behind it, by a blending pipeline: it gives the share
+of the material or sprite and that of what lies behind it. Both are drawn after the solid
 scene and its solid sprites, tested against the depth buffer without writing it, so sprites show through them and cover
 them as they stand. They write no surface IDs either: the automap gets what lies behind them.
 

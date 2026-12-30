@@ -156,10 +156,10 @@ pub struct SceneMaterial<'a> {
     /// Whether transparent texels are cut out; otherwise they show palette
     /// index 0.
     pub cut_out: bool,
-    /// How much of what lies behind the material covers, from 0 to 1. Below 1
-    /// its batches are drawn after the world sprites, in the scene's
-    /// [`SceneUpload::blend_order`].
-    pub opacity: f32,
+    /// How the material mixes with what lies behind it, unless it is solid.
+    /// Batches that mix are drawn after the solid world sprites, in the
+    /// scene's [`SceneUpload::blend_order`].
+    pub translucency: Option<Translucency>,
 }
 
 /// Number of palette entries, and so the width of a [`SceneColormap`].

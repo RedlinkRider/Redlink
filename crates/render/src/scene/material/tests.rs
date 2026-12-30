@@ -22,7 +22,7 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         texels: &texels,
         sky_projection: Default::default(),
         cut_out: true,
-        opacity: 1.0,
+        translucency: None,
     };
     assert_eq!(sky_edges(&material), [0, 3]);
     // The fourth component is the edge: the top row, one past the bottom.
@@ -39,7 +39,7 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         texels: &texels,
         sky_projection: Default::default(),
         cut_out: true,
-        opacity: 1.0,
+        translucency: None,
     };
     let [[red, ..], _] = sky_cap_colors(&material, &lit_row);
     assert!((red - 0.5).abs() < 0.01, "{red}");
@@ -51,7 +51,7 @@ fn sky_caps_average_the_covered_edge_rows_in_linear_light() {
         texels: &texels,
         sky_projection: Default::default(),
         cut_out: true,
-        opacity: 1.0,
+        translucency: None,
     };
     assert_eq!(sky_edges(&material), [0, 1]);
     assert_eq!(
@@ -73,7 +73,7 @@ fn sky_caps_average_up_to_24_rows_but_never_past_half_the_sky() {
         texels: &texels,
         sky_projection: Default::default(),
         cut_out: true,
-        opacity: 1.0,
+        translucency: None,
     };
     assert_eq!(
         sky_cap_colors(&material, &lit_row),
@@ -98,7 +98,7 @@ fn only_cut_out_materials_with_transparent_texels_discard() {
         texels: &texels,
         sky_projection: Default::default(),
         cut_out,
-        opacity: 1.0,
+        translucency: None,
     };
     assert!(cuts_out(&material(true)));
     assert!(!cuts_out(&material(false)));
@@ -127,7 +127,7 @@ fn sky_caps_take_the_palette_index_nearest_their_average() {
         texels: &texels,
         sky_projection: Default::default(),
         cut_out: true,
-        opacity: 1.0,
+        translucency: None,
     };
     assert_eq!(
         super::sky_cap_indices(&material, &lit_row),

@@ -1,6 +1,7 @@
 //! The scene's pipelines, their layouts and the depth buffer.
 
 use super::GpuVertex;
+use super::material::MATERIAL_UNIFORM_SIZE;
 use crate::backend::RendererBackend;
 use crate::gpu;
 use crate::visibility::ID_FORMAT;
@@ -60,7 +61,9 @@ pub(crate) fn create_material_layout(
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
-                    min_binding_size: wgpu::BufferSize::new(48),
+                    min_binding_size: wgpu::BufferSize::new(
+                        MATERIAL_UNIFORM_SIZE,
+                    ),
                 },
                 count: None,
             },
@@ -73,8 +76,8 @@ pub(crate) fn create_material_layout(
 pub(crate) struct ScenePipelines {
     pub(crate) opaque: wgpu::RenderPipeline,
     pub(crate) masked: wgpu::RenderPipeline,
-    /// Blends translucent materials over the finished scene by the pass's
-    /// blend constant, without writing depth or surface IDs: what lies
+    /// Blends translucent materials over the finished scene by their shares,
+    /// without writing depth or surface IDs: what lies
     /// behind them stays in sight.
     pub(crate) blended: wgpu::RenderPipeline,
     /// Depth-tests scene geometry against the finished depth buffer
@@ -190,7 +193,7 @@ fn create_pipelines(
     ScenePipelines {
         opaque: pipeline(opaque, false),
         masked: pipeline(masked, false),
-        blended: pipeline(masked, true),
+        blended: pipeline("fragment_translucent", true),
         depth_test,
     }
 }
@@ -248,14 +251,10 @@ fn create_scene_pipeline(
     surface_ids: bool,
     (fragment_entry, blended): (&str, bool),
 ) -> wgpu::RenderPipeline {
-    let mix = wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::Constant,
-        dst_factor: wgpu::BlendFactor::OneMinusConstant,
-        operation: wgpu::BlendOperation::Add,
-    };
     let color = Some(wgpu::ColorTargetState {
         format: surface_format,
-        blend: blended.then_some(wgpu::BlendState { color: mix, alpha: mix }),
+        blend: blended
+            .then_some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
         write_mask: wgpu::ColorWrites::ALL,
     });
     let with_ids = [

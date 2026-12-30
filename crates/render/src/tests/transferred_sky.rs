@@ -55,7 +55,7 @@ fn upload(renderer: &mut Renderer, mirrored: bool, offsets: [f32; 2]) {
                 texels: &texels,
                 sky_projection: SkyProjection::Transferred { mirrored },
                 cut_out: false,
-                opacity: 1.0,
+                translucency: None,
             }],
             batches: &[SceneBatch {
                 material: 0,

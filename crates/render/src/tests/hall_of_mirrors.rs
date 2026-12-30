@@ -36,7 +36,7 @@ fn upload_floor(renderer: &mut Renderer) {
                 texels: &[0, 255],
                 sky_projection: Default::default(),
                 cut_out: false,
-                opacity: 1.0,
+                translucency: None,
             }],
             batches: &[SceneBatch {
                 material: 0,

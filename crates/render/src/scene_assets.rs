@@ -2,7 +2,7 @@
 //! textures, palettes and light rows a scene draws with, and their upload.
 
 use redlink_resources::{
-    ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet,
+    ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet, Translucency,
     WallTextureCatalog,
 };
 
@@ -17,10 +17,6 @@ use crate::{
     SceneVertex as RenderSceneVertex, SkyProjection,
     TextureAnchor as RenderTextureAnchor,
 };
-
-/// How much of what lies behind it a translucent texture covers. Source:
-/// Boom's `tran_filter_pct`, 66 by default.
-const TRANSLUCENT_OPACITY: f32 = 0.66;
 
 /// A material as the renderer takes it: a palette index and a coverage
 /// byte per texel.
@@ -319,10 +315,9 @@ impl Renderer<'_> {
                     SceneMaterialKind::MaskedWall
                         | SceneMaterialKind::TranslucentWall
                 ),
-                opacity: match descriptor.kind {
-                    SceneMaterialKind::TranslucentWall => TRANSLUCENT_OPACITY,
-                    _ => 1.0,
-                },
+                translucency: (descriptor.kind
+                    == SceneMaterialKind::TranslucentWall)
+                    .then(Translucency::default),
             })
             .collect();
         self.set_scene_with_steps(

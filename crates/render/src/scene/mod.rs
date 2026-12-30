@@ -154,9 +154,7 @@ impl UploadedScene {
                 };
                 let clipped =
                     self.clipped_steps.get(index).copied().unwrap_or(false);
-                if (material.masked || clipped) != masked
-                    || material.blended.is_some()
-                {
+                if (material.masked || clipped) != masked || material.blended {
                     continue;
                 }
                 let clusters = self.culling.batch_cluster_range(index);
@@ -221,11 +219,8 @@ impl UploadedScene {
             else {
                 continue;
             };
-            let Some((bind_group, opacity)) =
-                self.materials.get(material).and_then(|material| {
-                    Some((&material.bind_group, material.blended?))
-                })
-            else {
+            let uploaded = self.materials.get(material);
+            let Some(uploaded) = uploaded.filter(|it| it.blended) else {
                 continue;
             };
             self.culling.visible_ranges(index, batch, &mut stats, |range| {
@@ -239,13 +234,7 @@ impl UploadedScene {
                     pass.set_bind_group(0, &self.camera_bind_group, &[]);
                 }
                 if bound != Some(material) {
-                    pass.set_bind_group(1, bind_group, &[]);
-                    pass.set_blend_constant(wgpu::Color {
-                        r: opacity,
-                        g: opacity,
-                        b: opacity,
-                        a: opacity,
-                    });
+                    pass.set_bind_group(1, &uploaded.bind_group, &[]);
                     bound = Some(material);
                 }
                 pass.draw_indexed(range, 0, 0..1);

@@ -9,20 +9,26 @@ use crate::{
 
 pub(super) struct UploadedMaterial {
     _texture: wgpu::Texture,
-    _sky_cap: wgpu::Buffer,
+    _uniform: wgpu::Buffer,
     pub(super) bind_group: wgpu::BindGroup,
     /// Whether some texels are transparent, so drawing must discard them.
     pub(super) masked: bool,
-    /// How much of what lies behind it a translucent material covers.
-    pub(super) blended: Option<f64>,
+    /// Whether it mixes with what lies behind it.
+    pub(super) blended: bool,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct SkyUniform {
-    caps: [[f32; 4]; 2],
+struct MaterialUniform {
+    sky_caps: [[f32; 4]; 2],
     projection: [u32; 4],
+    /// Shares of the material and of what lies behind it.
+    shares: [f32; 4],
 }
+
+/// Size of what the shader knows about a material beside its texture.
+pub(super) const MATERIAL_UNIFORM_SIZE: u64 =
+    std::mem::size_of::<MaterialUniform>() as u64;
 
 pub(super) fn upload_material(
     device: &wgpu::Device,
@@ -37,12 +43,15 @@ pub(super) fn upload_material(
         2,
         material.texels.len(),
     )?;
-    let sky_cap = gpu::filled_buffer(
+    let [front, back] =
+        material.translucency.map_or([1.0, 0.0], |it| [it.front, it.back]);
+    let uniform = gpu::filled_buffer(
         device,
-        "Redlink sky cap colours",
-        bytemuck::bytes_of(&SkyUniform {
-            caps: sky_cap_indices(material, lit_row),
+        "Redlink material uniform",
+        bytemuck::bytes_of(&MaterialUniform {
+            sky_caps: sky_cap_indices(material, lit_row),
             projection: [projection_code(material.sky_projection), 0, 0, 0],
+            shares: [front, back, 0.0, 0.0],
         }),
         wgpu::BufferUsages::UNIFORM,
     );
@@ -79,17 +88,16 @@ pub(super) fn upload_material(
             },
             wgpu::BindGroupEntry {
                 binding: 2,
-                resource: sky_cap.as_entire_binding(),
+                resource: uniform.as_entire_binding(),
             },
         ],
     });
     Ok(UploadedMaterial {
         _texture: texture,
-        _sky_cap: sky_cap,
+        _uniform: uniform,
         bind_group,
         masked: cuts_out(material),
-        blended: (material.opacity < 1.0)
-            .then(|| f64::from(material.opacity.max(0.0))),
+        blended: material.translucency.is_some(),
     })
 }
 
