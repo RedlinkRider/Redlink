@@ -84,6 +84,7 @@ version 3 only (`GPL-3.0-only`) before.
 - ID24's lines 2057 to 2068 and 2087 to 2098 change the music while a map is played. Saved games keep
   the song, also one chosen with `IDMUS`.
 - ID24's lines 2082 to 2086 scroll both sides of a wall.
+- `bossaction` in UMAPINFO also takes the DeHackEd number of a thing, as ID24 allows.
 - ID24's exits 2069 to 2074 take away what the player carries.
 - Stories that do not fit the page shrink, and very long ones scroll as they are typed.
 

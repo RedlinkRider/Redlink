@@ -126,6 +126,9 @@ fn clearing_boss_actions_drops_only_those_before_it() {
                 bossaction = clear\n\
                 bossaction = Deh_Actor_150, 24792, 90";
     assert_eq!(actions(keys), Some(vec![action]));
+    // ID24 gives the number of the same thing's block in a patch.
+    assert_eq!(actions("bossaction = 151, 24792, 90"), Some(vec![action]));
+    assert_eq!(actions("bossaction = 0, 24792, 90"), None);
 
     let (entry, problems) = entry(
         "bossaction = Nobody, 23, 5\n\

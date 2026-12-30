@@ -68,7 +68,7 @@ What they use comes first, the rest of the specification after it:
 | `rum-and-raisin-id24test.wad`, from the specification | `SKYDEFS`, a translation, a finale lump, over 50 new things, eight line specials |
 
 - [x] **6. `GAMECONF`.** The main game, the WADs, the level and the options, with ID24's shared file.
-- [ ] **7. Line specials and mixed pictures.** Offsets and rotation of flats, music and colormaps of sectors first,
+- [x] **7. Line specials and mixed pictures.** Offsets and rotation of flats, music and colormaps of sectors first,
   then the others.
   - [x] Any wall texture on a floor and any flat on a wall. MAP04, MAP22 and MAP33 of Eye Juice Mixtape and the
     specification's test map were refused without it. On MAP04 and MAP33 a flat is found nowhere at all.
@@ -77,6 +77,7 @@ What they use comes first, the rest of the specification after it:
   - [x] 2057 to 2068 and 2087 to 2098: lines that change the music.
   - [x] 2075 to 2081: colormaps of sectors.
   - [x] 2082 to 2086: walls that scroll on both sides.
+  - [x] `bossaction` with a DeHackEd thing number.
 - [ ] **8. `ID24HACKED`.** The new weapons and ammunition first, then the new things and fields. Extends the [patch
   reader](../architecture/resources.md#redlink-resources).
 - [ ] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.

@@ -143,7 +143,7 @@ pub enum Boss {
     /// The thing with this number, as in DeHackEd's `Thing` blocks.
     Thing(u16),
     /// What a map places by this editor number. Source:
-    /// `bossactionednum`, of other ports.
+    /// ID24's `bossactionednum`.
     EditorNumber(u16),
 }
 

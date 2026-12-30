@@ -287,11 +287,14 @@ fn story(values: &[Token]) -> Option<Setting<String>> {
 fn boss_action(values: &[Token], by_number: bool) -> Option<BossAction> {
     let [boss, special, tag] = values else { return None };
     let text = |token: &Token| token.clone().into_text();
+    let name = text(boss);
     Some(BossAction {
-        boss: if by_number {
-            Boss::EditorNumber(text(boss).parse().ok()?)
-        } else {
-            Boss::from_name(&text(boss))?
+        boss: match name.parse() {
+            Ok(number) if by_number => Boss::EditorNumber(number),
+            // ID24 takes DeHackEd's numbers, which count from 1.
+            Ok(number) if number > 0 => Boss::Thing(number),
+            Err(_) if !by_number => Boss::from_name(&name)?,
+            _ => return None,
         },
         special: text(special).parse().ok()?,
         tag: text(tag).parse().ok()?,
