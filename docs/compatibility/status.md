@@ -84,6 +84,8 @@ evidence in the records of [line specials](../architecture/line-specials.md#comp
 * floors and ceilings lit by another sector;
 * translucent lines, at Boom's default of 66% or as the table of mixed colors says that they or the WAD bring;
 * skies that some sectors have of their own, by MBF's lines, also with offsets, scrolling and animation;
+* skies that ID24's `SKYDEFS` lump defines: on any flat, floors included, with a place, scale and speed of their own, with
+  a second one in front, or on fire. It counts at every compatibility level;
 * wind and currents that push the player, and points that push or pull everything alive near them, as in MBF, where
   Boom's points move the player alone;
 * deep water, drawn from above, inside and below: it hides what is under it from monsters, and carries, slows and pushes

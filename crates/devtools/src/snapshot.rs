@@ -13,7 +13,7 @@ use redlink_render::{
 };
 use redlink_resources::{LumpName, ResourceStore};
 use redlink_scene::{
-    SectorColormaps, ThingFrame, WaterColormaps, WorldThingSprites,
+    SectorColormaps, SkyFires, ThingFrame, WaterColormaps, WorldThingSprites,
     decode_level_assets, texture_scrolls, water_view,
 };
 
@@ -87,12 +87,14 @@ pub fn render_snapshot(
         plane_heights,
         sector_lights,
         sector_colormaps,
+        mut sky_fires,
         water_view,
     } = upload_scene(&mut renderer, resources, &level, None, Some(&camera))?;
     let mut scrolls = Vec::new();
     texture_scrolls(&level.scene, &movers, water_view, &mut scrolls);
     renderer.set_texture_scrolls(&scrolls)?;
     renderer.set_sky_time(f64::from(level_tics) / 35.0);
+    sky_fires.burn(level_tics, &mut renderer)?;
     let mut materials = Vec::new();
     level.scene.batch_materials(
         movers.level_seconds(),
@@ -158,6 +160,7 @@ struct SceneFrame {
     plane_heights: Vec<f32>,
     sector_lights: Vec<i32>,
     sector_colormaps: SectorColormaps,
+    sky_fires: SkyFires,
     water_view: WaterView,
 }
 
@@ -177,6 +180,11 @@ fn upload_scene(
         &level.palette,
         &level.palettes,
     )?;
+    let sky_fires = SkyFires::light(
+        resources.sky_definitions(),
+        &level.scene.materials,
+        &mut assets,
+    );
     let sector_colormaps = SectorColormaps::decode(
         resources,
         &level.loaded.map,
@@ -221,6 +229,7 @@ fn upload_scene(
         plane_heights,
         sector_lights,
         sector_colormaps,
+        sky_fires,
         water_view,
     })
 }

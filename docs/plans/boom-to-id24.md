@@ -94,13 +94,13 @@ What they use comes first, the rest of the specification after it:
   - [x] The `TRANSLUCENT` flag, with the WAD's `TRANMAP`.
   - [x] `Tranmap` of frames.
   - [x] The tables that see-through lines name.
-- [ ] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.
+- [x] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.
   - [x] Reading the lump.
   - [x] Other flats as skies.
   - [x] Shots that vanish in them.
   - [x] Placement, scale and scrolling.
   - [x] A second sky in front.
-  - [ ] Fire.
+  - [x] Fire.
 - [ ] **10. Screens.** Finales, `DEMOLOOP`, translations, `SBARDEF` status bars and interlevel lumps.
 
 Helion shows the way for `GAMECONF`, `SKYDEFS`, `SBARDEF`, translations, the weapons and some of the line specials. It

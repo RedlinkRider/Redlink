@@ -170,6 +170,26 @@
 //! }
 //! ```
 //!
+//! ## Let skies burn
+//!
+//! A WAD can set skies on fire. Light them before the upload, and let them
+//! burn in every frame.
+//!
+//! ```
+//! use redlink_render::mesh::MapScene;
+//! use redlink_render::{RenderError, Renderer, SceneAssets};
+//! use redlink_resources::ResourceStore;
+//! use redlink_scene::SkyFires;
+//!
+//! fn light(resources: &ResourceStore, scene: &MapScene, assets: &mut SceneAssets) -> SkyFires {
+//!     SkyFires::light(resources.sky_definitions(), &scene.materials, assets)
+//! }
+//!
+//! fn frame(fires: &mut SkyFires, tics: u32, renderer: &mut Renderer<'_>) -> Result<(), RenderError> {
+//!     fires.burn(tics, renderer)
+//! }
+//! ```
+//!
 //! ## Upload and synchronize world sprites
 //!
 //! Decode sprite placements once when loading a level, upload their indexed
@@ -216,6 +236,7 @@
 mod deep_water;
 mod prepare;
 mod sector_colormaps;
+mod sky_fires;
 mod sprites;
 mod water_colormaps;
 
@@ -225,5 +246,6 @@ pub use prepare::{
     texture_scrolls,
 };
 pub use sector_colormaps::SectorColormaps;
+pub use sky_fires::SkyFires;
 pub use sprites::{ThingFrame, WorldThingSprites};
 pub use water_colormaps::WaterColormaps;

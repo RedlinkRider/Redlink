@@ -59,7 +59,7 @@ use crate::ui::{ScreenUi, ScreenUiId};
 use crate::weapon_sprite::WeaponLight;
 use redlink_render::ViewPalette;
 use redlink_scene::{
-    SectorColormaps, ThingFrame, WaterColormaps, WorldThingSprites,
+    SectorColormaps, SkyFires, ThingFrame, WaterColormaps, WorldThingSprites,
     lighting_sector, water_view,
 };
 use redlink_ui::{HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP, StatusFace};
@@ -86,6 +86,7 @@ pub(super) struct Session {
     water_view: WaterView,
     water_colormaps: WaterColormaps,
     sector_colormaps: SectorColormaps,
+    sky_fires: SkyFires,
     /// The one of `water_colormaps` that the camera sees through, if any.
     water_colormap: Option<usize>,
     texture_scrolls: FrameValue<TextureShift>,
@@ -702,6 +703,7 @@ impl Session {
         self.plane_heights.clear();
         self.sector_lights.clear();
         self.texture_scrolls.clear();
+        self.sky_fires = SkyFires::default();
         self.batch_materials.clear();
         self.screen_sprites.clear();
         self.screen_text = None;
@@ -1016,6 +1018,7 @@ impl Session {
         }
         if let Some(runtime) = &self.runtime {
             renderer.set_sky_time(runtime.smooth_level_seconds());
+            self.sky_fires.burn(runtime.level_tics(), renderer)?;
         }
         Ok(())
     }

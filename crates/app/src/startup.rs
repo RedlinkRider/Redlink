@@ -11,8 +11,8 @@ use std::sync::Arc;
 
 use redlink_render::{SceneAssets, ViewPalette, lit_palette};
 use redlink_scene::{
-    SectorColormaps, WaterColormaps, WorldThingSprites, build_level_mesh,
-    decode_level_assets,
+    SectorColormaps, SkyFires, WaterColormaps, WorldThingSprites,
+    build_level_mesh, decode_level_assets,
 };
 use web_time::Instant;
 
@@ -399,6 +399,11 @@ fn load_mounted_startup_scene(
     let mut assets = decode_level_assets(
         resources, &scene, &textures, &flats, &palette, &palettes,
     )?;
+    let sky_fires = SkyFires::light(
+        resources.sky_definitions(),
+        &scene.materials,
+        &mut assets,
+    );
     let sector_colormaps = SectorColormaps::decode(
         resources,
         &map,
@@ -442,6 +447,7 @@ fn load_mounted_startup_scene(
         assets,
         water_colormaps,
         sector_colormaps,
+        sky_fires,
         line_songs,
         world,
         saved,
@@ -583,6 +589,7 @@ pub(super) struct StartupScene {
     pub(super) assets: SceneAssets,
     pub(super) water_colormaps: WaterColormaps,
     pub(super) sector_colormaps: SectorColormaps,
+    pub(super) sky_fires: SkyFires,
     pub(super) line_songs: LineSongs,
     pub(super) world: Box<World>,
     /// What the session goes on from; a new level starts with the default.

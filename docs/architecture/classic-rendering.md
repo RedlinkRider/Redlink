@@ -199,6 +199,11 @@ A sky can have another in front (`SkyFront`), with a placement and speed of its 
 front one has holes or palette index 0, and above and below it, so the caps are always those of the sky behind. Where a
 line moves the sky, both move.
 
+A sky can also be on fire (`redlink_scene::SkyFires`), as in the PlayStation version of Doom. The fire takes the place of
+its texture, at the same size, wherever the scene shows that, on walls and in front of another sky, too. It burns with
+the level's time, at the interval that the lump gives, but at most one step per tic, and only sends a new picture when it
+changed. Its random numbers are its own, so it never changes how the game plays, and saved games leave it out.
+
 The sky texture is the `skytexture` that `UMAPINFO` gives the map (`ResourceStore::map_sky`), if it is mounted. Otherwise
 it follows the map name as in the original: `SKY1`–`SKY4` by episode for `ExMy` maps, and `SKY1`, `SKY2` or `SKY3` for
 `MAPxx` below 12, below 21 and from 21. When that texture is not mounted, sky ceilings stay empty as before.
