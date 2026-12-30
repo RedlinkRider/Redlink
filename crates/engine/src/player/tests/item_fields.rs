@@ -1,10 +1,11 @@
-//! What ID24's fields change about items.
+//! Items that say what they give by ID24's fields.
 
 use std::ops::ControlFlow;
 
 use redlink_definitions::actors::Id24Flags;
 use redlink_definitions::{
-    ActorDefinition, GameDefinitions, GameMessage, SoundEffect,
+    ActorDefinition, GameDefinitions, GameMessage, ItemPickup, SoundEffect,
+    SoundId,
 };
 
 use super::*;
@@ -58,6 +59,51 @@ impl Room {
 }
 
 #[test]
+fn an_item_gives_everything_its_fields_say() {
+    let mut room = Room::new(CLIP, |clip| {
+        clip.pickup = ItemPickup {
+            // A box of shells, the chaingun and the red skull.
+            ammo: Some(1),
+            ammo_category: Some(1),
+            weapon: Some(3),
+            item: Some(6),
+            flash: 40,
+            sound: SoundId(1),
+            message: Some("USER_FOUND"),
+        };
+    });
+    assert_eq!(room.touch(), ["Found it!"]);
+    let inventory = room.body.inventory();
+    assert_eq!(inventory.ammo(AmmoType::Shells), 20);
+    // Those of the chaingun, but none for the clip that it still shows.
+    assert_eq!(inventory.ammo(AmmoType::Bullets), 50 + 20);
+    assert!(inventory.owns_weapon(WeaponType::Chaingun));
+    assert!(room.body.keys.has(KeyColor::Red, KeyItem::Skull));
+    assert_eq!(room.body.bonus_count, 40);
+    assert_eq!(room.sounds(), [SoundEffect::Monster("DSPISTOL")]);
+    assert!(room.level.thing_collected(room.item));
+}
+
+#[test]
+fn the_category_says_how_much_ammunition_there_is() {
+    let cells = |category| {
+        let mut room = Room::new(CLIP, |clip| {
+            clip.pickup.ammo = Some(2);
+            clip.pickup.ammo_category = category;
+        });
+        room.touch();
+        (room.body.inventory().ammo(AmmoType::Cells), room.sounds().len())
+    };
+    // A clip, a box, a weapon and a backpack hold 20, 100, 40 and 20.
+    let found = [0, 1, 2, 3].map(|it| cells(Some(it)).0);
+    assert_eq!(found, [20, 100, 40, 20]);
+    assert_eq!(cells(Some(1 | ItemPickup::DROPPED)).0, 50);
+    assert_eq!(cells(Some(2 | 8)).0, 100);
+    // Without one the item gives nothing and stays.
+    assert_eq!(cells(None), (0, 0));
+}
+
+#[test]
 fn a_message_of_its_own_does_not_change_what_an_item_gives() {
     let mut clip = Room::new(CLIP, |clip| {
         clip.pickup.message = Some("USER_FOUND");
@@ -75,6 +121,19 @@ fn a_message_of_its_own_does_not_change_what_an_item_gives() {
     });
     let usual = GameMessage::Clip.text(GameDefinitions::builtin());
     assert_eq!(clip.touch(), [usual]);
+}
+
+#[test]
+fn an_item_can_give_only_a_message() {
+    let mut room = Room::new(CLIP, |clip| {
+        clip.pickup.item = Some(0);
+        clip.pickup.message = Some("USER_FOUND");
+    });
+    let before = room.body.inventory();
+    assert_eq!(room.touch(), ["Found it!"]);
+    assert_eq!(room.body.inventory(), before);
+    assert_eq!(room.sounds(), [SoundEffect::ItemPickup]);
+    assert!(room.level.thing_collected(room.item));
 }
 
 #[test]

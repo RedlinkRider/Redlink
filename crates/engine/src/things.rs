@@ -1,7 +1,7 @@
 //! What touching the items of a map gives.
 
 use crate::specials::{KeyColor, KeyItem};
-use redlink_definitions::actors::{Id24Flag, WeaponType};
+use redlink_definitions::actors::{AmmoType, Id24Flag, WeaponType};
 use redlink_definitions::{ActorDefinition, GameDefinitions, ItemPickup};
 
 /// A classic pickup with an implemented inventory effect.
@@ -61,12 +61,17 @@ pub enum DoomPickupKind {
 /// tells items apart. Source: `P_TouchSpecialThing`.
 fn item_sprite(game: &GameDefinitions, type_id: u16) -> Option<&'static str> {
     let item =
-        game.static_thing(type_id).filter(|thing| thing.flags.special)?;
+        game.static_thing(type_id).filter(|thing| goes_by_sprite(thing))?;
     GameDefinitions::original_sprite(game.state(item.states.spawn)?.sprite)
 }
 
-/// What touching the item of an editor number in `game` gives; `None` for keys and for
-/// what is no item.
+/// Whether what touching `thing` gives goes by its sprite, as in the original.
+const fn goes_by_sprite(thing: &ActorDefinition) -> bool {
+    thing.flags.special && !thing.pickup.replaces_sprite()
+}
+
+/// What touching the item of an editor number in `game` gives; `None` for keys,
+/// for what is no item and for items that go by the fields of a patch.
 ///
 /// ```
 /// use redlink_definitions::GameDefinitions;
@@ -122,11 +127,23 @@ fn pickup_of_sprite(sprite: &str) -> Option<DoomPickupKind> {
     })
 }
 
+/// One thing that touching an item gives.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Gift {
+    /// What an item of the original gives.
+    Item(DoomPickupKind),
+    Key(KeyColor, KeyItem),
+    /// Ammunition; the number has the bits of ID24's `Pickup ammo category`.
+    Ammo(AmmoType, u32),
+    /// Only the message.
+    Nothing,
+}
+
 /// An item as the player touches it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct TouchedItem {
-    /// What it gives by its sprite.
-    pub(crate) by_sprite: DoomPickupKind,
+    /// What it gives by its sprite; `None` if its fields say it.
+    pub(crate) by_sprite: Option<DoomPickupKind>,
     pub(crate) fields: ItemPickup,
     /// Whether it lies there for good.
     pub(crate) stays: bool,
@@ -139,12 +156,63 @@ impl TouchedItem {
         thing: &ActorDefinition,
         sprite: Option<&str>,
     ) -> Option<Self> {
+        let by_sprite = if thing.pickup.replaces_sprite() {
+            None
+        } else {
+            Some(pickup_of_sprite(sprite?)?)
+        };
         Some(Self {
-            by_sprite: pickup_of_sprite(sprite?)?,
+            by_sprite,
             fields: thing.pickup,
             stays: thing.flags.id24.has(Id24Flag::StaysInSinglePlayer),
         })
     }
+
+    /// Everything it gives. Numbers that stand for nothing are left out.
+    pub(crate) fn gifts(&self) -> impl Iterator<Item = Gift> {
+        let ItemPickup { ammo, ammo_category, weapon, item, .. } = self.fields;
+        let at = |number: u32| usize::try_from(number).ok();
+        let weapon = weapon
+            .and_then(|it| WeaponType::ALL.get(at(it)?).copied())
+            .map(|weapon| Gift::Item(DoomPickupKind::Weapon(weapon)));
+        let ammo = ammo
+            .and_then(|it| AmmoType::ALL.get(at(it)?).copied())
+            .zip(ammo_category)
+            .map(|(kind, category)| Gift::Ammo(kind, category));
+        let fields = [item.and_then(gift_of_item), weapon, ammo];
+        let fields = fields.into_iter().filter(|_| self.by_sprite.is_none());
+        self.by_sprite.map(Gift::Item).into_iter().chain(fields.flatten())
+    }
+}
+
+/// Source: the values of `Pickup item type` in the ID24 specification.
+const fn gift_of_item(number: u32) -> Option<Gift> {
+    use DoomPickupKind as Item;
+    Some(match number {
+        0 => Gift::Nothing,
+        1 => Gift::Key(KeyColor::Blue, KeyItem::Card),
+        2 => Gift::Key(KeyColor::Yellow, KeyItem::Card),
+        3 => Gift::Key(KeyColor::Red, KeyItem::Card),
+        4 => Gift::Key(KeyColor::Blue, KeyItem::Skull),
+        5 => Gift::Key(KeyColor::Yellow, KeyItem::Skull),
+        6 => Gift::Key(KeyColor::Red, KeyItem::Skull),
+        7 => Gift::Item(Item::Backpack),
+        8 => Gift::Item(Item::HealthBonus),
+        9 => Gift::Item(Item::Stimpack),
+        10 => Gift::Item(Item::Medikit),
+        11 => Gift::Item(Item::SoulSphere),
+        12 => Gift::Item(Item::MegaSphere),
+        13 => Gift::Item(Item::ArmorBonus),
+        14 => Gift::Item(Item::GreenArmor),
+        15 => Gift::Item(Item::BlueArmor),
+        16 => Gift::Item(Item::ComputerMap),
+        17 => Gift::Item(Item::LightAmplification),
+        18 => Gift::Item(Item::Berserk),
+        19 => Gift::Item(Item::Invisibility),
+        20 => Gift::Item(Item::RadiationSuit),
+        21 => Gift::Item(Item::Invulnerability),
+        _ => return None,
+    })
 }
 
 /// The key that an editor number places. Source: `P_TouchSpecialThing`.

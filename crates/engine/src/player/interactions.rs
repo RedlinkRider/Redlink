@@ -10,10 +10,10 @@ use super::{PlayerBody, PlayerCommand, offset_between};
 use crate::level::line_trace::body_crossings;
 use crate::level::{
     ActorId, LineCrossing, MapPoint, PLAYER_HEIGHT, PLAYER_RADIUS,
-    RuntimeLevel, RuntimeThing, RuntimeThingId,
+    RuntimeLevel, RuntimeThing, RuntimeThingId, SkillLevel,
 };
 use crate::specials::{KeyColor, KeyItem};
-use crate::things::{DoomPickupKind, TouchedItem};
+use crate::things::{DoomPickupKind, Gift, TouchedItem};
 
 /// How far from the body's centre an item is touched, along either axis: the
 /// radii of the player and of an item. Source: `PIT_CheckThing`.
@@ -231,17 +231,22 @@ impl PlayerBody {
         touched.extend(by.touched_item_actors(level));
         let mut messages = Vec::new();
         for (source, item) in touched {
-            let pickup = item.by_sprite;
-            if item.stays && self.owns(pickup) {
+            if item.stays && item.gifts().any(|gift| self.owns(gift)) {
                 continue;
             }
-            let badly_injured = self.inventory.health() < 25;
             let dropped = matches!(source, PickupSource::Actor(id) if level
                 .actor(id)
                 .is_some_and(|actor| actor.is_dropped()));
-            if !self.inventory.apply_pickup(pickup, level.skill(), dropped) {
-                continue;
+            let message = item.by_sprite.and_then(|item| {
+                pickup_message(item, self.inventory.health() < 25)
+            });
+            let mut sound = None;
+            for gift in item.gifts() {
+                if self.take(gift, level.skill(), dropped) {
+                    sound = sound.or(Some(pickup_sound(gift)));
+                }
             }
+            let Some(sound) = sound else { continue };
             match source {
                 _ if item.stays => {}
                 PickupSource::Thing(id) => _ = level.mark_thing_collected(id),
@@ -250,8 +255,8 @@ impl PlayerBody {
             messages.extend(self.show_pickup(
                 level,
                 &item.fields,
-                pickup_sound(pickup),
-                pickup_message(pickup, badly_injured),
+                sound,
+                message,
             ));
         }
         messages
@@ -259,9 +264,31 @@ impl PlayerBody {
 
     /// Whether the player has what an item gives for good. One that stays
     /// where it is gives it only once, as in Helion.
-    fn owns(&self, item: DoomPickupKind) -> bool {
-        matches!(item, DoomPickupKind::Weapon(weapon)
-            if self.inventory.owns_weapon(weapon))
+    fn owns(&self, gift: Gift) -> bool {
+        match gift {
+            Gift::Item(DoomPickupKind::Weapon(weapon)) => {
+                self.inventory.owns_weapon(weapon)
+            }
+            Gift::Key(color, item) => self.keys.has(color, item),
+            _ => false,
+        }
+    }
+
+    /// Gives `gift` to the player, unless there is no need for it.
+    fn take(&mut self, gift: Gift, skill: SkillLevel, dropped: bool) -> bool {
+        match gift {
+            Gift::Item(item) => {
+                self.inventory.apply_pickup(item, skill, dropped)
+            }
+            Gift::Key(color, item) => {
+                self.keys.give(color, item);
+                true
+            }
+            Gift::Ammo(kind, category) => {
+                self.inventory.take_ammo(kind, category, skill, dropped)
+            }
+            Gift::Nothing => true,
+        }
     }
 
     /// Tints the view gold and plays a sound for an item picked up: those of
@@ -286,7 +313,8 @@ impl PlayerBody {
 }
 
 /// The sound of an item whose fields name none.
-const fn pickup_sound(item: DoomPickupKind) -> SoundEffect {
+const fn pickup_sound(gift: Gift) -> SoundEffect {
+    let Gift::Item(item) = gift else { return SoundEffect::ItemPickup };
     match item {
         DoomPickupKind::Weapon(_) => SoundEffect::WeaponPickup,
         DoomPickupKind::SoulSphere

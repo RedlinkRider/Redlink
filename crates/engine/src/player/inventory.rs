@@ -1,7 +1,7 @@
 //! What the player carries: health, armor, ammunition and weapons, and
 //! the pickups that give them.
 
-use redlink_definitions::GameDefinitions;
+use redlink_definitions::{GameDefinitions, ItemPickup};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::cheats::BeholdPower;
@@ -606,6 +606,28 @@ impl PlayerInventory {
                 self.take_weapon(weapon, |kind| clips(kind, count))
             }
         }
+    }
+
+    /// Gives as much of `kind` as `category` says, in the bits of ID24's
+    /// `Pickup ammo category`.
+    pub(super) fn take_ammo(
+        &mut self,
+        kind: AmmoType,
+        category: u32,
+        skill: SkillLevel,
+        dropped: bool,
+    ) -> bool {
+        const DEATHMATCH: u32 = 0x8;
+        let clips = match category & 0x3 {
+            1 => 5,
+            2 if category & DEATHMATCH != 0 => 5,
+            2 => 2,
+            _ => 1,
+        };
+        let amount = self.game.0.ammo(kind).per_clip.saturating_mul(clips);
+        let half = dropped || category & ItemPickup::DROPPED != 0;
+        let amount = if half { amount / 2 } else { amount };
+        self.add_ammo(kind, skill_ammo(skill, amount))
     }
 
     /// Adds `amount` of health, up to `maximum`. Taken even without need, as
