@@ -34,6 +34,7 @@ mod checksum;
 mod compat_level;
 mod definitions;
 pub mod dehacked;
+mod finales;
 mod gameconf;
 mod genmidi;
 mod graphics;

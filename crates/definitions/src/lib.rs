@@ -29,6 +29,7 @@
 pub mod actors;
 mod cast_call;
 mod compat;
+mod finale_definitions;
 mod finales;
 mod game_definitions;
 mod game_messages;
@@ -51,6 +52,9 @@ pub use compat::{
     CompatLevel, CompatOption, CompatOptions, CompatibilityFlags,
     CompatibilityProfile, CompatibilityStandard, GENERALIZED_LINE_SPECIALS,
     GameFamily, is_boom_line_special, is_boom_sector_special,
+};
+pub use finale_definitions::{
+    BunnyScrollDefinition, FinaleDefinition, FinaleKind,
 };
 pub use finales::{FinaleText, finale_text};
 pub use game_definitions::{

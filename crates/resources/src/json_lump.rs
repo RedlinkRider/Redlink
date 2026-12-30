@@ -3,12 +3,16 @@
 //! specification 0.9.2:
 //! <https://github.com/doom-cross-port-collab/id24>.
 
+use redlink_definitions::LumpName;
 use serde_json::{Map, Value};
+
+/// The fields of an item in a lump.
+pub(crate) type Object = Map<String, Value>;
 
 /// A lump whose frame is sound, with its data not yet looked at.
 #[derive(Debug)]
 pub(crate) struct JsonLump {
-    pub(crate) data: Map<String, Value>,
+    pub(crate) data: Object,
     text: String,
 }
 
@@ -96,6 +100,22 @@ fn parse_version(text: &str) -> Option<[u32; 3]> {
     let mut numbers = text.split('.').map(|it| it.parse().ok());
     let version = [numbers.next()??, numbers.next()??, numbers.next()??];
     numbers.next().is_none().then_some(version)
+}
+
+/// The lump that the field `key` names.
+pub(crate) fn name(item: &Object, key: &str) -> Result<LumpName, String> {
+    let name = item.get(key).and_then(Value::as_str);
+    name.and_then(|name| LumpName::parse(name).ok())
+        .ok_or_else(|| format!("`{key}` needs the name of a lump"))
+}
+
+/// The number in the field `key`.
+pub(crate) fn number(item: &Object, key: &str) -> Result<f32, String> {
+    let number = item.get(key).and_then(Value::as_f64);
+    number
+        .map(|number| number as f32)
+        .filter(|number| number.is_finite())
+        .ok_or_else(|| format!("`{key}` needs a number"))
 }
 
 #[cfg(test)]

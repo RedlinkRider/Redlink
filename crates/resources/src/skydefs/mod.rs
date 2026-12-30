@@ -5,16 +5,14 @@
 use std::collections::BTreeMap;
 
 use redlink_definitions::LumpName;
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tracing::warn;
 
-use crate::json_lump::{JsonLump, JsonLumpError};
+use crate::json_lump::{JsonLump, JsonLumpError, Object, name, number};
 use crate::{Namespace, ResourceStore};
 
 #[cfg(test)]
 mod tests;
-
-type Object = Map<String, Value>;
 
 /// The flat that always shows the map's own sky.
 const MAP_SKY_FLAT: &str = "F_SKY1";
@@ -259,18 +257,4 @@ fn fire(item: &Object) -> Result<SkyFire, String> {
         return Err("`updatetime` needs to be more than 0".to_owned());
     }
     Ok(SkyFire { palette, update_seconds })
-}
-
-fn name(item: &Object, key: &str) -> Result<LumpName, String> {
-    let name = item.get(key).and_then(Value::as_str);
-    name.and_then(|name| LumpName::parse(name).ok())
-        .ok_or_else(|| format!("`{key}` needs the name of a lump"))
-}
-
-fn number(item: &Object, key: &str) -> Result<f32, String> {
-    let number = item.get(key).and_then(Value::as_f64);
-    number
-        .map(|number| number as f32)
-        .filter(|number| number.is_finite())
-        .ok_or_else(|| format!("`{key}` needs a number"))
 }
