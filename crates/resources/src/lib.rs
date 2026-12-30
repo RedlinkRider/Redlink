@@ -50,6 +50,7 @@ mod patches;
 mod png;
 mod skydefs;
 mod store;
+mod translations;
 mod umapinfo;
 
 pub use audio::{DmxSound, MusEvent, MusEventKind, MusScore};
@@ -80,6 +81,7 @@ pub use store::{
     MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,
     WadKind,
 };
+pub use translations::{PaletteTranslation, PlayerBack};
 
 #[cfg(test)]
 mod tests;

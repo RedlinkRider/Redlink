@@ -32,9 +32,14 @@ fn things_and_frames_take_every_field() {
          Translation = REDDER\n\
          Self damage factor = 32768\n\
          Frame 174\n\
-         Tranmap = GLASS\n",
+         Tranmap = GLASS\n\
+         Thing 3\n\
+         Translation = T_Magenta\n",
     );
     assert_eq!(problems, [""; 0]);
+    // A letter longer than a lump name.
+    let magenta = game.thing(3).unwrap().translation.unwrap();
+    assert_eq!(magenta.as_str(), "T_MAGENT");
     let thing = game.thing(2).unwrap();
     assert!(thing.flags.id24.has(Id24Flag::NoRespawn));
     assert!(thing.flags.id24.has(Id24Flag::StaysInSinglePlayer));

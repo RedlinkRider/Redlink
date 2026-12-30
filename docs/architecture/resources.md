@@ -168,6 +168,13 @@ extend across the starting walkway. Redlink inserts the missing end partitions w
 the authored end walls separate the trim from the same exterior sector. The outside pieces use that exterior sector.
 Gameplay and rendering both consume the repaired BSP, and the intended raised trim remains in place.
 
+`ResourceStore::palette_translation` gives the [palette translation](../glossary.md) of a name: that of an ID24
+`translation` lump, or one of the eight built-in tables that the specification names. The first four of these follow the
+original's `R_InitTranslationTables`; the others spread the 16 greens over the ranges the specification gives. A lump
+name holds eight letters, so its `T_MAGENTA` is kept as `T_MAGENT`.
+`player_translation` names the table for each player's colors, from `GAMECONF` if that has any. A table changes palette
+indices only: pictures keep their true colors.
+
 Zero-length organizational labels and other non-4096-byte entries inside flat marker ranges do not enter the classic
 flat catalog.
 

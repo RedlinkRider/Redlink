@@ -11,6 +11,7 @@ use redlink_definitions::{
 };
 
 use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property, read};
+use crate::translations::long_table_name;
 
 /// Set in a state's `Sprite subnumber` for full brightness. Source:
 /// `FF_FULLBRIGHT`.
@@ -370,7 +371,11 @@ fn change_thing_id24(
             // Definitions stay in memory until the program ends, as do these.
             pickup.message = (!name.is_empty()).then(|| &*name.leak());
         }
-        "translation" => thing.translation = Some(lump_name(property)?),
+        "translation" => {
+            let long = long_table_name(&property.value);
+            thing.translation =
+                Some(long.map_or_else(|| lump_name(property), Ok)?);
+        }
         "self damage factor" => {
             thing.self_damage = f64::from(number(property)?) / 65_536.0;
         }

@@ -7,6 +7,7 @@ use serde_json::Value;
 use tracing::{info, warn};
 
 use crate::json_lump::{JsonLump, JsonLumpError};
+use crate::translations::long_table_name;
 
 #[cfg(test)]
 mod tests;
@@ -209,11 +210,13 @@ impl GameConf {
             "iwad" => self.iwad = Some(file_name(value)?),
             "pwads" => self.pwads = list(value, file_name)?,
             "playertranslations" => {
-                self.player_translations = Some(list(value, lump_name)?)
+                self.player_translations = Some(list(value, table_name)?)
                     .filter(|it| it.len() >= 4)
                     .ok_or("needs at least four names")?;
             }
-            "wadtranslation" => self.wad_translation = Some(lump_name(value)?),
+            "wadtranslation" => {
+                self.wad_translation = Some(table_name(value)?);
+            }
             "executable" => {
                 self.executable = Some(one_of(value, &Executable::ALL)?);
             }
@@ -247,6 +250,12 @@ fn file_name(value: &Value) -> Result<String, &'static str> {
 fn lump_name(value: &Value) -> Result<LumpName, &'static str> {
     let name = LumpName::parse(&text(value)?);
     name.map_err(|_| "needs the names of lumps")
+}
+
+/// The name of a color table.
+fn table_name(value: &Value) -> Result<LumpName, &'static str> {
+    let long = value.as_str().and_then(long_table_name);
+    long.map_or_else(|| lump_name(value), Ok)
 }
 
 fn list<T>(

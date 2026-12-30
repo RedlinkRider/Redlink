@@ -15,7 +15,7 @@ fn every_field_is_read() {
     let (conf, problems) = parse(
         r#""title": "T", "author": "A", "description": "D", "version": "2b",
         "iwad": "DOOM2.WAD", "pwads": ["one.wad", "two.wad"],
-        "playertranslations": ["a", "b", "c", "d"], "wadtranslation": "tran",
+        "playertranslations": ["a", "b", "c", "t_magenta"], "wadtranslation": "tran",
         "executable": "complevel9", "mode": "retail", "comment": 3,
         "options": "comp_soul 1\ncomp_vile 0""#,
     );
@@ -28,7 +28,7 @@ fn every_field_is_read() {
         version: Some("2b".to_owned()),
         iwad: Some("DOOM2.WAD".to_owned()),
         pwads: vec!["one.wad".to_owned(), "two.wad".to_owned()],
-        player_translations: ["A", "B", "C", "D"].map(lump).to_vec(),
+        player_translations: ["A", "B", "C", "T_MAGENT"].map(lump).to_vec(),
         wad_translation: Some(lump("TRAN")),
         executable: Some(Executable::Complevel9),
         mode: Some(GameMode::Retail),
