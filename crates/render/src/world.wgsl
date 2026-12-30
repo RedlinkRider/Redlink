@@ -33,6 +33,7 @@ struct SpriteInput {
     @location(3) offset: vec2<i32>,
     @location(4) light_level: i32,
     @location(5) floor_height: f32,
+    @location(6) first_row: u32,
 };
 
 struct VertexOutput {
@@ -43,6 +44,8 @@ struct VertexOutput {
     @location(3) @interpolate(flat) light_level: i32,
     @location(4) world_height: f32,
     @location(5) @interpolate(flat) floor_height: f32,
+    // First row of its sector's colormap.
+    @location(6) @interpolate(flat) first_row: u32,
 };
 
 struct SurfaceOutput {
@@ -73,6 +76,7 @@ fn vertex_main(
     output.light_level = sprite.light_level;
     output.world_height = world.y;
     output.floor_height = sprite.floor_height;
+    output.first_row = sprite.first_row;
     return output;
 }
 
@@ -91,7 +95,7 @@ fn shade(input: VertexOutput) -> vec4<f32> {
     let light = clamp((input.light_level >> 4) + i32(camera.position.w), 0, 15);
     let base = (15 - light) * 4;
     let fade = min(i32(2560.0 / max(input.depth, 1.0)), 47) / 2;
-    var row = u32(clamp(base - fade, 0, 31));
+    var row = input.first_row + u32(clamp(base - fade, 0, 31));
     // A fixed colormap row, as for invulnerability, lights every sprite.
     if camera.right.w >= 0.0 {
         row = u32(camera.right.w);

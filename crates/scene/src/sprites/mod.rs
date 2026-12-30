@@ -459,6 +459,7 @@ impl WorldThingSprites {
             position,
             floor_height,
             light_level,
+            colormap: 0,
             fuzz: actor.flags().shadow,
         })
     }

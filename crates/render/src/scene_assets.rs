@@ -11,9 +11,10 @@ use crate::mesh::{
     ScenePlane, SceneVertex,
 };
 use crate::{
-    HeightLimit as RenderHeightLimit, MaskedEdge as RenderMaskedEdge,
-    RenderError, Renderer, SceneColormap, SceneMaterial as RenderSceneMaterial,
-    SceneUpload, SceneVertex as RenderSceneVertex, SkyProjection,
+    HeightLimit as RenderHeightLimit, LIGHT_ROWS,
+    MaskedEdge as RenderMaskedEdge, PALETTE_SIZE, RenderError, Renderer,
+    SceneColormap, SceneMaterial as RenderSceneMaterial, SceneUpload,
+    SceneVertex as RenderSceneVertex, SkyProjection,
     TextureAnchor as RenderTextureAnchor,
 };
 
@@ -103,6 +104,14 @@ impl ViewPalette {
             })
             .collect()
     }
+
+    /// These colors, followed by the rows of `level` that are not the game's:
+    /// the colormaps of sectors, which replace that of the view.
+    #[must_use]
+    pub fn with_sector_colormaps(&self, level: &Self) -> Self {
+        let sectors = level.lit.get(self.lit.len()..).unwrap_or_default();
+        Self { plain: self.plain.clone(), lit: [&self.lit, sectors].concat() }
+    }
 }
 
 /// A palette's 256 colours as RGBA8. See the [example](ViewPalette).
@@ -159,7 +168,40 @@ pub struct SceneSources<'a> {
     pub colormaps: &'a ColormapSet,
 }
 
+/// Most rows of the colormap table: every device has textures of this height.
+const MAX_COLORMAP_ROWS: u32 = 2048;
+
 impl SceneAssets {
+    /// Adds the light rows of `colormap` after those there are, for sectors
+    /// that are drawn in it, and returns its first row. `None` if there is no
+    /// room. The palettes are those the assets were decoded with.
+    pub fn add_colormap(
+        &mut self,
+        colormap: &ColormapSet,
+        palette: &Palette,
+        palettes: &PaletteSet,
+    ) -> Option<u32> {
+        let first = self.colormap_rows;
+        let rows = first + LIGHT_ROWS;
+        if rows > MAX_COLORMAP_ROWS {
+            return None;
+        }
+        let bytes = (PALETTE_SIZE * LIGHT_ROWS * 4) as usize;
+        let lit = |palette| {
+            let mut lit = lit_palette(palette, colormap);
+            lit.resize(bytes, 0);
+            lit
+        };
+        self.colormap.extend(lit(palette));
+        for (view, palette) in
+            self.view_palettes.iter_mut().zip(palettes.palettes())
+        {
+            view.lit.extend(lit(palette));
+        }
+        self.colormap_rows = rows;
+        Some(first)
+    }
+
     /// Gathers the texels of every material `scene` uses and the palette and
     /// light rows it draws with. See the [example](crate::mesh::MapScene).
     ///
@@ -359,6 +401,12 @@ fn render_vertex(
             })
             .transpose()?,
         light_sector: u32::try_from(vertex.light.sector)
+            .map_err(|_| RenderError::TooManyScenePlanes)?,
+        colormap: vertex
+            .light
+            .colormap
+            .map(u32::try_from)
+            .transpose()
             .map_err(|_| RenderError::TooManyScenePlanes)?,
         surface: vertex.light.surface,
         surface_id: vertex.owner.id(),

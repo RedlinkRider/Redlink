@@ -69,6 +69,7 @@ fn vertex() -> SceneVertex {
         }),
         masked: None,
         light_sector: 1,
+        colormap: None,
         surface: SurfaceKind::BrightWall,
         surface_id: Some(9),
         scroll: Default::default(),

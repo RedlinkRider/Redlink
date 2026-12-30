@@ -23,6 +23,7 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
         own_sky: None,
         scroll: TextureScroll::default(),
         light_sector: 0,
+        colormap: None,
     };
     let mut mesh = MeshBuffers::default();
     append_plane(&polygon, &drawn(0, ScenePlane::floor(0)), &mut mesh).unwrap();
@@ -39,7 +40,12 @@ fn flat_planes_have_opposite_winding_and_world_aligned_uvs() {
     assert_eq!(vertices[2].uv, [1.0, -1.0]);
     assert_eq!(indices.len(), 12);
     assert!(vertices.iter().all(|vertex| {
-        vertex.light == VertexLight { sector: 0, surface: SurfaceKind::Plane }
+        vertex.light
+            == VertexLight {
+                sector: 0,
+                colormap: None,
+                surface: SurfaceKind::Plane,
+            }
     }));
     assert!(
         vertices

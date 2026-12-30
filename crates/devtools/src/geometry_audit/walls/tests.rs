@@ -105,7 +105,11 @@ fn audit(map: &WallMap, walls: &[Wall]) -> Vec<WallFinding> {
                 height: VertexHeight { plane, limit: HeightLimit::None },
                 texture_anchor: None,
                 masked: None,
-                light: VertexLight { sector: LOW, surface: SurfaceKind::Wall },
+                light: VertexLight {
+                    sector: LOW,
+                    colormap: None,
+                    surface: SurfaceKind::Wall,
+                },
                 owner: SurfaceOwner::Line(0),
             });
         }

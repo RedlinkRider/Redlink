@@ -36,6 +36,7 @@ fn wall(z: f32) -> [SceneVertex; 4] {
             texture_anchor: None,
             masked: None,
             light_sector: 0,
+            colormap: None,
             surface: SurfaceKind::Wall,
             surface_id: None,
             scroll: crate::mesh::TextureScroll::default(),
@@ -174,6 +175,7 @@ fn translucent_walls_blend_far_to_near_over_walls_and_sprites() {
         position: [0.0, 32.0, BETWEEN],
         floor_height: 0.0,
         light_level: 255,
+        colormap: 0,
         fuzz: false,
     };
     renderer.set_world_sprites(&[sprite]).unwrap();

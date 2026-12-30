@@ -127,6 +127,7 @@ mod blending;
 mod door_pegging;
 mod gpu;
 mod hall_of_mirrors;
+mod sector_colormaps;
 mod texture_scroll;
 mod transferred_sky;
 

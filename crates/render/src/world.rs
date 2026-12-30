@@ -38,6 +38,7 @@ struct GpuSprite {
     offset: [i32; 2],
     light_level: i32,
     floor_height: f32,
+    colormap: u32,
 }
 
 pub(super) struct WorldSprites {
@@ -370,6 +371,7 @@ impl WorldSprites {
                 offset: image.offset,
                 light_level: sprite.light_level,
                 floor_height: sprite.floor_height,
+                colormap: sprite.colormap,
             });
         }
         self.sprites
@@ -543,6 +545,11 @@ fn sprite_pipeline(
                         format: wgpu::VertexFormat::Float32,
                         offset: 48,
                         shader_location: 5,
+                    },
+                    wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Uint32,
+                        offset: 52,
+                        shader_location: 6,
                     },
                 ],
             })],

@@ -135,6 +135,12 @@ impl DeepWater {
         Some([ScenePlane::floor(gates), ScenePlane::ceiling(gates)])
     }
 
+    /// Rows of the light table for the map's sectors and the seen ones, whose
+    /// planes can each have another light.
+    pub(super) fn light_rows(&self) -> usize {
+        self.map_sectors + 3 * self.water.len()
+    }
+
     /// The row of the light table for `plane`.
     pub(super) fn light_row(&self, plane: ScenePlane) -> usize {
         match self.water_of(plane.sector) {
@@ -292,6 +298,27 @@ impl MapScene {
             for kind in [PlaneKind::Floor, PlaneKind::Ceiling] {
                 lights.push(light(lights, water.lender(shown(seen, kind))));
             }
+        }
+        if self.sector_colormaps {
+            lights.resize(water.light_rows() + water.map_sectors, 0);
+        }
+    }
+
+    /// Writes the first row of each sector's colormap in the colormap table
+    /// after the lights that [`Self::add_deep_water`] made, 0 for the view's
+    /// own colormap. Does nothing if no line of the map colors sectors. See the
+    /// [example](Self).
+    pub fn set_sector_colormaps(
+        &self,
+        first_rows: impl Iterator<Item = u32>,
+        lights: &mut [i32],
+    ) {
+        if !self.sector_colormaps {
+            return;
+        }
+        let rows = lights.iter_mut().skip(self.deep_water.light_rows());
+        for (row, first) in rows.zip(first_rows) {
+            *row = i32::try_from(first).unwrap_or(0);
         }
     }
 

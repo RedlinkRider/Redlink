@@ -34,6 +34,7 @@ fn upload(renderer: &mut Renderer, mirrored: bool, offsets: [f32; 2]) {
                 texture_anchor: None,
                 masked: None,
                 light_sector: 0,
+                colormap: None,
                 surface: SurfaceKind::Sky,
                 surface_id: None,
                 scroll: TextureScroll { entry: Some(0), texture_width: 64 },

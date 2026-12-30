@@ -27,6 +27,9 @@ pub(super) const SURFACE_DARK_WALL: u32 = 1;
 pub(super) const SURFACE_BRIGHT_WALL: u32 = 2;
 pub(super) const SURFACE_PLANE: u32 = 3;
 pub(super) const SURFACE_SKY: u32 = 4;
+/// Bits of the surface code, below the colormap's entry; must match
+/// `scene.wgsl`.
+const SURFACE_BITS: u32 = 3;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
@@ -37,7 +40,8 @@ pub(super) struct GpuVertex {
     pub(super) planes: [u32; 4],
     /// Anchor offset and reciprocal texture height.
     pub(super) anchor: [f32; 2],
-    /// Light sector and surface code.
+    /// Light sector, and the surface code with the colormap's entry above it:
+    /// 0 for none, or else one more than its place in the light table.
     pub(super) shade: [u32; 2],
     /// Opaque surface ID, or `NO_SURFACE`.
     pub(super) surface_id: u32,
@@ -176,6 +180,13 @@ pub(super) fn gpu_vertex(
             sectors,
         });
     }
+    let colormap = match vertex.colormap {
+        None => 0,
+        Some(entry) if (entry as usize) < sectors => entry + 1,
+        Some(sector) => {
+            return Err(RenderError::InvalidLightReference { sector, sectors });
+        }
+    };
     let scroll = scroll_reference(vertex.scroll, scrolls)?;
     let surface = match vertex.surface {
         SurfaceKind::Wall => SURFACE_WALL,
@@ -183,7 +194,7 @@ pub(super) fn gpu_vertex(
         SurfaceKind::BrightWall => SURFACE_BRIGHT_WALL,
         SurfaceKind::Plane => SURFACE_PLANE,
         SurfaceKind::Sky => SURFACE_SKY,
-    };
+    } | colormap << SURFACE_BITS;
     let check = |plane: u32| {
         if usize::try_from(plane).is_ok_and(|plane| plane < planes) {
             Ok(plane)

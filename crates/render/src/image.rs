@@ -196,17 +196,21 @@ pub(super) fn validate_texel_data(
     Ok(())
 }
 
-/// Rewrites every row of an RGBA8 palette texture in place, as when the
-/// view switches to another PLAYPAL palette.
+/// Rewrites the rows of an RGBA8 palette texture in place, as when the view
+/// switches to another PLAYPAL palette. Rows that only one of both has stay,
+/// as maps bring colormaps of their own.
 pub(super) fn rewrite_palette_rows(
     queue: &wgpu::Queue,
     texture: &wgpu::Texture,
     pixels: &[u8],
 ) -> Result<(), RenderError> {
-    let size = texture.size();
-    if pixels.len() != size.width as usize * size.height as usize * 4 {
+    let mut size = texture.size();
+    let row = size.width as usize * 4;
+    if pixels.is_empty() || !pixels.len().is_multiple_of(row) {
         return Err(RenderError::InvalidScreenPalette);
     }
+    let rows = u32::try_from(pixels.len() / row).unwrap_or(u32::MAX);
+    size.height = size.height.min(rows);
     queue.write_texture(
         texture.as_image_copy(),
         pixels,

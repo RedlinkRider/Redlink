@@ -896,6 +896,7 @@ impl<'window> Renderer<'window> {
     ///         position: [128.0, 0.0, -64.0],
     ///         floor_height: 0.0,
     ///         light_level: 160,
+    ///         colormap: 0,
     ///         fuzz: false,
     ///     }])
     /// }

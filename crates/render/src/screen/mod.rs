@@ -320,6 +320,11 @@ impl ScreenRenderer {
         palette: &[u8],
     ) -> Result<(), RenderError> {
         self.atlas.as_ref().map_or(Ok(()), |atlas| {
+            // Unlike the scene's, this table never gets rows of a map.
+            let size = atlas.palette.size();
+            if palette.len() != (size.width * size.height * 4) as usize {
+                return Err(RenderError::InvalidScreenPalette);
+            }
             crate::image::rewrite_palette_rows(queue, &atlas.palette, palette)
         })
     }

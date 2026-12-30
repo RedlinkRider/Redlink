@@ -367,6 +367,7 @@ impl WallBuilder<'_> {
             masked: None,
             light: VertexLight {
                 sector: self.inputs.light_sector(source),
+                colormap: self.inputs.colormap_row(source.sector),
                 surface: SurfaceKind::Plane,
             },
             owner: SurfaceOwner::Line(self.line),
@@ -461,6 +462,7 @@ impl WallBuilder<'_> {
             texture_columns(side, distance(left, right), texture.width);
         let light = VertexLight {
             sector: side.sector,
+            colormap: self.inputs.colormap_row(side.sector),
             surface: if span.sky { SurfaceKind::Sky } else { ends.surface() },
         };
         let own_sky =
@@ -544,6 +546,7 @@ impl WallBuilder<'_> {
         let is_switch =
             self.switch_part.is_some_and(|(part, _)| part == WallPart::Middle);
         let (owner, mut blended) = (SurfaceOwner::Line(self.line), Vec::new());
+        let colormap = self.inputs.colormap_row(side.sector);
         let vertex = |[x, z]: [f32; 2], y: f32, u, edge| SceneVertex {
             position: Vec3::new(x + nudge_x, y, z + nudge_z),
             uv: [u, (top_of_texture - y) / texture_height],
@@ -551,7 +554,11 @@ impl WallBuilder<'_> {
             height: unlimited(ScenePlane::floor(side.sector)),
             texture_anchor: None,
             masked: Some(edge),
-            light: VertexLight { sector: side.sector, surface: ends.surface() },
+            light: VertexLight {
+                sector: side.sector,
+                colormap,
+                surface: ends.surface(),
+            },
             owner,
             scroll,
         };

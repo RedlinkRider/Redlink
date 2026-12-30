@@ -185,6 +185,7 @@ impl WallFixture {
             changing_planes: &self.changing_planes,
             scroll_entries: &self.scroll_entries,
             deep_water: &self.deep_water,
+            sector_colormaps: false,
         }
     }
 

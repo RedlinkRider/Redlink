@@ -174,6 +174,7 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
                     position: [1.0, 2.0, 3.0],
                     floor_height: 0.0,
                     light_level: 160,
+                    colormap: 0,
                     fuzz: true,
                 },
                 WorldSprite {
@@ -181,6 +182,7 @@ fn world_sprite_images_and_instances_upload_on_an_available_adapter() {
                     position: [1.0, 2.0, 3.0],
                     floor_height: 0.0,
                     light_level: 160,
+                    colormap: 0,
                     fuzz: false,
                 },
             ],
@@ -445,8 +447,14 @@ fn a_wipe_shows_the_new_screen_above_each_melted_column() {
 /// The colormap row the world sprite shader picks for a sprite in light
 /// `light_level` at `depth` units straight ahead, read back from a target
 /// whose colormap encodes each row in its red channel. The target is sRGB,
-/// as the window is, so a palette colour must come back unchanged.
-fn world_sprite_row(light_level: i32, depth: f32) -> Option<u8> {
+/// as the window is, so a palette colour must come back unchanged. The sprite's
+/// colormap starts at `first_row`, and `fixed` is that of the view.
+fn world_sprite_row(
+    light_level: i32,
+    depth: f32,
+    first_row: u32,
+    fixed: Option<u32>,
+) -> Option<u8> {
     let (device, queue, backend) = device_and_queue()?;
     let format = wgpu::TextureFormat::Bgra8UnormSrgb;
     let mut sprites = DevicePipelines::new_for_backend(
@@ -463,15 +471,16 @@ fn world_sprite_row(light_level: i32, depth: f32) -> Option<u8> {
         offset: [128, 256],
         texels: &texels,
     };
-    let colormap: Vec<u8> = (0..32_u8)
-        .flat_map(|row| (0..256).flat_map(move |_| [row * 8, 0, 0, 255]))
+    let colormap: Vec<u8> = (0..64_u8)
+        .flat_map(|row| (0..256).flat_map(move |_| [row * 4, 0, 0, 255]))
         .collect();
-    sprites.set_images(&device, &queue, &[image], &colormap, 32).unwrap();
+    sprites.set_images(&device, &queue, &[image], &colormap, 64).unwrap();
     let sprite = WorldSprite {
         image: 0,
         position: [depth, -127.0, 0.0],
         floor_height: 0.0,
         light_level,
+        colormap: first_row,
         fuzz: false,
     };
     sprites.set_sprites(&device, &queue, &[sprite]).unwrap();
@@ -482,7 +491,7 @@ fn world_sprite_row(light_level: i32, depth: f32) -> Option<u8> {
             [0.0, 128.0, 0.0],
             [1.0, 0.0, 0.0],
             0,
-            None,
+            fixed,
             scene_view_tangents(
                 SurfaceSize::new(width, height),
                 11,
@@ -564,7 +573,7 @@ fn world_sprite_row(light_level: i32, depth: f32) -> Option<u8> {
     // Blue, green, red, alpha: the red byte of the middle pixel.
     let red =
         texels.get((height / 2 * row_bytes + width / 2 * 4 + 2) as usize)?;
-    Some(red / 8)
+    Some(red / 4)
 }
 
 #[test]
@@ -576,8 +585,14 @@ fn world_sprites_fade_with_distance_as_the_original_scale_light() {
     // Light 160 starts at row 20; the original subtracts half of
     // min(2560 / depth, 47).
     for (depth, row) in [(40.0, 0), (100.0, 8), (400.0, 17), (2000.0, 20)] {
-        assert_eq!(world_sprite_row(160, depth), Some(row), "depth {depth}");
+        let seen = world_sprite_row(160, depth, 0, None);
+        assert_eq!(seen, Some(row), "depth {depth}");
+        // The same light in the colormap of a sector.
+        let seen = world_sprite_row(160, depth, 32, None);
+        assert_eq!(seen, Some(32 + row), "depth {depth}");
     }
+    // A power replaces that colormap, too.
+    assert_eq!(world_sprite_row(160, 400.0, 32, Some(1)), Some(1));
 }
 
 #[test]

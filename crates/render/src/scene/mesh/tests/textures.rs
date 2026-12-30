@@ -47,6 +47,7 @@ fn scene_with(
         scroll_entries: Default::default(),
         deep_water: DeepWater::default(),
         water_sky_tops: Vec::new(),
+        sector_colormaps: false,
         diagnostics: SceneDiagnostics::default(),
     }
 }

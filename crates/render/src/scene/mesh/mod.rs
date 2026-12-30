@@ -182,6 +182,9 @@ pub struct TextureAnchor {
 pub struct VertexLight {
     /// Sector index in decoded map order.
     pub sector: usize,
+    /// The row of the light table that holds the first row of the sector's own
+    /// colormap, if sectors of the map can have one.
+    pub colormap: Option<usize>,
     /// Surface type selecting the classic light falloff.
     pub surface: SurfaceKind,
 }
@@ -486,6 +489,9 @@ struct ScenePlaneBatch {
 /// assert_eq!(scene.water_view(0, 41.0, &heights), view);
 /// scene.add_deep_water(view, &mut heights, &mut lights);
 /// assert_eq!(lights.len(), map.sectors().len());
+/// // Nor do its lines color sectors.
+/// scene.set_sector_colormaps(std::iter::repeat(34), &mut lights);
+/// assert_eq!(lights.len(), map.sectors().len());
 /// let vertex = scene.vertices.first().ok_or("empty scene")?;
 /// println!("follows height {}", vertex.height.plane.height_index());
 /// println!("height and texture row {:?}", vertex.resolve(&heights, 41.0, 0.0));
@@ -529,6 +535,8 @@ pub struct MapScene {
     /// The sector at whose ceiling the sky over each sector with deep water is
     /// drawn, if it is under the sky.
     water_sky_tops: Vec<Option<usize>>,
+    /// Whether the light table ends with the colormap of every sector.
+    sector_colormaps: bool,
     /// Geometry-conversion counts useful for validating map coverage.
     pub diagnostics: SceneDiagnostics,
 }
@@ -705,6 +713,9 @@ pub struct SurfaceTraits {
     /// The sector whose light each plane borrows, for the planes that are
     /// not in the light of their own.
     pub borrowed_lights: BTreeMap<ScenePlane, usize>,
+    /// Whether lines can give sectors a colormap; only then does the mesh
+    /// follow [`MapScene::set_sector_colormaps`].
+    pub sector_colormaps: bool,
     /// Lines whose middle texture is translucent, by index.
     pub translucent: BTreeSet<usize>,
     /// The texture of the map's sky, if something other than the map's name
@@ -733,6 +744,8 @@ struct SceneInputs<'a> {
     scroll_entries: &'a BTreeMap<ScrollingSurface, u32>,
     /// Which sectors have deep water, and who lights each plane.
     deep_water: &'a DeepWater,
+    /// Whether lines can give sectors a colormap.
+    sector_colormaps: bool,
 }
 
 impl SceneInputs<'_> {
@@ -743,6 +756,13 @@ impl SceneInputs<'_> {
     /// The entry of the light table that `plane` is drawn in.
     fn light_sector(&self, plane: ScenePlane) -> usize {
         self.deep_water.light_row(plane)
+    }
+
+    /// The row of the light table with the colormap of `sector`.
+    fn colormap_row(&self, sector: usize) -> Option<usize> {
+        self.sector_colormaps.then(|| {
+            self.deep_water.light_rows() + self.deep_water.of_map(sector)
+        })
     }
 
     /// Whether the planes of one kind in two sectors are lit alike as the map
@@ -858,6 +878,7 @@ pub fn build_map_scene(
         changing_planes: &changing_planes,
         scroll_entries: &scroll_entries,
         deep_water: &deep_water,
+        sector_colormaps: traits.sector_colormaps,
     };
     let mut mesh = MeshBuffers::default();
     let pieces = side_pieces(map, &vertices, &traits.translucent);
@@ -922,6 +943,7 @@ pub fn build_map_scene(
         placed: traits.placed.clone(),
         deep_water,
         water_sky_tops,
+        sector_colormaps: traits.sector_colormaps,
         diagnostics,
     })
 }

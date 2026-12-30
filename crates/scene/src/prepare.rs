@@ -102,6 +102,7 @@ fn surface_traits(
         changing_planes: changing_planes(level),
         scrolling: scrolling.collect(),
         placed: placed_planes(level),
+        sector_colormaps: false,
         borrowed_lights: borrowed_lights(level),
         translucent: translucent_lines(level),
         sky_texture,

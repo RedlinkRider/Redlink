@@ -51,6 +51,7 @@ fn quad(index: usize, shape: Shape, entry: Option<u32>) -> [SceneVertex; 4] {
             texture_anchor: None,
             masked: None,
             light_sector: 0,
+            colormap: None,
             surface: SurfaceKind::Wall,
             surface_id: None,
             scroll: TextureScroll { entry, texture_width: TEXTURE_SIZE },

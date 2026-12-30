@@ -337,6 +337,7 @@ impl<'a> PlaneBuilder<'a> {
             own_sky: own_sky.filter(|_| surface == SurfaceKind::Sky).copied(),
             scroll: self.inputs.plane_scroll(plane),
             light_sector: self.inputs.light_sector(plane),
+            colormap: self.inputs.colormap_row(plane.sector),
         };
         for piece in &part.pieces {
             if changing {
@@ -413,6 +414,7 @@ pub(super) struct DrawnPlane {
     pub(super) own_sky: Option<OwnSky>,
     pub(super) scroll: TextureScroll,
     pub(super) light_sector: usize,
+    pub(super) colormap: Option<usize>,
 }
 
 /// Appends one convex polygon of a plane.
@@ -437,6 +439,7 @@ pub(super) fn append_plane(
             masked: None,
             light: VertexLight {
                 sector: drawn.light_sector,
+                colormap: drawn.colormap,
                 surface: drawn.surface,
             },
             owner: SurfaceOwner::Subsector(drawn.subsector),

@@ -143,14 +143,22 @@ fn missing_step_textures_project_adjacent_planes_and_keep_transfer_owner() {
             .texture_anchor
             .is_some_and(|anchor| anchor.plane == ScenePlane::floor(1))
             && vertex.light
-                == VertexLight { sector: 1, surface: SurfaceKind::Plane }
+                == VertexLight {
+                    sector: 1,
+                    colormap: None,
+                    surface: SurfaceKind::Plane,
+                }
     }));
     assert!(vertices[4..].iter().all(|vertex| {
         vertex
             .texture_anchor
             .is_some_and(|anchor| anchor.plane == ScenePlane::ceiling(1))
             && vertex.light
-                == VertexLight { sector: 1, surface: SurfaceKind::Plane }
+                == VertexLight {
+                    sector: 1,
+                    colormap: None,
+                    surface: SurfaceKind::Plane,
+                }
     }));
     assert_eq!(plane_batches.len(), 1);
     assert_eq!(plane_batches[0].plane, ScenePlane::floor(1));
@@ -336,7 +344,8 @@ fn walls_are_lit_by_their_own_sector_with_classic_axis_contrast() {
         lights.dedup();
         lights
     };
-    let light = |sector, surface| VertexLight { sector, surface };
+    let light =
+        |sector, surface| VertexLight { sector, colormap: None, surface };
 
     assert_eq!(lights((64., 0.), None), [light(0, SurfaceKind::DarkWall)]);
     assert_eq!(lights((0., 64.), None), [light(0, SurfaceKind::BrightWall)]);
@@ -600,7 +609,12 @@ fn masked_middle_texture_is_drawn_once_inside_the_opening() {
     // The texture is lit like a wall by the sector its side faces.
     let vertices = masked_line(&tall, 0, 0, &still);
     assert!(vertices.iter().all(|vertex| {
-        vertex.light == VertexLight { sector: 0, surface: SurfaceKind::Wall }
+        vertex.light
+            == VertexLight {
+                sector: 0,
+                colormap: None,
+                surface: SurfaceKind::Wall,
+            }
     }));
 }
 

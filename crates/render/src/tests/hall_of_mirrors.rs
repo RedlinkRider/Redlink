@@ -19,6 +19,7 @@ fn upload_floor(renderer: &mut Renderer) {
             texture_anchor: None,
             masked: None,
             light_sector: 0,
+            colormap: None,
             surface: SurfaceKind::Plane,
             surface_id: None,
             scroll: crate::mesh::TextureScroll::default(),

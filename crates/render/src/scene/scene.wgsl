@@ -25,6 +25,7 @@ const SURFACE_DARK_WALL: i32 = 1;
 const SURFACE_BRIGHT_WALL: i32 = 2;
 const SURFACE_PLANE: i32 = 3;
 const SURFACE_SKY: i32 = 4;
+const SURFACE_BITS: u32 = 3u;
 // How the sky's rows are placed. Must match `SkyMode` in mod.rs.
 const SKY_STRETCHED: i32 = 1;
 const SKY_DYNAMIC: i32 = 2;
@@ -75,8 +76,8 @@ struct VertexOutput {
     @location(0) uv: vec2<f32>,
     // Distance along the view direction, in map units.
     @location(1) depth: f32,
-    // Sector light level and surface code.
-    @location(2) @interpolate(flat) light: vec2<i32>,
+    // Sector light level, surface code and first colormap row.
+    @location(2) @interpolate(flat) light: vec3<i32>,
     // World-space offset from the eye.
     @location(3) view_offset: vec3<f32>,
     // Opaque ID reported by visible-surface sampling.
@@ -113,7 +114,7 @@ fn repeated_scroll(moved: i32, size: i32) -> f32 {
 
 // planes: height plane, limit plane, limit mode, texture anchor plane.
 // anchor: anchor offset in map units, reciprocal texture height.
-// shade: light sector, surface code.
+// shade: light sector, surface code with the colormap's entry above it.
 // scroll: texture-scroll entry, texture width.
 @vertex
 fn vertex_main(
@@ -125,6 +126,7 @@ fn vertex_main(
     @location(5) surface_id: u32,
     @location(6) scroll: vec2<u32>,
 ) -> VertexOutput {
+    let surface = i32(shade.y & ((1u << SURFACE_BITS) - 1u));
     let shift = texture_scroll(scroll.x);
     let moved = shift.xy;
     var y = plane_height(planes.x);
@@ -187,7 +189,7 @@ fn vertex_main(
     }
     var output: VertexOutput;
     let world = vec3(position.x, y, position.z);
-    let projected_flood = planes.w != NO_PLANE && i32(shade.y) == SURFACE_PLANE;
+    let projected_flood = planes.w != NO_PLANE && surface == SURFACE_PLANE;
     var projection_height = 0.0;
     if projected_flood {
         projection_height = plane_height(planes.w) - camera.position.y;
@@ -206,11 +208,11 @@ fn vertex_main(
     }
     output.view_offset = world - camera.position.xyz;
     let u = uv.x + repeated_scroll(moved.x, i32(scroll.y));
-    if i32(shade.y) == SURFACE_PLANE {
+    if surface == SURFACE_PLANE {
         // `shade` adds the texel a projected flat shows, and the scrolling.
         v = uv.y;
     }
-    output.uv = vec2(select(u, uv.x, i32(shade.y) == SURFACE_PLANE), v);
+    output.uv = vec2(select(u, uv.x, surface == SURFACE_PLANE), v);
     output.plane_scroll = moved;
     output.plane_turn = vec2<f32>(shift.zw) / TURN_UNITS;
     output.step_sides = vec2(0.0);
@@ -221,7 +223,7 @@ fn vertex_main(
         output.step_sides = vec2(a.x * ray.y - a.y * ray.x, ray.x * b.y - ray.y * b.x);
         output.uv = world.xz / PLANE_UNIT;
     }
-    if i32(shade.y) == SURFACE_SKY {
+    if surface == SURFACE_SKY {
         // The offsets of a transferred sky, in texels; see `shade`. A
         // stretched sky has a place of its own, which only scrolling moves.
         let scrolled =
@@ -231,7 +233,13 @@ fn vertex_main(
         output.uv = vec2(uv.x, placed) + scrolled;
     }
     output.depth = output.clip_position.w;
-    output.light = vec2(sector_light(shade.x), i32(shade.y));
+    // A sector's own colormap replaces that of the view, but not in the sky.
+    let colormap_entry = shade.y >> SURFACE_BITS;
+    var first_row = 0;
+    if colormap_entry != 0u {
+        first_row = sector_light(colormap_entry - 1u);
+    }
+    output.light = vec3(sector_light(shade.x), surface, first_row);
     output.surface_id = surface_id;
     output.projection_height = projection_height;
     return output;
@@ -388,7 +396,8 @@ fn shade(input: VertexOutput) -> Shaded {
     // The sky is always drawn at full brightness.
     var row = 0;
     if !sky {
-        row = colormap_row(input.light.x, input.light.y, depth);
+        row = input.light.z
+            + colormap_row(input.light.x, input.light.y, depth);
     }
     if camera.lighting.y >= 0 && (!sky || camera.lighting.z != 0) {
         row = camera.lighting.y;

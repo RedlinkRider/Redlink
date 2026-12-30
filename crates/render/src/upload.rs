@@ -26,6 +26,9 @@ pub struct SceneVertex {
     pub masked: Option<MaskedEdge>,
     /// Sector-light table index shading the vertex.
     pub light_sector: u32,
+    /// Sector-light table index of the first row of the vertex's own colormap,
+    /// which replaces the view's unless that is fixed.
+    pub colormap: Option<u32>,
     /// Classic light falloff of the surface.
     pub surface: SurfaceKind,
     /// Opaque ID reported by visible-surface sampling. The renderer does not
@@ -191,7 +194,8 @@ pub struct SceneUpload<'a> {
     pub blend_order: &'a BlendOrder,
     /// `[floor, ceiling]` height of every sector, in sector order.
     pub plane_heights: &'a [f32],
-    /// Light level of every sector, in sector order.
+    /// Light level of every sector, in sector order, and what else the
+    /// vertices refer to.
     pub sector_lights: &'a [i32],
     /// Entries of the texture-scroll table the vertices refer to. All of them
     /// start at zero.
@@ -326,6 +330,9 @@ pub struct WorldSprite {
     pub floor_height: f32,
     /// Sector light level applied to the sprite.
     pub light_level: i32,
+    /// First row of the sprite's colormap, which is not used while the view's
+    /// is fixed. The game's own colormap starts at 0.
+    pub colormap: u32,
     /// Drawn as fuzz, a darkened, shifted copy of what is behind it, as the
     /// spectre is. Source: `MF_SHADOW`.
     pub fuzz: bool,

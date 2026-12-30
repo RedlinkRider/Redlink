@@ -224,7 +224,11 @@ mod tests {
             height: unlimited(ScenePlane::floor(0)),
             texture_anchor: None,
             masked: None,
-            light: VertexLight { sector: 0, surface: SurfaceKind::Plane },
+            light: VertexLight {
+                sector: 0,
+                colormap: None,
+                surface: SurfaceKind::Plane,
+            },
             owner: SurfaceOwner::Subsector(0),
             scroll: TextureScroll::default(),
         }

@@ -187,6 +187,7 @@ impl<'a> SpriteDecoder<'a> {
                 position,
                 floor_height: sector.floor_height as f32,
                 light_level: sector.light_level,
+                colormap: 0,
                 fuzz: false,
             },
             images,
