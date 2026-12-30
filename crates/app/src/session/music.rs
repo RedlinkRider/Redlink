@@ -107,6 +107,16 @@ impl Session {
                     SessionState::Intermission(state) => state.bunny_scroll(),
                     SessionState::Title(state) => {
                         start = state.music_starts();
+                        if state.is_own() {
+                            let song = state.song()?;
+                            let id = resources.find(Namespace::Global, song)?;
+                            return Some(MusicSelection {
+                                store: resources,
+                                id,
+                                looping: false,
+                                start,
+                            });
+                        }
                         false
                     }
                     SessionState::Playing => false,

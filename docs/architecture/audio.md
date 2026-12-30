@@ -121,7 +121,8 @@ map's direct `D_<map>` lump before applying edition-specific classic fallback na
 It also resolves `D_INTRO` to `D_INTROA` for OPL playback when that lump exists. These rules do not
 read `MAPINFO`. Application level and screen changes use these lookups. Every track loops except
 the title music and `D_BUNNY`, which play once, as `S_StartMusic` plays them; the title music
-starts over each time the title picture comes round in the page cycle. The bunny scroll fires a
+starts over each time the title picture comes round in the page cycle. A WAD's own title pages and
+endings name their songs and whether they loop. The bunny scroll fires a
 pistol for each letter of "THE END" after the first.
 
 `MusicPlayer` consumes this frame-based timeline and sends events to the OPL synthesizer while

@@ -482,6 +482,7 @@ fn screen_picture_names(
         .chain(iwad_profile.title_pages.iter().map(|page| &page.picture))
         .map(|name| LumpName::parse(name))
         .collect::<Result<Vec<_>, _>>()?;
+    names.extend(resources.demo_loop().iter().map(|page| page.picture));
     names.extend(screen::font_glyph_names(resources));
     names.extend(redlink_ui::hud_picture_names(resources));
     names.extend(crate::weapon_sprite::picture_names(game, resources));

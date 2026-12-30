@@ -192,8 +192,8 @@ level cannot use them.
 
 **Implemented**, by [revision 3.0](https://github.com/doom-cross-port-collab/umapinfo) of the shared specification and at
 every compatibility level: titles, labels, title pictures and authors; exits; skies, music and par times; the pictures,
-stories and endings between maps; boss actions; and the episodes of the New Game menu. The [resource
-record](../architecture/resources.md#map-entries) describes how it is read.
+stories and endings between maps, ID24's `endfinale` among them; boss actions; and the episodes of the New Game menu.
+The [resource record](../architecture/resources.md#map-entries) describes how it is read.
 
 **Known differences:**
 

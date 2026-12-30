@@ -680,6 +680,7 @@ impl Session {
         }
         if self.game_screen() != screen
             || std::mem::take(&mut self.level_restarted)
+            || self.take_title_melt()
         {
             renderer.capture_wipe_start();
         }

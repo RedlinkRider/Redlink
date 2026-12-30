@@ -101,8 +101,10 @@ What they use comes first, the rest of the specification after it:
   - [x] Placement, scale and scrolling.
   - [x] A second sky in front.
   - [x] Fire.
-- [ ] **10. Colors, endings and title pages.** Translations and the original's color flags; the endings that `endfinale`
-  names; `DEMOLOOP`.
+- [x] **10. Colors, endings and title pages.**
+  - [x] Translations and the original's color flags.
+  - [x] The endings that `endfinale` names.
+  - [x] `DEMOLOOP`.
 - [ ] **11. Status bars.** `SBARDEF`.
 - [ ] **12. Screens between maps.** Interlevel lumps.
 
