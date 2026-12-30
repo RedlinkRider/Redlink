@@ -124,7 +124,7 @@ pub struct TextureAnchor {
 
 /// How a material is projected as sky. The default is no sky.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct SkyProjection {
+pub struct SkyProjection<'a> {
     /// Which surfaces show it as sky, and as whose.
     pub source: SkySource,
     /// How a WAD lays the texture on the sky, by [`defined_sky_texel`]. It
@@ -132,6 +132,23 @@ pub struct SkyProjection {
     ///
     /// [`defined_sky_texel`]: crate::defined_sky_texel
     pub layer: Option<SkyLayer>,
+    /// The sky in front of one with a [`layer`](Self::layer). It moves with
+    /// it where a line moves the sky, and beside that by itself.
+    pub front: Option<SkyFront<'a>>,
+}
+
+/// A sky in front of another, which shows through its transparent texels and
+/// those of palette index 0, and beyond its upper and lower edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SkyFront<'a> {
+    /// How it is laid on the sky.
+    pub layer: SkyLayer,
+    /// Texture width in pixels.
+    pub width: u32,
+    /// Texture height in pixels.
+    pub height: u32,
+    /// As in [`SceneMaterial::texels`].
+    pub texels: &'a [u8],
 }
 
 /// Which surfaces show a material as sky, and as whose.
@@ -164,7 +181,7 @@ pub struct SceneMaterial<'a> {
     /// (0 is transparent, 255 opaque).
     pub texels: &'a [u8],
     /// How this material is projected as sky, instead of by plane UVs.
-    pub sky_projection: SkyProjection,
+    pub sky_projection: SkyProjection<'a>,
     /// Whether transparent texels are cut out; otherwise they show palette
     /// index 0.
     pub cut_out: bool,

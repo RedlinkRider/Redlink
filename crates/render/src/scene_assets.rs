@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use redlink_resources::{
     ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet, ResourceStore,
-    SkyLayer, Translucency, WallTextureCatalog,
+    SkyDefinition, SkyKind, SkyLayer, Translucency, WallTextureCatalog,
 };
 
 use crate::mesh::{
@@ -16,7 +16,7 @@ use crate::{
     HeightLimit as RenderHeightLimit, LIGHT_ROWS,
     MaskedEdge as RenderMaskedEdge, PALETTE_SIZE, RenderError, Renderer,
     SceneColormap, SceneMaterial as RenderSceneMaterial, SceneUpload,
-    SceneVertex as RenderSceneVertex, SkyProjection, SkySource,
+    SceneVertex as RenderSceneVertex, SkyFront, SkyProjection, SkySource,
     TextureAnchor as RenderTextureAnchor,
 };
 
@@ -144,6 +144,8 @@ pub fn lit_palette(palette: &Palette, colormaps: &ColormapSet) -> Vec<u8> {
 pub struct MaterialSky {
     /// How it is laid on the sky.
     pub layer: SkyLayer,
+    /// The sky in front of it, and how that is laid.
+    pub front: Option<(SkyLayer, MaterialTexels)>,
 }
 
 /// Renderer inputs decoded from resources for one scene.
@@ -250,7 +252,7 @@ impl SceneAssets {
         Ok(Self {
             materials,
             translucency: material_translucency(scene, sources),
-            skies: material_skies(scene, sources.resources),
+            skies: material_skies(scene, sources),
             colormap_rows: u32::try_from(sources.colormaps.maps().len())
                 .map_err(|_| SceneError::TooManyColormaps)?,
             colormap: lit_palette(sources.palette, sources.colormaps),
@@ -333,6 +335,7 @@ impl Renderer<'_> {
                             _ => SkySource::None,
                         },
                         layer: sky.as_ref().map(|sky| sky.layer),
+                        front: sky.as_ref().and_then(sky_front),
                     },
                     cut_out: matches!(
                         descriptor.kind,
@@ -364,18 +367,33 @@ impl Renderer<'_> {
     }
 }
 
+fn sky_front(sky: &MaterialSky) -> Option<SkyFront<'_>> {
+    let (layer, image) = sky.front.as_ref()?;
+    Some(SkyFront {
+        layer: *layer,
+        width: u32::from(image.width),
+        height: u32::from(image.height),
+        texels: &image.texels,
+    })
+}
+
 /// How a WAD lays each wall texture of `scene` that it defines as a sky. An
 /// animated sky keeps its place: frames without a definition of their own
 /// lie as the first one with it does.
 fn material_skies(
     scene: &MapScene,
-    resources: &ResourceStore,
+    sources: SceneSources<'_>,
 ) -> Vec<Option<MaterialSky>> {
-    let skies = resources.sky_definitions();
+    let skies = sources.resources.sky_definitions();
+    let front = |sky: &SkyDefinition| {
+        let SkyKind::Foreground(layer) = sky.kind else { return None };
+        let image = sources.textures.get(layer.texture)?;
+        Some((layer, MaterialTexels::from_image(image)))
+    };
     let look = |material: &SceneMaterial| {
         let is_wall = !matches!(material.kind, SceneMaterialKind::Flat);
         let sky = skies.sky(material.name).filter(|_| is_wall)?;
-        Some(MaterialSky { layer: sky.back })
+        Some(MaterialSky { layer: sky.back, front: front(sky) })
     };
     let mut looks: Vec<_> = scene.materials.iter().map(look).collect();
     for animation in &scene.animations {

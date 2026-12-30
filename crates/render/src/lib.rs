@@ -141,8 +141,8 @@ pub use crate::upload::{
     HeightLimit, LIGHT_ROWS, MapGrid, MapLine, MapLineSet, MapView, MaskedEdge,
     PALETTE_SIZE, SceneBatch, SceneCluster, SceneColormap, SceneMaterial,
     SceneUpload, SceneVertex, ScreenFlash, ScreenImage, ScreenShade,
-    ScreenSprite, SkyProjection, SkySource, SurfaceKind, TextureAnchor,
-    WorldSprite, WorldSpriteImage,
+    ScreenSprite, SkyFront, SkyProjection, SkySource, SurfaceKind,
+    TextureAnchor, WorldSprite, WorldSpriteImage,
 };
 
 /// Physical dimensions of a presentation surface in pixels.

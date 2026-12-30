@@ -5,8 +5,9 @@ use super::texture_scroll::shift;
 use crate::mesh::TextureScroll;
 use crate::{
     BlendOrder, HeightLimit, RendererSelection, SceneBatch, SceneColormap,
-    SceneMaterial, SceneUpload, SceneVertex, SkyProjection, SkySource,
-    SurfaceKind, SurfaceSize, defined_sky_texel, transferred_sky_texel,
+    SceneMaterial, SceneUpload, SceneVertex, SkyFront, SkyProjection,
+    SkySource, SurfaceKind, SurfaceSize, classic_sky_texel, defined_sky_texel,
+    transferred_sky_texel,
 };
 
 use redlink_resources::SkyLayer;
@@ -28,7 +29,7 @@ fn color([column, row]: [i32; 2]) -> u8 {
 /// Palette index `i` shows as `[i, 255 - i, 128]`.
 fn upload(
     renderer: &mut Renderer,
-    sky_projection: SkyProjection,
+    sky_projection: SkyProjection<'_>,
     offsets: [f32; 2],
 ) {
     let vertices =
@@ -124,7 +125,7 @@ fn a_transferred_sky_is_placed_turned_and_scrolled_as_its_reference() {
         (false, [192.0, -24.0]),
     ] {
         let source = SkySource::Transferred { mirrored };
-        let projection = SkyProjection { source, layer: None };
+        let projection = SkyProjection { source, layer: None, front: None };
         upload(&mut renderer, projection, offsets);
         for scrolled in [[0.0, 0.0], [320.0, 5.0], [-320.0, -400.0]] {
             renderer.set_texture_scrolls(&[shift(scrolled)]).unwrap();
@@ -161,7 +162,8 @@ fn a_defined_sky_lies_and_scrolls_as_its_reference_in_every_sky_mode() {
     let moving = SkyLayer { scroll: [4.0, -40.0], ..still };
     for layer in [still, scaled, moving] {
         for source in [SkySource::None, SkySource::Map, transferred] {
-            let projection = SkyProjection { source, layer: Some(layer) };
+            let projection =
+                SkyProjection { source, layer: Some(layer), front: None };
             upload(&mut renderer, projection, [0.0; 2]);
             for seconds in [0.0, 2.25, 4000.0] {
                 renderer.set_sky_time(f64::from(seconds));
@@ -184,5 +186,68 @@ fn a_defined_sky_lies_and_scrolls_as_its_reference_in_every_sky_mode() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn a_sky_in_front_shows_the_other_through_its_holes_and_beyond_its_edges() {
+    /// Shorter than the view, so that it ends in sight.
+    const ROWS: i32 = 64;
+    /// A column without coverage in every pattern.
+    const HOLE: i32 = 5;
+    let Some(mut renderer) = headless() else { return };
+    let (forward, ahead) = looking_up();
+    // The colours of the other sky from right to left, with index 0 at 15.
+    let front_color = |[column, row]: [i32; 2]| color([15 - column, row]);
+    let texels: Vec<_> = (0..WIDTH * ROWS)
+        .flat_map(|texel| {
+            let [column, row] = [texel % WIDTH, texel / WIDTH];
+            let covered = column % PATTERN != HOLE;
+            [front_color([column, row]), if covered { 255 } else { 0 }]
+        })
+        .collect();
+    let texture = redlink_resources::LumpName::parse("CLOUDS").unwrap();
+    let back =
+        SkyLayer { texture, mid: 140.0, scroll: [0.0; 2], scale: [1.0; 2] };
+    let ahead_texel = classic_sky_texel(forward, ahead);
+    let [column, row] = ahead_texel.map(|at| at.floor() as i32);
+    let behind = Some(color([column, row - 100 + 140]));
+    // Where the sky in front would lie without its scrolling of `down`.
+    for ([to_column, to_row], down, shown) in [
+        ([3, 5], 0, true),
+        ([HOLE, 5], 0, false),
+        ([15, 16], 0, false),
+        ([3, -1], 0, false),
+        ([3, ROWS], 0, false),
+        ([3, ROWS - 4], 10, true),
+        ([3, ROWS + 2], -10, false),
+    ] {
+        let layer = SkyLayer {
+            texture,
+            mid: (to_row - row + 100) as f32,
+            scroll: [(to_column - column) as f32, down as f32],
+            scale: [1.0; 2],
+        };
+        let front = SkyFront {
+            layer,
+            width: WIDTH as u32,
+            height: ROWS as u32,
+            texels: &texels,
+        };
+        let projection = SkyProjection {
+            source: SkySource::Map,
+            layer: Some(back),
+            front: Some(front),
+        };
+        upload(&mut renderer, projection, [0.0; 2]);
+        renderer.set_sky_time(1.0);
+        let row = (to_row + down).rem_euclid(ROWS);
+        let expected =
+            if shown { Some(front_color([to_column, row])) } else { behind };
+        assert_eq!(
+            seen(&mut renderer, forward),
+            expected,
+            "column {to_column}, row {to_row}, moved down by {down}"
+        );
     }
 }

@@ -14,7 +14,7 @@ use redlink_render::mesh::{
 use redlink_render::{RenderError, SceneAssets, SceneSources};
 use redlink_resources::{
     DecodedMap, FlatCatalog, LumpName, Palette, PaletteSet, ResourceError,
-    ResourceStore, WallTextureCatalog,
+    ResourceStore, SkyKind, WallTextureCatalog,
 };
 use thiserror::Error;
 
@@ -97,13 +97,25 @@ fn log_unknown_flats(
     }
 }
 
-/// The flats that `SKYDEFS` makes a sky, with their textures. Logs those whose
-/// texture is missing and leaves them out.
+/// The flats that `SKYDEFS` makes a sky, with their textures. Leaves out those
+/// whose texture is missing. Logs all textures of skies that are.
 fn sky_flats(
     resources: &ResourceStore,
     textures: &WallTextureCatalog,
 ) -> BTreeMap<LumpName, LumpName> {
-    let mut flats = resources.sky_definitions().flats.clone();
+    let skies = resources.sky_definitions();
+    for sky in &skies.skies {
+        let front = match &sky.kind {
+            SkyKind::Foreground(front) => Some(front.texture),
+            SkyKind::Plain | SkyKind::Fire(_) => None,
+        };
+        for texture in [Some(sky.back.texture), front].into_iter().flatten() {
+            if textures.height(texture).is_none() {
+                warn!(%texture, "SKYDEFS: no such texture for a sky");
+            }
+        }
+    }
+    let mut flats = skies.flats.clone();
     flats.retain(|flat, texture| {
         let found = textures.height(*texture).is_some();
         if !found {

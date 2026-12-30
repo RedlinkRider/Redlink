@@ -68,12 +68,20 @@ struct Material {
     // How a WAD lays the sky: the row on the horizon, texels per column and
     // per row of a classic sky, and 1. All 0 for any other sky.
     sky_layer: vec4<f32>,
-    // Texels such a sky has scrolled across and down.
+    // Texels such a sky has scrolled across and down, then the one in front.
     sky_moved: vec4<f32>,
+    // The same as `sky_layer` for a sky in front; all 0 without one.
+    front_layer: vec4<f32>,
+    // The first row of the sky in front and one past its last.
+    front_edges: vec4<f32>,
 };
 
 @group(1) @binding(2)
 var<uniform> material: Material;
+
+// The sky in front, like `wall_texture`.
+@group(1) @binding(3)
+var front_texture: texture_2d<f32>;
 
 // Must match `SKY_CAP_FADE_ROWS` in shading.rs.
 const SKY_CAP_FADE_ROWS: f32 = 28.0;
@@ -350,6 +358,39 @@ fn sky_cap_weight(row: f32, edges: vec2<f32>) -> f32 {
     return 1.0 - clamp(inside / max(sky_fade_rows(edges), 0.001), 0.0, 1.0);
 }
 
+// Palette index of the sky in front, or -1 where the one behind it shows:
+// at its transparent texels, those of index 0 and beyond its edges. `placed`
+// are the offsets of a transferred sky, in columns and rows.
+fn front_sky_index(direction: vec3<f32>, placed: vec2<f32>) -> i32 {
+    let layer = material.front_layer;
+    if layer.w == 0.0 {
+        return -1;
+    }
+    let slope = direction.y / sky_depth(direction);
+    var row = layer.x - SKY_ROWS_PER_SLOPE * slope * layer.z;
+    let edges = material.front_edges;
+    if row < edges.x || row >= edges.y {
+        return -1;
+    }
+    let down = material.sky_moved.w + placed.y;
+    if down != 0.0 {
+        let rows = max(edges.y - edges.x, 1.0);
+        let turns = (row - edges.x + down) / rows;
+        row = edges.x + (turns - floor(turns)) * rows;
+    }
+    var column =
+        sky_column(direction) * layer.y + material.sky_moved.z + placed.x;
+    if material.projection.x == PROJECT_TRANSFERRED_UNMIRRORED {
+        column = -column;
+    }
+    let size = vec2<f32>(textureDimensions(front_texture));
+    column -= floor(column / size.x) * size.x;
+    let at = min(vec2(column, row), size - 1.0);
+    let texel = textureLoad(front_texture, vec2<i32>(at), 0).rg;
+    let index = i32(texel.r * 255.0 + 0.5);
+    return select(-1, index, texel.g >= 0.5 && index != 0);
+}
+
 // A shaded texel and whether the texture covers it.
 struct Shaded {
     color: vec4<f32>,
@@ -384,6 +425,7 @@ fn shade(input: VertexOutput) -> Shaded {
             repeated_scroll(input.plane_scroll.y, size.y),
         );
     }
+    var front_index = -1;
     var cap_weight = 0.0;
     var cap_index = i32(material.top.r);
     if sky {
@@ -400,11 +442,17 @@ fn shade(input: VertexOutput) -> Shaded {
         }
         let transferred = material.projection.x >= PROJECT_TRANSFERRED;
         let placed = transferred && input.light.y == SURFACE_SKY;
+        var offsets = vec2(0.0);
         if placed {
             // Mirrors `transferred_sky_texel` in shading.rs.
-            texel.x += input.uv.x / TRANSFERRED_SKY_OFFSET_PER_COLUMN;
-            moved_down += input.uv.y;
+            offsets = vec2(
+                input.uv.x / TRANSFERRED_SKY_OFFSET_PER_COLUMN,
+                input.uv.y,
+            );
+            texel.x += offsets.x;
+            moved_down += offsets.y;
         }
+        front_index = front_sky_index(input.view_offset, offsets);
         if placed || moved_down != 0.0 {
             let rows = max(edges.y - edges.x, 1.0);
             let turns = (texel.y - edges.x + moved_down) / rows;
@@ -423,8 +471,13 @@ fn shade(input: VertexOutput) -> Shaded {
     }
     // Red is the palette index and green the coverage of the texel.
     let texel = textureSample(wall_texture, wall_sampler, uv);
-    let covered = texel.g >= 0.5 || cap_weight >= 1.0;
-    let index = i32(texel.r * 255.0 + 0.5);
+    var covered = texel.g >= 0.5 || cap_weight >= 1.0;
+    var index = i32(texel.r * 255.0 + 0.5);
+    if front_index >= 0 {
+        index = front_index;
+        covered = true;
+        cap_weight = 0.0;
+    }
     // The sky is always drawn at full brightness.
     var row = 0;
     if !sky {

@@ -293,7 +293,7 @@ Extended DeHackEd patches and custom translucency tables are still unsupported.
   or as the WAD's `TRANMAP` does.
 - Floors and ceilings can show skies of their own, which ID24's `SKYDEFS` lump gives to other flats
   than `F_SKY1`. Shots vanish in them, too.
-- The `SKYDEFS` lump can place, stretch and scroll any sky.
+- The `SKYDEFS` lump can place, stretch and scroll any sky, and put a second one in front of it.
 
 - Draw the skies that MBF's lines 271 and 272 give single sectors, with their offsets, scrolling and
   animation, in every sky mode.

@@ -67,6 +67,7 @@ pub(crate) fn create_material_layout(
                 },
                 count: None,
             },
+            gpu::filterable_texture_entry(3),
         ],
     })
 }

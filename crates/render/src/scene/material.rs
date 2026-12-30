@@ -13,7 +13,9 @@ pub(super) struct UploadedMaterial {
     _texture: wgpu::Texture,
     uniform: wgpu::Buffer,
     contents: MaterialUniform,
-    scrolling: Option<ScrollingSky>,
+    /// The sky and the one in front, if they scroll.
+    scrolling: [Option<ScrollingSky>; 2],
+    _front: wgpu::Texture,
     pub(super) bind_group: wgpu::BindGroup,
     /// Whether some texels are transparent, so drawing must discard them.
     pub(super) masked: bool,
@@ -31,8 +33,12 @@ struct MaterialUniform {
     /// How a WAD lays the sky: the row on the horizon, texels per column and
     /// per row of a classic sky, and 1. All 0 for any other sky.
     sky_layer: [f32; 4],
-    /// Texels the sky has scrolled across and down.
+    /// Texels the sky has scrolled across and down, then the one in front.
     sky_moved: [f32; 4],
+    /// The same as `sky_layer` for a sky in front, 0 if there is none.
+    front_layer: [f32; 4],
+    /// The first two are the edges of the sky in front.
+    front_edges: [f32; 4],
 }
 
 /// A sky that moves by itself.
@@ -43,19 +49,38 @@ struct ScrollingSky {
     period: [f32; 2],
 }
 
+impl ScrollingSky {
+    fn new(layer: SkyLayer, width: u32, [top, bottom]: [u32; 2]) -> Self {
+        let period = [width as f32, (bottom - top).max(1) as f32];
+        Self { speed: layer.scroll, period }
+    }
+}
+
+/// What the shader needs to know about a layer of the sky.
+fn layer_uniform(layer: Option<SkyLayer>) -> [f32; 4] {
+    layer.map_or([0.0; 4], |SkyLayer { mid, scale: [wide, tall], .. }| {
+        [mid, wide.recip(), tall.recip(), 1.0]
+    })
+}
+
 impl UploadedMaterial {
     /// Moves a scrolling sky to where it is `seconds` into the level.
     pub(super) fn scroll_sky(&mut self, queue: &wgpu::Queue, seconds: f64) {
-        let Some(ScrollingSky { speed, period }) = self.scrolling else {
+        if self.scrolling.iter().all(Option::is_none) {
             return;
-        };
+        }
         let moved = |speed: f32, period: f32| {
             (f64::from(speed) * seconds).rem_euclid(f64::from(period)) as f32
         };
-        let [across, down] = speed;
-        let [width, height] = period;
-        self.contents.sky_moved =
-            [moved(across, width), moved(down, height), 0.0, 0.0];
+        let [[x, y], [front_x, front_y]] =
+            self.scrolling.each_ref().map(|sky| {
+                sky.as_ref().map_or([0.0; 2], |sky| {
+                    let ([across, down], [width, height]) =
+                        (sky.speed, sky.period);
+                    [moved(across, width), moved(down, height)]
+                })
+            });
+        self.contents.sky_moved = [x, y, front_x, front_y];
         let contents = bytemuck::bytes_of(&self.contents);
         queue.write_buffer(&self.uniform, 0, contents);
     }
@@ -72,23 +97,23 @@ pub(super) fn upload_material(
     material: &SceneMaterial<'_>,
     lit_row: &[u8],
 ) -> Result<UploadedMaterial, RenderError> {
-    crate::image::validate_texel_data(
-        material.width,
-        material.height,
-        2,
-        material.texels.len(),
-    )?;
     let [front, back] =
         material.translucency.map_or([1.0, 0.0], |it| [it.front, it.back]);
-    let SkyProjection { source, layer } = material.sky_projection;
+    let SkyProjection { source, layer, front: sky_front } =
+        material.sky_projection;
+    let edges = sky_edges(material);
+    // The binding needs a texture even without a sky in front.
+    let front_image = sky_front
+        .map_or((1, 1, &[0, 0][..]), |sky| (sky.width, sky.height, sky.texels));
+    let front_edges = covered_rows(front_image);
     let contents = MaterialUniform {
         sky_caps: sky_cap_indices(material, lit_row),
         projection: [projection_code(source), 0, 0, 0],
         shares: [front, back, 0.0, 0.0],
-        sky_layer: layer.map_or([0.0; 4], |SkyLayer { mid, scale, .. }| {
-            [mid, scale[0].recip(), scale[1].recip(), 1.0]
-        }),
+        sky_layer: layer_uniform(layer),
         sky_moved: [0.0; 4],
+        front_layer: layer_uniform(sky_front.map(|sky| sky.layer)),
+        front_edges: [front_edges[0] as f32, front_edges[1] as f32, 0.0, 0.0],
     };
     let uniform = gpu::filled_buffer(
         device,
@@ -96,21 +121,23 @@ pub(super) fn upload_material(
         bytemuck::bytes_of(&contents),
         wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
     );
-    let [top, bottom] = sky_edges(material);
-    let scrolling =
-        layer.filter(|it| it.scroll != [0.0; 2]).map(|it| ScrollingSky {
-            speed: it.scroll,
-            period: [material.width as f32, (bottom - top).max(1) as f32],
-        });
-    gpu::check_texture_size(device, material.width, material.height)?;
-    let texture = gpu::upload_texture(
+    let moves = |layer: &SkyLayer| layer.scroll != [0.0; 2];
+    let scrolling = [
+        layer
+            .filter(moves)
+            .map(|layer| ScrollingSky::new(layer, material.width, edges)),
+        sky_front
+            .filter(|sky| moves(&sky.layer))
+            .map(|sky| ScrollingSky::new(sky.layer, sky.width, front_edges)),
+    ];
+    let front_texture = upload_texels(device, queue, front_image)?;
+    let front_view =
+        front_texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let texture = upload_texels(
         device,
         queue,
-        "Redlink wall material",
-        [material.width, material.height],
-        wgpu::TextureFormat::Rg8Unorm,
-        material.texels,
-    );
+        (material.width, material.height, material.texels),
+    )?;
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("Redlink wall material sampler"),
@@ -137,6 +164,10 @@ pub(super) fn upload_material(
                 binding: 2,
                 resource: uniform.as_entire_binding(),
             },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(&front_view),
+            },
         ],
     });
     Ok(UploadedMaterial {
@@ -144,10 +175,29 @@ pub(super) fn upload_material(
         uniform,
         contents,
         scrolling,
+        _front: front_texture,
         bind_group,
         masked: cuts_out(material),
         blended: material.translucency.is_some(),
     })
+}
+
+/// Uploads the palette index and coverage of every texel.
+fn upload_texels(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    (width, height, texels): (u32, u32, &[u8]),
+) -> Result<wgpu::Texture, RenderError> {
+    crate::image::validate_texel_data(width, height, 2, texels.len())?;
+    gpu::check_texture_size(device, width, height)?;
+    Ok(gpu::upload_texture(
+        device,
+        queue,
+        "Redlink wall material",
+        [width, height],
+        wgpu::TextureFormat::Rg8Unorm,
+        texels,
+    ))
 }
 
 /// The shader's code for a projection. Must match its `PROJECT_` codes.
@@ -199,18 +249,22 @@ pub(super) fn upload_colormap(
 /// Doom's `SKY1` is, leaving transparent rows that are no part of the sky.
 /// A texture with nothing covered spans its whole height.
 pub(super) fn sky_edges(material: &SceneMaterial<'_>) -> [u32; 2] {
-    let width = material.width as usize * 2;
+    covered_rows((material.width, material.height, material.texels))
+}
+
+fn covered_rows((width, height, texels): (u32, u32, &[u8])) -> [u32; 2] {
+    let width = width as usize * 2;
     let covered = |row: &u32| {
         let start = *row as usize * width;
-        material.texels.get(start..start + width).is_some_and(|row| {
+        texels.get(start..start + width).is_some_and(|row| {
             row.as_chunks::<2>().0.iter().any(|[_, coverage]| *coverage != 0)
         })
     };
-    let first = (0..material.height).find(covered);
-    let last = (0..material.height).rev().find(covered);
+    let first = (0..height).find(covered);
+    let last = (0..height).rev().find(covered);
     match (first, last) {
         (Some(first), Some(last)) => [first, last + 1],
-        _ => [0, material.height],
+        _ => [0, height],
     }
 }
 

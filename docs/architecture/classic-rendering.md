@@ -195,6 +195,10 @@ Sky and the 28 rows of lines 271 and 272. `redlink_render::defined_sky_texel` is
 scrolls down moves within its edges, and the caps stay. The frames of an animated sky lie alike, unless they have
 definitions of their own.
 
+A sky can have another in front (`SkyFront`), with a placement and speed of its own. The sky behind it shows where the
+front one has holes or palette index 0, and above and below it, so the caps are always those of the sky behind. Where a
+line moves the sky, both move.
+
 The sky texture is the `skytexture` that `UMAPINFO` gives the map (`ResourceStore::map_sky`), if it is mounted. Otherwise
 it follows the map name as in the original: `SKY1`–`SKY4` by episode for `ExMy` maps, and `SKY1`, `SKY2` or `SKY3` for
 `MAPxx` below 12, below 21 and from 21. When that texture is not mounted, sky ceilings stay empty as before.
