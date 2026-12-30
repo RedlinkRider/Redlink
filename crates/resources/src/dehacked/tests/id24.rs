@@ -3,7 +3,7 @@
 use redlink_definitions::actors::{AmmoType, Id24Flag, WeaponType};
 use redlink_definitions::{
     AmmoDefinition, AmmoSource, CompatibilityStandard, GameDefinitions,
-    ItemPickup, Respawning, SoundId, StateId,
+    ItemPickup, Respawning, SoundId, StateId, WeaponChoice,
 };
 
 use super::{Patch, Problem, ProblemKind};
@@ -203,4 +203,44 @@ fn patches_change_the_new_weapons_and_their_fuel() {
     let problems = Patch::read(text.as_bytes()).apply(&mut older);
     assert_eq!(problems.len(), 3);
     assert_eq!(older.weapon(WeaponType::Incinerator), Default::default());
+}
+
+#[test]
+fn weapons_take_every_field() {
+    let (game, problems) = applied(
+        "Weapon 4\n\
+         Slot = 3\n\
+         Slot Priority = 5\n\
+         Switch Priority = 11\n\
+         Initial Owned = 1\n\
+         Carousel icon = SMMINE\n\
+         Allow switch with owned weapon = 7\n\
+         No switch with owned weapon = -1879048192\n\
+         Allow switch with owned item = 18\n\
+         No switch with owned item = 7\n",
+    );
+    assert_eq!(problems, [""; 0]);
+    let expected = WeaponChoice {
+        slot: 3,
+        slot_priority: 5,
+        switch_priority: 11,
+        initial_owned: true,
+        initial_raised: false,
+        icon: "SMMINE".parse().unwrap(),
+        barred_by_weapon: Some(0x9000_0000),
+        allowed_by_weapon: Some(7),
+        barred_by_item: Some(7),
+        allowed_by_item: Some(18),
+    };
+    assert_eq!(game.weapon(WeaponType::RocketLauncher).choice, expected);
+}
+
+#[test]
+fn a_game_starts_with_one_weapon_in_hand() {
+    let two = "Weapon 3\nInitial Owned = 1\nInitial Raised = 1\n";
+    let expected =
+        "line 3: the player must start with exactly one weapon in hand";
+    assert_eq!(applied(two).1, [expected]);
+    let one = format!("{two}Weapon 1\nInitial Raised = 0\n");
+    assert_eq!(applied(&one).1, [""; 0]);
 }

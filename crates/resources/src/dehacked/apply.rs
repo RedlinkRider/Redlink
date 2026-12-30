@@ -7,7 +7,7 @@ use redlink_definitions::actors::{
 use redlink_definitions::{
     ActorDefinition, AmmoDefinition, CompatibilityStandard, GameDefinitions,
     LumpName, NameTable, SoundId, SpriteId, State, StateArguments, StateId,
-    WeaponDefinition, is_string_name,
+    WeaponChoice, WeaponDefinition, is_string_name,
 };
 
 use super::{Block, BlockKind, Patch, Problem, ProblemKind, Property, read};
@@ -73,11 +73,31 @@ impl Patch {
             }
         }
         game.add_missing_states();
+        if let Some(line) = self.starting_weapon_line()
+            && game
+                .weapon_types()
+                .filter(|&it| game.weapon(it).choice.starts_raised())
+                .count()
+                != 1
+        {
+            problems.push(Problem { line, kind: ProblemKind::StartingWeapon });
+        }
         for (line, name) in self.surplus_arguments(game) {
             let kind = ProblemKind::SurplusArgument(name.to_owned());
             problems.push(Problem { line, kind });
         }
         problems
+    }
+
+    /// The last line that says what weapon the player starts with.
+    fn starting_weapon_line(&self) -> Option<usize> {
+        let weapons = |it: &&Block| matches!(it.kind, BlockKind::Weapon(_));
+        let properties = self.blocks.iter().filter(weapons);
+        properties
+            .flat_map(|block| &block.properties)
+            .filter(|it| it.name.to_ascii_lowercase().starts_with("initial "))
+            .map(|it| it.line)
+            .max()
     }
 
     /// The lines and names of the arguments past those that the action
@@ -525,6 +545,44 @@ fn change_weapon(
             let (bits, unknown) = flag_bits(property, bit);
             weapon.flags = WeaponFlags::from_bits(bits);
             return unknown;
+        }
+        _ => return change_weapon_choice(&mut weapon.choice, property, game),
+    }
+    Ok(())
+}
+
+/// Source: the ID24 specification's names for what it adds to weapons.
+fn change_weapon_choice(
+    choice: &mut WeaponChoice,
+    property: &Property,
+    game: &GameDefinitions,
+) -> Change {
+    let flag = || Ok(number(property)? != 0);
+    let weapon = || {
+        let number = optional_number(property)?;
+        let known = |number| weapon_type(game, number).is_ok();
+        if number.is_none_or(known) {
+            Ok(number)
+        } else {
+            Err(missing(property))
+        }
+    };
+    match property.name.to_ascii_lowercase().as_str() {
+        "slot" => choice.slot = number(property)?,
+        "slot priority" => choice.slot_priority = number(property)?,
+        "switch priority" => choice.switch_priority = number(property)?,
+        "initial owned" => choice.initial_owned = flag()?,
+        "initial raised" => choice.initial_raised = flag()?,
+        "carousel icon" => choice.icon = lump_name(property)?,
+        "no switch with owned weapon" => choice.barred_by_weapon = weapon()?,
+        "allow switch with owned weapon" => {
+            choice.allowed_by_weapon = weapon()?;
+        }
+        "no switch with owned item" => {
+            choice.barred_by_item = optional_number(property)?;
+        }
+        "allow switch with owned item" => {
+            choice.allowed_by_item = optional_number(property)?;
         }
         _ => return Err(unsupported(&property.name)),
     }

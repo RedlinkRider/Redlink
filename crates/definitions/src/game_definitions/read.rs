@@ -14,7 +14,7 @@ use super::slots::Slots;
 use super::{
     ActorDefinition, ActorSounds, AmmoDefinition, FirstStates, GameDefinitions,
     MiscDefinition, SoundId, SpriteId, State, StateArguments, StateId,
-    ThingGroups, WeaponDefinition, WeaponFirstStates,
+    ThingGroups, WeaponChoice, WeaponDefinition, WeaponFirstStates,
 };
 use crate::actors::{
     ActionFunction, ActorClass, ActorFlags, AmmoType, Mbf21Flag, Mbf21Flags,
@@ -220,6 +220,7 @@ fn weapon(row: &str) -> Option<WeaponDefinition> {
         fire: state()?,
         flash: state()?,
     };
+    let choice = weapon_choice(&mut columns)?;
     let flags = columns.next().unwrap_or_default().split(',');
     let bits = flags
         .filter_map(WeaponFlag::from_name)
@@ -231,6 +232,27 @@ fn weapon(row: &str) -> Option<WeaponDefinition> {
         ammo_per_shot: None,
         flags,
         states,
+        choice,
+    })
+}
+
+fn weapon_choice<'a>(
+    columns: &mut impl Iterator<Item = &'a str>,
+) -> Option<WeaponChoice> {
+    let mut number = || columns.next()?.parse().ok();
+    let (slot, slot_priority, switch_priority) =
+        (number()?, number()?, number()?);
+    let start = columns.next()?;
+    Some(WeaponChoice {
+        slot,
+        slot_priority,
+        switch_priority,
+        initial_owned: matches!(start, "owned" | "raised"),
+        initial_raised: start == "raised",
+        icon: columns.next()?.parse().ok()?,
+        barred_by_weapon: row_number(columns.next()?),
+        allowed_by_item: row_number(columns.next()?),
+        ..WeaponChoice::default()
     })
 }
 

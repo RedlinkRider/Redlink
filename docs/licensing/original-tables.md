@@ -11,7 +11,7 @@ hold facts and numbers only: no engine code, and none of the original's tables o
 | `sounds.txt` | sound names | 1 to 108, `S_sfx` in `sounds.c` | 109 to 113 |
 | `music.txt` | song names | 1 to 67, `S_music` in `sounds.c` | none |
 | `cheats.txt` | codes, and their names in patches | 17 in `st_stuff.c` and `am_map.c` | none |
-| `weapons.txt` | ammunition and first states | 0 to 8, `weaponinfo` in `d_items.c` | none |
+| `weapons.txt` | ammunition, first states and how they are chosen | 0 to 8, `weaponinfo` in `d_items.c` | none |
 | `ammunition.txt` | the most to carry, what a clip gives and what the player starts with | 0 to 3, `maxammo` and `clipammo` in `p_inter.c`, `G_PlayerReborn` | none |
 
 - **Source of the rows of Doom:** id Software's `linuxdoom-1.10`, from the [released Doom
@@ -31,6 +31,9 @@ hold facts and numbers only: no engine code, and none of the original's tables o
   `P_CheckMissileRange`.
 - **Class names** are those Redlink already had, and for the other things the ones the Doom community uses, in the order
   [Helion](https://github.com/Helion-Engine/Helion) lists them.
+- **How weapons are chosen** comes from the values that the ID24 specification lists for the original's weapons. They
+  put `P_PlayerThink` and `P_CheckAmmo` into numbers. That the chainsaw bars the fist unless berserk comes from
+  `P_PlayerThink` itself.
 - **Left out:** the two unused numbers of a state, which are 0 in every row, the volume priorities and links of sounds,
   and Boom's `TRANSLUCENT` flag on 17 things.
 

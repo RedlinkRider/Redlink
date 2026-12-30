@@ -2,15 +2,18 @@
 # Origin: docs/licensing/original-tables.md
 #
 # Columns: number, name, ammunition number (- for none), ammunition per
-# shot, the first states of select, deselect, ready, fire and flash, and
+# shot, the first states of select, deselect, ready, fire and flash, number
+# key, priority on that key and among all weapons, whether the player starts
+# with it (raised: in hand), picture in a menu, the number of the weapon that
+# keeps it from being chosen, that of the item that allows it all the same, and
 # MBF21's flags (none if left out).
 
-0 Fist           - 0  4  3  2  5  0  FLEEMELEE,AUTOSWITCHFROM,NOAUTOSWITCHTO
-1 Pistol         0 1  12 11 10 13 17  AUTOSWITCHFROM
-2 Shotgun        1 1  20 19 18 21 30
-3 Chaingun       0 1  51 50 49 52 55
-4 RocketLauncher 3 1  59 58 57 60 63  NOAUTOFIRE
-5 PlasmaRifle    2 1  76 75 74 77 79
-6 Bfg9000        2 40 83 82 81 84 88  NOAUTOFIRE
-7 Chainsaw       - 0  70 69 67 71 0  NOTHRUST,FLEEMELEE,NOAUTOSWITCHTO
-8 SuperShotgun   1 2  34 33 32 35 47
+0 Fist           - 0  4  3  2  5  0  1 0 0  owned  SMFIST 7 18 FLEEMELEE,AUTOSWITCHFROM,NOAUTOSWITCHTO
+1 Pistol         0 1  12 11 10 13 17 2 0 6  raised SMPISG - -  AUTOSWITCHFROM
+2 Shotgun        1 1  20 19 18 21 30 3 0 7  -      SMSHOT - -
+3 Chaingun       0 1  51 50 49 52 55 4 0 8  -      SMMGUN - -
+4 RocketLauncher 3 1  59 58 57 60 63 5 0 4  -      SMLAUN - -  NOAUTOFIRE
+5 PlasmaRifle    2 1  76 75 74 77 79 6 0 10 -      SMPLAS - -
+6 Bfg9000        2 40 83 82 81 84 88 7 0 2  -      SMBFGG - -  NOAUTOFIRE
+7 Chainsaw       - 0  70 69 67 71 0  1 1 5  -      SMCSAW - -  NOTHRUST,FLEEMELEE,NOAUTOSWITCHTO
+8 SuperShotgun   1 2  34 33 32 35 47 3 1 9  -      SMSGN2 - -

@@ -307,6 +307,8 @@ pub struct WeaponDefinition {
     pub flags: WeaponFlags,
     /// Where each thing it can do starts in the states.
     pub states: super::WeaponFirstStates,
+    /// When the player can choose it.
+    pub choice: super::WeaponChoice,
 }
 
 impl WeaponDefinition {

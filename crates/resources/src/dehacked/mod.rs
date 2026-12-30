@@ -217,6 +217,10 @@ pub enum ProblemKind {
     /// `COMPLVL` lump.
     #[error("{0} is newer than the WAD's compatibility level")]
     TooNew(String),
+    /// No weapon or several are in hand at the start of a game. Source: the
+    /// ID24 specification.
+    #[error("the player must start with exactly one weapon in hand")]
+    StartingWeapon,
     /// The state's action function takes fewer arguments. Source: the MBF21
     /// specification, which has the game stop then.
     #[error("the action function of this frame takes no `{0}`")]

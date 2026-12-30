@@ -18,6 +18,7 @@ pub use groups::ThingGroups;
 pub use item::ItemPickup;
 pub use names::NameTable;
 pub(crate) use read::thing_number_by_name;
+pub use weapon_choice::WeaponChoice;
 
 use slots::Slots;
 
@@ -42,6 +43,7 @@ mod read;
 mod slots;
 #[cfg(test)]
 mod tests;
+mod weapon_choice;
 
 /// The number of a state, as in DeHackEd's `Frame` blocks and the original's
 /// `statenum_t`. See the [example](GameDefinitions).
