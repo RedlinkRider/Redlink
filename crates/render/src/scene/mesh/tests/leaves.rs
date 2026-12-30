@@ -25,7 +25,7 @@ struct MapFixture {
 
 impl MapFixture {
     fn scene(&self) -> MapScene {
-        self.scene_with(&WallTextureCatalog::default(), BTreeSet::new())
+        self.scene_with(&WallTextureCatalog::default(), BTreeMap::new())
     }
 
     /// The scene with `WALLA` in the middle of every side, if `textures` has
@@ -33,7 +33,7 @@ impl MapFixture {
     fn scene_with(
         &self,
         textures: &WallTextureCatalog,
-        translucent: BTreeSet<usize>,
+        translucent: BTreeMap<usize, Option<LumpName>>,
     ) -> MapScene {
         let vertices: Vec<_> = self
             .vertices
@@ -567,6 +567,10 @@ const CUT_LINE: MapFixture = MapFixture {
     sectors: &[[0, 128]],
 };
 
+fn is_translucent(material: &SceneMaterial) -> bool {
+    matches!(material.kind, SceneMaterialKind::TranslucentWall { .. })
+}
+
 /// X and horizontal texture coordinate of both ends of each translucent
 /// quad, farthest from `eye` first.
 fn blended_ends(scene: &MapScene, eye: [f32; 2]) -> Vec<[(f32, f32); 2]> {
@@ -574,10 +578,7 @@ fn blended_ends(scene: &MapScene, eye: [f32; 2]) -> Vec<[(f32, f32); 2]> {
     scene.blend_order.far_to_near(eye, &mut batches);
     let ends = |batch: usize| {
         let batch = scene.batches[batch];
-        assert_eq!(
-            scene.materials[batch.material].kind,
-            SceneMaterialKind::TranslucentWall
-        );
+        assert!(is_translucent(&scene.materials[batch.material]));
         assert_eq!(batch.index_count, 6);
         let first = batch.first_index as usize;
         [first, first + 1].map(|corner| {
@@ -591,7 +592,7 @@ fn blended_ends(scene: &MapScene, eye: [f32; 2]) -> Vec<[(f32, f32); 2]> {
 #[test]
 fn a_translucent_line_is_cut_and_ordered_by_the_bsp() {
     let textures = texture_catalog();
-    let scene = CUT_LINE.scene_with(&textures, BTreeSet::from([4]));
+    let scene = CUT_LINE.scene_with(&textures, BTreeMap::from([(4, None)]));
     // Each side's columns run from its own left end. In a leaf, the segs
     // that come first cover the others.
     let west = [[(64.0, 1.0), (0.0, 2.0)], [(0.0, 0.0), (64.0, 1.0)]];
@@ -599,9 +600,18 @@ fn a_translucent_line_is_cut_and_ordered_by_the_bsp() {
     assert_eq!(blended_ends(&scene, [10.0, 10.0]), [east, west].concat());
     assert_eq!(blended_ends(&scene, [90.0, 10.0]), [west, east].concat());
 
-    let opaque = CUT_LINE.scene_with(&textures, BTreeSet::new());
+    let opaque = CUT_LINE.scene_with(&textures, BTreeMap::new());
     assert!(opaque.blend_order.is_empty());
-    assert!(opaque.materials.iter().all(|material| {
-        material.kind != SceneMaterialKind::TranslucentWall
-    }));
+    assert!(!opaque.materials.iter().any(is_translucent));
+}
+
+#[test]
+fn a_translucent_line_keeps_the_table_it_names() {
+    let table = LumpName::parse("GLOWMAP").ok();
+    let lines = BTreeMap::from([(4, table)]);
+    let scene = CUT_LINE.scene_with(&texture_catalog(), lines);
+    let kinds: Vec<_> = scene.materials.iter().map(|m| m.kind).collect();
+    assert!(kinds.contains(&SceneMaterialKind::TranslucentWall { table }));
+    let usual = SceneMaterialKind::TranslucentWall { table: None };
+    assert!(!kinds.contains(&usual));
 }

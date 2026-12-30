@@ -46,6 +46,7 @@ impl ResourceStore {
     /// let usual = store.default_translucency(&palette);
     /// let own = store.translucency(LumpName::parse("GLOWMAP")?, &palette);
     /// println!("{:?}", own.unwrap_or(usual));
+    /// assert!(!store.is_mixing_table(LumpName::parse("PLAYPAL")?));
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
@@ -74,9 +75,16 @@ impl ResourceStore {
         measured
     }
 
+    /// Whether the lump `name` has the size of a mixing table. See the
+    /// [example](Self::default_translucency).
+    #[must_use]
+    pub fn is_mixing_table(&self, name: LumpName) -> bool {
+        self.mixing_table(name).is_some()
+    }
+
     /// Whether `name` stands for a mixing table where a map may name one.
     pub(super) fn names_mixing_table(&self, name: LumpName) -> bool {
-        name.as_str() == DEFAULT_TABLE || self.mixing_table(name).is_some()
+        name.as_str() == DEFAULT_TABLE || self.is_mixing_table(name)
     }
 
     fn mixing_table(&self, name: LumpName) -> Option<&[u8]> {

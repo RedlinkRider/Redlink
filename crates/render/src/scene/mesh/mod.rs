@@ -397,7 +397,10 @@ pub enum SceneMaterialKind {
     /// out.
     MaskedWall,
     /// A middle texture that is translucent besides.
-    TranslucentWall,
+    TranslucentWall {
+        /// The table of mixed colors that says how, if not the usual one.
+        table: Option<LumpName>,
+    },
     /// A floor or ceiling flat.
     Flat,
     /// A wall texture rendered with sky projection on a mutable floor.
@@ -455,6 +458,7 @@ struct ScenePlaneBatch {
 /// let scene = build_map_scene(map, textures, &flats, &rules, &traits)?;
 /// let sources = SceneSources {
 ///     textures, flats: &flats, palette: &palette, palettes: &palettes, colormaps: &colormaps,
+///     resources: &store,
 /// };
 /// let assets = SceneAssets::decode(&scene, sources)?;
 /// assert_eq!(assets.materials.len(), scene.materials.len());
@@ -716,8 +720,9 @@ pub struct SurfaceTraits {
     /// Whether lines can give sectors a colormap; only then does the mesh
     /// follow [`MapScene::set_sector_colormaps`].
     pub sector_colormaps: bool,
-    /// Lines whose middle texture is translucent, by index.
-    pub translucent: BTreeSet<usize>,
+    /// Lines whose middle texture is translucent, by index, and the tables
+    /// of mixed colors that say how, if not the usual one.
+    pub translucent: BTreeMap<usize, Option<LumpName>>,
     /// The texture of the map's sky, if something other than the map's name
     /// chooses it. One that is not mounted leaves the choice to the name.
     pub sky_texture: Option<LumpName>,
@@ -883,7 +888,7 @@ pub fn build_map_scene(
     let mut mesh = MeshBuffers::default();
     let pieces = side_pieces(map, &vertices, &traits.translucent);
     let pending =
-        append_walls(map, &inputs, &rules.switches, &pieces, &mut mesh)?;
+        append_walls(map, &inputs, rules, traits, &pieces, &mut mesh)?;
     let mut switches = isolate_switches(&pending, &mut mesh);
     let mut blended = blended_batches(&mesh);
     let diagnostics = append_planes(map, &inputs, &mut mesh)?;
@@ -1000,7 +1005,8 @@ fn without_undefined_textures(
 fn append_walls(
     map: &DecodedMap,
     inputs: &SceneInputs<'_>,
-    switches: &[[LumpName; 2]],
+    rules: &TextureRules,
+    traits: &SurfaceTraits,
     pieces: &HashMap<(usize, usize), Vec<SidePiece>>,
     mesh: &mut MeshBuffers,
 ) -> Result<Vec<(usize, PendingSwitch)>, SceneError> {
@@ -1029,6 +1035,7 @@ fn append_walls(
                 .get(&(index, side))
                 .map(Vec::as_slice)
                 .unwrap_or_default(),
+            mixing_table: traits.translucent.get(&index).copied().flatten(),
             faced,
         };
         let line = WallLine {
@@ -1038,7 +1045,7 @@ fn append_walls(
             front: side(linedef.front, 0, front_faced),
             back: side(linedef.back, 1, back_faced),
         };
-        let switch = append_line_walls(&line, switches, inputs, mesh)?;
+        let switch = append_line_walls(&line, &rules.switches, inputs, mesh)?;
         pending.extend(switch.map(|switch| (index, switch)));
     }
     Ok(pending)

@@ -68,6 +68,7 @@ fn each_name_adds_its_colormap_once_after_that_of_the_game() {
         );
         let mut assets = SceneAssets {
             materials: Vec::new(),
+            translucency: Vec::new(),
             colormap: view[0].lit.clone(),
             colormap_rows: GAME_ROWS,
             view_palettes: view,

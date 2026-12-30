@@ -90,10 +90,10 @@ What they use comes first, the rest of the specification after it:
   - [x] The incinerator, the calamity blade and fuel, on keys 8 and 9.
   - [x] Slots and priorities of weapons.
   - [x] Weapons and ammunition that a patch adds.
-- [ ] **See-through things**, once step 8 is done.
+- [x] **See-through things**, once step 8 is done.
   - [x] The `TRANSLUCENT` flag, with the WAD's `TRANMAP`.
   - [x] `Tranmap` of frames.
-  - [ ] The tables that see-through lines name.
+  - [x] The tables that see-through lines name.
 - [ ] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.
 - [ ] **10. Screens.** Finales, `DEMOLOOP`, translations, `SBARDEF` status bars and interlevel lumps.
 

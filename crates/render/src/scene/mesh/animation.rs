@@ -140,7 +140,7 @@ pub(super) fn add_animations(
         let sequence = match kind {
             SceneMaterialKind::Wall
             | SceneMaterialKind::MaskedWall
-            | SceneMaterialKind::TranslucentWall => {
+            | SceneMaterialKind::TranslucentWall { .. } => {
                 pictures.textures.sequence(first, last)
             }
             SceneMaterialKind::Flat => pictures.flats.sequence(first, last),
@@ -159,7 +159,6 @@ pub(super) fn add_animations(
             &[
                 SceneMaterialKind::Wall,
                 SceneMaterialKind::MaskedWall,
-                SceneMaterialKind::TranslucentWall,
                 SceneMaterialKind::TransferredSky { mirrored: false },
                 SceneMaterialKind::TransferredSky { mirrored: true },
                 SceneMaterialKind::Flat,
@@ -169,11 +168,20 @@ pub(super) fn add_animations(
                 SceneMaterialKind::Flat,
                 SceneMaterialKind::Wall,
                 SceneMaterialKind::MaskedWall,
-                SceneMaterialKind::TranslucentWall,
             ]
         };
+        let mut translucent = Vec::new();
+        for material in &*materials {
+            if matches!(
+                material.kind,
+                SceneMaterialKind::TranslucentWall { .. }
+            ) && !translucent.contains(&material.kind)
+            {
+                translucent.push(material.kind);
+            }
+        }
         let of_flats = kind == SceneMaterialKind::Flat;
-        for &kind in kinds {
+        for kind in kinds.iter().copied().chain(translucent) {
             let on_plane = kind == SceneMaterialKind::Flat;
             let used = names.iter().any(|name| {
                 let hidden = on_plane != of_flats

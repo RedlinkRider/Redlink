@@ -1,9 +1,11 @@
 //! Decoded resources and the CPU scene in the renderer's upload format: the
 //! textures, palettes and light rows a scene draws with, and their upload.
 
+use std::collections::BTreeMap;
+
 use redlink_resources::{
-    ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet, Translucency,
-    WallTextureCatalog,
+    ColormapSet, FlatCatalog, IndexedImage, Palette, PaletteSet, ResourceStore,
+    Translucency, WallTextureCatalog,
 };
 
 use crate::mesh::{
@@ -137,10 +139,12 @@ pub fn lit_palette(palette: &Palette, colormaps: &ColormapSet) -> Vec<u8> {
 }
 
 /// Renderer inputs decoded from resources for one scene.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SceneAssets {
     /// The texels of every scene material, in `MapScene::materials` order.
     pub materials: Vec<MaterialTexels>,
+    /// How every translucent one of them mixes with what lies behind it.
+    pub translucency: Vec<Option<Translucency>>,
     /// Row-major RGBA8 lit palette, 256 texels per colormap row.
     pub colormap: Vec<u8>,
     /// Number of rows in the lit colormap.
@@ -162,6 +166,8 @@ pub struct SceneSources<'a> {
     pub palettes: &'a PaletteSet,
     /// Colormap rows used to build the lit palettes.
     pub colormaps: &'a ColormapSet,
+    /// Where to find the tables that say how translucent walls mix.
+    pub resources: &'a ResourceStore,
 }
 
 /// Most rows of the colormap table: every device has textures of this height.
@@ -219,7 +225,7 @@ impl SceneAssets {
                 match material.kind {
                     SceneMaterialKind::Wall
                     | SceneMaterialKind::MaskedWall
-                    | SceneMaterialKind::TranslucentWall
+                    | SceneMaterialKind::TranslucentWall { .. }
                     | SceneMaterialKind::Sky
                     | SceneMaterialKind::TransferredSky { .. } => pictures
                         .of_wall(material.name)
@@ -233,6 +239,7 @@ impl SceneAssets {
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             materials,
+            translucency: material_translucency(scene, sources),
             colormap_rows: u32::try_from(sources.colormaps.maps().len())
                 .map_err(|_| SceneError::TooManyColormaps)?,
             colormap: lit_palette(sources.palette, sources.colormaps),
@@ -299,25 +306,26 @@ impl Renderer<'_> {
             .materials
             .iter()
             .zip(&scene.materials)
-            .map(|(material, descriptor)| RenderSceneMaterial {
-                width: u32::from(material.width),
-                height: u32::from(material.height),
-                texels: &material.texels,
-                sky_projection: match descriptor.kind {
-                    SceneMaterialKind::Sky => SkyProjection::Map,
-                    SceneMaterialKind::TransferredSky { mirrored } => {
-                        SkyProjection::Transferred { mirrored }
-                    }
-                    _ => SkyProjection::None,
-                },
-                cut_out: matches!(
-                    descriptor.kind,
-                    SceneMaterialKind::MaskedWall
-                        | SceneMaterialKind::TranslucentWall
-                ),
-                translucency: (descriptor.kind
-                    == SceneMaterialKind::TranslucentWall)
-                    .then(Translucency::default),
+            .zip(&assets.translucency)
+            .map(|((material, descriptor), &translucency)| {
+                RenderSceneMaterial {
+                    width: u32::from(material.width),
+                    height: u32::from(material.height),
+                    texels: &material.texels,
+                    sky_projection: match descriptor.kind {
+                        SceneMaterialKind::Sky => SkyProjection::Map,
+                        SceneMaterialKind::TransferredSky { mirrored } => {
+                            SkyProjection::Transferred { mirrored }
+                        }
+                        _ => SkyProjection::None,
+                    },
+                    cut_out: matches!(
+                        descriptor.kind,
+                        SceneMaterialKind::MaskedWall
+                            | SceneMaterialKind::TranslucentWall { .. }
+                    ),
+                    translucency,
+                }
             })
             .collect();
         self.set_scene_with_steps(
@@ -339,6 +347,28 @@ impl Renderer<'_> {
             &scene.step_edges,
         )
     }
+}
+
+/// The shares of every material of `scene`, `None` for solid ones. A table
+/// that cannot be used counts as the usual one.
+fn material_translucency(
+    scene: &MapScene,
+    sources: SceneSources<'_>,
+) -> Vec<Option<Translucency>> {
+    let SceneSources { resources, palette, .. } = sources;
+    let mut measured = BTreeMap::new();
+    let materials = scene.materials.iter();
+    let shares = materials.map(|material| {
+        let SceneMaterialKind::TranslucentWall { table } = material.kind else {
+            return None;
+        };
+        Some(*measured.entry(table).or_insert_with(|| {
+            table
+                .and_then(|name| resources.translucency(name, palette))
+                .unwrap_or_else(|| resources.default_translucency(palette))
+        }))
+    });
+    shares.collect()
 }
 
 fn render_plane(plane: ScenePlane) -> Result<u32, RenderError> {

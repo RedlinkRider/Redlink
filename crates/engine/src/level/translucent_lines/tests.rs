@@ -11,7 +11,17 @@ fn translucent(compat: CompatLevel, lines: &[(i32, i32)]) -> Vec<usize> {
         level.set_test_line_special(10 + index, special);
         level.set_test_line_tag(10 + index, tag);
     }
-    translucent_lines(&level).into_iter().map(|line| line - 10).collect()
+    let lines = translucent_lines(&level);
+    // Each names the sidedef of the line that makes it so.
+    let front = |index| level.lines().nth(index).unwrap().front_sidedef;
+    assert!(lines.iter().all(|(&line, &side)| {
+        level.lines().enumerate().any(|(index, control)| {
+            let own = index == line
+                || control.tag == level.lines().nth(line).unwrap().tag;
+            own && front(index) == side
+        })
+    }));
+    lines.into_keys().map(|line| line - 10).collect()
 }
 
 #[test]

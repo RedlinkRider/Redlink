@@ -290,8 +290,8 @@ Line 260 makes the middle texture of the two-sided lines with its tag translucen
 own (`translucent_lines`). They cover 66% of what lies behind them, Boom's default (`tran_filter_pct`).
 [Translucency](classic-rendering.md#translucency) says how they are drawn.
 
-Boom's line may name a table of mixed colors, a lump of 64 KiB, in place of its middle texture. Redlink takes the name
-for no texture, as Boom does, but draws the lines at the same 66%.
+Boom's line may name a table of mixed colors, a lump of 64 KiB, in place of its middle texture. The name counts as no
+texture, and the lines mix as the table says. Without one, a `TRANMAP` of the WAD replaces the 66%.
 
 ## Sky transfer
 
@@ -458,7 +458,7 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
 * **Partial**: translucent lines, Boom's 260.
   * Evidence: `level/translucent_lines/tests.rs` covers the lines; the mesh tests in `redlink-render` cover how they are
     cut and ordered, and its `tests/blending.rs` the colors drawn before walls and sprites, from both sides.
-  * Exclusion: tables of mixed colors that a map names.
+  * Exclusion: a table is reduced to two shares, so single colors can differ from those it lists.
 * **Implemented**: sky transfer, MBF's 271 and 272.
   * Evidence: `level/sky_transfer/tests.rs` covers the lines; in `redlink-render`, the mesh tests cover the surfaces and
     `tests/transferred_sky.rs` the texels drawn with offsets, scrolling and both directions.

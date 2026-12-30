@@ -63,7 +63,11 @@ pub fn build_level_mesh(
         textures,
         flats,
         &TextureRules::with_definitions(animated.as_deref(), switches),
-        &surface_traits(level, resources.map_sky(map.name())),
+        &surface_traits(
+            level,
+            translucent_walls(resources, map, level),
+            resources.map_sky(map.name()),
+        ),
     )?)
 }
 
@@ -96,6 +100,7 @@ fn log_unknown_flats(
 /// `sky_texture`.
 fn surface_traits(
     level: &RuntimeLevel,
+    translucent: BTreeMap<usize, Option<LumpName>>,
     sky_texture: Option<LumpName>,
 ) -> SurfaceTraits {
     let scrolling = scrolling_surfaces(level).into_iter().map(drawn_surface);
@@ -106,7 +111,7 @@ fn surface_traits(
         placed: placed_planes(level),
         borrowed_lights: borrowed_lights(level),
         sector_colormaps: names_sector_colormaps(level),
-        translucent: translucent_lines(level),
+        translucent,
         sky_texture,
         skies: sky_transfers(level)
             .into_iter()
@@ -120,6 +125,28 @@ fn surface_traits(
             .map(|(sector, control)| (sector.index(), control.index()))
             .collect(),
     }
+}
+
+/// The lines whose middle texture is translucent, and the tables of mixed
+/// colors that the lines behind it name. Source: Boom's line 260.
+fn translucent_walls(
+    resources: &ResourceStore,
+    map: &DecodedMap,
+    level: &RuntimeLevel,
+) -> BTreeMap<usize, Option<LumpName>> {
+    let lines = translucent_lines(level);
+    if lines.is_empty() {
+        return BTreeMap::new();
+    }
+    let sidedefs: Vec<_> = map.sidedefs().collect();
+    let table = |sidedef: usize| {
+        let name = sidedefs.get(sidedef)?.middle?;
+        resources.is_mixing_table(name).then_some(name)
+    };
+    let named = |(line, sidedef): (usize, Option<usize>)| {
+        (line, sidedef.and_then(table))
+    };
+    lines.into_iter().map(named).collect()
 }
 
 /// The floors and ceilings that lines shift or turn the flat of.
@@ -220,6 +247,7 @@ pub fn decode_level_assets(
             palette,
             palettes,
             colormaps: &colormaps,
+            resources,
         },
     )?)
 }

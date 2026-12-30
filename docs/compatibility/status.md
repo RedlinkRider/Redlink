@@ -82,7 +82,7 @@ evidence in the records of [line specials](../architecture/line-specials.md#comp
 * walls, floors and ceilings that scroll, and floors that carry what stands on them, at a constant speed or controlled
   by another sector, also by MBF21's lines 1024 to 1026;
 * floors and ceilings lit by another sector;
-* translucent lines, all at Boom's default of 66%: tables of mixed colors that a map brings are not used;
+* translucent lines, at Boom's default of 66% or as the table of mixed colors says that they or the WAD bring;
 * skies that some sectors have of their own, by MBF's lines, also with offsets, scrolling and animation;
 * wind and currents that push the player, and points that push or pull everything alive near them, as in MBF, where
   Boom's points move the player alone;
@@ -112,7 +112,7 @@ numbers but two, which Boom and MBF ignore, too: 282 in `hg.wad`, Doom Legacy's 
 
 **Known differences:**
 
-* Tables of mixed colors for translucent lines are not used, and the green of `WATERMAP` is Redlink's.
+* Single colors of translucent lines can differ from the table a map names, and the green of `WATERMAP` is Redlink's.
 * Where MBF only corrects Boom, Boom maps get MBF's form: friction, pushers, door light, view bob, and monsters at
   doors. Recordings made with Boom would need Boom's own.
 * Generalized crushers start when crossed, and the silent teleports 268 and 269 accept tag 0; Boom ignores both.

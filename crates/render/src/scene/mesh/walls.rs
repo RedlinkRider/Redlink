@@ -41,6 +41,8 @@ pub(super) struct WallSide<'a> {
     pub(super) masked_steps: u32,
     /// The parts that a translucent middle is drawn in; empty for others.
     pub(super) translucent: &'a [SidePiece],
+    /// The table of mixed colors of a translucent middle, if not the usual.
+    pub(super) mixing_table: Option<LumpName>,
     /// Whether the opposite sector has an edge facing this side.
     pub(super) faced: bool,
 }
@@ -562,6 +564,8 @@ impl WallBuilder<'_> {
             owner,
             scroll,
         };
+        let table = self.side.mixing_table;
+        let kind = SceneMaterialKind::TranslucentWall { table };
         let mut push = |ends: [f32; 2], kind| {
             // Exact at both ends, and the same where two pieces meet.
             let between = |a: f32, b: f32, share| a * (1.0 - share) + b * share;
@@ -589,7 +593,7 @@ impl WallBuilder<'_> {
         let whole = [SidePiece::whole(first.leaf)];
         for &piece in if is_switch { &whole } else { pieces } {
             let ends = piece.ends.map(|share| share as f32);
-            let first_index = push(ends, SceneMaterialKind::TranslucentWall)?;
+            let first_index = push(ends, kind)?;
             blended.push(BlendedQuad { piece, first_index });
         }
         self.mesh.blended.extend(blended);
@@ -677,7 +681,7 @@ impl WallBuilder<'_> {
         let material = self
             .mesh
             .material_index(SceneMaterial { name: material_name, kind });
-        if kind == SceneMaterialKind::TranslucentWall {
+        if matches!(kind, SceneMaterialKind::TranslucentWall { .. }) {
             self.mesh.push_batch(material, first_index)?;
         } else {
             self.mesh.extend_batch(material, first_index)?;

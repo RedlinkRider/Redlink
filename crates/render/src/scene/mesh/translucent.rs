@@ -1,9 +1,9 @@
 //! Translucent middle textures, cut where the BSP cuts their lines, so that
 //! they can be drawn in its order.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
-use redlink_resources::{DecodedMap, MapVertex};
+use redlink_resources::{DecodedMap, LumpName, MapVertex};
 
 use super::buffers::MeshBuffers;
 use crate::BlendOrder;
@@ -37,7 +37,7 @@ pub(super) struct BlendedQuad {
 pub(super) fn side_pieces(
     map: &DecodedMap,
     vertices: &[MapVertex],
-    lines: &BTreeSet<usize>,
+    lines: &BTreeMap<usize, Option<LumpName>>,
 ) -> HashMap<(usize, usize), Vec<SidePiece>> {
     let mut pieces = HashMap::<_, Vec<_>>::new();
     if lines.is_empty() {
@@ -50,7 +50,8 @@ pub(super) fn side_pieces(
         let segs = segs.iter().enumerate().skip(first);
         for (index, seg) in segs.take(subsector.seg_count) {
             let side = usize::from(seg.direction);
-            let Some(line) = seg.linedef.filter(|line| lines.contains(line))
+            let Some(line) =
+                seg.linedef.filter(|line| lines.contains_key(line))
             else {
                 continue;
             };
@@ -73,7 +74,7 @@ pub(super) fn side_pieces(
             }
         }
     }
-    for &line in lines {
+    for &line in lines.keys() {
         for side in [0, 1] {
             pieces
                 .entry((line, side))
