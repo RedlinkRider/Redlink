@@ -80,6 +80,8 @@ version 3 only (`GPL-3.0-only`) before.
 - Floors and ceilings can show wall textures and walls can show flats, as ID24 allows. A map with a
   floor that no loaded WAD knows opens without it instead of ending the launch.
 - ID24's lines 2048 to 2056 shift and turn the flats of floors and ceilings, also in maps for MBF21.
+- ID24's lines 2057 to 2068 and 2087 to 2098 change the music while a map is played. Saved games keep
+  the song, also one chosen with `IDMUS`.
 - ID24's lines 2082 to 2086 scroll both sides of a wall.
 - ID24's exits 2069 to 2074 take away what the player carries.
 - Stories that do not fit the page shrink, and very long ones scroll as they are typed.

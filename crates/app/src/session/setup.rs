@@ -15,7 +15,7 @@ use crate::presentation_sounds::PresentationSounds;
 
 use super::messages::GameMessages;
 use super::overlay_text::OverlayText;
-use super::{Session, SessionState};
+use super::{LevelSong, LineSongs, Session, SessionState};
 use crate::AppError;
 use crate::automap::{AutomapController, MARK_DIGITS};
 use crate::controls::RuntimeController;
@@ -58,6 +58,8 @@ struct SessionSetup {
     water_colormaps: WaterColormaps,
     title: bool,
     did_secret: bool,
+    song: Option<LevelSong>,
+    line_songs: LineSongs,
     ui: SessionUiSetup,
 }
 
@@ -132,6 +134,8 @@ impl SessionSetup {
             water_colormaps: WaterColormaps::default(),
             title: false,
             did_secret: false,
+            song: None,
+            line_songs: LineSongs::default(),
             ui: SessionUiSetup::default(),
         }
     }
@@ -206,6 +210,8 @@ impl SessionSetup {
             water_colormaps: startup.water_colormaps,
             title: false,
             did_secret: startup.saved.did_secret,
+            song: startup.saved.song,
+            line_songs: startup.line_songs,
             ui,
         })
     }
@@ -248,7 +254,7 @@ impl SessionSetup {
         }
         renderer.set_surface_visibility(self.automap.is_some());
         if let Some(runtime) = &mut self.runtime {
-            let (camera, _, _, _) = runtime.update(
+            let outcome = runtime.update(
                 CameraInput::default(),
                 HeldMovement::default(),
                 false,
@@ -257,8 +263,8 @@ impl SessionSetup {
                 true,
             );
             renderer.set_camera(
-                camera.position.to_array(),
-                camera.forward.to_array(),
+                outcome.camera.position.to_array(),
+                outcome.camera.forward.to_array(),
                 runtime.level_tics(),
             )?;
         }
@@ -283,6 +289,8 @@ impl SessionSetup {
             water_colormaps,
             title,
             did_secret,
+            song,
+            line_songs,
             ..
         } = self;
         let SessionUiSetup {
@@ -336,7 +344,8 @@ impl SessionSetup {
             map_name,
             edition,
             map_naming_scheme,
-            music_override: None,
+            song,
+            line_songs,
             level_options,
             state: SessionState::Playing,
             pending_campaign: None,

@@ -334,9 +334,9 @@ impl ResourceStore {
         Ok(())
     }
 
-    /// The names of mixing tables and colormaps that lines give in place of
-    /// textures. They count as no texture. Source: Boom's lines 260 and 242
-    /// in `P_LoadSideDefs2`.
+    /// The names of mixing tables, colormaps and songs that lines give in place
+    /// of textures. They count as no texture. Source: Boom's lines 260 and 242
+    /// in `P_LoadSideDefs2`, and ID24's that change the music.
     fn table_names(&self, map: &crate::DecodedMap) -> HashSet<LumpName> {
         let sidedefs: Vec<_> = map.sidedefs().collect();
         map.linedefs()
@@ -349,6 +349,14 @@ impl ResourceStore {
                 }
                 DEEP_WATER_LINE => [side.upper, side.middle, side.lower]
                     .map(|name| name.filter(|&name| self.names_colormap(name))),
+                2057..=2068 | 2087..=2098 => {
+                    let song = |name: Option<LumpName>| {
+                        name.filter(|&name| {
+                            self.find(Namespace::Global, name).is_some()
+                        })
+                    };
+                    [song(side.upper), song(side.lower), None]
+                }
                 _ => [None; 3],
             })
             .flatten()

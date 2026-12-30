@@ -8,9 +8,9 @@ use redlink_resources::ResourceError;
 use redlink_resources::{LumpName, ResourceStore};
 use serde::{Deserialize, Serialize};
 
-use super::CampaignTransition;
 #[cfg(not(target_arch = "wasm32"))]
 use super::Session;
+use super::{CampaignTransition, LevelSong};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::saved_game::{SavedGame, SavedMap};
 
@@ -30,6 +30,9 @@ pub(crate) struct SavedSession {
     pub(crate) view_pitch: f32,
     /// The lines the automap has shown. Source: `ML_MAPPED`.
     pub(crate) mapped_lines: Vec<usize>,
+    /// The song chosen in place of the level's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) song: Option<LevelSong>,
 }
 
 impl CampaignTransition {
@@ -85,6 +88,7 @@ impl Session {
                 view_pitch: runtime.view_pitch(),
                 mapped_lines: automap
                     .map_or_else(Vec::new, |automap| automap.mapped_lines()),
+                song: self.song,
             },
             world: runtime.save(),
         })

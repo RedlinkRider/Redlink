@@ -1,8 +1,8 @@
 use super::World;
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::{
-    BeholdPower, ExitKind, MapPoint, PlayerBody, PlayerCommand, RuntimeLevel,
-    SimulationRate, TicInput,
+    BeholdPower, ExitKind, MapPoint, MusicChange, PlayerBody, PlayerCommand,
+    RuntimeLevel, SimulationRate, SongChange, TicInput,
 };
 use std::f64::consts::{PI, TAU};
 
@@ -335,6 +335,59 @@ fn a_reset_exit_leaves_the_inventory_behind_if_it_comes_first() {
         .unwrap();
         let expected = if resets { fresh } else { carried.for_next_level() };
         assert_eq!(next.inventory(), expected);
+    }
+}
+
+#[test]
+fn a_music_line_tells_from_which_side_it_was_set_off() {
+    let step = SimulationRate::DEFAULT.step_seconds();
+    // Crossed, used and shot.
+    for (special, once) in [
+        (2057, true),
+        (2058, false),
+        (2060, false),
+        (2061, true),
+        (2062, false),
+    ] {
+        for from_front in [true, false] {
+            let (start, end) = (point(0., 512.), point(0., -512.));
+            let ends = if from_front { (start, end) } else { (end, start) };
+            let mut level = RuntimeLevel::test_level(
+                &[(0., 128.)],
+                &[
+                    (ends.0, ends.1, Some(0), Some(0), 4),
+                    (point(300., 512.), point(300., -512.), Some(0), None, 0),
+                ],
+                point(-20., 0.),
+            );
+            level.set_test_profile(CompatibilityProfile::new(
+                GameFamily::Doom,
+                CompatLevel::Mbf21,
+            ));
+            level.set_test_line_special(0, special);
+            let mut body = PlayerBody::spawn(&level).unwrap();
+            let used = special == 2060;
+            if special < 2059 {
+                body.thrust([12., 0.]);
+            }
+            body.hold_attack(special > 2060);
+            let mut world = World::new(level, body);
+            let songs: Vec<_> = (0..20)
+                .flat_map(|tic| {
+                    let command = PlayerCommand::default();
+                    let uses = used && tic == 0;
+                    world.advance(command, uses, step).music_changes
+                })
+                .collect();
+            let change = SongChange { looping: true, resets: false };
+            let song = MusicChange { line: 0, from_front, change };
+            // A line is used from its front only.
+            let expected =
+                if used && !from_front { vec![] } else { vec![song] };
+            assert_eq!(songs, expected, "{special} {from_front}");
+            let special_left = world.level().line(0).unwrap().special;
+            assert_eq!(special_left.is_special(), !once, "{special}");
+        }
     }
 }
 

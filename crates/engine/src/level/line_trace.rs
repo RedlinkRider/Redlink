@@ -12,6 +12,13 @@ pub struct LineCrossing {
     pub from_front: bool,
 }
 
+impl LineCrossing {
+    /// `line` met from its front.
+    pub(crate) const fn at_front(line: usize) -> Self {
+        Self { line, from_front: true }
+    }
+}
+
 /// Finds the special lines that a body of `radius` crosses by a move, in travel
 /// order, using line index to resolve ties.
 ///

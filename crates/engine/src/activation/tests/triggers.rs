@@ -78,13 +78,25 @@ fn shots_open_generalized_doors_and_press_only_a_switch_that_did() {
     level.set_test_switch_texture(WEST_WALL);
     let player = PlayerBody::spawn(&level).unwrap();
     level.set_test_line_tag(WEST_WALL, 9);
-    assert!(movers.shoot_line(&mut level, WEST_WALL, Some(&player)));
+    assert!(movers.shoot_line(
+        &mut level,
+        LineCrossing::at_front(WEST_WALL),
+        Some(&player)
+    ));
     assert!(!movers.switch_toggled(WEST_WALL));
     assert_eq!(remaining_special(&level), GUN_ONCE_DOOR);
     level.set_test_line_tag(WEST_WALL, 5);
     // The door does not admit monsters.
-    assert!(!movers.shoot_line(&mut level, WEST_WALL, None));
-    assert!(movers.shoot_line(&mut level, WEST_WALL, Some(&player)));
+    assert!(!movers.shoot_line(
+        &mut level,
+        LineCrossing::at_front(WEST_WALL),
+        None
+    ));
+    assert!(movers.shoot_line(
+        &mut level,
+        LineCrossing::at_front(WEST_WALL),
+        Some(&player)
+    ));
     assert!(movers.switch_toggled(WEST_WALL));
     assert_eq!(remaining_special(&level), 0);
     assert_eq!(movers.active_count(), 1);

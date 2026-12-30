@@ -13,7 +13,7 @@ use redlink_definitions::SoundEffect;
 use crate::level::{
     ActorId, LineCrossing, LineEffect, RuntimeLevel, SightBody,
 };
-use crate::movers::{SectorMovers, UseOutcome, change_floors};
+use crate::movers::{MusicChange, SectorMovers, UseOutcome, change_floors};
 use crate::player::PlayerBody;
 use crate::specials::{
     Activation, ActiveDoorUse, DoorAction, KeyLock, LineAction, LineActivator,
@@ -98,7 +98,7 @@ impl SectorMovers {
         let outcome = if let LineAction::Teleport(action) = special.action {
             use_teleport_line(level, body, line, action)
         } else {
-            self.run_action(level, line, special)
+            self.run_action(level, LineCrossing::at_front(line), special)
         };
         self.finish_use(level, line, trigger, outcome);
         outcome
@@ -125,26 +125,27 @@ impl SectorMovers {
             LineAction::Teleport(action) => use_teleport_line_by_monster(
                 level, monster, line, action, player,
             ),
-            _ => self.run_action(level, line, special),
+            _ => self.run_action(level, LineCrossing::at_front(line), special),
         };
         self.finish_use(level, line, trigger, outcome);
     }
 
     /// Runs a special struck by a hitscan attack of the player with `shooter`'s
     /// keys, or of a monster. The caller resolves the trace and supplies the
-    /// impacted linedef.
+    /// impacted linedef with its side.
     pub(crate) fn shoot_line(
         &mut self,
         level: &mut RuntimeLevel,
-        line: usize,
+        shot: LineCrossing,
         shooter: Option<&PlayerBody>,
     ) -> bool {
+        let line = shot.line;
         let Some((special, trigger)) =
             self.accepted_trigger(level, line, Activation::Gun, shooter)
         else {
             return false;
         };
-        let outcome = self.run_action(level, line, special);
+        let outcome = self.run_action(level, shot, special);
         // Classic impacts change the switch whether or not a mover started.
         if !outcome.did_something() && !level.profile().uses_up_idle_triggers()
         {
@@ -246,7 +247,7 @@ impl SectorMovers {
         {
             return;
         }
-        let outcome = self.run_action(level, line, special);
+        let outcome = self.run_action(level, crossing, special);
         // Classic one-shot walking lines clear even when no mover can start.
         if !trigger.repeatable
             && (outcome.did_something()
@@ -276,17 +277,19 @@ impl SectorMovers {
         if let LineAction::Teleport(action) = special.action {
             level.teleport_actor(id, 0, action, player);
         } else {
-            self.run_action(level, 0, special);
+            self.run_action(level, LineCrossing::at_front(0), special);
         }
         level.replace_first_line(first);
     }
 
+    /// Does what `special` says for the line and side of `at`.
     fn run_action(
         &mut self,
         level: &mut RuntimeLevel,
-        line: usize,
+        at: LineCrossing,
         special: LineSpecial,
     ) -> UseOutcome {
+        let line = at.line;
         match special.action {
             LineAction::Floor(action) => {
                 let count = self.start_tagged_floors(level, line, action);
@@ -336,6 +339,11 @@ impl SectorMovers {
             LineAction::ResetExit(kind) => {
                 self.request_reset_exit(kind);
                 UseOutcome::ExitRequested { line, kind }
+            }
+            LineAction::ChangeMusic(change) => {
+                let from_front = at.from_front;
+                self.request_music(MusicChange { line, from_front, change });
+                UseOutcome::MusicChanged { line }
             }
             LineAction::Door(door) => match door.target {
                 SectorTarget::BackSector => {

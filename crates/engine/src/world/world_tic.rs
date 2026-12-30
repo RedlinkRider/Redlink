@@ -76,8 +76,8 @@ impl SectorMovers {
         for attack in attacks {
             resolve_attack(level, player, attack);
         }
-        for line in level.take_shot_lines() {
-            self.shoot_line(level, line, Some(player));
+        for shot in level.take_shot_lines() {
+            self.shoot_line(level, shot, Some(player));
         }
     }
 
@@ -100,8 +100,8 @@ impl SectorMovers {
         for crossing in level.take_monster_line_crossings() {
             self.cross_line_by(level, crossing, None);
         }
-        for line in level.take_monster_shot_lines() {
-            self.shoot_line(level, line, None);
+        for shot in level.take_monster_shot_lines() {
+            self.shoot_line(level, shot, None);
         }
     }
 

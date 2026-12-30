@@ -118,7 +118,7 @@ pub use level::{
     sky_transfers, trace_actors, translucent_lines,
 };
 pub use movers::{
-    DoorPhase, PlatformPhase, SectorMovers, UseOutcome,
+    DoorPhase, MusicChange, PlatformPhase, SectorMovers, UseOutcome,
     changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors,
     scrolling_surfaces,
 };
@@ -135,9 +135,10 @@ pub use specials::{
     KeyColor, KeyItem, KeyLock, LiftAction, LiftTarget, LightAction,
     LightEffect, LineAction, LineActivator, LineSpecial, LitPlane, PlacedFlats,
     PlaneDirection, PlatformAction, PushAction, ScrollAction, ScrollDrive,
-    ScrollEffect, SectorDamage, SectorSpecial, SectorTarget, SpecialChange,
-    StairAction, SuitProtection, SurfaceChange, SurfaceModel, TeleportAction,
-    TimedDoor, Trigger, decode_line_special, decode_sector_special,
+    ScrollEffect, SectorDamage, SectorSpecial, SectorTarget, SongChange,
+    SpecialChange, StairAction, SuitProtection, SurfaceChange, SurfaceModel,
+    TeleportAction, TimedDoor, Trigger, decode_line_special,
+    decode_sector_special,
 };
 pub use things::{DoomPickupKind, doom_pickup_kind};
 pub use tic_command::{TicCommand, TicCommandBuilder, TicInput};

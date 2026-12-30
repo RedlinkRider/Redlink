@@ -118,6 +118,7 @@ impl World {
             outcome.use_outcome = outcome.use_outcome.or(tic.use_outcome);
             outcome.exit_request = outcome.exit_request.or(tic.exit_request);
             outcome.messages.extend(tic.messages);
+            outcome.music_changes.extend(tic.music_changes);
             // As `G_Ticker`, which handles the exit before another tic.
             if outcome.restart == Some(Ok(())) || outcome.exit_request.is_some()
             {
@@ -204,7 +205,8 @@ impl World {
         self.movers.use_line_from_front(&mut self.level, line, &mut self.body)
     }
 
-    /// Applies a diagnostic hitscan impact at the given linedef index. Returns
+    /// Applies a diagnostic hitscan impact from the front at the given linedef
+    /// index. Returns
     /// whether the special accepted the impact.
     /// See the [example](Self::use_line).
     pub fn shoot_line(
@@ -216,7 +218,8 @@ impl World {
             crate::LineActivator::Player => Some(&self.body),
             crate::LineActivator::Monster => None,
         };
-        self.movers.shoot_line(&mut self.level, line, player)
+        let shot = crate::LineCrossing::at_front(line);
+        self.movers.shoot_line(&mut self.level, shot, player)
     }
 
     /// Applies a player crossing without moving or teleporting the body.

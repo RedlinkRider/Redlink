@@ -1,9 +1,14 @@
 //! Chooses the music of the screen shown.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use redlink_definitions::MapNamingScheme;
-use redlink_resources::{LumpName, Namespace, ResourceId, ResourceStore};
+use redlink_engine::{LineAction, MusicChange, RuntimeLevel};
+use redlink_resources::{
+    DecodedMap, LumpName, Namespace, ResourceId, ResourceStore,
+};
+use serde::{Deserialize, Serialize};
 
 use super::Session;
 use super::intermission::{GameScreen, SessionState};
@@ -21,7 +26,61 @@ pub(crate) struct MusicSelection {
     pub(crate) start: u32,
 }
 
+/// A song that plays in place of the level's own.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub(crate) struct LevelSong {
+    /// Its lump, under the name a DeHackEd patch gives it.
+    pub(crate) lump: LumpName,
+    pub(crate) looping: bool,
+}
+
+/// The songs that lines name in place of the upper and lower texture of their
+/// front side.
+#[derive(Debug, Default)]
+pub(crate) struct LineSongs(BTreeMap<usize, [Option<LumpName>; 2]>);
+
+impl LineSongs {
+    pub(crate) fn collect(map: &DecodedMap, level: &RuntimeLevel) -> Self {
+        let sides: Vec<_> = map.sidedefs().collect();
+        let songs = level.lines().enumerate().filter_map(|(index, line)| {
+            let LineAction::ChangeMusic(_) = line.special.action else {
+                return None;
+            };
+            let side = sides.get(line.front_sidedef?)?;
+            Some((index, [side.upper, side.lower]))
+        });
+        Self(songs.collect())
+    }
+
+    /// The song that plays after `change`, where `current` does now and none
+    /// is the level's own. A name without a lump changes nothing.
+    fn after(
+        &self,
+        change: MusicChange,
+        current: Option<LevelSong>,
+        resources: &ResourceStore,
+    ) -> Option<LevelSong> {
+        let [upper, lower] =
+            self.0.get(&change.line).copied().unwrap_or_default();
+        let name = if change.from_front { upper } else { lower };
+        let Some(lump) = name else {
+            return if change.change.resets { None } else { current };
+        };
+        if resources.find(Namespace::Global, lump).is_none() {
+            return current;
+        }
+        Some(LevelSong { lump, looping: change.change.looping })
+    }
+}
+
 impl Session {
+    /// Plays the song of a line that was set off, if it names one.
+    pub(super) fn change_music(&mut self, change: MusicChange) {
+        if let Some(resources) = &self.resources {
+            self.song = self.line_songs.after(change, self.song, resources);
+        }
+    }
+
     /// Resolves the mounted music for the current screen.
     pub(crate) fn selected_music(
         &self,
@@ -32,8 +91,13 @@ impl Session {
         let mut start = 0;
         let id = match self.game_screen() {
             GameScreen::Level => {
-                if let Some(track) = self.music_override {
-                    resources.find_music(track, false)?
+                let chosen = self.song.and_then(|song| {
+                    let id = resources.find(Namespace::Global, song.lump)?;
+                    Some((id, song.looping))
+                });
+                if let Some((id, song_loops)) = chosen {
+                    looping = song_loops;
+                    id
                 } else {
                     resources.find_level_music(self.map_name?)?
                 }
@@ -89,10 +153,12 @@ pub(super) fn cheat_track(
     scheme: MapNamingScheme,
     first: u8,
     second: u8,
-) -> Option<LumpName> {
+) -> Option<LevelSong> {
     let name = redlink_definitions::classic_cheat_music(scheme, first, second)?;
     let name = LumpName::parse(name).ok()?;
-    resources.find_music(name, false).map(|_| name)
+    resources.find_music(name, false)?;
+    let lump = resources.game_definitions().music_lump(name);
+    Some(LevelSong { lump, looping: true })
 }
 
 fn find_named_track(

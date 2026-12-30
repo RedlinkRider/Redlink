@@ -262,6 +262,16 @@ fn middle_is_a_texture(special: u16, name: &str, size: usize) -> bool {
 /// Whether a line of `special` finds a texture for its middle, `name`, in a
 /// WAD that starts with `lumps`.
 fn middle_is_found(special: u16, name: &str, lumps: &[(&str, &[u8])]) -> bool {
+    is_found(special, 20, name, lumps)
+}
+
+/// As [`middle_is_found`], for the name at byte `part` of the sidedef.
+fn is_found(
+    special: u16,
+    part: usize,
+    name: &str,
+    lumps: &[(&str, &[u8])],
+) -> bool {
     let linedef: Vec<_> = [0, 1, 0, special, 0, 0, u16::MAX]
         .into_iter()
         .flat_map(u16::to_le_bytes)
@@ -270,7 +280,7 @@ fn middle_is_found(special: u16, name: &str, lumps: &[(&str, &[u8])]) -> bool {
     for texture in [4, 12, 20] {
         sidedef[texture] = b'-';
     }
-    sidedef[20..20 + name.len()].copy_from_slice(name.as_bytes());
+    sidedef[part..part + name.len()].copy_from_slice(name.as_bytes());
     let map: [(&str, &[u8]); 12] = [
         ("PLAYPAL", &[9; 768]),
         ("MAP01", b""),
@@ -300,6 +310,19 @@ fn a_mixing_table_that_line_260_names_is_no_texture() {
     // Pictures, though broken here, on either line.
     assert!(middle_is_a_texture(260, "GLASS", 100));
     assert!(middle_is_a_texture(1, "GLASS", 100));
+}
+
+#[test]
+fn a_song_that_a_music_line_names_is_no_texture() {
+    let song: &[(&str, &[u8])] = &[("D_SONG", &[7; 100])];
+    let (upper, lower) = (4, 12);
+    for special in [2057, 2068, 2087, 2098] {
+        assert!(!is_found(special, upper, "D_SONG", song), "{special}");
+        assert!(!is_found(special, lower, "D_SONG", song), "{special}");
+        // The middle one names no song.
+        assert!(middle_is_found(special, "D_SONG", song), "{special}");
+    }
+    assert!(is_found(2069, upper, "D_SONG", song));
 }
 
 #[test]

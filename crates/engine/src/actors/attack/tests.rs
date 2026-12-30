@@ -1,5 +1,7 @@
 use super::hold_fire_chance;
-use crate::level::{ActorId, ActorTarget, MapPoint, RuntimeLevel, SightBody};
+use crate::level::{
+    ActorId, ActorTarget, LineCrossing, MapPoint, RuntimeLevel, SightBody,
+};
 use redlink_definitions::actors::{ActorClass, StateLabel};
 use redlink_definitions::{GameDefinitions, StateId};
 
@@ -278,7 +280,9 @@ fn monster_bullets_queue_the_special_lines_they_reach_for_gun_activation() {
     for _ in 0..10 {
         level.pos_attack(id, Some(player_at(300.)), "DSPISTOL");
     }
-    assert_eq!(level.take_monster_shot_lines(), [WALL; 10]);
+    // The wall faces away from the monster.
+    let hit = LineCrossing { line: WALL, from_front: false };
+    assert_eq!(level.take_monster_shot_lines(), [hit; 10]);
     assert!(level.take_shot_lines().is_empty());
     assert!(level.take_player_damage().is_empty());
 }

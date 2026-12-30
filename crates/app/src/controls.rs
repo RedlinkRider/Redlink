@@ -67,6 +67,17 @@ impl NoclipController {
     }
 }
 
+/// What a frame of play asks of the session.
+pub(super) struct FrameOutcome {
+    pub(super) camera: Camera,
+    /// Whether the level restarted for a dead player.
+    pub(super) restarted: bool,
+    pub(super) exit_request: Option<redlink_engine::ExitKind>,
+    pub(super) messages: Vec<GameMessage>,
+    /// The songs that lines asked for, in order.
+    pub(super) music_changes: Vec<redlink_engine::MusicChange>,
+}
+
 /// App-owned gameplay and view state adapted into renderer inputs.
 pub(super) struct RuntimeController {
     player: PlayerController,
@@ -311,12 +322,12 @@ impl RuntimeController {
         attack: bool,
         elapsed_seconds: f32,
         simulate_gameplay: bool,
-    ) -> (Camera, bool, Option<redlink_engine::ExitKind>, Vec<GameMessage>)
-    {
+    ) -> FrameOutcome {
         let PlayerController { world, view, pitch } = &mut self.player;
         let mut view_input = input;
         let mut exit_request = None;
         let mut messages = Vec::new();
+        let mut music_changes = Vec::new();
         world.set_paused(!simulate_gameplay);
         if !world.is_paused() {
             let elapsed = f64::from(elapsed_seconds);
@@ -354,7 +365,13 @@ impl RuntimeController {
                         *view = camera;
                         self.views = CameraViews::new(camera, false);
                     }
-                    return (*view, true, None, Vec::new());
+                    return FrameOutcome {
+                        camera: *view,
+                        restarted: true,
+                        exit_request: None,
+                        messages: Vec::new(),
+                        music_changes: Vec::new(),
+                    };
                 }
                 Some(Err(error)) => {
                     warn!(?error, "could not restart the current level");
@@ -366,6 +383,7 @@ impl RuntimeController {
             }
             exit_request = outcome.exit_request;
             messages = outcome.messages;
+            music_changes = outcome.music_changes;
             if let Some(kind) = exit_request {
                 tracing::info!(?kind, "level exit requested");
             }
@@ -390,12 +408,13 @@ impl RuntimeController {
         if !world.body().is_alive() {
             view_input = CameraInput::default();
         }
-        (
-            self.views.update(*view, view_input, elapsed_seconds),
-            false,
+        FrameOutcome {
+            camera: self.views.update(*view, view_input, elapsed_seconds),
+            restarted: false,
             exit_request,
             messages,
-        )
+            music_changes,
+        }
     }
 
     pub(super) fn campaign_state(

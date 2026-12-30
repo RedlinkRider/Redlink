@@ -37,7 +37,7 @@ use floor::FloorMover;
 
 pub use door::DoorPhase;
 pub(crate) use new_surface::change_floors;
-pub use outcome::UseOutcome;
+pub use outcome::{MusicChange, UseOutcome};
 pub use platform::PlatformPhase;
 pub use surfaces::{
     changing_ceiling_surfaces, changing_floor_surfaces, movable_sectors,
@@ -109,6 +109,9 @@ pub struct SectorMovers {
     /// takes it.
     #[serde(skip)]
     refused_lock: Option<KeyLock>,
+    /// The songs lines asked for. Not saved: every tic takes them.
+    #[serde(skip)]
+    music_changes: Vec<MusicChange>,
     /// Fixed steps taken since the level started.
     steps: u64,
     /// `[floor, ceiling]` for every sector before the latest step.
@@ -138,6 +141,7 @@ impl SectorMovers {
             exit: None,
             exit_resets: false,
             refused_lock: None,
+            music_changes: Vec::new(),
             steps: 0,
             previous_planes: level.sectors().map(plane_heights).collect(),
         }
@@ -331,6 +335,16 @@ impl SectorMovers {
     /// Consumes the lock the player last met without its key.
     pub(crate) fn take_refused_lock(&mut self) -> Option<KeyLock> {
         self.refused_lock.take()
+    }
+
+    /// Remembers that a line asked for a song.
+    pub(crate) fn request_music(&mut self, change: MusicChange) {
+        self.music_changes.push(change);
+    }
+
+    /// Consumes the songs that lines asked for since the last call, in order.
+    pub(crate) fn take_music_changes(&mut self) -> Vec<MusicChange> {
+        std::mem::take(&mut self.music_changes)
     }
 
     /// Fraction of the next fixed step already elapsed, for drawing between the

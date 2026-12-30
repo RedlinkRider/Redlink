@@ -761,6 +761,9 @@ pub enum LineAction {
     /// Request an exit that takes away what the player carries, health
     /// included. Source: ID24's lines 2069 to 2074.
     ResetExit(ExitKind),
+    /// Play the song that a texture of the line's front side names. Source:
+    /// ID24's lines 2057 to 2068 and 2087 to 2098.
+    ChangeMusic(SongChange),
     /// Start elevators, which move floor and ceiling together.
     Elevator(ElevatorTarget),
     /// Start a platform action.
@@ -797,6 +800,16 @@ pub enum LineAction {
     Push(PushAction),
     /// Not defined by the active profile; it has no effect.
     Unknown,
+}
+
+/// How a line changes the level's music.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SongChange {
+    /// Whether the song starts over when it ends, instead of leaving silence.
+    pub looping: bool,
+    /// Whether a line that names no song brings back the level's own, instead
+    /// of changing nothing.
+    pub resets: bool,
 }
 
 impl LineAction {

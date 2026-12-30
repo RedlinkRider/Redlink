@@ -1,4 +1,4 @@
-use crate::level::{ActorId, MapPoint, RuntimeLevel, SightBody};
+use crate::level::{ActorId, LineCrossing, MapPoint, RuntimeLevel, SightBody};
 use redlink_definitions::GameDefinitions;
 use redlink_definitions::actors::{ActorClass, WeaponType};
 
@@ -130,7 +130,9 @@ fn bullets_queue_the_special_lines_they_reach_for_gun_activation() {
     let (mut level, _) = room(point(300., 0.), true);
     level.set_test_line_special(WALL, SHOOT_OPEN_DOOR);
     level.fire_player_bullets(player(), (0., 0.0), 1, true);
-    assert_eq!(level.take_shot_lines(), [WALL]);
+    // The wall faces away from the player.
+    let hit = LineCrossing { line: WALL, from_front: false };
+    assert_eq!(level.take_shot_lines(), [hit]);
     level.fire_player_bullets(player(), (180., 0.0), 1, true);
     assert!(level.take_shot_lines().is_empty());
 }

@@ -431,6 +431,34 @@ fn id24_s_exits_reset_the_inventory_under_mbf21_s_rules_too() {
 }
 
 #[test]
+fn id24_s_music_lines_loop_or_reset_and_count_through_the_triggers() {
+    use Activation::{Gun, Switch, Walk};
+    for (first, looping, resets) in [
+        (2057, true, false),
+        (2063, false, false),
+        (2087, true, true),
+        (2093, false, true),
+    ] {
+        let triggers = [Walk, Switch, Gun]
+            .into_iter()
+            .flat_map(|activation| [(activation, false), (activation, true)]);
+        for (number, (activation, repeatable)) in (first..).zip(triggers) {
+            for level in [CompatLevel::Mbf21, CompatLevel::Id24] {
+                let song = line(number, level);
+                let change = SongChange { looping, resets };
+                assert_eq!(song.action, LineAction::ChangeMusic(change));
+                let trigger = song.trigger.unwrap();
+                assert_eq!(trigger.activation, activation, "line {number}");
+                assert_eq!(trigger.repeatable, repeatable, "line {number}");
+                assert!(!trigger.monsters);
+            }
+            let mbf = line(number, CompatLevel::Mbf);
+            assert_eq!(mbf.action, LineAction::Unknown);
+        }
+    }
+}
+
+#[test]
 fn lines_224_to_226_push_under_boom_rules() {
     for (number, action) in [
         (224, PushAction::Wind),

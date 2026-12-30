@@ -23,9 +23,9 @@ pub(super) struct TicEvents {
     /// Hits on voodoo dolls, for the player to take.
     doll_hits: Vec<DollHit>,
     /// Lines the player's attacks hit, for gun activation.
-    shot_lines: Vec<usize>,
+    shot_lines: Vec<LineCrossing>,
     /// Lines monsters' attacks hit, for gun activation.
-    monster_shot_lines: Vec<usize>,
+    monster_shot_lines: Vec<LineCrossing>,
     /// Boss death effects due, for the sector movers.
     boss_death_effects: Vec<BossDeathEffect>,
     /// Lines that states acted as and whose states, for the sector movers.
@@ -96,12 +96,15 @@ impl RuntimeLevel {
     }
 
     /// Queues lines the player's attack hit, for gun activation.
-    pub(crate) fn queue_shot_lines(&mut self, lines: Vec<usize>) {
+    pub(crate) fn queue_shot_lines(&mut self, lines: Vec<LineCrossing>) {
         self.events.shot_lines.extend(lines);
     }
 
     /// Queues lines a monster's attack hit, for gun activation.
-    pub(crate) fn queue_monster_shot_lines(&mut self, lines: Vec<usize>) {
+    pub(crate) fn queue_monster_shot_lines(
+        &mut self,
+        lines: Vec<LineCrossing>,
+    ) {
         self.events.monster_shot_lines.extend(lines);
     }
 
@@ -193,13 +196,13 @@ impl RuntimeLevel {
 
     /// Takes the lines the player's attacks hit since the last call, for gun
     /// activation, in hit order.
-    pub(crate) fn take_shot_lines(&mut self) -> Vec<usize> {
+    pub(crate) fn take_shot_lines(&mut self) -> Vec<LineCrossing> {
         std::mem::take(&mut self.events.shot_lines)
     }
 
     /// Takes the lines monsters' attacks hit since the last call, for gun
     /// activation, in hit order.
-    pub(crate) fn take_monster_shot_lines(&mut self) -> Vec<usize> {
+    pub(crate) fn take_monster_shot_lines(&mut self) -> Vec<LineCrossing> {
         std::mem::take(&mut self.events.monster_shot_lines)
     }
 

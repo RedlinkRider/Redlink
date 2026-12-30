@@ -2,8 +2,8 @@
 
 use super::World;
 use crate::{
-    ExitKind, PlayerBody, PlayerCommand, PlayerSpawnError, SectorMovers,
-    UseOutcome,
+    ExitKind, MusicChange, PlayerBody, PlayerCommand, PlayerSpawnError,
+    SectorMovers, UseOutcome,
 };
 use crate::{KeyColor, KeyItem, KeyLock};
 use redlink_definitions::GameMessage;
@@ -20,6 +20,8 @@ pub struct TicOutcome {
     pub exit_request: Option<ExitKind>,
     /// Messages produced by simulation during this tic.
     pub messages: Vec<GameMessage>,
+    /// The songs that lines asked for during this tic, in order.
+    pub music_changes: Vec<MusicChange>,
 }
 
 /// The mouse buttons whose double click is a use. They count for a dead
@@ -69,7 +71,14 @@ impl World {
             body.lose_inventory_at_exit();
         }
         let exit_request = movers.take_exit_request();
-        TicOutcome { restart, use_outcome, exit_request, messages }
+        let music_changes = movers.take_music_changes();
+        TicOutcome {
+            restart,
+            use_outcome,
+            exit_request,
+            messages,
+            music_changes,
+        }
     }
 
     /// Whether this tic uses: asked for since the last one, or by a double

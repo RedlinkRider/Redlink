@@ -13,7 +13,7 @@ mod saved;
 mod setup;
 mod title;
 
-pub(crate) use music::MusicSelection;
+pub(crate) use music::{LevelSong, LineSongs, MusicSelection};
 pub(crate) use saved::{SavedPlay, SavedSession};
 
 #[cfg(feature = "devtools")]
@@ -112,8 +112,10 @@ pub(super) struct Session {
     map_name: Option<LumpName>,
     edition: Option<&'static str>,
     map_naming_scheme: Option<MapNamingScheme>,
-    /// Track selected with IDMUS until the level changes or restarts.
-    music_override: Option<LumpName>,
+    /// The song that IDMUS or a line chose in place of the level's own, until
+    /// the level changes or restarts.
+    song: Option<LevelSong>,
+    line_songs: LineSongs,
     level_options: LevelOptions,
     state: SessionState,
     pending_campaign: Option<CampaignTransition>,
@@ -903,7 +905,7 @@ impl Session {
         let attack = input.take_attack_request() | input.attack_held();
         let held = input.held_movement();
         let camera_input = runtime.sample_mouse(input);
-        let (camera, restarted, exit_request, messages) = runtime.update(
+        let outcome = runtime.update(
             camera_input,
             held,
             use_requested,
@@ -917,13 +919,13 @@ impl Session {
         {
             automap.close_on_death();
         }
-        for message in messages {
+        for message in outcome.messages {
             self.messages.push(message);
         }
-        self.pending_exit = exit_request;
-        if restarted {
+        self.pending_exit = outcome.exit_request;
+        if outcome.restarted {
             self.level_restarted = true;
-            self.music_override = None;
+            self.song = None;
             // Rebirth clears the player, the secret exit with it.
             self.did_secret = false;
             if let Some((level, body)) = runtime.player() {
@@ -933,8 +935,11 @@ impl Session {
                 }
             }
         }
-        self.show_camera_position(camera);
-        Some(camera)
+        for change in outcome.music_changes {
+            self.change_music(change);
+        }
+        self.show_camera_position(outcome.camera);
+        Some(outcome.camera)
     }
 
     fn show_camera_position(&mut self, camera: Camera) {

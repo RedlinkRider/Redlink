@@ -28,7 +28,7 @@ use crate::cli::LaunchRequest;
 use crate::loading::{LoadingComposition, doom};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::saved_game::{MapMatch, SavedGame};
-use crate::session::{CampaignTransition, SavedPlay, SavedSession};
+use crate::session::{CampaignTransition, LineSongs, SavedPlay, SavedSession};
 use crate::timing::StartupPhases;
 use crate::{AppError, screen};
 
@@ -400,6 +400,7 @@ fn load_mounted_startup_scene(
     )?;
     let water_colormaps =
         WaterColormaps::decode(resources, &map, &level, &palette, &palettes)?;
+    let line_songs = LineSongs::collect(&map, &level);
     let game = level.definitions();
     let mut picture_names =
         screen_picture_names(game, resources, iwad_profile)?;
@@ -431,6 +432,7 @@ fn load_mounted_startup_scene(
         scene,
         assets,
         water_colormaps,
+        line_songs,
         world,
         saved,
         episodes,
@@ -570,6 +572,7 @@ pub(super) struct StartupScene {
     pub(super) scene: MapScene,
     pub(super) assets: SceneAssets,
     pub(super) water_colormaps: WaterColormaps,
+    pub(super) line_songs: LineSongs,
     pub(super) world: Box<World>,
     /// What the session goes on from; a new level starts with the default.
     pub(super) saved: SavedSession,

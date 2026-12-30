@@ -199,11 +199,19 @@ fn classic_shot_actions_move_the_correct_plane_and_request_switch_feedback() {
         let mut movers =
             SectorMovers::new(&mut level, SimulationRate::new(35.).unwrap());
         if number != 46 {
-            assert!(!movers.shoot_line(&mut level, WEST_DOOR_LINE, None));
+            assert!(!movers.shoot_line(
+                &mut level,
+                LineCrossing::at_front(WEST_DOOR_LINE),
+                None
+            ));
         }
         let player = PlayerBody::spawn(&level).unwrap();
         let shooter = (number != 46).then_some(&player);
-        assert!(movers.shoot_line(&mut level, WEST_DOOR_LINE, shooter));
+        assert!(movers.shoot_line(
+            &mut level,
+            LineCrossing::at_front(WEST_DOOR_LINE),
+            shooter
+        ));
         assert!(movers.switch_toggled(WEST_DOOR_LINE));
         assert_eq!(
             level.line(WEST_DOOR_LINE).unwrap().special.is_special(),
@@ -232,7 +240,11 @@ fn one_shot_impact_changes_feedback_even_without_a_target_sector() {
     level.set_test_switch_texture(WEST_DOOR_LINE);
     let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
     let player = PlayerBody::spawn(&level).unwrap();
-    assert!(movers.shoot_line(&mut level, WEST_DOOR_LINE, Some(&player)));
+    assert!(movers.shoot_line(
+        &mut level,
+        LineCrossing::at_front(WEST_DOOR_LINE),
+        Some(&player)
+    ));
     assert!(movers.switch_toggled(WEST_DOOR_LINE));
     assert!(!level.line(WEST_DOOR_LINE).unwrap().special.is_special());
     assert_eq!(movers.active_count(), 0);
@@ -252,7 +264,11 @@ fn press_west_wall(
         == Activation::Gun
     {
         let player = PlayerBody::spawn(level).unwrap();
-        assert!(movers.shoot_line(level, WEST_WALL, Some(&player)));
+        assert!(movers.shoot_line(
+            level,
+            LineCrossing::at_front(WEST_WALL),
+            Some(&player)
+        ));
     } else {
         let mut body = body_at(0., p(-100., 0.), 180.);
         assert!(!matches!(
@@ -336,10 +352,18 @@ fn booms_shot_exits_end_the_level_for_the_player_alone() {
         level.set_test_line_special(WEST_WALL, number);
         level.set_test_switch_texture(WEST_WALL);
         let mut movers = SectorMovers::new(&mut level, SimulationRate::DEFAULT);
-        assert!(!movers.shoot_line(&mut level, WEST_WALL, None));
+        assert!(!movers.shoot_line(
+            &mut level,
+            LineCrossing::at_front(WEST_WALL),
+            None
+        ));
         assert_eq!(movers.take_exit_request(), None);
         let player = PlayerBody::spawn(&level).unwrap();
-        assert!(movers.shoot_line(&mut level, WEST_WALL, Some(&player)));
+        assert!(movers.shoot_line(
+            &mut level,
+            LineCrossing::at_front(WEST_WALL),
+            Some(&player)
+        ));
         assert_eq!(movers.take_exit_request(), Some(kind));
         assert!(movers.switch_toggled(WEST_WALL));
         assert_eq!(sounds(&mut level), [SoundEffect::Switch]);

@@ -4,7 +4,7 @@ use redlink_engine::PlayerCommand;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::session::SavedSession;
+use crate::session::{LevelSong, SavedSession};
 
 mod room {
     include!("../../../engine/tests/support/room.rs");
@@ -78,6 +78,7 @@ fn fight() -> SavedGame {
             did_secret: true,
             view_pitch: 0.25,
             mapped_lines: vec![0, 2, 3],
+            song: None,
         },
         world: world.save(),
     };
@@ -100,6 +101,18 @@ fn the_layout_is_the_one_of_this_format() {
     let mut world = room::world().unwrap();
     world.restore(sample.play.world).unwrap();
     assert_eq!(world.movers().level_tics(), 40);
+}
+
+#[test]
+fn a_song_that_a_line_chose_is_saved() {
+    let lump = LumpName::parse("D_SONG").unwrap();
+    let song = Some(LevelSong { lump, looping: false });
+    let mut game = game(0);
+    assert_eq!(game.play.session.song, None);
+    game.play.session.song = song;
+    let text = serde_json::to_string(&game).unwrap();
+    let loaded = SavedGame::parse(text.as_bytes()).unwrap();
+    assert_eq!(loaded.play.session.song, song);
 }
 
 #[test]

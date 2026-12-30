@@ -17,8 +17,8 @@ pub use action::{
     KeyColor, KeyItem, KeyLock, LiftAction, LiftTarget, LightAction,
     LightEffect, LineAction, LineActivator, LineSpecial, LitPlane, PlacedFlats,
     PlaneDirection, PlatformAction, PushAction, ScrollAction, ScrollDrive,
-    ScrollEffect, SectorDamage, SectorSpecial, SectorTarget, SpecialChange,
-    StairAction, SuitProtection, SurfaceChange, SurfaceModel, TeleportAction,
-    TimedDoor, Trigger,
+    ScrollEffect, SectorDamage, SectorSpecial, SectorTarget, SongChange,
+    SpecialChange, StairAction, SuitProtection, SurfaceChange, SurfaceModel,
+    TeleportAction, TimedDoor, Trigger,
 };
 pub use decode::{decode_line_special, decode_sector_special};

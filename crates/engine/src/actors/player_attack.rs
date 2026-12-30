@@ -4,8 +4,9 @@ use super::attack::{
     MAX_AIM_SLOPE, MISSILE_RANGE, SHOT_ABOVE_MIDDLE, ShotPath, angle_between,
 };
 use crate::level::{
-    ActorId, ActorTarget, ActorTracePoint, RuntimeActor, RuntimeLevel,
-    SightBody, line_trace, segment_box_fractions, segment_diagonal_fraction,
+    ActorId, ActorTarget, ActorTracePoint, LineCrossing, RuntimeActor,
+    RuntimeLevel, SightBody, line_trace, segment_box_fractions,
+    segment_diagonal_fraction,
 };
 use redlink_definitions::StateId;
 use redlink_definitions::actors::ActorClass;
@@ -156,7 +157,7 @@ impl RuntimeLevel {
         &self,
         path: ShotPath,
         reach: f64,
-    ) -> Vec<usize> {
+    ) -> Vec<LineCrossing> {
         let ShotPath { start, end } = path;
         line_trace::crossings(self, start.position, end.position)
             .filter_map(|crossing| {
@@ -167,10 +168,10 @@ impl RuntimeLevel {
                     line.start,
                     line.end,
                 )?;
-                Some((crossing.line, fraction))
+                Some((crossing, fraction))
             })
             .take_while(|&(_, fraction)| fraction <= reach)
-            .map(|(line, _)| line)
+            .map(|(crossing, _)| crossing)
             .collect()
     }
 

@@ -79,7 +79,7 @@ impl Session {
                     )
                 });
                 if let Some(track) = track {
-                    self.music_override = Some(track);
+                    self.song = Some(track);
                     Some(GameMessage::MusicChanged)
                 } else {
                     Some(GameMessage::MusicSelectionImpossible)

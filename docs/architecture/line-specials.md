@@ -220,6 +220,17 @@ level is gone. The engine retains the first request until the host consumes it. 
 freezes simulation and releases the active map scene as soon as it accepts a campaign exit, then advances the profile's
 intermission and mounted-resource map transition. It keeps the final intermission page visible while the next map loads.
 
+## Music changes
+
+ID24's lines 2057 to 2068 and 2087 to 2098 change the music when the player crosses, uses or shoots them. The upper
+texture of the line's front side names the song when it is set off from the front, the lower one when from the back.
+Songs of 2057 to 2062 and 2087 to 2092 start over when they end; the others play once and leave silence. A name that no
+WAD has changes nothing. Neither does a line without a name, but 2087 to 2098 then bring back the map's own song.
+
+The engine does not know songs: `TicOutcome::music_changes` tells which line was set off and from which side, and the
+app (`session/music.rs`) finds the song. A name counts as the lump itself, without the new names a DeHackEd patch gives.
+Of a line and the `IDMUS` cheat the last one counts, until the level ends or starts again. Saved games keep the song.
+
 ## Sector light effects
 
 Sector types that animate light start an effect when `SectorMovers` is created, and the effects advance in the same
@@ -458,6 +469,9 @@ status of what moves is in [Sector movers](sector-movers.md#compatibility-status
     the sector bit.
 * **Implemented**: classic linedef lighting over player crossing or switch use, as listed above. Engine tests cover the
   brightness settings, slow strobe and sector special clearing, and a light button with no target.
+* **Implemented**: music changes, ID24's 2057 to 2068 and 2087 to 2098.
+  * Evidence: `specials/decode/tests.rs` covers the lines, `world/tests.rs` the sides, and the app's
+    `session/music/tests.rs` the songs.
 * **Implemented**: exits that reset the inventory, ID24's 2069 to 2074.
   * Evidence: `specials/decode/tests.rs` covers the lines, `world/tests.rs` what the player takes along, and
     `actors/boss_death/tests.rs` such an exit as a boss action.

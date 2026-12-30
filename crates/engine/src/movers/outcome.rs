@@ -1,7 +1,20 @@
 //! What activating a line did.
 
 use crate::level::RuntimeSectorId;
-use crate::specials::{ExitKind, KeyLock};
+use crate::specials::{ExitKind, KeyLock, SongChange};
+
+/// A line that changes the level's music was set off. The caller knows the
+/// textures of the line and the songs there are.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MusicChange {
+    /// Index of the linedef in the runtime level.
+    pub line: usize,
+    /// Whether it was set off from its front. The upper texture of its front
+    /// side then names the song, and otherwise the lower one.
+    pub from_front: bool,
+    /// How the music changes.
+    pub change: SongChange,
+}
 
 /// Result of one use action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -72,6 +85,11 @@ pub enum UseOutcome {
     },
     /// An eligible light action ran, including a switch with no targets.
     LightActionTriggered {
+        /// Index of the linedef encountered by the use trace.
+        line: usize,
+    },
+    /// A line asked for a song, whether or not it names one.
+    MusicChanged {
         /// Index of the linedef encountered by the use trace.
         line: usize,
     },
@@ -169,6 +187,7 @@ impl UseOutcome {
                 | Self::MoversStopped { .. }
                 | Self::Teleported { .. }
                 | Self::LightActionTriggered { .. }
+                | Self::MusicChanged { .. }
                 | Self::ExitRequested { .. }
         )
     }

@@ -6,7 +6,7 @@
 use super::doom::{self, Class};
 use super::{
     ExitKind, FlatPlacement, LineAction, LineSpecial, PlacedFlats,
-    ScrollAction, ScrollDrive, Trigger,
+    ScrollAction, ScrollDrive, SongChange, Trigger,
 };
 
 /// Translates a numbered line special that ID24 added. `None` for any other
@@ -25,6 +25,11 @@ pub(super) fn numbered_line_special(raw: i32) -> Option<LineSpecial> {
                 _ => FlatPlacement::ShiftAndTurn,
             };
             (None, LineAction::PlaceFlats(flats, placement))
+        }
+        2057..=2068 => {
+            let looping = raw < 2063;
+            let song = SongChange { looping, resets: false };
+            (Some(each_way(raw - 2057)), LineAction::ChangeMusic(song))
         }
         2069..=2074 => {
             let (exit, class) = match raw {
@@ -55,9 +60,28 @@ pub(super) fn numbered_line_special(raw: i32) -> Option<LineSpecial> {
                 ScrollAction::TaggedWallsByOffsets { drive, both_sides };
             (None, LineAction::Scroll(walls))
         }
+        2087..=2098 => {
+            let looping = raw < 2093;
+            let song = SongChange { looping, resets: true };
+            (Some(each_way(raw - 2087)), LineAction::ChangeMusic(song))
+        }
         _ => return None,
     };
     Some(LineSpecial { raw, trigger, action })
+}
+
+/// The trigger of the lines of one action, which count through crossing, using
+/// and shooting, each once and then again and again.
+const fn each_way(line: i32) -> Trigger {
+    let class = match line % 6 {
+        0 => Class::W1,
+        1 => Class::WR,
+        2 => Class::S1,
+        3 => Class::SR,
+        4 => Class::G1,
+        _ => Class::GR,
+    };
+    doom::trigger(class, false)
 }
 
 /// The trigger of the first, second and third line of three that work once.
