@@ -56,6 +56,8 @@ pub(super) fn builtin() -> GameDefinitions {
         things,
         ammunition: rows(AMMUNITION).filter_map(ammunition).collect(),
         weapons: rows(WEAPONS).filter_map(weapon).collect(),
+        added_ammo: Vec::new(),
+        added_weapons: Vec::new(),
         sprites,
         misc: MiscDefinition::default(),
         strings: HashMap::new(),

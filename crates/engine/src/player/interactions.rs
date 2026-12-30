@@ -230,8 +230,9 @@ impl PlayerBody {
         let mut touched = by.touched_things(level);
         touched.extend(by.touched_item_actors(level));
         let mut messages = Vec::new();
+        let game: &'static GameDefinitions = level.definitions();
         for (source, item) in touched {
-            if item.stays && item.gifts().any(|gift| self.owns(gift)) {
+            if item.stays && item.gifts(game).any(|gift| self.owns(gift)) {
                 continue;
             }
             let dropped = matches!(source, PickupSource::Actor(id) if level
@@ -241,7 +242,7 @@ impl PlayerBody {
                 pickup_message(item, self.inventory.health() < 25)
             });
             let mut sound = None;
-            for gift in item.gifts() {
+            for gift in item.gifts(game) {
                 if self.take(gift, level.skill(), dropped) {
                     sound = sound.or(Some(pickup_sound(gift)));
                 }
@@ -451,12 +452,13 @@ fn pickup_message(
         Pickup::ComputerMap => GameMessage::ComputerMap,
         Pickup::LightAmplification => GameMessage::LightAmplification,
         Pickup::MegaSphere => GameMessage::MegaSphere,
-        // ID24's own say it in their fields.
+        // ID24's own and those of patches say it in their fields.
         Pickup::Weapon(
             Weapon::Fist
             | Weapon::Pistol
             | Weapon::Incinerator
-            | Weapon::CalamityBlade,
+            | Weapon::CalamityBlade
+            | Weapon::Added(_),
         ) => return None,
         Pickup::Weapon(Weapon::Shotgun) => GameMessage::Shotgun,
         Pickup::Weapon(Weapon::Chaingun) => GameMessage::Chaingun,

@@ -2,7 +2,7 @@
 //! the pickups that give them.
 
 use redlink_definitions::{
-    AmmoSource, CompatibilityStandard, GameDefinitions, ItemPickup,
+    AmmoSource, CompatibilityStandard, GameDefinitions, ItemPickup, StateId,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -34,6 +34,8 @@ mod choice;
 /// assert_eq!(start.ammo(AmmoType::Bullets), 50);
 /// assert_eq!(start.max_ammo(AmmoType::Bullets), 200);
 /// assert!(!start.has_backpack());
+/// // The fist and the pistol.
+/// assert_eq!(start.weapon_bits(), 0b11);
 ///
 /// // `IDKFA`, `IDCHOPPERS` and `IDDQD`.
 /// player.give_all_weapons(true);
@@ -65,7 +67,7 @@ pub struct PlayerInventory {
         serialize_with = "save_weapons",
         deserialize_with = "load_weapons"
     )]
-    weapons: u16,
+    weapons: u64,
     /// The weapon in hand. Source: `readyweapon`.
     ready_weapon: WeaponType,
     /// The weapon to change to once the one in hand is lowered. Source:
@@ -74,7 +76,7 @@ pub struct PlayerInventory {
     /// One bit per [`WeaponType`] the game lacks, never selected.
     /// Not saved: it comes from the game the level belongs to.
     #[serde(skip)]
-    missing_weapons: u16,
+    missing_weapons: u64,
     /// Not saved either, for the same reason.
     #[serde(skip)]
     game: Definitions,
@@ -90,29 +92,32 @@ pub struct PlayerInventory {
     pub(super) no_clipping: bool,
 }
 
-const fn weapon_bit(weapon: WeaponType) -> u16 {
-    1 << weapon as u16
+/// 0 for one past [`GameDefinitions::MOST_WEAPONS`], as in a damaged save.
+fn weapon_bit(weapon: WeaponType) -> u64 {
+    let index = u32::try_from(weapon.index()).unwrap_or(u32::MAX);
+    1_u64.checked_shl(index).unwrap_or(0)
 }
 
-fn weapon_bits(weapons: impl IntoIterator<Item = WeaponType>) -> u16 {
+fn weapon_bits(weapons: impl IntoIterator<Item = WeaponType>) -> u64 {
     weapons.into_iter().fold(0, |bits, weapon| bits | weapon_bit(weapon))
 }
 
 /// Saves weapon bits as the names of the weapons.
 fn save_weapons<S: Serializer>(
-    bits: &u16,
+    bits: &u64,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     serializer.collect_seq(
         WeaponType::ALL
-            .iter()
-            .filter(|&&weapon| bits & weapon_bit(weapon) != 0),
+            .into_iter()
+            .chain((0..=u8::MAX).map(WeaponType::Added))
+            .filter(|&weapon| bits & weapon_bit(weapon) != 0),
     )
 }
 
 fn load_weapons<'de, D: Deserializer<'de>>(
     deserializer: D,
-) -> Result<u16, D::Error> {
+) -> Result<u64, D::Error> {
     Ok(weapon_bits(Vec::deserialize(deserializer)?))
 }
 
@@ -130,6 +135,14 @@ struct Found {
     dropped: bool,
 }
 
+/// How many kinds of ammunition patches can add.
+const ADDED_AMMO_TYPES: usize =
+    GameDefinitions::MOST_AMMO_TYPES - AmmoType::ALL.len();
+
+fn has_none(added: &[u16; ADDED_AMMO_TYPES]) -> bool {
+    added.iter().all(|&amount| amount == 0)
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 struct Ammunition {
     bullets: u16,
@@ -139,6 +152,9 @@ struct Ammunition {
     /// Not in saved games from before ID24's weapons.
     #[serde(default, skip_serializing_if = "is_zero")]
     fuel: u16,
+    /// The kinds that patches add, by place; likewise.
+    #[serde(default, skip_serializing_if = "has_none")]
+    added: [u16; ADDED_AMMO_TYPES],
 }
 
 fn is_zero(amount: &u16) -> bool {
@@ -155,27 +171,42 @@ impl Ammunition {
             rockets: initial(AmmoType::Rockets),
             cells: initial(AmmoType::Cells),
             fuel: initial(AmmoType::Fuel),
+            added: std::array::from_fn(|place| {
+                u8::try_from(place)
+                    .map_or(0, |place| initial(AmmoType::Added(place)))
+            }),
         }
     }
 
-    const fn get(self, kind: AmmoType) -> u16 {
+    fn get(self, kind: AmmoType) -> u16 {
         match kind {
             AmmoType::Bullets => self.bullets,
             AmmoType::Shells => self.shells,
             AmmoType::Rockets => self.rockets,
             AmmoType::Cells => self.cells,
             AmmoType::Fuel => self.fuel,
+            AmmoType::Added(place) => {
+                self.added.get(usize::from(place)).copied().unwrap_or(0)
+            }
         }
     }
 
-    fn get_mut(&mut self, kind: AmmoType) -> &mut u16 {
-        match kind {
+    /// Has no effect on a kind that no game can have.
+    fn set(&mut self, kind: AmmoType, amount: u16) {
+        let held = match kind {
             AmmoType::Bullets => &mut self.bullets,
             AmmoType::Shells => &mut self.shells,
             AmmoType::Rockets => &mut self.rockets,
             AmmoType::Cells => &mut self.cells,
             AmmoType::Fuel => &mut self.fuel,
-        }
+            AmmoType::Added(place) => {
+                match self.added.get_mut(usize::from(place)) {
+                    Some(held) => held,
+                    None => return,
+                }
+            }
+        };
+        *held = amount;
     }
 }
 
@@ -249,14 +280,21 @@ impl PlayerInventory {
 
     #[must_use]
     /// Ammunition held for this ammo type. See the [example](Self).
-    pub const fn ammo(self, kind: AmmoType) -> u16 {
+    pub fn ammo(self, kind: AmmoType) -> u16 {
         self.ammo.get(kind)
     }
 
     /// Whether the player owns `weapon`. See the [example](Self).
     #[must_use]
-    pub const fn owns_weapon(self, weapon: WeaponType) -> bool {
+    pub fn owns_weapon(self, weapon: WeaponType) -> bool {
         self.weapons & weapon_bit(weapon) != 0
+    }
+
+    /// One bit for each weapon the player owns, by
+    /// [place](WeaponType::index). See the [example](Self).
+    #[must_use]
+    pub const fn weapon_bits(self) -> u64 {
+        self.weapons
     }
 
     /// The weapon in hand. See the [example](Self).
@@ -273,8 +311,12 @@ impl PlayerInventory {
     }
 
     /// Whether the player owns `weapon` and the game has it.
-    const fn can_select(self, weapon: WeaponType) -> bool {
-        self.owns_weapon(weapon)
+    fn can_select(self, weapon: WeaponType) -> bool {
+        // One that a patch leaves without this state would never come up.
+        let comes_up = !matches!(weapon, WeaponType::Added(_))
+            || self.game.0.weapon_states(weapon).select != StateId::NULL;
+        comes_up
+            && self.owns_weapon(weapon)
             && self.missing_weapons & weapon_bit(weapon) == 0
     }
 
@@ -322,7 +364,7 @@ impl PlayerInventory {
         let game = self.game.0;
         self.weapons = weapon_bits(game.weapon_types());
         for kind in game.ammo_types() {
-            *self.ammo.get_mut(kind) = self.max_ammo(kind);
+            self.ammo.set(kind, self.max_ammo(kind));
         }
         let misc = self.game.0.misc();
         (self.armor, self.armor_class) = if keys {
@@ -659,13 +701,12 @@ impl PlayerInventory {
 
     /// Uses `amount` of `kind`, as far as there is any.
     pub(super) fn use_ammo(&mut self, kind: AmmoType, amount: u16) {
-        let ammo = self.ammo.get_mut(kind);
-        *ammo = ammo.saturating_sub(amount);
+        self.ammo.set(kind, self.ammo(kind).saturating_sub(amount));
     }
 
     /// Sets how much of `kind` there is, whatever the player can carry.
     pub(super) fn set_ammo(&mut self, kind: AmmoType, amount: u16) {
-        *self.ammo.get_mut(kind) = amount;
+        self.ammo.set(kind, amount);
     }
 
     fn heal(&mut self, amount: u16, maximum: u16) -> bool {
@@ -678,10 +719,10 @@ impl PlayerInventory {
 
     fn add_ammo(&mut self, kind: AmmoType, amount: u16) -> bool {
         let maximum = self.max_ammo(kind);
-        let ammo = self.ammo.get_mut(kind);
-        let previous = *ammo;
-        *ammo = previous.saturating_add(amount).min(maximum);
-        let gained = *ammo > previous;
+        let previous = self.ammo(kind);
+        let ammo = previous.saturating_add(amount).min(maximum);
+        self.ammo.set(kind, ammo);
+        let gained = ammo > previous;
         if gained && self.changes_by_flags {
             self.change_by_flags(kind, previous);
         } else if gained && previous == 0 {

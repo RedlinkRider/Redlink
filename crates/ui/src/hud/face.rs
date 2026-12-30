@@ -80,7 +80,7 @@ pub struct FaceInput {
     pub invulnerable: bool,
     pub attack_held: bool,
     /// One bit per weapon owned. A new bit makes the face grin.
-    pub weapons: u16,
+    pub weapons: u64,
 }
 
 /// The face's state, stepped once per world tic.
@@ -91,7 +91,7 @@ pub struct StatusFace {
     priority: u8,
     tics_left: u8,
     previous_health: u16,
-    previous_weapons: u16,
+    previous_weapons: u64,
     rampage_countdown: Option<u8>,
     random: u32,
     last_tic: Option<u32>,

@@ -160,6 +160,8 @@ pub enum ActorClass {
     Incinerator,
     /// The calamity blade in hand, likewise.
     CalamityBlade,
+    /// The weapon in hand that a patch [adds](WeaponType::Added) at this place.
+    AddedWeapon(u8),
 }
 
 impl ActorClass {
@@ -240,6 +242,7 @@ impl ActorClass {
             | Self::Pistol
             | Self::Incinerator
             | Self::CalamityBlade
+            | Self::AddedWeapon(_)
             | Self::BrainExplosion => return None,
         })
     }

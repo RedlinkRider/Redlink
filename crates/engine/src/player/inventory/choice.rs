@@ -80,16 +80,17 @@ impl PlayerInventory {
             WeaponType::Bfg9000 => (Some(AmmoType::Cells), 41),
             WeaponType::RocketLauncher => (Some(AmmoType::Rockets), 1),
             WeaponType::PlasmaRifle => (Some(AmmoType::Cells), 1),
-            WeaponType::Incinerator | WeaponType::CalamityBlade => {
-                (own.ammo_type, own.ammo_needed())
-            }
+            WeaponType::Incinerator
+            | WeaponType::CalamityBlade
+            | WeaponType::Added(_) => (own.ammo_type, own.ammo_needed()),
         }
     }
 
     /// Whether the player has `weapon` and its own rules let it be chosen.
     fn may_choose(self, weapon: WeaponType, keys: PlayerKeys) -> bool {
         let owns_weapon = |number| {
-            WeaponType::numbered(number).is_some_and(|it| self.can_select(it))
+            let weapon = self.game.0.weapon_numbered(number);
+            weapon.is_some_and(|it| self.can_select(it))
         };
         self.can_select(weapon)
             && self

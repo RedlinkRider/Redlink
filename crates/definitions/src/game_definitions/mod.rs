@@ -20,6 +20,8 @@ pub use names::NameTable;
 pub(crate) use read::thing_number_by_name;
 pub use weapon_choice::WeaponChoice;
 
+use added_weapons::places;
+
 use slots::Slots;
 
 use crate::actors::{
@@ -32,6 +34,7 @@ use crate::{
 };
 
 mod actor;
+mod added_weapons;
 mod ammunition;
 mod arguments;
 mod cheat;
@@ -232,6 +235,10 @@ pub struct GameDefinitions {
     ammunition: Vec<AmmoDefinition>,
     /// By weapon, in the order of [`WeaponType::ALL`].
     weapons: Vec<WeaponDefinition>,
+    /// The numbers of the ammunition and the weapons that patches add, by
+    /// place.
+    added_ammo: Vec<u32>,
+    added_weapons: Vec<u32>,
     misc: MiscDefinition,
     /// The strings that differ from the original's, by source name.
     strings: HashMap<String, String>,
@@ -573,7 +580,8 @@ impl GameDefinitions {
     /// assert_eq!(GameDefinitions::with_id24().weapon_types().count(), 11);
     /// ```
     pub fn weapon_types(&self) -> impl Iterator<Item = WeaponType> {
-        WeaponType::ALL.into_iter().take(self.weapons.len())
+        let known = WeaponType::ALL.into_iter().take(self.weapons.len());
+        known.chain(places(&self.added_weapons).map(WeaponType::Added))
     }
 
     /// The ammunition and states of a weapon.
@@ -587,7 +595,7 @@ impl GameDefinitions {
     /// ```
     #[must_use]
     pub fn weapon(&self, weapon: WeaponType) -> WeaponDefinition {
-        self.weapons.get(weapon as usize).copied().unwrap_or_default()
+        self.weapons.get(weapon.index()).copied().unwrap_or_default()
     }
 
     /// Changes what a weapon uses and where its states start.
@@ -608,7 +616,7 @@ impl GameDefinitions {
         weapon: WeaponType,
         definition: WeaponDefinition,
     ) {
-        if let Some(old) = self.weapons.get_mut(weapon as usize) {
+        if let Some(old) = self.weapons.get_mut(weapon.index()) {
             *old = definition;
         }
     }
@@ -768,14 +776,15 @@ impl GameDefinitions {
     /// assert!(has_fuel(GameDefinitions::with_id24()));
     /// ```
     pub fn ammo_types(&self) -> impl Iterator<Item = AmmoType> {
-        AmmoType::ALL.into_iter().take(self.ammunition.len())
+        let known = AmmoType::ALL.into_iter().take(self.ammunition.len());
+        known.chain(places(&self.added_ammo).map(AmmoType::Added))
     }
 
     /// How much there is of a kind of ammunition. See the
     /// [example](Self::replace_ammo).
     #[must_use]
     pub fn ammo(&self, kind: AmmoType) -> AmmoDefinition {
-        self.ammunition.get(kind as usize).copied().unwrap_or_default()
+        self.ammunition.get(kind.index()).copied().unwrap_or_default()
     }
 
     /// Changes how much there is of a kind of ammunition.
@@ -792,7 +801,7 @@ impl GameDefinitions {
     /// assert_eq!(game.ammo(AmmoType::Cells), fewer);
     /// ```
     pub fn replace_ammo(&mut self, kind: AmmoType, definition: AmmoDefinition) {
-        if let Some(old) = self.ammunition.get_mut(kind as usize) {
+        if let Some(old) = self.ammunition.get_mut(kind.index()) {
             *old = definition;
         }
     }
@@ -837,8 +846,7 @@ impl GameDefinitions {
     ) -> Option<StateId> {
         let actor = self.first_states(class);
         let weapon = || {
-            WeaponType::ALL
-                .into_iter()
+            self.weapon_types()
                 .find(|weapon| weapon.class() == class)
                 .map(|weapon| self.weapon_states(weapon))
                 .unwrap_or_default()

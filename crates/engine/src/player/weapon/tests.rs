@@ -2,7 +2,7 @@ use redlink_definitions::actors::{
     ActionFunction, ActorClass, StateLabel, WeaponFlag, WeaponFlags,
 };
 use redlink_definitions::{
-    GameDefinitions, SoundEffect, State, StateId, WeaponChoice,
+    AmmoDefinition, GameDefinitions, SoundEffect, State, StateId, WeaponChoice,
     WeaponDefinition,
 };
 
@@ -812,4 +812,77 @@ fn a_patch_says_what_the_player_starts_with() {
     assert_eq!(inventory.ready_weapon(), WeaponType::Chaingun);
     assert!(inventory.owns_weapon(WeaponType::Fist));
     assert!(!inventory.owns_weapon(WeaponType::Pistol));
+}
+
+/// ID24's game with a weapon on key 4 that fires as the chaingun does, but
+/// with ammunition of its own.
+fn game_with_an_added_weapon() -> &'static GameDefinitions {
+    let mut game = GameDefinitions::with_id24().clone();
+    let (weapon, kind) =
+        (game.add_weapon(100).unwrap(), game.add_ammo(100).unwrap());
+    let ammo = AmmoDefinition { max: 70, per_clip: 7, ..game.ammo(kind) };
+    game.replace_ammo(kind, ammo);
+    let chaingun = game.weapon(WeaponType::Chaingun);
+    let added = WeaponDefinition {
+        ammo_type: Some(kind),
+        ammo_per_shot: Some(1),
+        choice: WeaponChoice { slot: 4, slot_priority: 1, ..chaingun.choice },
+        ..chaingun
+    };
+    game.replace_weapon(weapon, added);
+    Box::leak(Box::new(game))
+}
+
+#[test]
+fn a_weapon_that_a_patch_adds_works_and_is_saved() {
+    let (added, kind) = (WeaponType::Added(0), AmmoType::Added(0));
+    let game = game_with_an_added_weapon();
+    let mut inventory = PlayerInventory::new(game);
+    give(&mut inventory, DoomPickupKind::Weapon(added));
+    assert_eq!(inventory.ammo(kind), 14);
+    assert_eq!(inventory.max_ammo(kind), 70);
+    let mut weapon = PlayerWeapon::bring_up(game, &mut inventory).unwrap();
+    for _ in 0..20 {
+        step(&mut weapon, false, true, &mut inventory);
+    }
+    let fired = (0..9)
+        .filter_map(|_| step(&mut weapon, true, true, &mut inventory))
+        .count();
+    assert!(fired > 1);
+    assert_eq!(usize::from(inventory.ammo(kind)), 14 - fired);
+    // The chaingun on the same key comes after it.
+    give(&mut inventory, DoomPickupKind::Weapon(WeaponType::Chaingun));
+    inventory.bring_up_weapon();
+    select_slot(&mut inventory, 4, false);
+    assert_eq!(inventory.bring_up_weapon(), added);
+
+    let saved = serde_json::to_string(&inventory).unwrap();
+    let mut restored: PlayerInventory = serde_json::from_str(&saved).unwrap();
+    restored.set_definitions(game);
+    assert_eq!(restored.ammo(kind), inventory.ammo(kind));
+    assert_eq!(restored.weapon_bits(), inventory.weapon_bits());
+    assert_eq!(restored.ready_weapon(), added);
+}
+
+#[test]
+fn saves_from_before_the_new_ammunition_still_load() {
+    let inventory = PlayerInventory::new(GameDefinitions::builtin());
+    let saved = serde_json::to_value(inventory).unwrap();
+    // Such a save has neither, and neither do those of today without any.
+    let ammo = saved["ammo"].as_object().unwrap();
+    assert!(!ammo.contains_key("added") && !ammo.contains_key("fuel"));
+    let restored: PlayerInventory = serde_json::from_value(saved).unwrap();
+    assert_eq!(restored.ammo(AmmoType::Bullets), 50);
+    assert_eq!(restored.ammo(AmmoType::Fuel), 0);
+}
+
+#[test]
+fn an_added_weapon_without_states_cannot_be_chosen() {
+    let mut inventory = all_weapons_after(|game| {
+        let weapon = game.add_weapon(100).unwrap();
+        choice(game, weapon, |it| (it.slot, it.switch_priority) = (4, 99));
+    });
+    assert!(inventory.owns_weapon(WeaponType::Added(0)));
+    select_slot(&mut inventory, 4, false);
+    assert_eq!(inventory.pending_weapon(), Some(WeaponType::Chaingun));
 }

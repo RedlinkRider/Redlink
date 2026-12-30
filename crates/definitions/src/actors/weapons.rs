@@ -20,10 +20,14 @@ pub enum AmmoType {
     Rockets,
     /// Incinerator and calamity blade ammunition, from ID24.
     Fuel,
+    /// The kind that a patch adds at this place, from 0 on. See
+    /// [`GameDefinitions::add_ammo`](crate::GameDefinitions::add_ammo).
+    Added(u8),
 }
 
 impl AmmoType {
-    /// Every kind of ammunition. A game may lack the last, see
+    /// Every kind of ammunition but those of patches. A game may lack the
+    /// last, see
     /// [`GameDefinitions::ammo_types`](crate::GameDefinitions::ammo_types).
     ///
     /// ```
@@ -47,6 +51,26 @@ impl AmmoType {
     #[must_use]
     pub fn numbered(number: u32) -> Option<Self> {
         numbered(&Self::ALL, 4, number)
+    }
+
+    /// Its place among all kinds, those of patches last.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::AmmoType;
+    ///
+    /// assert_eq!(AmmoType::Shells.index(), 1);
+    /// assert_eq!(AmmoType::Added(2).index(), AmmoType::ALL.len() + 2);
+    /// ```
+    #[must_use]
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Bullets => 0,
+            Self::Shells => 1,
+            Self::Cells => 2,
+            Self::Rockets => 3,
+            Self::Fuel => 4,
+            Self::Added(place) => Self::ALL.len() + place as usize,
+        }
     }
 }
 
@@ -93,11 +117,14 @@ pub enum WeaponType {
     Incinerator,
     /// Calamity blade weapon, from ID24.
     CalamityBlade,
+    /// The weapon that a patch adds at this place, from 0 on. See
+    /// [`GameDefinitions::add_weapon`](crate::GameDefinitions::add_weapon).
+    Added(u8),
 }
 
 impl WeaponType {
-    /// Every weapon type, in `weapontype_t` order. A game may lack the last
-    /// two, see [`GameDefinitions::weapon_types`].
+    /// Every weapon type but those of patches, in `weapontype_t` order. A game
+    /// may lack the last two, see [`GameDefinitions::weapon_types`].
     ///
     /// [`GameDefinitions::weapon_types`]: crate::GameDefinitions::weapon_types
     pub const ALL: [Self; 11] = [
@@ -129,6 +156,32 @@ impl WeaponType {
         numbered(&Self::ALL, 9, number)
     }
 
+    /// Its place among all weapons, those of patches last.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::WeaponType;
+    ///
+    /// assert_eq!(WeaponType::Pistol.index(), 1);
+    /// assert_eq!(WeaponType::Added(0).index(), WeaponType::ALL.len());
+    /// ```
+    #[must_use]
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Fist => 0,
+            Self::Pistol => 1,
+            Self::Shotgun => 2,
+            Self::Chaingun => 3,
+            Self::RocketLauncher => 4,
+            Self::PlasmaRifle => 5,
+            Self::Bfg9000 => 6,
+            Self::Chainsaw => 7,
+            Self::SuperShotgun => 8,
+            Self::Incinerator => 9,
+            Self::CalamityBlade => 10,
+            Self::Added(place) => Self::ALL.len() + place as usize,
+        }
+    }
+
     /// The class holding this weapon's states. See the [example](Self).
     #[must_use]
     pub const fn class(self) -> ActorClass {
@@ -144,6 +197,7 @@ impl WeaponType {
             Self::SuperShotgun => ActorClass::SuperShotgun,
             Self::Incinerator => ActorClass::Incinerator,
             Self::CalamityBlade => ActorClass::CalamityBlade,
+            Self::Added(place) => ActorClass::AddedWeapon(place),
         }
     }
 }

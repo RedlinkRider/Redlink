@@ -70,6 +70,8 @@ for a classic or community concept.
 * **Weapon.** An actor class whose weapon states the player shows and
   fires, such as `Pistol`. Source: `weaponinfo_t`; DECORATE: classes derived
   from `Weapon`.
+* **Added weapon.** A weapon that a patch for ID24 adds under a number of its
+  own, `WeaponType::Added`. Source: the ID24 specification.
 * **Weapon type.** One of the player's weapons, which the player owns once
   picked up. Source: `weapontype_t`, `weaponowned`; DECORATE: the weapon
   class names.

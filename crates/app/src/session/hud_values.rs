@@ -56,11 +56,7 @@ pub(crate) fn face_input(player: &PlayerBody) -> FaceInput {
         let turn = (toward - player.yaw_radians()).rem_euclid(TAU);
         if turn > PI { turn - TAU } else { turn }
     });
-    let weapons = WeaponType::ALL
-        .into_iter()
-        .enumerate()
-        .filter(|&(_, weapon)| inventory.owns_weapon(weapon))
-        .fold(0, |weapons, (bit, _)| weapons | 1 << bit);
+    let weapons = inventory.weapon_bits();
     FaceInput {
         health: inventory.health(),
         damage_count: player.damage_count(),

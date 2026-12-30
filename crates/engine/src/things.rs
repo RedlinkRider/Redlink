@@ -169,17 +169,21 @@ impl TouchedItem {
     }
 
     /// Everything it gives. Numbers that stand for nothing are left out.
-    pub(crate) fn gifts(&self) -> impl Iterator<Item = Gift> {
+    pub(crate) fn gifts(
+        &self,
+        game: &GameDefinitions,
+    ) -> impl Iterator<Item = Gift> + use<> {
         let ItemPickup { ammo, ammo_category, weapon, item, .. } = self.fields;
         let weapon = weapon
-            .and_then(WeaponType::numbered)
+            .and_then(|it| game.weapon_numbered(it))
             .map(|weapon| Gift::Item(DoomPickupKind::Weapon(weapon)));
         let ammo = ammo
-            .and_then(AmmoType::numbered)
+            .and_then(|it| game.ammo_numbered(it))
             .zip(ammo_category)
             .map(|(kind, category)| Gift::Ammo(kind, category));
         let fields = [item.and_then(gift_of_item), weapon, ammo];
-        let fields = fields.into_iter().filter(|_| self.by_sprite.is_none());
+        let by_sprite = self.by_sprite;
+        let fields = fields.into_iter().filter(move |_| by_sprite.is_none());
         self.by_sprite.map(Gift::Item).into_iter().chain(fields.flatten())
     }
 }
