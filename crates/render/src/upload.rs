@@ -137,6 +137,15 @@ pub struct SkyProjection<'a> {
     pub front: Option<SkyFront<'a>>,
 }
 
+/// One of the pictures of a [`SceneMaterial`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MaterialLayer {
+    /// Its own texture.
+    Texture,
+    /// The [`SkyFront`].
+    SkyFront,
+}
+
 /// A sky in front of another, which shows through its transparent texels and
 /// those of palette index 0, and beyond its upper and lower edge.
 #[derive(Clone, Copy, Debug, PartialEq)]

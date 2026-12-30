@@ -4,10 +4,10 @@
 use super::texture_scroll::shift;
 use crate::mesh::TextureScroll;
 use crate::{
-    BlendOrder, HeightLimit, RendererSelection, SceneBatch, SceneColormap,
-    SceneMaterial, SceneUpload, SceneVertex, SkyFront, SkyProjection,
-    SkySource, SurfaceKind, SurfaceSize, classic_sky_texel, defined_sky_texel,
-    transferred_sky_texel,
+    BlendOrder, HeightLimit, MaterialLayer, RendererSelection, SceneBatch,
+    SceneColormap, SceneMaterial, SceneUpload, SceneVertex, SkyFront,
+    SkyProjection, SkySource, SurfaceKind, SurfaceSize, classic_sky_texel,
+    defined_sky_texel, transferred_sky_texel,
 };
 
 use redlink_resources::SkyLayer;
@@ -249,5 +249,19 @@ fn a_sky_in_front_shows_the_other_through_its_holes_and_beyond_its_edges() {
             expected,
             "column {to_column}, row {to_row}, moved down by {down}"
         );
+        // Both can be replaced, as by fire.
+        for (layer, rows, index, now) in [
+            (MaterialLayer::Texture, HEIGHT, 201, shown.then_some(expected)),
+            (MaterialLayer::SkyFront, ROWS, 202, None),
+            (MaterialLayer::SkyFront, ROWS, 0, Some(Some(201))),
+        ] {
+            let texels = [index, 255].repeat((WIDTH * rows) as usize);
+            renderer.set_material_texels(0, layer, &texels).unwrap();
+            assert!(renderer.set_material_texels(0, layer, &[0; 2]).is_err());
+            assert!(renderer.set_material_texels(1, layer, &texels).is_err());
+            if let Some(now) = now {
+                assert_eq!(seen(&mut renderer, forward), now);
+            }
+        }
     }
 }

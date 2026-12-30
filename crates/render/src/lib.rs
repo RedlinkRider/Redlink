@@ -139,9 +139,9 @@ pub use crate::scene_assets::{
 
 pub use crate::upload::{
     HeightLimit, LIGHT_ROWS, MapGrid, MapLine, MapLineSet, MapView, MaskedEdge,
-    PALETTE_SIZE, SceneBatch, SceneCluster, SceneColormap, SceneMaterial,
-    SceneUpload, SceneVertex, ScreenFlash, ScreenImage, ScreenShade,
-    ScreenSprite, SkyFront, SkyProjection, SkySource, SurfaceKind,
+    MaterialLayer, PALETTE_SIZE, SceneBatch, SceneCluster, SceneColormap,
+    SceneMaterial, SceneUpload, SceneVertex, ScreenFlash, ScreenImage,
+    ScreenShade, ScreenSprite, SkyFront, SkyProjection, SkySource, SurfaceKind,
     TextureAnchor, WorldSprite, WorldSpriteImage,
 };
 
@@ -644,6 +644,37 @@ impl<'window> Renderer<'window> {
         if let Some(scene) = &mut self.scene {
             scene.scroll_skies(&self.queue, level_seconds);
         }
+    }
+
+    /// Replaces a picture of the material with index `material` by another of
+    /// the same size, as for a sky on fire. The caps of a sky keep the colors
+    /// and rows of the picture uploaded with the scene. Without a scene this
+    /// does nothing.
+    ///
+    /// ```no_run
+    /// use redlink_render::{MaterialLayer, RenderError, Renderer};
+    ///
+    /// /// `indices` are the palette indices of all texels, by row.
+    /// fn show(renderer: &mut Renderer<'_>, sky: usize, indices: &[u8]) -> Result<(), RenderError> {
+    ///     let texels: Vec<u8> = indices.iter().flat_map(|&index| [index, 255]).collect();
+    ///     renderer.set_material_texels(sky, MaterialLayer::Texture, &texels)
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::InvalidSceneBatch`] for an unknown material, or
+    /// [`RenderError::InvalidImageData`] for texels of another size.
+    pub fn set_material_texels(
+        &mut self,
+        material: usize,
+        layer: MaterialLayer,
+        texels: &[u8],
+    ) -> Result<(), RenderError> {
+        if let Some(scene) = &self.scene {
+            scene.update_material(&self.queue, material, layer, texels)?;
+        }
+        Ok(())
     }
 
     /// Updates the active scene from a [`CameraPose`] and elapsed level tics.

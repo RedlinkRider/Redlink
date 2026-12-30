@@ -5,17 +5,17 @@ use redlink_resources::SkyLayer;
 
 use crate::gpu;
 use crate::{
-    LIGHT_ROWS, PALETTE_SIZE, RenderError, SceneColormap, SceneMaterial,
-    SkyProjection, SkySource,
+    LIGHT_ROWS, MaterialLayer, PALETTE_SIZE, RenderError, SceneColormap,
+    SceneMaterial, SkyProjection, SkySource,
 };
 
 pub(super) struct UploadedMaterial {
-    _texture: wgpu::Texture,
+    texture: wgpu::Texture,
     uniform: wgpu::Buffer,
     contents: MaterialUniform,
     /// The sky and the one in front, if they scroll.
     scrolling: [Option<ScrollingSky>; 2],
-    _front: wgpu::Texture,
+    front: wgpu::Texture,
     pub(super) bind_group: wgpu::BindGroup,
     /// Whether some texels are transparent, so drawing must discard them.
     pub(super) masked: bool,
@@ -64,6 +64,32 @@ fn layer_uniform(layer: Option<SkyLayer>) -> [f32; 4] {
 }
 
 impl UploadedMaterial {
+    pub(super) fn replace_texels(
+        &self,
+        queue: &wgpu::Queue,
+        layer: MaterialLayer,
+        texels: &[u8],
+    ) -> Result<(), RenderError> {
+        let texture = match layer {
+            MaterialLayer::Texture => &self.texture,
+            MaterialLayer::SkyFront => &self.front,
+        };
+        let size = texture.size();
+        crate::image::validate_texel_data(
+            size.width,
+            size.height,
+            2,
+            texels.len(),
+        )?;
+        let layout = wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(2 * size.width),
+            rows_per_image: None,
+        };
+        queue.write_texture(texture.as_image_copy(), texels, layout, size);
+        Ok(())
+    }
+
     /// Moves a scrolling sky to where it is `seconds` into the level.
     pub(super) fn scroll_sky(&mut self, queue: &wgpu::Queue, seconds: f64) {
         if self.scrolling.iter().all(Option::is_none) {
@@ -171,11 +197,11 @@ pub(super) fn upload_material(
         ],
     });
     Ok(UploadedMaterial {
-        _texture: texture,
+        texture,
         uniform,
         contents,
         scrolling,
-        _front: front_texture,
+        front: front_texture,
         bind_group,
         masked: cuts_out(material),
         blended: material.translucency.is_some(),

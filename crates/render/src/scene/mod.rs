@@ -40,8 +40,8 @@ use crate::view::{PixelRect, perspective};
 use crate::visibility::{NO_SURFACE, surface_words};
 use crate::world::WorldSprites;
 use crate::{
-    BlendOrder, HeightLimit, MaskedEdge, PALETTE_SIZE, RenderError, SceneBatch,
-    SceneCluster, SceneUpload, SceneVertex, ViewLight,
+    BlendOrder, HeightLimit, MaskedEdge, MaterialLayer, PALETTE_SIZE,
+    RenderError, SceneBatch, SceneCluster, SceneUpload, SceneVertex, ViewLight,
 };
 use vertex::{
     GpuVertex, cluster_height_planes, cluster_height_reach, gpu_vertex,
@@ -522,6 +522,19 @@ impl UploadedScene {
         for material in &mut self.materials {
             material.scroll_sky(queue, seconds);
         }
+    }
+
+    pub(super) fn update_material(
+        &self,
+        queue: &wgpu::Queue,
+        material: usize,
+        layer: MaterialLayer,
+        texels: &[u8],
+    ) -> Result<(), RenderError> {
+        self.materials
+            .get(material)
+            .ok_or(RenderError::InvalidSceneBatch)?
+            .replace_texels(queue, layer, texels)
     }
 
     pub(super) fn update_sector_lights(
