@@ -90,8 +90,8 @@ const fn weapon_bit(weapon: WeaponType) -> u16 {
     1 << weapon as u16
 }
 
-fn weapon_bits(weapons: &[WeaponType]) -> u16 {
-    weapons.iter().fold(0, |bits, &weapon| bits | weapon_bit(weapon))
+fn weapon_bits(weapons: impl IntoIterator<Item = WeaponType>) -> u16 {
+    weapons.into_iter().fold(0, |bits, weapon| bits | weapon_bit(weapon))
 }
 
 /// Saves weapon bits as the names of the weapons.
@@ -109,7 +109,7 @@ fn save_weapons<S: Serializer>(
 fn load_weapons<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<u16, D::Error> {
-    Ok(weapon_bits(&Vec::deserialize(deserializer)?))
+    Ok(weapon_bits(Vec::deserialize(deserializer)?))
 }
 
 /// Sets a power's timer to its full `tics`.
@@ -132,6 +132,13 @@ struct Ammunition {
     shells: u16,
     rockets: u16,
     cells: u16,
+    /// Not in saved games from before ID24's weapons.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    fuel: u16,
+}
+
+fn is_zero(amount: &u16) -> bool {
+    *amount == 0
 }
 
 impl Ammunition {
@@ -143,6 +150,7 @@ impl Ammunition {
             shells: initial(AmmoType::Shells),
             rockets: initial(AmmoType::Rockets),
             cells: initial(AmmoType::Cells),
+            fuel: initial(AmmoType::Fuel),
         }
     }
 
@@ -152,6 +160,7 @@ impl Ammunition {
             AmmoType::Shells => self.shells,
             AmmoType::Rockets => self.rockets,
             AmmoType::Cells => self.cells,
+            AmmoType::Fuel => self.fuel,
         }
     }
 
@@ -161,6 +170,7 @@ impl Ammunition {
             AmmoType::Shells => &mut self.shells,
             AmmoType::Rockets => &mut self.rockets,
             AmmoType::Cells => &mut self.cells,
+            AmmoType::Fuel => &mut self.fuel,
         }
     }
 }
@@ -261,7 +271,7 @@ impl PlayerInventory {
 
     /// Sets the weapons the game lacks, which are never selected.
     pub(super) fn set_missing_weapons(&mut self, weapons: &[WeaponType]) {
-        self.missing_weapons = weapon_bits(weapons);
+        self.missing_weapons = weapon_bits(weapons.iter().copied());
     }
 
     /// Goes on with the ammunition and weapons of `game`.
@@ -300,8 +310,9 @@ impl PlayerInventory {
     /// ammunition and blue armor. Source: `cheat_ammonokey` and `cheat_ammo`
     /// in `ST_Responder`.
     pub(super) fn give_all_weapons(&mut self, keys: bool) {
-        self.weapons = weapon_bits(&WeaponType::ALL);
-        for kind in AmmoType::ALL {
+        let game = self.game.0;
+        self.weapons = weapon_bits(game.weapon_types());
+        for kind in game.ammo_types() {
             *self.ammo.get_mut(kind) = self.max_ammo(kind);
         }
         let misc = self.game.0.misc();
@@ -423,7 +434,9 @@ impl PlayerInventory {
             (WeaponType::Pistol, Some(AmmoType::Bullets), 1),
             (WeaponType::Chainsaw, None, 0),
             (WeaponType::RocketLauncher, Some(AmmoType::Rockets), 1),
+            (WeaponType::Incinerator, Some(AmmoType::Fuel), 1),
             (WeaponType::Bfg9000, Some(AmmoType::Cells), 41),
+            (WeaponType::CalamityBlade, Some(AmmoType::Fuel), 10),
             (WeaponType::Fist, None, 0),
         ]
         .into_iter()
@@ -675,7 +688,7 @@ impl PlayerInventory {
     fn take_backpack(&mut self, found: Found) -> bool {
         let mut changed = !self.backpack;
         self.backpack = true;
-        for kind in AmmoType::ALL {
+        for kind in self.game.0.ammo_types() {
             changed |= self.find_ammo(kind, found);
         }
         changed

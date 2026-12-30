@@ -45,6 +45,8 @@ for it.
 | `things.txt` | as above, and groups, respawning and what items give | 61 |
 | `sprites.txt` | sprite names | 44 |
 | `sounds.txt` | sound names | 37 |
+| `weapons.txt` | as above | 2 |
+| `ammunition.txt` | as above | 1 |
 
 - **Source:** `source_code_reference/id24data.cpp` of the [ID24
   specification](https://github.com/doom-cross-port-collab/id24), "ID24 data tables and supporting code 0.99.1".
@@ -56,7 +58,8 @@ for it.
 - **Names:** ID24 gives its states none. Those of things are the titles in its source in one word, except for
   `ID24Fuel` and `ID24CalamityBlade`, which are Helion's.
 - **Left out:** fields with the same value in every row, such as the melee range, and the unused fields of sounds.
-- **Weapons:** the two of ID24 are not in these files yet.
+- **Weapons:** the first states, ammunition per shot and flags of both are those of the same source. How much fuel there
+  is to carry and to find is Helion's, as neither the specification nor its source says it.
 
 ## Comparison
 

@@ -1,0 +1,6 @@
+# The ammunition of ID24, by the number that patches use.
+# Origin: docs/licensing/original-tables.md
+#
+# Columns: as in ../ammunition.txt.
+
+-1879048192 Fuel 150 10 0

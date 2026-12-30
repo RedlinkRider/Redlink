@@ -156,6 +156,10 @@ pub enum ActorClass {
     /// A thing that Redlink's rules never name, such as a torch, by its
     /// number in DeHackEd.
     Thing(u32),
+    /// The incinerator in hand. What lies on the map is a [`Self::Thing`].
+    Incinerator,
+    /// The calamity blade in hand, likewise.
+    CalamityBlade,
 }
 
 impl ActorClass {
@@ -232,7 +236,11 @@ impl ActorClass {
             Self::SuperShotgun => 79,
             Self::DoomPlayer => 1,
             Self::Thing(number) => number,
-            Self::Fist | Self::Pistol | Self::BrainExplosion => return None,
+            Self::Fist
+            | Self::Pistol
+            | Self::Incinerator
+            | Self::CalamityBlade
+            | Self::BrainExplosion => return None,
         })
     }
 }

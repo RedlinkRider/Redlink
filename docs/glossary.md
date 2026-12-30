@@ -74,7 +74,8 @@ for a classic or community concept.
   picked up. Source: `weapontype_t`, `weaponowned`; DECORATE: the weapon
   class names.
 * **Ammo type.** The ammunition a weapon uses: bullets, shells, rockets or
-  cells. Source: `ammotype_t`; DECORATE: `Weapon.AmmoType1`.
+  cells, and fuel in ID24. Source: `ammotype_t`; DECORATE:
+  `Weapon.AmmoType1`.
 * **Ammo use.** Ammunition used per attack. DECORATE: `Weapon.AmmoUse1`.
 * **Weapon sprite (psprite).** The weapon or its flash drawn in the
   player's view, with its own state. Source: `pspdef_t`; community: psprite.

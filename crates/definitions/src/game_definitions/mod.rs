@@ -562,6 +562,18 @@ impl GameDefinitions {
         self.actor(class).states
     }
 
+    /// The weapons this game has: those of ID24 only if it asks for them.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    ///
+    /// assert_eq!(GameDefinitions::builtin().weapon_types().count(), 9);
+    /// assert_eq!(GameDefinitions::with_id24().weapon_types().count(), 11);
+    /// ```
+    pub fn weapon_types(&self) -> impl Iterator<Item = WeaponType> {
+        WeaponType::ALL.into_iter().take(self.weapons.len())
+    }
+
     /// The ammunition and states of a weapon.
     ///
     /// ```
@@ -739,6 +751,22 @@ impl GameDefinitions {
     /// [example](EpisodeList).
     pub const fn episodes_mut(&mut self) -> &mut EpisodeList {
         &mut self.episodes
+    }
+
+    /// The kinds of ammunition this game has, with fuel only for ID24.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    /// use redlink_definitions::actors::AmmoType;
+    ///
+    /// let has_fuel = |game: &GameDefinitions| {
+    ///     game.ammo_types().any(|kind| kind == AmmoType::Fuel)
+    /// };
+    /// assert!(!has_fuel(GameDefinitions::builtin()));
+    /// assert!(has_fuel(GameDefinitions::with_id24()));
+    /// ```
+    pub fn ammo_types(&self) -> impl Iterator<Item = AmmoType> {
+        AmmoType::ALL.into_iter().take(self.ammunition.len())
     }
 
     /// How much there is of a kind of ammunition. See the

@@ -1,0 +1,7 @@
+# The weapons of ID24, by the numbers that patches use.
+# Origin: docs/licensing/original-tables.md
+#
+# Columns: as in ../weapons.txt.
+
+-1879048192 Incinerator   -1879048192 1  -1879047888 -1879047889 -1879047890 -1879047887 -1879047878  NOAUTOFIRE
+-1879048191 CalamityBlade -1879048192 10 -1879047839 -1879047840 -1879047841 -1879047838 -1879047743  NOAUTOFIRE

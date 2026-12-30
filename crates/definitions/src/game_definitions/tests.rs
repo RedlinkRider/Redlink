@@ -4,7 +4,7 @@ use super::read::{
     AMMUNITION, ID24_SOUNDS, ID24_SPRITES, ID24_STATES, ID24_THINGS, MUSIC,
     SOUNDS, SPRITES, STATES, THINGS, WEAPONS, row_number, rows,
 };
-use super::{Cheat, GameDefinitions, SoundId, SpriteId, StateId};
+use super::{AmmoType, Cheat, GameDefinitions, SoundId, SpriteId, StateId};
 use crate::actors::{ActionFunction, ActorClass, StateLabel, WeaponType};
 
 fn number(row: &str) -> usize {
@@ -32,7 +32,10 @@ fn every_row_reads_and_is_numbered_in_order() {
     assert_eq!(game.sprites.iter().count(), 144 + 100);
     assert_eq!(game.sprite(SpriteId(244)), Some("SP99"));
     assert_eq!(game.sound_lump(SoundId(699)), Some("DSFRE199"));
-    assert_eq!(game.weapons.len(), WeaponType::ALL.len());
+    assert_eq!(game.weapons.len(), 9);
+    let with_id24 = GameDefinitions::with_id24();
+    assert_eq!(with_id24.weapons.len(), WeaponType::ALL.len());
+    assert_eq!(with_id24.ammunition.len(), AmmoType::ALL.len());
     assert!(game.states().all(|it| game.state(it.next).is_some()));
     for value in rows(THINGS).flat_map(str::split_whitespace) {
         let Some((key, value)) = value.split_once('=') else { continue };

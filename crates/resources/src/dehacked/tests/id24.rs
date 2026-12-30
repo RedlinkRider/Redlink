@@ -1,6 +1,6 @@
 //! What ID24 adds to patches.
 
-use redlink_definitions::actors::{AmmoType, Id24Flag};
+use redlink_definitions::actors::{AmmoType, Id24Flag, WeaponType};
 use redlink_definitions::{
     AmmoDefinition, AmmoSource, CompatibilityStandard, GameDefinitions,
     ItemPickup, Respawning, SoundId, StateId,
@@ -179,4 +179,28 @@ fn the_original_fields_alone_bring_back_its_arithmetic() {
     assert_eq!(box_after("Per ammo = 4\n"), 20);
     assert_eq!(box_after("Max ammo = 90\n"), 15);
     assert_eq!(box_after("Per ammo = 4\nInitial ammo = 9\n"), 7);
+}
+
+#[test]
+fn patches_change_the_new_weapons_and_their_fuel() {
+    let text = "Weapon -1879048192\n\
+                Ammo per shot = 3\n\
+                Ammo type = -1\n\
+                Weapon 3\n\
+                Ammo type = -1879048192\n\
+                Ammo -1879048192\n\
+                Max ammo = 90\n";
+    let (game, problems) = applied(text);
+    assert_eq!(problems, [""; 0]);
+    let incinerator = game.weapon(WeaponType::Incinerator);
+    assert_eq!(incinerator.ammo_per_shot, Some(3));
+    assert_eq!(incinerator.ammo_type, None);
+    let chaingun = game.weapon(WeaponType::Chaingun);
+    assert_eq!(chaingun.ammo_type, Some(AmmoType::Fuel));
+    assert_eq!(game.ammo(AmmoType::Fuel).max, 90);
+
+    let mut older = GameDefinitions::builtin_for(CompatibilityStandard::Mbf21);
+    let problems = Patch::read(text.as_bytes()).apply(&mut older);
+    assert_eq!(problems.len(), 3);
+    assert_eq!(older.weapon(WeaponType::Incinerator), Default::default());
 }

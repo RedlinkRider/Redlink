@@ -31,12 +31,14 @@ pub(super) const THINGS: &str = include_str!("../../data/things.txt");
 pub(super) const AMMUNITION: &str = include_str!("../../data/ammunition.txt");
 pub(super) const WEAPONS: &str = include_str!("../../data/weapons.txt");
 
-/// What ID24 adds to the first four tables.
+/// What ID24 adds to these tables.
 pub(super) const ID24_STATES: &str = include_str!("../../data/id24/states.txt");
 pub(super) const ID24_SPRITES: &str =
     include_str!("../../data/id24/sprites.txt");
 pub(super) const ID24_SOUNDS: &str = include_str!("../../data/id24/sounds.txt");
 pub(super) const ID24_THINGS: &str = include_str!("../../data/id24/things.txt");
+const ID24_AMMUNITION: &str = include_str!("../../data/id24/ammunition.txt");
+const ID24_WEAPONS: &str = include_str!("../../data/id24/weapons.txt");
 
 pub(super) fn builtin() -> GameDefinitions {
     let mut sprites: Slots<_> = rows(SPRITES).filter_map(sprite).collect();
@@ -91,6 +93,8 @@ pub(super) fn with_id24() -> GameDefinitions {
         }
     }
     game.map_things = map_things(&game.things);
+    game.ammunition.extend(rows(ID24_AMMUNITION).filter_map(ammunition));
+    game.weapons.extend(rows(ID24_WEAPONS).filter_map(weapon));
     game
 }
 
@@ -203,9 +207,9 @@ fn ammunition(row: &str) -> Option<AmmoDefinition> {
 
 fn weapon(row: &str) -> Option<WeaponDefinition> {
     let mut columns = row.split_whitespace().skip(2);
-    let ammo_type = match columns.next()?.parse::<usize>() {
-        Ok(number) => Some(*AmmoType::ALL.get(number)?),
-        Err(_) => None,
+    let ammo_type = match row_number(columns.next()?) {
+        Some(number) => Some(AmmoType::numbered(number)?),
+        None => None,
     };
     let ammo_use = columns.next()?.parse().ok()?;
     let mut state = || columns.next().and_then(state_id);

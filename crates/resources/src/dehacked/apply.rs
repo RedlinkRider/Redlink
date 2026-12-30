@@ -19,6 +19,8 @@ const FULL_BRIGHT: i32 = 0x8000;
 const ORIGINAL_AMMO: [&str; 2] = ["max ammo", "per ammo"];
 /// The `Ammo type` of a weapon that uses none. Source: `am_noammo`.
 const NO_AMMO: i32 = 5;
+/// The same in ID24. Source: `am_noammo` in its specification.
+const NO_AMMO_ID24: i32 = -1;
 /// The values of `Monsters Infight`: parts of the machine code that DeHackEd
 /// changes.
 const INFIGHTING_OFF: i32 = 202;
@@ -146,7 +148,7 @@ impl Block {
                 game.replace_state(id, state);
             }
             &BlockKind::Weapon(number) => {
-                let weapon = numbered(&WeaponType::ALL, number, "weapon")?;
+                let weapon = weapon_type(game, number)?;
                 let mut changed = game.weapon(weapon);
                 each(&mut |property| {
                     change_weapon(&mut changed, property, game)
@@ -154,7 +156,7 @@ impl Block {
                 game.replace_weapon(weapon, changed);
             }
             &BlockKind::Ammo(number) => {
-                let kind = numbered(&AmmoType::ALL, number, "ammo")?;
+                let kind = ammo_type(game, number)?;
                 let mut ammo = game.ammo(kind);
                 let known = |it: &Property| {
                     ORIGINAL_AMMO.contains(&&*it.name.to_ascii_lowercase())
@@ -491,10 +493,16 @@ fn change_weapon(
         "ammo type" => {
             weapon.ammo_type = match number(property)? {
                 NO_AMMO => None,
+                NO_AMMO_ID24
+                    if game
+                        .newest_standard()
+                        .includes(CompatibilityStandard::Id24) =>
+                {
+                    None
+                }
                 kind => {
-                    let kind = usize::try_from(kind).ok();
-                    let kind = kind.and_then(|it| AmmoType::ALL.get(it));
-                    Some(*kind.ok_or_else(|| missing(property))?)
+                    let kind = ammo_type(game, kind.cast_unsigned());
+                    Some(kind.map_err(|_| missing(property))?)
                 }
             };
         }
@@ -716,16 +724,30 @@ fn change_name(
     Err(ProblemKind::Missing(format!("{what} {old}")))
 }
 
-/// The one of `all` with this number, which the message calls `what`.
-fn numbered<T: Copy>(
-    all: &[T],
+/// The weapon with this number, if the game has it.
+fn weapon_type(
+    game: &GameDefinitions,
     number: u32,
-    what: &str,
-) -> Result<T, ProblemKind> {
-    let index = usize::try_from(number).ok();
-    index
-        .and_then(|index| all.get(index).copied())
-        .ok_or_else(|| ProblemKind::Missing(format!("{what} {number}")))
+) -> Result<WeaponType, ProblemKind> {
+    let weapon = WeaponType::numbered(number);
+    let has = |game: &GameDefinitions| {
+        game.weapon_types().any(|it| Some(it) == weapon)
+    };
+    weapon.filter(|_| has(game)).ok_or_else(|| {
+        absent(has(full()), format!("weapon {}", signed(number)))
+    })
+}
+
+/// The ammunition with this number, if the game has it.
+fn ammo_type(
+    game: &GameDefinitions,
+    number: u32,
+) -> Result<AmmoType, ProblemKind> {
+    let kind = AmmoType::numbered(number);
+    let has =
+        |game: &GameDefinitions| game.ammo_types().any(|it| Some(it) == kind);
+    kind.filter(|_| has(game))
+        .ok_or_else(|| absent(has(full()), format!("ammo {}", signed(number))))
 }
 
 fn existing_state(

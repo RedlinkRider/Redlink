@@ -4,8 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use super::ActorClass;
 
-/// Classic ammunition types, in the order of their numbers. Source:
-/// `ammotype_t`.
+/// The number of the first row that ID24 adds to a table.
+const ID24_FIRST: u32 = 0x9000_0000;
+
+/// Kinds of ammunition, in the order of their numbers. Source: `ammotype_t`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AmmoType {
     /// Pistol and chaingun rounds.
@@ -16,18 +18,46 @@ pub enum AmmoType {
     Cells,
     /// Rocket launcher ammunition.
     Rockets,
+    /// Incinerator and calamity blade ammunition, from ID24.
+    Fuel,
 }
 
 impl AmmoType {
-    /// Every ammunition type, by number.
+    /// Every kind of ammunition. A game may lack the last, see
+    /// [`GameDefinitions::ammo_types`](crate::GameDefinitions::ammo_types).
     ///
     /// ```
     /// use redlink_definitions::actors::AmmoType;
     ///
     /// assert_eq!(AmmoType::ALL[2], AmmoType::Cells);
     /// ```
-    pub const ALL: [Self; 4] =
-        [Self::Bullets, Self::Shells, Self::Cells, Self::Rockets];
+    pub const ALL: [Self; 5] =
+        [Self::Bullets, Self::Shells, Self::Cells, Self::Rockets, Self::Fuel];
+
+    /// The kind with this number in patches, where ID24's are from
+    /// 0x9000_0000 on.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::AmmoType;
+    ///
+    /// assert_eq!(AmmoType::numbered(3), Some(AmmoType::Rockets));
+    /// assert_eq!(AmmoType::numbered(4), None);
+    /// assert_eq!(AmmoType::numbered(0x9000_0000), Some(AmmoType::Fuel));
+    /// ```
+    #[must_use]
+    pub fn numbered(number: u32) -> Option<Self> {
+        numbered(&Self::ALL, 4, number)
+    }
+}
+
+/// The one of `all` with this number, whose first `original` are Doom's.
+fn numbered<T: Copy>(all: &[T], original: usize, number: u32) -> Option<T> {
+    let (doom, id24) = all.split_at_checked(original)?;
+    let (rows, index) = match number.checked_sub(ID24_FIRST) {
+        Some(index) => (id24, index),
+        None => (doom, number),
+    };
+    rows.get(usize::try_from(index).ok()?).copied()
 }
 
 /// The player's weapons. Source: `weapontype_t`; DECORATE: the weapon
@@ -59,11 +89,18 @@ pub enum WeaponType {
     Chainsaw,
     /// Super shotgun weapon.
     SuperShotgun,
+    /// Incinerator weapon, from ID24.
+    Incinerator,
+    /// Calamity blade weapon, from ID24.
+    CalamityBlade,
 }
 
 impl WeaponType {
-    /// Every weapon type, in `weapontype_t` order.
-    pub const ALL: [Self; 9] = [
+    /// Every weapon type, in `weapontype_t` order. A game may lack the last
+    /// two, see [`GameDefinitions::weapon_types`].
+    ///
+    /// [`GameDefinitions::weapon_types`]: crate::GameDefinitions::weapon_types
+    pub const ALL: [Self; 11] = [
         Self::Fist,
         Self::Pistol,
         Self::Shotgun,
@@ -73,7 +110,24 @@ impl WeaponType {
         Self::Bfg9000,
         Self::Chainsaw,
         Self::SuperShotgun,
+        Self::Incinerator,
+        Self::CalamityBlade,
     ];
+
+    /// The weapon with this number in patches, where ID24's are from
+    /// 0x9000_0000 on.
+    ///
+    /// ```
+    /// use redlink_definitions::actors::WeaponType;
+    ///
+    /// assert_eq!(WeaponType::numbered(7), Some(WeaponType::Chainsaw));
+    /// let blade = WeaponType::numbered(0x9000_0001);
+    /// assert_eq!(blade, Some(WeaponType::CalamityBlade));
+    /// ```
+    #[must_use]
+    pub fn numbered(number: u32) -> Option<Self> {
+        numbered(&Self::ALL, 9, number)
+    }
 
     /// The class holding this weapon's states. See the [example](Self).
     #[must_use]
@@ -88,11 +142,13 @@ impl WeaponType {
             Self::Bfg9000 => ActorClass::Bfg9000,
             Self::Chainsaw => ActorClass::Chainsaw,
             Self::SuperShotgun => ActorClass::SuperShotgun,
+            Self::Incinerator => ActorClass::Incinerator,
+            Self::CalamityBlade => ActorClass::CalamityBlade,
         }
     }
 }
 
-/// Weapon classes whose pictures are loaded.
+/// Weapon classes that also lie on the map.
 pub const WEAPONS: [ActorClass; 9] = [
     ActorClass::Fist,
     ActorClass::Pistol,

@@ -451,7 +451,13 @@ fn pickup_message(
         Pickup::ComputerMap => GameMessage::ComputerMap,
         Pickup::LightAmplification => GameMessage::LightAmplification,
         Pickup::MegaSphere => GameMessage::MegaSphere,
-        Pickup::Weapon(Weapon::Fist | Weapon::Pistol) => return None,
+        // ID24's own say it in their fields.
+        Pickup::Weapon(
+            Weapon::Fist
+            | Weapon::Pistol
+            | Weapon::Incinerator
+            | Weapon::CalamityBlade,
+        ) => return None,
         Pickup::Weapon(Weapon::Shotgun) => GameMessage::Shotgun,
         Pickup::Weapon(Weapon::Chaingun) => GameMessage::Chaingun,
         Pickup::Weapon(Weapon::RocketLauncher) => GameMessage::RocketLauncher,

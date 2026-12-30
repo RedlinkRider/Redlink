@@ -155,3 +155,22 @@ fn a_weapon_or_key_that_stays_is_taken_once() {
     room.touch();
     assert!(room.level.thing_collected(room.item));
 }
+
+#[test]
+fn the_new_weapons_and_their_fuel_can_be_picked_up() {
+    const FUEL_TANK: u16 = 0x9033;
+    const CALAMITY_BLADE: u16 = 0x9034;
+    const INCINERATOR: u16 = 0x9035;
+    for (number, fuel, weapon) in [
+        (FUEL_TANK, 50, None),
+        (CALAMITY_BLADE, 20, Some(WeaponType::CalamityBlade)),
+        (INCINERATOR, 20, Some(WeaponType::Incinerator)),
+    ] {
+        let mut room = Room::new(number, |_| {});
+        assert_eq!(room.touch().len(), 1, "{number:x}");
+        let inventory = room.body.inventory();
+        assert_eq!(inventory.ammo(AmmoType::Fuel), fuel);
+        assert_eq!(inventory.pending_weapon(), weapon);
+        assert!(weapon.is_none_or(|it| inventory.owns_weapon(it)));
+    }
+}

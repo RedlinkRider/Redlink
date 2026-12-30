@@ -465,9 +465,9 @@ fn an_empty_pistol_changes_to_the_fist() {
 fn all_weapons_gives_full_ammo_and_blue_armor() {
     let (_, mut inventory) = raised();
     inventory.give_all_weapons(false);
-    assert!(
-        WeaponType::ALL.iter().all(|&weapon| inventory.owns_weapon(weapon))
-    );
+    let mut weapons = GameDefinitions::builtin().weapon_types();
+    assert!(weapons.all(|weapon| inventory.owns_weapon(weapon)));
+    assert!(!inventory.owns_weapon(WeaponType::Incinerator));
     assert_eq!(inventory.ammo(AmmoType::Cells), 300);
     assert_eq!((inventory.armor(), inventory.armor_class()), (200, 2));
 }
