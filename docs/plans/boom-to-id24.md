@@ -69,9 +69,9 @@ What they use comes first, the rest of the specification after it:
 
 - [x] **6. `GAMECONF`.** The main game, the WADs, the level and the options, with ID24's shared file.
 - [ ] **7. Line specials and mixed pictures.** Offsets and rotation of flats, music and colormaps of sectors first,
-  then the others. ID24 also allows any wall texture on a floor and any flat on a wall. Redlink refuses a map with a
-  floor name that is not a flat: MAP04, MAP22 and MAP33 of Eye Juice Mixtape and the specification's test map. On MAP04
-  and MAP33 the name is found nowhere at all.
+  then the others.
+  - [x] Any wall texture on a floor and any flat on a wall. MAP04, MAP22 and MAP33 of Eye Juice Mixtape and the
+    specification's test map were refused without it. On MAP04 and MAP33 a flat is found nowhere at all.
 - [ ] **8. `ID24HACKED`.** The new weapons and ammunition first, then the new things and fields. Extends the [patch
   reader](../architecture/resources.md#redlink-resources).
 - [ ] **9. `SKYDEFS`.** Builds on the skies of single sectors, MBF's 271 and 272.

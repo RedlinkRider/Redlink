@@ -85,6 +85,8 @@ struct VertexOutput {
     @location(5) @interpolate(flat) projection_height: f32,
     // Signed distances from the rays through a step's far corners.
     @location(6) step_sides: vec2<f32>,
+    // How far a floor's or ceiling's picture has scrolled.
+    @location(7) @interpolate(flat) plane_scroll: vec2<i32>,
 };
 
 struct SurfaceOutput {
@@ -95,8 +97,8 @@ struct SurfaceOutput {
 // Units of a texel in the texture-scroll table. Must match `SCROLL_UNITS` in
 // table.rs.
 const SCROLL_UNITS: i32 = 256;
-// Texels along each side of a flat.
-const FLAT_SIZE: i32 = 64;
+// Map units that one unit of a plane's `uv` spans.
+const PLANE_UNIT: f32 = 64.0;
 
 // How far `moved` units shift a repeating texture `size` texels long, as a
 // fraction of it.
@@ -200,18 +202,18 @@ fn vertex_main(
     output.view_offset = world - camera.position.xyz;
     let u = uv.x + repeated_scroll(moved.x, i32(scroll.y));
     if i32(shade.y) == SURFACE_PLANE {
-        // `shade` adds the texel a projected flat shows.
-        v = uv.y + repeated_scroll(moved.y, FLAT_SIZE);
+        // `shade` adds the texel a projected flat shows, and the scrolling.
+        v = uv.y;
     }
-    output.uv = vec2(u, v);
+    output.uv = vec2(select(u, uv.x, i32(shade.y) == SURFACE_PLANE), v);
+    output.plane_scroll = moved;
     output.step_sides = vec2(0.0);
     if planes.z == LIMIT_EDGE {
         let a = uv - camera.position.xz;
         let b = anchor - camera.position.xz;
         let ray = output.view_offset.xz;
         output.step_sides = vec2(a.x * ray.y - a.y * ray.x, ray.x * b.y - ray.y * b.x);
-        output.uv = world.xz / f32(FLAT_SIZE)
-            + vec2(repeated_scroll(moved.x, FLAT_SIZE), repeated_scroll(moved.y, FLAT_SIZE));
+        output.uv = world.xz / PLANE_UNIT;
     }
     if i32(shade.y) == SURFACE_SKY {
         // The offsets of a transferred sky, in texels; see `shade`. A
@@ -330,8 +332,16 @@ fn shade(input: VertexOutput) -> Shaded {
         }
         let t = clamp(input.projection_height / safe_ray_y, 0.0, 1.0);
         let projected = camera.position.xyz + input.view_offset * t;
-        uv += projected.xz / f32(FLAT_SIZE);
+        uv += projected.xz / PLANE_UNIT;
         depth = max(input.depth * t, 1.0);
+    }
+    if input.light.y == SURFACE_PLANE {
+        // A texel for each map unit, whatever the size of the picture.
+        let size = vec2<i32>(textureDimensions(wall_texture));
+        uv = uv * PLANE_UNIT / vec2<f32>(size) + vec2(
+            repeated_scroll(input.plane_scroll.x, size.x),
+            repeated_scroll(input.plane_scroll.y, size.y),
+        );
     }
     var cap_weight = 0.0;
     var cap_index = i32(sky_caps.top.r);

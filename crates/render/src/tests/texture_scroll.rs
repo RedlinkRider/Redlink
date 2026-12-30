@@ -159,7 +159,15 @@ fn seen(renderer: &mut Renderer, index: usize, shape: Shape) -> Option<u8> {
         Shape::Floor | Shape::ProjectedFloor => [0.001, -1.0, 0.0],
     };
     // Looks at the middle of a texel.
-    let eye = [index as f32 * SPACING + 0.5, 64.5, 0.5];
+    seen_from(renderer, [index as f32 * SPACING + 0.5, 64.5, 0.5], forward)
+}
+
+/// The palette index in the middle of the view.
+fn seen_from(
+    renderer: &mut Renderer,
+    eye: [f32; 3],
+    forward: [f32; 3],
+) -> Option<u8> {
     renderer.set_camera(eye, forward, 0).unwrap();
     let shot = renderer.screenshot().unwrap();
     let (pixels, _) = shot.rgba.as_chunks::<4>();
@@ -211,6 +219,77 @@ fn textures_scroll_by_their_entry_of_the_table() {
     assert_eq!(seen(&mut renderer, 1, Shape::HungWall), None);
 
     assert!(renderer.set_texture_scrolls(&[[0.0; 2]; 3]).is_err());
+}
+
+#[test]
+fn a_picture_of_any_size_covers_a_floor_texel_by_texel() {
+    let view = SurfaceSize::new(320, 200);
+    let mut renderer =
+        match Renderer::new_headless(view, RendererSelection::Auto) {
+            Ok(renderer) => renderer,
+            Err(error) => {
+                eprintln!("SKIPPED: no headless renderer: {error}");
+                return;
+            }
+        };
+    renderer.set_screen_blocks(12);
+    // Every column has a color of its own, and so has every row.
+    let [width, height] = [12_i32, 20_i32];
+    let index = |x: i32, y: i32| {
+        (y.rem_euclid(height) * width + x.rem_euclid(width)) as u8
+    };
+    let texels: Vec<_> = (0..width * height)
+        .flat_map(|texel| [index(texel % width, texel / width), 255])
+        .collect();
+    let row = (0..=u8::MAX).flat_map(|index| [index, !index, 128, 255]);
+    let colormap = row.collect::<Vec<_>>().repeat(32);
+    let vertices = [
+        quad(0, Shape::Floor, Some(0)),
+        quad(1, Shape::ProjectedFloor, Some(0)),
+    ]
+    .concat();
+    let indices = [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2];
+    let indices = [indices, indices.map(|corner| 4 + corner)].concat();
+    renderer
+        .set_scene(SceneUpload {
+            vertices: &vertices,
+            indices: &indices,
+            materials: &[SceneMaterial {
+                width: width as u32,
+                height: height as u32,
+                texels: &texels,
+                sky_projection: Default::default(),
+                cut_out: false,
+                opacity: 1.0,
+            }],
+            batches: &[SceneBatch {
+                material: 0,
+                first_index: 0,
+                index_count: indices.len() as u32,
+            }],
+            clusters: &[],
+            blend_order: &BlendOrder::default(),
+            plane_heights: &HEIGHTS,
+            sector_lights: &[255],
+            scroll_count: 1,
+            colormap: SceneColormap { rows: 32, pixels: &colormap },
+        })
+        .unwrap();
+    for [across, up] in [[0, 0], [5, -7], [3_000_001, -3_000_002]] {
+        let scroll = [f64::from(across), f64::from(up)];
+        renderer.set_texture_scrolls(&[scroll]).unwrap();
+        for surface in [0, 1] {
+            let middle = surface * SPACING as i32;
+            for [x, z] in [[0, 0], [41, 77], [-100, 13]] {
+                let eye = [(middle + x) as f32 + 0.5, 64.5, z as f32 + 0.5];
+                assert_eq!(
+                    seen_from(&mut renderer, eye, [0.001, -1.0, 0.0]),
+                    Some(index(middle + x + across, z + up)),
+                    "at {x}, {z} of surface {surface}, scrolled by {across}, {up}"
+                );
+            }
+        }
+    }
 }
 
 #[test]

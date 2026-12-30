@@ -17,6 +17,10 @@ use redlink_resources::{
     ResourceStore, WallTextureCatalog,
 };
 use thiserror::Error;
+use tracing::warn;
+
+/// The flat that stands for the sky, which some WADs do not hold.
+const SKY_FLAT: &str = "F_SKY1";
 
 /// A map or its artwork could not be prepared for rendering.
 #[derive(Debug, Error)]
@@ -49,6 +53,7 @@ pub fn build_level_mesh(
     textures: &WallTextureCatalog,
     flats: &FlatCatalog,
 ) -> Result<MapScene, ScenePreparationError> {
+    log_unknown_flats(map, textures, flats);
     let animated = resources.decode_animated_definitions(level.profile())?;
     let switches = resources.decode_switch_pairs(level.profile(), textures)?;
     Ok(build_map_scene(
@@ -58,6 +63,31 @@ pub fn build_level_mesh(
         &TextureRules::with_definitions(animated.as_deref(), switches),
         &surface_traits(level, resources.map_sky(map.name())),
     )?)
+}
+
+/// Logs the names of floors and ceilings that are neither a flat nor a texture.
+fn log_unknown_flats(
+    map: &DecodedMap,
+    textures: &WallTextureCatalog,
+    flats: &FlatCatalog,
+) {
+    let unknown: BTreeSet<_> = map
+        .sectors()
+        .flat_map(|sector| [sector.floor_flat, sector.ceiling_flat])
+        .flatten()
+        .filter(|&name| {
+            name.as_str() != SKY_FLAT
+                && flats.get(name).is_none()
+                && textures.height(name).is_none()
+        })
+        .collect();
+    for flat in unknown {
+        warn!(
+            map = map.name(),
+            %flat,
+            "no such flat; leaving out the floors and ceilings that name it"
+        );
+    }
 }
 
 /// What the lines and sectors of a level can do to its surfaces, and its

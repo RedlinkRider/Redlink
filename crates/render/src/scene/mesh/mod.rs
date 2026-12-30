@@ -10,6 +10,7 @@ mod line_grid;
 mod masked_order;
 mod owner;
 mod partitions;
+mod pictures;
 mod planes;
 mod polygon;
 mod seams;
@@ -25,6 +26,7 @@ use deep_water::DeepWater;
 pub use deep_water::WaterView;
 use faced_sides::faced_sides;
 pub use owner::SurfaceOwner;
+pub(crate) use pictures::Pictures;
 use planes::append_planes;
 use sky::{
     OwnSky, SKY_FLAT, Sky, own_skies, sky_group_tops, sky_texture,
@@ -646,7 +648,7 @@ pub enum SceneError {
     /// A declared wall material is absent from the mounted texture catalog.
     #[error("wall texture {0} is not defined by the mounted resources")]
     MissingWallTexture(LumpName),
-    /// A declared flat material is absent from the mounted flat namespace.
+    /// A flat of the scene is absent from the mounted resources.
     #[error("flat {0} is not defined by the mounted resources")]
     MissingFlat(LumpName),
     /// No seg of a BSP leaf resolves to a sector.
@@ -693,8 +695,7 @@ struct SceneInputs<'a> {
     vertices: &'a [MapVertex],
     sidedefs: &'a [MapSidedef],
     sectors: &'a [MapSector],
-    textures: &'a WallTextureCatalog,
-    flats: &'a FlatCatalog,
+    pictures: Pictures<'a>,
     sky: Option<Sky<'a>>,
     /// Sectors whose planes can move; their spans exist even when empty.
     moving: &'a BTreeSet<usize>,
@@ -760,7 +761,7 @@ impl SceneInputs<'_> {
 ///
 /// Returns [`SceneError`] for a map that is not in Doom's format, or whose
 /// coordinates, subsectors or number of vertices the scene cannot take.
-/// Undefined wall textures are no error: they count as none.
+/// Undefined wall textures and flats are no error: they count as none.
 pub fn build_map_scene(
     map: &DecodedMap,
     textures: &WallTextureCatalog,
@@ -771,10 +772,11 @@ pub fn build_map_scene(
     if map.format() != MapFormat::Doom {
         return Err(SceneError::UnsupportedMapFormat(map.format()));
     }
+    let pictures = Pictures { textures, flats };
     let vertices: Vec<_> = map.vertices().collect();
     let mut sidedefs: Vec<_> = map
         .sidedefs()
-        .map(|side| without_undefined_textures(side, textures))
+        .map(|side| without_undefined_textures(side, pictures))
         .collect();
     let mut sectors: Vec<_> = map.sectors().collect();
     let deep_water = DeepWater::new(
@@ -820,8 +822,7 @@ pub fn build_map_scene(
         vertices: &vertices,
         sidedefs: &sidedefs,
         sectors: &sectors,
-        textures,
-        flats,
+        pictures,
         sky,
         moving: &moving,
         changing_planes: &changing_planes,
@@ -839,8 +840,7 @@ pub fn build_map_scene(
     let plane_materials = add_plane_materials(&inputs, &mut mesh);
     let animations = animation::add_animations(
         &mut mesh.materials,
-        textures,
-        flats,
+        pictures,
         &rules.animations,
     );
     seams::join_seams(
@@ -929,10 +929,11 @@ fn scroll_entries(
 /// store other things there, such as the colors of some ports' line specials.
 fn without_undefined_textures(
     side: MapSidedef,
-    textures: &WallTextureCatalog,
+    pictures: Pictures<'_>,
 ) -> MapSidedef {
-    let defined =
-        |name: Option<LumpName>| name.filter(|&n| textures.get(n).is_some());
+    let defined = |name: Option<LumpName>| {
+        name.filter(|&n| pictures.of_wall(n).is_some())
+    };
     MapSidedef {
         upper: defined(side.upper),
         lower: defined(side.lower),
@@ -1061,7 +1062,7 @@ fn add_plane_materials(
             name,
             inputs.sky,
             None,
-            inputs.flats,
+            inputs.pictures,
         ) else {
             continue;
         };

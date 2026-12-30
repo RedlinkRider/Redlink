@@ -241,6 +241,16 @@ untested.
 A texture name that nothing defines counts as no texture, as in Helion, and the log names it once per map. Maps made for
 other ports store colors there for their own line specials, such as `#00FF00E` in `hg.wad` MAP05.
 
+### Any picture on any surface
+
+As ID24 asks, and Helion does for every WAD, floors and ceilings can show wall textures, and walls can show flats. A
+surface looks among its own kind first (`mesh/pictures.rs`). On a floor or ceiling, a texture is not cut to a power of
+two: it repeats at its full size, one texel for each map unit, counted from the map's origin. `scene.wgsl` takes the size
+from the picture. Transparent texels show palette index 0.
+
+A floor or ceiling whose name is neither is not drawn, and the log names it once per map. The original ends the game
+there (`R_FlatNumForName`), and Redlink refused the map before.
+
 ### Unpegged steps between two skies
 
 Between two sky ceilings, the original (`R_StoreWallRange`) takes the back sector's ceiling for the front one, to draw no

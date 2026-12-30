@@ -114,7 +114,7 @@ pub(super) fn append_line_walls(
         // A press changes a texture of the line's front side only.
         switch_part: front.and_then(|side| {
             switch_part(side.upper, side.middle, side.lower, switches)
-                .filter(|(_, other)| inputs.textures.get(*other).is_some())
+                .filter(|(_, other)| inputs.pictures.of_wall(*other).is_some())
         }),
         pending_switch: None,
         side: line.front,
@@ -312,8 +312,8 @@ impl WallBuilder<'_> {
         name: LumpName,
     ) -> Result<&redlink_resources::IndexedImage, SceneError> {
         self.inputs
-            .textures
-            .get(name)
+            .pictures
+            .of_wall(name)
             .ok_or(SceneError::MissingWallTexture(name))
     }
 
@@ -350,7 +350,7 @@ impl WallBuilder<'_> {
             flat,
             self.inputs.sky,
             self.inputs.own_sky(source.sector),
-            self.inputs.flats,
+            self.inputs.pictures,
         ) else {
             return Ok(());
         };

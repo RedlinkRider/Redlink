@@ -377,11 +377,14 @@ impl ResourceStore {
             .filter(|name| seen.insert(*name))
             .filter_map(|name| {
                 let Some(id) = self.find_latest_patch(name) else {
-                    warn!(
-                        map = map.name(),
-                        texture = %name,
-                        "no such wall texture; drawing the walls without one"
-                    );
+                    // Walls can show flats, which have a catalog of their own.
+                    if self.find(Namespace::Flats, name).is_none() {
+                        warn!(
+                            map = map.name(),
+                            texture = %name,
+                            "no such wall texture; drawing the walls without one"
+                        );
+                    }
                     return None;
                 };
                 let slot = definitions.patches.slot(id);

@@ -7,7 +7,7 @@ use redlink_resources::{
 };
 
 use crate::mesh::{
-    HeightLimit, MapScene, PlaneKind, SceneError, SceneMaterialKind,
+    HeightLimit, MapScene, Pictures, PlaneKind, SceneError, SceneMaterialKind,
     ScenePlane, SceneVertex,
 };
 use crate::{
@@ -172,6 +172,8 @@ impl SceneAssets {
         scene: &MapScene,
         sources: SceneSources<'_>,
     ) -> Result<Self, SceneError> {
+        let pictures =
+            Pictures { textures: sources.textures, flats: sources.flats };
         let materials = scene
             .materials
             .iter()
@@ -181,13 +183,11 @@ impl SceneAssets {
                     | SceneMaterialKind::MaskedWall
                     | SceneMaterialKind::TranslucentWall
                     | SceneMaterialKind::Sky
-                    | SceneMaterialKind::TransferredSky { .. } => sources
-                        .textures
-                        .get(material.name)
+                    | SceneMaterialKind::TransferredSky { .. } => pictures
+                        .of_wall(material.name)
                         .ok_or(SceneError::MissingWallTexture(material.name)),
-                    SceneMaterialKind::Flat => sources
-                        .flats
-                        .get(material.name)
+                    SceneMaterialKind::Flat => pictures
+                        .of_plane(material.name)
                         .ok_or(SceneError::MissingFlat(material.name)),
                 }
                 .map(MaterialTexels::from_image)

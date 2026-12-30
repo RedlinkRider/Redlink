@@ -58,8 +58,7 @@ fn animated_ranges_in_use_bring_all_their_frames() {
     let mut materials = vec![flat_material("FLOOR0"), flat_material("EXTRA")];
     let animations = animation::add_animations(
         &mut materials,
-        &texture_catalog(),
-        &flats,
+        Pictures { textures: &texture_catalog(), flats: &flats },
         &TextureRules::classic().animations,
     );
 
@@ -86,13 +85,41 @@ fn animated_ranges_in_use_bring_all_their_frames() {
     assert!(
         animation::add_animations(
             &mut unused,
-            &texture_catalog(),
-            &flats,
+            Pictures { textures: &texture_catalog(), flats: &flats },
             &TextureRules::classic().animations
         )
         .is_empty()
     );
     assert_eq!(unused.len(), 1);
+}
+
+#[test]
+fn a_range_animates_on_surfaces_of_the_other_kind_too() {
+    let textures = texture_catalog_with(&["SLADRIP1", "SLADRIP3", "NUKAGE3"]);
+    let flats = flat_catalog(&["NUKAGE1", "NUKAGE3"]);
+    let wall = |name| SceneMaterial {
+        kind: SceneMaterialKind::Wall,
+        ..flat_material(name)
+    };
+    let animate = |mut materials: Vec<SceneMaterial>| {
+        animation::add_animations(
+            &mut materials,
+            Pictures { textures: &textures, flats: &flats },
+            &TextureRules::classic().animations,
+        );
+        materials
+    };
+    assert_eq!(
+        animate(vec![wall("NUKAGE1"), flat_material("SLADRIP3")]),
+        [
+            wall("NUKAGE1"),
+            flat_material("SLADRIP3"),
+            flat_material("SLADRIP1"),
+            wall("NUKAGE3"),
+        ]
+    );
+    // On a wall this name is the texture, which has no range.
+    assert_eq!(animate(vec![wall("NUKAGE3")]), [wall("NUKAGE3")]);
 }
 
 #[test]
@@ -321,8 +348,7 @@ fn texture_rules_decide_what_animates_how_fast_and_which_pairs_switch() {
     let mut materials = vec![flat_material("GLOW1"), flat_material("NUKAGE1")];
     let animations = animation::add_animations(
         &mut materials,
-        &texture_catalog(),
-        &flats,
+        Pictures { textures: &texture_catalog(), flats: &flats },
         &[stopped, range],
     );
     // Only the listed range animates, and one without a frame time is

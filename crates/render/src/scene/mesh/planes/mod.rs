@@ -2,7 +2,7 @@
 
 use glam::Vec3;
 use redlink_resources::{
-    DecodedMap, FlatCatalog, LumpName, MapLinedef, MapSeg, MapVertex,
+    DecodedMap, LumpName, MapLinedef, MapSeg, MapVertex,
     resolve_base_subsector_sector,
 };
 
@@ -24,10 +24,10 @@ use super::leaves::{
 use super::polygon::{centroid, polygon_area, polygon_is_strictly_convex};
 use super::sector_lines::SectorLines;
 use super::{
-    HeightLimit, OwnSky, PlaneKind, SKY_FLAT, SceneDiagnostics, SceneError,
-    SceneInputs, SceneMaterial, SceneMaterialKind, ScenePlane, ScenePlaneBatch,
-    SceneVertex, Sky, SurfaceKind, SurfaceOwner, TextureScroll, VertexHeight,
-    VertexLight, finite_f32,
+    HeightLimit, OwnSky, Pictures, PlaneKind, SKY_FLAT, SceneDiagnostics,
+    SceneError, SceneInputs, SceneMaterial, SceneMaterialKind, ScenePlane,
+    ScenePlaneBatch, SceneVertex, Sky, SurfaceKind, SurfaceOwner,
+    TextureScroll, VertexHeight, VertexLight, finite_f32,
 };
 
 /// Appends the floor and ceiling of every BSP leaf.
@@ -303,7 +303,7 @@ impl<'a> PlaneBuilder<'a> {
         part: &ShownPart<'_>,
         mesh: &mut MeshBuffers,
     ) -> Result<(), SceneError> {
-        let &SceneInputs { sectors, flats, sky, .. } = self.inputs;
+        let &SceneInputs { sectors, pictures, sky, .. } = self.inputs;
         let Some(sector) = sectors.get(plane.sector) else { return Ok(()) };
         let (height, flat) = match plane.kind {
             PlaneKind::Floor => (sector.floor_height, sector.floor_flat),
@@ -311,9 +311,10 @@ impl<'a> PlaneBuilder<'a> {
         };
         let Some(flat) = flat else { return Ok(()) };
         let own_sky = self.inputs.own_sky(plane.sector);
-        let drawn = match changing_plane_material(flat, sky, own_sky, flats) {
+        let drawn = match changing_plane_material(flat, sky, own_sky, pictures)
+        {
             Some(material) if changing => Some((material, SurfaceKind::Plane)),
-            _ => plane_surface(flat, plane.kind, sky, own_sky, flats)?,
+            _ => plane_surface(flat, plane.kind, sky, own_sky, pictures),
         };
         let Some((material, surface)) = drawn else { return Ok(()) };
         // A sky ceiling is drawn at its group's highest ceiling.
@@ -366,38 +367,39 @@ pub(super) fn changing_plane_material(
     flat: LumpName,
     sky: Option<Sky<'_>>,
     own_sky: Option<&OwnSky>,
-    flats: &FlatCatalog,
+    pictures: Pictures<'_>,
 ) -> Option<SceneMaterial> {
     if let Some(sky) = sky.filter(|sky| sky.flat == flat) {
         let of_map =
             SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Sky };
         return Some(own_sky.map_or(of_map, |own| own.material));
     }
-    flats.get(flat)?;
+    pictures.of_plane(flat)?;
     Some(SceneMaterial { name: flat, kind: SceneMaterialKind::Flat })
 }
 
 /// Material and surface kind of a plane drawn with `flat`, or `None` when
-/// the plane is not drawn: an open-sky ceiling without a sky texture.
+/// the plane is not drawn: an open-sky ceiling without a sky texture, or a
+/// flat that no WAD has.
 pub(super) fn plane_surface(
     flat: LumpName,
     kind: PlaneKind,
     sky: Option<Sky<'_>>,
     own_sky: Option<&OwnSky>,
-    flats: &FlatCatalog,
-) -> Result<Option<(SceneMaterial, SurfaceKind)>, SceneError> {
+    pictures: Pictures<'_>,
+) -> Option<(SceneMaterial, SurfaceKind)> {
     if let Some(sky) = sky.filter(|sky| sky.flat == flat) {
         let of_map =
             SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Wall };
         let material = own_sky.map_or(of_map, |own| own.material);
-        return Ok(Some((material, SurfaceKind::Sky)));
+        return Some((material, SurfaceKind::Sky));
     }
     if kind == PlaneKind::Ceiling && flat.as_str() == SKY_FLAT {
-        return Ok(None);
+        return None;
     }
-    flats.get(flat).ok_or(SceneError::MissingFlat(flat))?;
+    pictures.of_plane(flat)?;
     let material = SceneMaterial { name: flat, kind: SceneMaterialKind::Flat };
-    Ok(Some((material, SurfaceKind::Plane)))
+    Some((material, SurfaceKind::Plane))
 }
 
 /// A floor or ceiling as drawn in one subsector.

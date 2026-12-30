@@ -3,10 +3,10 @@
 //! The animated ranges and their frame time are facts from id Software's
 //! released Doom source (`p_spec.c`, GPL-2.0); no code is copied.
 
-use redlink_resources::{FlatCatalog, LumpName, WallTextureCatalog};
+use redlink_resources::LumpName;
 
 use super::buffers::material_index;
-use super::{SceneMaterial, SceneMaterialKind};
+use super::{Pictures, SceneMaterial, SceneMaterialKind};
 
 /// Every classic animation shows a frame for 8 tics.
 const CLASSIC_FRAME_SECONDS: f64 = 8.0 / 35.0;
@@ -128,8 +128,7 @@ fn animation_step(level_seconds: f64, seconds_per_frame: f64) -> usize {
 /// missing members, so every frame is available to the renderer.
 pub(super) fn add_animations(
     materials: &mut Vec<SceneMaterial>,
-    textures: &WallTextureCatalog,
-    flats: &FlatCatalog,
+    pictures: Pictures<'_>,
     ranges: &[AnimatedRange],
 ) -> Vec<SceneAnimation> {
     let mut animations = Vec::new();
@@ -142,9 +141,9 @@ pub(super) fn add_animations(
             SceneMaterialKind::Wall
             | SceneMaterialKind::MaskedWall
             | SceneMaterialKind::TranslucentWall => {
-                textures.sequence(first, last)
+                pictures.textures.sequence(first, last)
             }
-            SceneMaterialKind::Flat => flats.sequence(first, last),
+            SceneMaterialKind::Flat => pictures.flats.sequence(first, last),
             SceneMaterialKind::Sky
             | SceneMaterialKind::TransferredSky { .. } => None,
         };
@@ -154,7 +153,8 @@ pub(super) fn add_animations(
         else {
             continue;
         };
-        // A wall range animates every use of its textures.
+        // A range animates every use of its members: on surfaces of the other
+        // kind, only those without a namesake there.
         let kinds: &[SceneMaterialKind] = if kind == SceneMaterialKind::Wall {
             &[
                 SceneMaterialKind::Wall,
@@ -162,13 +162,28 @@ pub(super) fn add_animations(
                 SceneMaterialKind::TranslucentWall,
                 SceneMaterialKind::TransferredSky { mirrored: false },
                 SceneMaterialKind::TransferredSky { mirrored: true },
+                SceneMaterialKind::Flat,
             ]
         } else {
-            &[kind]
+            &[
+                SceneMaterialKind::Flat,
+                SceneMaterialKind::Wall,
+                SceneMaterialKind::MaskedWall,
+                SceneMaterialKind::TranslucentWall,
+            ]
         };
+        let of_flats = kind == SceneMaterialKind::Flat;
         for &kind in kinds {
+            let on_plane = kind == SceneMaterialKind::Flat;
             let used = names.iter().any(|name| {
-                materials.contains(&SceneMaterial { name: *name, kind })
+                let hidden = on_plane != of_flats
+                    && if on_plane {
+                        pictures.flats.get(*name).is_some()
+                    } else {
+                        pictures.textures.height(*name).is_some()
+                    };
+                !hidden
+                    && materials.contains(&SceneMaterial { name: *name, kind })
             });
             if !used {
                 continue;

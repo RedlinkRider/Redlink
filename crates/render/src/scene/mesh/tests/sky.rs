@@ -57,25 +57,29 @@ fn sky_sector(ceiling_height: i32) -> MapSector {
 #[test]
 fn sky_flats_become_sky_surfaces_and_stay_empty_without_a_texture() {
     let sky = fixture_sky(&[]);
-    let flats = FlatCatalog::default();
+    let (textures, flats) = (texture_catalog(), flat_catalog(&["FLOOR0"]));
+    let pictures = Pictures { textures: &textures, flats: &flats };
     let sky_material =
         SceneMaterial { name: sky.texture, kind: SceneMaterialKind::Wall };
     for kind in [PlaneKind::Floor, PlaneKind::Ceiling] {
         assert_eq!(
-            plane_surface(sky.flat, kind, Some(sky), None, &flats),
-            Ok(Some((sky_material, SurfaceKind::Sky)))
+            plane_surface(sky.flat, kind, Some(sky), None, pictures),
+            Some((sky_material, SurfaceKind::Sky))
         );
     }
     assert_eq!(
-        plane_surface(sky.flat, PlaneKind::Ceiling, None, None, &flats),
-        Ok(None)
+        plane_surface(sky.flat, PlaneKind::Ceiling, None, None, pictures),
+        None
     );
-    // An ordinary flat is still required to exist.
-    let other = LumpName::parse("FLOOR0").unwrap();
-    assert_eq!(
-        plane_surface(other, PlaneKind::Floor, Some(sky), None, &flats),
-        Err(SceneError::MissingFlat(other))
-    );
+    // A wall texture can be on a plane too; a name nothing has is no flat.
+    for (name, found) in [("FLOOR0", true), ("WALLA", true), ("NONE", false)] {
+        let name = LumpName::parse(name).unwrap();
+        let material = SceneMaterial { name, kind: SceneMaterialKind::Flat };
+        assert_eq!(
+            plane_surface(name, PlaneKind::Floor, Some(sky), None, pictures),
+            found.then_some((material, SurfaceKind::Plane))
+        );
+    }
 }
 
 #[test]
@@ -195,12 +199,12 @@ fn sky_closes_the_gap_above_everything_that_bounds_a_sky_sector() {
 #[test]
 fn mutable_sky_floor_has_a_material_distinct_from_the_same_wall_texture() {
     let sky = fixture_sky(&[]);
-    let flats = FlatCatalog::default();
+    let (textures, flats) = (texture_catalog(), FlatCatalog::default());
     let sky_projection = crate::mesh::planes::changing_plane_material(
         sky.flat,
         Some(sky),
         None,
-        &flats,
+        Pictures { textures: &textures, flats: &flats },
     );
     assert_eq!(
         sky_projection,
@@ -358,11 +362,17 @@ fn every_sky_surface_of_a_sector_shows_the_sky_of_its_own() {
         assert_eq!(vertex.scroll, own[&0].scroll);
     }
 
-    let (sky, flats) = (inputs.sky.unwrap(), FlatCatalog::default());
+    let sky = inputs.sky.unwrap();
     for kind in [PlaneKind::Floor, PlaneKind::Ceiling] {
         assert_eq!(
-            plane_surface(sky.flat, kind, Some(sky), sky.own(0), &flats),
-            Ok(Some((own[&0].material, SurfaceKind::Sky)))
+            plane_surface(
+                sky.flat,
+                kind,
+                Some(sky),
+                sky.own(0),
+                inputs.pictures
+            ),
+            Some((own[&0].material, SurfaceKind::Sky))
         );
     }
 }
