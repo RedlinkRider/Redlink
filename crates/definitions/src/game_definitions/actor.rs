@@ -123,7 +123,7 @@ pub struct ActorDefinition {
     pub flags: ActorFlags,
     /// [Number](super::GameDefinitions::thing) of the thing it leaves where
     /// it dies.
-    pub drop_item: Option<u16>,
+    pub drop_item: Option<u32>,
     /// Where each thing it can do starts in the states.
     pub states: FirstStates,
     /// The sounds it makes.

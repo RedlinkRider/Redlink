@@ -199,7 +199,8 @@ fn things() -> Slots<ActorDefinition> {
 /// The classes without a thing number.
 pub(super) fn others(things: &Slots<ActorDefinition>) -> Vec<ActorDefinition> {
     let rocket = ActorClass::Rocket.thing_number();
-    let rocket = rocket.and_then(|number| things.get(number.into()));
+    let rocket =
+        rocket.and_then(|number| things.get(usize::try_from(number).ok()?));
     // The first two are only ever held.
     [ActorClass::Fist, ActorClass::Pistol]
         .map(ActorDefinition::empty)
@@ -210,11 +211,11 @@ pub(super) fn others(things: &Slots<ActorDefinition>) -> Vec<ActorDefinition> {
 
 /// The thing number of each editor number. The first thing with an editor
 /// number has it, as in `P_SpawnMapThing`.
-pub(super) fn map_things(things: &Slots<ActorDefinition>) -> HashMap<u16, u16> {
+pub(super) fn map_things(things: &Slots<ActorDefinition>) -> HashMap<u16, u32> {
     let mut numbers = HashMap::new();
     for (number, thing) in things.iter() {
         if let Some(editor_number) = thing.editor_number
-            && let Ok(number) = u16::try_from(number)
+            && let Ok(number) = u32::try_from(number)
         {
             numbers.entry(editor_number).or_insert(number);
         }

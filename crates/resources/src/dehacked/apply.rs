@@ -120,8 +120,8 @@ impl Block {
         match &self.kind {
             &BlockKind::Thing(number) => {
                 let missing = |known| absent(known, format!("thing {number}"));
-                let number =
-                    u16::try_from(number).map_err(|_| missing(false))?;
+                let number: u32 =
+                    u16::try_from(number).map_err(|_| missing(false))?.into();
                 let known =
                     GameDefinitions::builtin().thing_or_new(number).is_some();
                 let mut thing =

@@ -174,7 +174,8 @@ fn every_named_class_has_the_number_of_its_thing() {
     let game = GameDefinitions::builtin();
     assert_eq!(game.things.iter().count(), 144);
     for (number, thing) in game.things.iter() {
-        assert_eq!(thing.class.thing_number().map(usize::from), Some(number));
+        let own = thing.class.thing_number();
+        assert_eq!(own, u32::try_from(number).ok());
         assert_eq!(game.actor(thing.class), thing);
     }
     for class in

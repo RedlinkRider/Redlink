@@ -101,7 +101,7 @@ impl RuntimeLevel {
         angle: f64,
     ) -> Option<ActorId> {
         let game = self.definitions();
-        let definition = game.thing(u16::try_from(number).ok()?)?;
+        let definition = game.thing(number.cast_unsigned())?;
         let state =
             ActorState::enter(game, definition.class, StateLabel::Spawn)?
                 .with_fast_monsters(self.fast_monsters());

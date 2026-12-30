@@ -9,7 +9,7 @@ use redlink_definitions::actors::{ActionFunction, ActorClass};
 const UNIT: i32 = 0x1_0000;
 
 fn number(class: ActorClass) -> i32 {
-    i32::from(class.thing_number().unwrap())
+    class.thing_number().unwrap().cast_signed()
 }
 
 fn other_than(level: &RuntimeLevel, id: ActorId) -> RuntimeActor {

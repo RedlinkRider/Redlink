@@ -7,7 +7,7 @@ const IMP: u16 = 3001;
 const DEMON: u16 = 3002;
 const BARREL: u16 = 2035;
 /// Of an imp's fireball.
-const BALL: u16 = 32;
+const BALL: u32 = 32;
 
 fn point(x: f64, y: f64) -> MapPoint {
     MapPoint { x, y }
@@ -20,7 +20,7 @@ fn player_at(x: f64) -> Option<SightBody> {
 /// Changes the thing numbered `number` as a patch would.
 fn patch(
     level: &mut RuntimeLevel,
-    number: u16,
+    number: u32,
     change: impl FnOnce(&mut ActorDefinition),
 ) {
     level.patch_test_definitions(|game: &mut GameDefinitions| {

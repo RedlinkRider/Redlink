@@ -152,7 +152,7 @@ impl GameDefinitions {
     /// The thing with this number, or how a [new one](Self::takes_new_numbers)
     /// starts out. `None` if there can be none, as for 0.
     #[must_use]
-    pub fn thing_or_new(&self, number: u16) -> Option<ActorDefinition> {
+    pub fn thing_or_new(&self, number: u32) -> Option<ActorDefinition> {
         let extends = number > 0 && self.takes_new_numbers();
         let new = || ActorDefinition::empty(ActorClass::Thing(number));
         self.thing(number).copied().or_else(|| extends.then(new))

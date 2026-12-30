@@ -153,7 +153,7 @@ pub enum ActorClass {
     DoomPlayer,
     /// A thing that Redlink's rules never name, such as a torch, by its
     /// number in DeHackEd.
-    Thing(u16),
+    Thing(u32),
 }
 
 impl ActorClass {
@@ -179,7 +179,7 @@ impl ActorClass {
     /// assert_eq!(ActorClass::Fist.thing_number(), None);
     /// ```
     #[must_use]
-    pub const fn thing_number(self) -> Option<u16> {
+    pub const fn thing_number(self) -> Option<u32> {
         Some(match self {
             Self::ZombieMan => 2,
             Self::ShotgunGuy => 3,

@@ -60,7 +60,7 @@ fn every_bullet_does_its_damage() {
 #[test]
 fn a_missile_seeks_whom_the_player_aims_at() {
     let (mut level, id, player) = facing(300.0);
-    let rocket = i32::from(ActorClass::Rocket.thing_number().unwrap());
+    let rocket = ActorClass::Rocket.thing_number().unwrap().cast_signed();
     // From 8 units to the right of a player who faces west, which is north.
     let course = arguments(&[rocket, 0, 0, 8 * UNIT]);
     let action = ActionFunction::WeaponProjectile;
@@ -76,7 +76,7 @@ fn a_missile_seeks_whom_the_player_aims_at() {
 fn a_missile_with_no_one_to_aim_at_seeks_nothing() {
     let (mut level, id, mut player) = facing(300.0);
     player.aim = (0.0, 0.0);
-    let rocket = i32::from(ActorClass::Rocket.thing_number().unwrap());
+    let rocket = ActorClass::Rocket.thing_number().unwrap().cast_signed();
     let action = ActionFunction::WeaponProjectile;
     level.custom_player_attack(player, action, arguments(&[rocket]));
     let missile = level.actors().find(|it| it.id() != id).unwrap();

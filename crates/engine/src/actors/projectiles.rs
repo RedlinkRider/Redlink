@@ -125,7 +125,7 @@ impl RuntimeLevel {
         &self,
         number: Option<i32>,
     ) -> Option<ActorClass> {
-        let thing = self.definitions().thing(u16::try_from(number?).ok()?);
+        let thing = self.definitions().thing(number?.cast_unsigned());
         thing.map(|thing| thing.class)
     }
 

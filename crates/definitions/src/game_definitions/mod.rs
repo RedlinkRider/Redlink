@@ -217,7 +217,7 @@ pub struct GameDefinitions {
     /// The few classes without a [thing number](ActorClass::thing_number).
     others: Vec<ActorDefinition>,
     /// The thing number that map things of each editor number have.
-    map_things: HashMap<u16, u16>,
+    map_things: HashMap<u16, u32>,
     /// By kind, in the order of [`AmmoType::ALL`].
     ammunition: Vec<AmmoDefinition>,
     /// By weapon, in the order of [`WeaponType::ALL`].
@@ -359,8 +359,8 @@ impl GameDefinitions {
     /// The thing with this number, as in DeHackEd's `Thing` blocks; the first
     /// is 1. See the [example](Self::replace_thing).
     #[must_use]
-    pub fn thing(&self, number: u16) -> Option<&ActorDefinition> {
-        self.things.get(number.into())
+    pub fn thing(&self, number: u32) -> Option<&ActorDefinition> {
+        self.things.get(usize::try_from(number).ok()?)
     }
 
     /// Changes the thing with this number to `thing`, for its map things as
@@ -379,9 +379,11 @@ impl GameDefinitions {
     /// assert_eq!(game.map_thing(3_004), None);
     /// # Ok::<(), &'static str>(())
     /// ```
-    pub fn replace_thing(&mut self, number: u16, thing: ActorDefinition) {
-        if self.thing_or_new(number).is_some() {
-            self.things.set(number.into(), thing);
+    pub fn replace_thing(&mut self, number: u32, thing: ActorDefinition) {
+        if self.thing_or_new(number).is_some()
+            && let Ok(index) = usize::try_from(number)
+        {
+            self.things.set(index, thing);
             self.others = read::others(&self.things);
             self.map_things = read::map_things(&self.things);
         }
@@ -928,7 +930,7 @@ impl GameDefinitions {
                 _ => None,
             };
             let thing = number
-                .and_then(|number| self.thing(u16::try_from(number).ok()?))
+                .and_then(|number| self.thing(number.cast_unsigned()))
                 .map(|thing| thing.class);
             for spawned in action
                 .into_iter()

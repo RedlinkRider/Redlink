@@ -91,7 +91,7 @@ fn turn_adds_to_the_angle_and_face_sets_it() {
 #[test]
 fn spawn_brings_the_numbered_thing_at_its_height() {
     let imp = ActorClass::DoomImp;
-    let number = i32::from(imp.thing_number().unwrap());
+    let number = imp.thing_number().unwrap().cast_signed();
     let (mut level, id) = acting(ActionFunction::Spawn, [number, 24], 10);
     run(&mut level, id, None);
     let brought = level.actors().find(|it| it.id() != id).unwrap();

@@ -262,7 +262,7 @@ impl RuntimeLevel {
 
     /// Leaves the thing numbered `item` on the floor beneath the killed actor
     /// `id`, marked as dropped. Source: `P_KillMobj`.
-    fn spawn_drop_item(&mut self, id: ActorId, item: u16) {
+    fn spawn_drop_item(&mut self, id: ActorId, item: u32) {
         let game = self.definitions();
         let Some(definition) = game.thing(item) else { return };
         let Some(state) =
