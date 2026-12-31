@@ -78,8 +78,9 @@ impl Renderer<'_> {
         self.light = light;
     }
 
-    /// Sets Redlink's view-size step, clamped to 2..=12. Steps 11 and 12 fill
-    /// the surface, with different HUD visibility.
+    /// Sets Redlink's view-size step, at least 2. From 11 on the view fills the
+    /// surface, or what [a status bar](Self::set_status_bar_height) leaves of
+    /// it, and the steps only tell the application which HUD to show.
     ///
     /// The view settings together:
     ///
@@ -115,7 +116,7 @@ impl Renderer<'_> {
     /// }
     /// ```
     pub fn set_screen_blocks(&mut self, blocks: u8) {
-        let blocks = blocks.clamp(2, 12);
+        let blocks = blocks.max(2);
         if blocks != self.screen_blocks {
             self.screen_blocks = blocks;
             self.hall_of_mirrors.forget();

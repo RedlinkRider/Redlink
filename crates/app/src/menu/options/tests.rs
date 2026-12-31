@@ -48,9 +48,11 @@ fn sliders_step_with_the_arrows_and_enter_steps_right() {
         menu.key(KeyCode::Enter),
         Some(MenuAction::ChangeMouseSensitivity { faster: true })
     );
-    assert_eq!(next_screen_blocks(12, false), 11);
-    assert_eq!(next_screen_blocks(11, true), 11);
-    assert_eq!(next_screen_blocks(2, true), 3);
+    assert_eq!(next_screen_blocks(12, false, 11), 11);
+    assert_eq!(next_screen_blocks(11, true, 11), 11);
+    assert_eq!(next_screen_blocks(2, true, 11), 3);
+    // A WAD with more status bars has larger sizes.
+    assert_eq!(next_screen_blocks(12, true, 14), 13);
     menu.options.screen_blocks = 12;
     menu.options.mouse_sensitivity = 9;
     assert_eq!(

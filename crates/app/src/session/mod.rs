@@ -34,7 +34,7 @@ use redlink_resources::{LumpName, ResourceStore};
 use intermission::SessionState;
 use messages::GameMessages;
 use overlay_text::OverlayText;
-use status_bars::StatusBars;
+use status_bars::{LARGEST_VIEW_SIZE, StatusBars};
 
 /// CPU time spent running game tics and building world sprites.
 #[cfg(feature = "devtools")]
@@ -585,11 +585,33 @@ impl Session {
         renderer: &mut Renderer<'_>,
         direction: i16,
     ) {
+        let largest = i16::from(self.largest_view_size());
         let blocks = (i16::from(renderer.screen_blocks()) + direction)
-            .clamp(2, 12) as u8;
+            .clamp(2, largest) as u8;
+        self.set_view_size(renderer, blocks);
+    }
+
+    fn set_view_size(&mut self, renderer: &mut Renderer<'_>, blocks: u8) {
         renderer.set_screen_blocks(blocks);
         if let Some(menu) = &mut self.menu {
             menu.show_hud_size(blocks);
+        }
+    }
+
+    /// The largest view size: more than usual with a WAD that has more than
+    /// three status bars.
+    fn largest_view_size(&self) -> u8 {
+        let resources = self.resources.as_deref();
+        resources.map_or(LARGEST_VIEW_SIZE, status_bars::largest_view_size)
+    }
+
+    /// The largest view size that the menus lead to. Theirs ends before the
+    /// one without a HUD, but a WAD may show a bar there, too.
+    pub(super) fn largest_menu_view_size(&self) -> u8 {
+        let resources = self.resources.as_deref();
+        match resources.and_then(ResourceStore::status_bars) {
+            Some(_) => self.largest_view_size(),
+            None => LARGEST_VIEW_SIZE - 1,
         }
     }
 
@@ -621,8 +643,8 @@ impl Session {
 
     /// Steps the view size up, wrapping from the largest to the smallest.
     pub(super) fn cycle_view_size(&mut self, renderer: &mut Renderer<'_>) {
-        let direction = if renderer.screen_blocks() >= 12 { -10 } else { 1 };
-        self.change_view_size(renderer, direction);
+        let largest = renderer.screen_blocks() >= self.largest_view_size();
+        self.change_view_size(renderer, if largest { i16::MIN / 2 } else { 1 });
     }
 
     /// Updates the right-aligned FPS overlay without changing its anchor.
@@ -668,6 +690,12 @@ impl Session {
         // use the state produced by this update.
         self.advance_status_face();
         let map_open = self.map_open();
+        // The size can come from a game with more status bars than this one.
+        if self.resources.is_some()
+            && renderer.screen_blocks() > self.largest_view_size()
+        {
+            self.set_view_size(renderer, LARGEST_VIEW_SIZE);
+        }
         renderer.set_status_bar_height(
             self.status_bar_height(renderer.screen_blocks()),
         );

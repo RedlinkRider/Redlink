@@ -19,6 +19,7 @@ invertmouse 0
 # Show the messages at the top of the screen.
 show_messages 1
 # The view size, 2 to 12: 10 fills the screen above the status bar, 11 and 12 fill the whole screen.
+# A WAD with more than three status bars has larger sizes, too; without it they count as 12.
 screenblocks 10
 # The gamma correction level, 0 to 4.
 usegamma 0

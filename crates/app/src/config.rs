@@ -120,7 +120,7 @@ impl Config {
             "invertmouse" => set_flag(&mut self.settings.invert_mouse),
             "show_messages" => set_flag(&mut self.settings.show_messages),
             "screenblocks" => {
-                number(2..=12).map(|value| self.screen_blocks = value)
+                number(2..=99).map(|value| self.screen_blocks = value)
             }
             "usegamma" => number(0..=4).map(|value| self.gamma = value),
             "redlink_always_allow_fists" => {

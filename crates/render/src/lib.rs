@@ -333,7 +333,8 @@ pub struct Renderer<'window> {
     depth_target: DepthTarget,
     configured: bool,
     /// View size: 2..=10 reserves a border and status area, 11 shows the
-    /// fullscreen HUD over a full view, and 12 hides the HUD.
+    /// fullscreen HUD over a full view, 12 hides the HUD, and the larger ones
+    /// show further status bars of a WAD.
     screen_blocks: u8,
     /// Rows of 200 below the view, if not those of Doom's status bar.
     status_bar_height: Option<u8>,

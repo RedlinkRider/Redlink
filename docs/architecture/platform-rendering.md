@@ -184,7 +184,7 @@ A successful build does not establish that a layout is readable or free of colli
   `redlink.cfg`. The other rows repeat the keys the window, automap and menus handle. It leaves out the free-flight
   camera, automap panning and menu hotkeys. Left, Right and
   Enter change a setting, which is saved in [`redlink.cfg`](../redlink.cfg.example). Screen size spans view sizes 3 to
-  11, and mouse sensitivity 0 to 9 scales mouse motion by `(sensitivity + 5) / 10`, so the default of 5 leaves it
+  11, or with a WAD's own status bars up to 12 and one more for each bar after the third, and mouse sensitivity 0 to 9 scales mouse motion by `(sensitivity + 5) / 10`, so the default of 5 leaves it
   unchanged. The classic Options page (`OptionsDef`) is kept in the code but not shown. Its detail level only exists as
   F5, which reports `DETAILHI` or `DETAILLO` without changing the view. End Game asks with `ENDGAME` and, on Y, leaves
   the level, intermission or finale for the title screen with a wipe; outside a game it does nothing, as with `usergame`

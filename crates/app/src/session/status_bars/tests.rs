@@ -1,9 +1,9 @@
 use redlink_resources::{LumpName, ResourceStore};
 
-use super::StatusBars;
+use super::{StatusBars, largest_view_size};
 use crate::screen::ScreenPictures;
 
-fn status_bars(bars: &str) -> Option<StatusBars> {
+fn resources(bars: &str) -> ResourceStore {
     let lump = format!(
         r#"{{"type": "statusbar", "version": "1.0.0",
         "data": {{"statusbars": [{bars}]}}}}"#
@@ -16,6 +16,11 @@ fn status_bars(bars: &str) -> Option<StatusBars> {
     wad.extend(b"SBARDEF\0");
     let mut resources = ResourceStore::new();
     resources.mount_wad_bytes("bars.wad", wad).unwrap();
+    resources
+}
+
+fn status_bars(bars: &str) -> Option<StatusBars> {
+    let resources = resources(bars);
     let map = LumpName::parse("MAP01").unwrap();
     StatusBars::new(&resources, &ScreenPictures::default(), map)
 }
@@ -29,4 +34,14 @@ fn each_view_size_from_10_on_has_a_bar_of_its_own() {
     let heights = [2, 10, 11, 12, 13].map(|size| bars.height(size));
     assert_eq!(heights, [Some(40), Some(40), Some(0), Some(200), None]);
     assert!(status_bars("").is_none());
+}
+
+#[test]
+fn the_fourth_bar_adds_a_view_size() {
+    let largest = |count| {
+        largest_view_size(&resources(
+            &vec![r#"{"height": 32}"#; count].join(","),
+        ))
+    };
+    assert_eq!([0, 1, 3, 4, 27].map(largest), [12, 12, 12, 13, 36]);
 }

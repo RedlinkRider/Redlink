@@ -883,14 +883,15 @@ fn compatibility_description(option: CompatibilityOption) -> &'static str {
     }
 }
 
-/// The view size one slider step from `blocks`, kept within the slider.
-pub(crate) fn next_screen_blocks(blocks: u8, larger: bool) -> u8 {
+/// The view size one slider step from `blocks`, kept within the slider, which
+/// ends at `largest`.
+pub(crate) fn next_screen_blocks(blocks: u8, larger: bool, largest: u8) -> u8 {
     let step = if larger {
         blocks.saturating_add(1)
     } else {
         blocks.saturating_sub(1)
     };
-    step.clamp(*SCREEN_BLOCKS.start(), *SCREEN_BLOCKS.end())
+    step.clamp(*SCREEN_BLOCKS.start(), largest)
 }
 
 /// The gamma correction level one step from `level`, wrapping at both ends.

@@ -13,6 +13,16 @@ use super::hud_values::status_bar::{FoundCounts, MapFacts, status_bar_values};
 
 /// The largest view size at which the first bar shows.
 const FIRST_BAR_SIZE: u8 = 10;
+/// The largest view size without a WAD's own bars.
+pub(super) const LARGEST_VIEW_SIZE: u8 = 12;
+
+/// The largest view size with the mounted WADs. The bars after the third one
+/// have sizes above the usual ones.
+pub(super) fn largest_view_size(resources: &ResourceStore) -> u8 {
+    let bars = resources.status_bars().map_or(0, |it| it.bars.len());
+    let last = usize::from(FIRST_BAR_SIZE - 1) + bars;
+    u8::try_from(last).unwrap_or(u8::MAX).clamp(LARGEST_VIEW_SIZE, 99)
+}
 
 /// The status bars of the last mounted `SBARDEF` lump on a map.
 pub(super) struct StatusBars {

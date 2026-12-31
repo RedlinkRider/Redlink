@@ -625,8 +625,9 @@ impl WindowSession {
             }
             MenuAction::ChangeScreenSize { larger } => {
                 let blocks = self.renderer.screen_blocks();
-                let direction = i16::from(next_screen_blocks(blocks, larger))
-                    - i16::from(blocks);
+                let largest = self.session.largest_menu_view_size();
+                let next = next_screen_blocks(blocks, larger, largest);
+                let direction = i16::from(next) - i16::from(blocks);
                 self.session.change_view_size(&mut self.renderer, direction);
             }
         }
