@@ -10,9 +10,15 @@ use crate::json_lump::{JsonLump, JsonLumpError, Object};
 use crate::{Namespace, ResourceStore};
 use reader::{Reader, flag, optional_name};
 
+mod elements;
 mod reader;
 #[cfg(test)]
 mod tests;
+
+pub use elements::{
+    StatusBarAlign, StatusBarAlignment, StatusBarElement, StatusBarElementKind,
+    StatusBarFrame, StatusBarNumber,
+};
 
 /// The status bars of a WAD and the fonts they use.
 #[derive(Clone, Debug, PartialEq)]
@@ -58,6 +64,8 @@ pub struct StatusBar {
     pub fullscreen: bool,
     /// The flat beside a bar on wide screens, if not the game's own.
     pub flat: Option<LumpName>,
+    /// What it shows, from back to front.
+    pub elements: Vec<StatusBarElement>,
 }
 
 impl ResourceStore {
@@ -154,5 +162,6 @@ fn status_bar<'a>(
             .ok_or("`height` needs a number from 0 to 200")?,
         fullscreen: flag(bar, "fullscreenrender")?,
         flat: optional_name(bar, "fillflat")?,
+        elements: reader.elements(bar),
     })
 }

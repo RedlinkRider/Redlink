@@ -80,7 +80,11 @@ pub use redlink_definitions::{
     MapThing, MapVertex, classic_switch_pairs, resolve_base_subsector_sector,
     switch_pair,
 };
-pub use sbardef::{GlyphSpacing, StatusBar, StatusBarFont, StatusBars};
+pub use sbardef::{
+    GlyphSpacing, StatusBar, StatusBarAlign, StatusBarAlignment,
+    StatusBarElement, StatusBarElementKind, StatusBarFont, StatusBarFrame,
+    StatusBarNumber, StatusBars,
+};
 pub use skydefs::{SkyDefinition, SkyDefinitions, SkyFire, SkyKind, SkyLayer};
 pub use store::{
     MountId, Namespace, ResourceError, ResourceId, ResourceInfo, ResourceStore,

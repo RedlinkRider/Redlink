@@ -94,6 +94,15 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// The whole number in the field `key`, or 0 without the field.
+pub(super) fn integer(fields: &Object, key: &str) -> Result<i32, String> {
+    let integer = match fields.get(key) {
+        None | Some(Value::Null) => Some(0),
+        Some(value) => value.as_i64().and_then(|it| i32::try_from(it).ok()),
+    };
+    integer.ok_or_else(|| format!("`{key}` needs a whole number"))
+}
+
 /// The switch in the field `key`, which is off without the field.
 pub(super) fn flag(fields: &Object, key: &str) -> Result<bool, String> {
     match fields.get(key) {

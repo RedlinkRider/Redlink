@@ -1,9 +1,32 @@
-use super::{GlyphSpacing, read};
+use super::{
+    GlyphSpacing, StatusBarAlign, StatusBarElementKind, StatusBarFrame,
+    StatusBarNumber, StatusBars, read,
+};
 use crate::tests::wad;
 use crate::{LumpName, ResourceStore};
 
 fn name(name: &str) -> LumpName {
     LumpName::parse(name).unwrap()
+}
+
+/// A lump with a font on line 2 and one bar, whose elements start on line 4.
+fn lump(elements: &str) -> String {
+    format!(
+        "{{\"type\": \"statusbar\", \"version\": \"1.0.0\", \"data\": {{\n\
+         \"numberfonts\": [{{\"name\": \"Red\", \"type\": 0, \"stem\": \"STT\"}}],\n\
+         \"statusbars\": [{{\"height\": 32, \"children\": [\n{elements}\n]}}]}}}}"
+    )
+}
+
+fn read_elements(elements: &[&str]) -> (StatusBars, Vec<String>) {
+    read(lump(&elements.join(",\n")).as_bytes()).unwrap()
+}
+
+/// What is left of the elements, with what is wrong with the others.
+fn kinds(elements: &[&str]) -> (Vec<StatusBarElementKind>, Vec<String>) {
+    let (bars, problems) = read_elements(elements);
+    let kinds = bars.bars[0].elements.iter().map(|it| it.kind.clone());
+    (kinds.collect(), problems)
 }
 
 #[test]
@@ -59,6 +82,109 @@ fn fonts_and_bars_have_all_their_fields() {
              0 to 200",
         ]
     );
+}
+
+#[test]
+fn elements_have_places_colors_and_children() {
+    let (bars, problems) = read_elements(&[r#"{"canvas": {
+        "x": 5, "y": -7, "alignment": 0, "tranmap": null, "children": [
+            {"graphic": {"x": 1, "patch": "stbar", "alignment": 57,
+             "tranmap": "GLASS", "translation": "T_MAGENTA"}}]}}"#]);
+    assert_eq!(problems, [""; 0]);
+    let [canvas] = &bars.bars[0].elements[..] else { panic!("one element") };
+    assert_eq!(canvas.kind, StatusBarElementKind::Canvas);
+    assert_eq!(canvas.position, [5, -7]);
+    assert_eq!((canvas.transparency, canvas.translation), (None, None));
+    let [graphic] = &canvas.children[..] else { panic!("one child") };
+    let patch = name("STBAR");
+    assert_eq!(graphic.kind, StatusBarElementKind::Graphic { patch });
+    assert_eq!(graphic.position, [1, 0]);
+    let alignment = graphic.alignment;
+    assert_eq!(alignment.across, StatusBarAlign::Middle);
+    assert_eq!(alignment.down, StatusBarAlign::End);
+    assert_eq!(alignment.ignores_offsets, [true, true]);
+    assert_eq!(graphic.transparency, Some(name("GLASS")));
+    assert_eq!(graphic.translation, Some(name("T_MAGENT")));
+}
+
+#[test]
+fn every_kind_of_element_is_read() {
+    let (kinds, problems) = kinds(&[
+        r#"{"face": {}}"#,
+        r#"{"facebackground": {}}"#,
+        r#"{"animation": {"frames": [
+            {"lump": "A", "duration": 0.5}, {"lump": "B", "duration": 0}]}}"#,
+        r#"{"number": {"font": "red", "type": 3, "param": 2, "maxlength": 3}}"#,
+        r#"{"percent": {"font": "Red", "type": 0, "maxlength": 2}}"#,
+    ]);
+    assert_eq!(problems, [""; 0]);
+    assert_eq!(
+        kinds,
+        [
+            StatusBarElementKind::Face,
+            StatusBarElementKind::FaceBackground,
+            StatusBarElementKind::Animation {
+                frames: vec![
+                    // 17.5 tics.
+                    StatusBarFrame { patch: name("A"), tics: 18 },
+                    StatusBarFrame { patch: name("B"), tics: 1 },
+                ],
+            },
+            StatusBarElementKind::Number {
+                number: StatusBarNumber::Ammo(2),
+                font: 0,
+                max_length: 3,
+                percent: false,
+            },
+            StatusBarElementKind::Number {
+                number: StatusBarNumber::Health,
+                font: 0,
+                max_length: 2,
+                percent: true,
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_bad_element_is_left_out_with_its_line() {
+    let (kinds, problems) = kinds(&[
+        r#"{"face": {}}"#,
+        "7",
+        r#"{"window": {}, "door": {}}"#,
+        r#"{"graphic": {}}"#,
+        r#"{"face": {"x": 1.5}}"#,
+        r#"{"animation": {"frames": []}}"#,
+        r#"{"number": {"font": "Red", "type": 99}}"#,
+        r#"{"number": {"font": "Blue", "type": 0}}"#,
+        r#"{"number": {"font": "Red", "type": 0, "maxlength": -1}}"#,
+        "{\"canvas\": {\"children\": [\n{\"face\": {\"size\": 1}},\n\
+         {\"face\": {\"size\": 1}},\n{\"face\": 0}]}}",
+        r#"{"canvas": {"children": 7}}"#,
+    ]);
+    // Only the bad child is missing, not the canvas around it.
+    let left = [
+        StatusBarElementKind::Face,
+        StatusBarElementKind::Canvas,
+        StatusBarElementKind::Canvas,
+    ];
+    assert_eq!(kinds, left);
+    let expected = [
+        "5: an element is left out: it needs fields",
+        "6: an element is left out: no known kind in `door`, `window`",
+        "7: an element is left out: `patch` needs the name of a lump",
+        "8: an element is left out: `x` needs a whole number",
+        "9: an element is left out: `frames` needs a list",
+        "10: an element is left out: `type` needs to be from 0 to 7",
+        "11: an element is left out: there is no font `Blue`",
+        "12: an element is left out: `maxlength` needs a small number",
+        // The second one like it is not reported again.
+        "14: `size` is not supported",
+        "16: an element is left out: no known kind in `face`",
+        "17: `children` needs a list",
+    ]
+    .map(|it| format!("line {it}"));
+    assert_eq!(problems, expected);
 }
 
 #[test]
