@@ -13,7 +13,8 @@ version 3 only (`GPL-3.0-only`) before.
 - `SceneMaterial`, `MaterialTexels`, `WorldSpriteImage` and `ScreenImage` of `redlink-render` have a
   field `colors`, for true colors, and all but `MaterialTexels` have `drawn_size`, for pictures of more
   detail. `SceneAssets` has `high_resolution`, the pictures of that kind.
-- `ScreenSprite` of `redlink-render` has a field `part`, to show only a part of an image.
+- `ScreenSprite` of `redlink-render` has a field `part`, to show only a part of an image, and `ScreenShade`
+  has `PlainTranslucent`, to let through what lies behind.
 - `SceneMaterial::translucency` of `redlink-render` replaces `opacity`: a share of the front and one
   of what lies behind. Its `sky_projection` is a structure, whose `source` is what it was before.
 

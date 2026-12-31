@@ -302,11 +302,14 @@ impl ScreenRenderer {
                     | ScreenShade::Translucent(row, _) => {
                         row.checked_add(1).filter(|row| *row < palette_rows)
                     }
-                    ScreenShade::Plain | ScreenShade::Fuzz => Some(0),
+                    ScreenShade::Plain
+                    | ScreenShade::PlainTranslucent(_)
+                    | ScreenShade::Fuzz => Some(0),
                 }
                 .ok_or(RenderError::InvalidScreenSprite)?;
                 let shares = match sprite.shade {
-                    ScreenShade::Translucent(_, it) => [it.front, it.back],
+                    ScreenShade::Translucent(_, it)
+                    | ScreenShade::PlainTranslucent(it) => [it.front, it.back],
                     _ => [1.0, 0.0],
                 };
                 Ok(GpuSprite {

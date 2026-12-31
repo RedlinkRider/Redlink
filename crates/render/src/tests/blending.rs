@@ -277,6 +277,10 @@ fn translucent_walls_blend_far_to_near_over_walls_and_sprites() {
     };
     renderer.set_screen_sprites(&[weapon]).unwrap();
     assert_shows(&mut renderer, &[SPRITE, RED, GREEN, NORTH_WALL]);
+    // A status bar does the same with the plain palette.
+    let shade = ScreenShade::PlainTranslucent(USUAL);
+    renderer.set_screen_sprites(&[ScreenSprite { shade, ..weapon }]).unwrap();
+    assert_shows(&mut renderer, &[SPRITE, RED, GREEN, NORTH_WALL]);
     let solid = ScreenSprite { shade: ScreenShade::Colormap(0), ..weapon };
     renderer.set_screen_sprites(&[solid]).unwrap();
     assert_shows(&mut renderer, &[SPRITE]);

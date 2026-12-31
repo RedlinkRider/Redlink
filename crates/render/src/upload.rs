@@ -349,6 +349,9 @@ pub enum ScreenShade {
     /// As `Colormap` with this row, mixed with what is behind it, as for a
     /// weapon whose frame says so. Source: ID24's `Tranmap`.
     Translucent(u32, Translucency),
+    /// As `Plain`, mixed with what is behind it, as for a status bar that
+    /// lets the view through.
+    PlainTranslucent(Translucency),
     /// Translate the Doom font red shades into the plain palette’s gold shades.
     GoldTranslation,
     /// Fuzz over the scene, as for an invisible player's weapon; plain
