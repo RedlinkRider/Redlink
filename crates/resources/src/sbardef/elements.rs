@@ -3,7 +3,7 @@
 use redlink_definitions::LumpName;
 use serde_json::Value;
 
-use super::reader::{Reader, integer, optional_name};
+use super::reader::{Reader, flag, integer, optional_name};
 use super::{
     MinimapBackground, StatusBarFont, StatusBarText, StatusBarWidget, widgets,
 };
@@ -18,6 +18,8 @@ pub struct StatusBarElement {
     pub alignment: StatusBarAlignment,
     /// The lump of a table that mixes it with what lies behind.
     pub transparency: Option<LumpName>,
+    /// Whether it is mixed by the table of the game.
+    pub translucent: bool,
     /// The table that gives it other colors.
     pub translation: Option<LumpName>,
     /// What it is.
@@ -36,6 +38,30 @@ pub struct StatusBarAlignment {
     /// Whether the offsets of a picture, to the left and to the top, do not
     /// count.
     pub ignores_offsets: [bool; 2],
+    /// To which edge of a screen wider than 4:3 it moves, if to any.
+    pub side: Option<WideSide>,
+}
+
+/// An edge of a wide screen.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WideSide {
+    /// The left one.
+    Left,
+    /// The right one.
+    Right,
+}
+
+/// The part of a picture that shows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct StatusBarCrop {
+    /// Its width, or else up to the right edge of the picture.
+    pub width: Option<u16>,
+    /// Its height, or else up to the bottom of the picture.
+    pub height: Option<u16>,
+    /// Where it starts: how far from the left and from the top.
+    pub from: [i32; 2],
+    /// Whether that is counted from the middle of the picture instead.
+    pub centered: bool,
 }
 
 /// Which part of something lies at a place.
@@ -59,6 +85,8 @@ pub enum StatusBarElementKind {
     Graphic {
         /// The picture.
         patch: LumpName,
+        /// The part of it that shows, if not all.
+        crop: Option<StatusBarCrop>,
     },
     /// Pictures that take turns; at least one.
     Animation {
@@ -66,9 +94,15 @@ pub enum StatusBarElementKind {
         frames: Vec<StatusBarFrame>,
     },
     /// The player's face.
-    Face,
+    Face {
+        /// The part of it that shows, if not all.
+        crop: Option<StatusBarCrop>,
+    },
     /// What lies behind the face: a picture in the color of the player.
-    FaceBackground,
+    FaceBackground {
+        /// The part of it that shows, if not all.
+        crop: Option<StatusBarCrop>,
+    },
     /// A number.
     Number {
         /// Which one.
@@ -207,13 +241,14 @@ impl StatusBarNumber {
 }
 
 /// The fields that every kind of element can have.
-const COMMON_FIELDS: [&str; 8] = [
+const COMMON_FIELDS: [&str; 9] = [
     "name",
     "x",
     "y",
     "alignment",
     "tranmap",
     "translation",
+    "translucency",
     "children",
     "comment",
 ];
@@ -221,10 +256,10 @@ const COMMON_FIELDS: [&str; 8] = [
 /// The kinds of elements, with the fields that only they have.
 const KINDS: [(&str, &[&str]); 12] = [
     ("canvas", &[]),
-    ("graphic", &["patch"]),
+    ("graphic", &["patch", "crop"]),
     ("animation", &["frames"]),
-    ("face", &[]),
-    ("facebackground", &[]),
+    ("face", &["crop"]),
+    ("facebackground", &["crop"]),
     ("number", &["font", "type", "param", "maxlength"]),
     ("percent", &["font", "type", "param", "maxlength"]),
     ("list", &["horizontal", "spacing"]),
@@ -271,16 +306,20 @@ impl<'a> Reader<'a> {
             position: [integer(fields, "x")?, integer(fields, "y")?],
             alignment: alignment(integer(fields, "alignment")?),
             transparency: optional_name(fields, "tranmap")?,
+            translucent: flag(fields, "translucency")?,
             translation: optional_name(fields, "translation")?,
             kind: match kind {
                 "graphic" => StatusBarElementKind::Graphic {
                     patch: name(fields, "patch")?,
+                    crop: crop(fields)?,
                 },
                 "animation" => {
                     StatusBarElementKind::Animation { frames: frames(fields)? }
                 }
-                "face" => StatusBarElementKind::Face,
-                "facebackground" => StatusBarElementKind::FaceBackground,
+                "face" => StatusBarElementKind::Face { crop: crop(fields)? },
+                "facebackground" => {
+                    StatusBarElementKind::FaceBackground { crop: crop(fields)? }
+                }
                 "number" | "percent" => StatusBarElementKind::Number {
                     number: StatusBarNumber::read(fields)?,
                     font: font(&self.number_fonts, fields)?,
@@ -308,6 +347,27 @@ fn frames(animation: &Object) -> Result<Vec<StatusBarFrame>, String> {
             })
         })
         .collect()
+}
+
+/// The part of a picture that the field `crop` asks for.
+fn crop(element: &Object) -> Result<Option<StatusBarCrop>, String> {
+    let fields = match element.get("crop") {
+        None | Some(Value::Null) => return Ok(None),
+        Some(fields) => fields.as_object().ok_or("`crop` needs fields")?,
+    };
+    let length = |key| match integer(fields, key)? {
+        // As without the field.
+        0 => Ok(None),
+        length => u16::try_from(length)
+            .map(Some)
+            .map_err(|_| format!("`{key}` needs a number above 0")),
+    };
+    Ok(Some(StatusBarCrop {
+        width: length("width")?,
+        height: length("height")?,
+        from: [integer(fields, "left")?, integer(fields, "top")?],
+        centered: flag(fields, "center")?,
+    }))
 }
 
 /// Which of `fonts` the element names.
@@ -338,5 +398,12 @@ const fn alignment(bits: i32) -> StatusBarAlignment {
         across: align(bits),
         down: align(bits >> 2),
         ignores_offsets: [bits & 0x10 != 0, bits & 0x20 != 0],
+        side: if bits & 0x40 != 0 {
+            Some(WideSide::Left)
+        } else if bits & 0x80 != 0 {
+            Some(WideSide::Right)
+        } else {
+            None
+        },
     }
 }

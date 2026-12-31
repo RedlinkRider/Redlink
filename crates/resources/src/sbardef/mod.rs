@@ -17,8 +17,8 @@ mod tests;
 mod widgets;
 
 pub use elements::{
-    StatusBarAlign, StatusBarAlignment, StatusBarElement, StatusBarElementKind,
-    StatusBarFrame, StatusBarNumber,
+    StatusBarAlign, StatusBarAlignment, StatusBarCrop, StatusBarElement,
+    StatusBarElementKind, StatusBarFrame, StatusBarNumber, WideSide,
 };
 pub use widgets::{MinimapBackground, StatusBarText, StatusBarWidget};
 

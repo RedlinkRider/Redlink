@@ -1,7 +1,7 @@
 use super::{
-    GlyphSpacing, MinimapBackground, StatusBarAlign, StatusBarElementKind,
-    StatusBarFrame, StatusBarNumber, StatusBarText, StatusBarWidget,
-    StatusBars, read,
+    GlyphSpacing, MinimapBackground, StatusBarAlign, StatusBarCrop,
+    StatusBarElementKind, StatusBarFrame, StatusBarNumber, StatusBarText,
+    StatusBarWidget, StatusBars, WideSide, read,
 };
 use crate::tests::wad;
 use crate::{LumpName, ResourceStore};
@@ -89,21 +89,27 @@ fn fonts_and_bars_have_all_their_fields() {
 fn elements_have_places_colors_and_children() {
     let (bars, problems) = read_elements(&[r#"{"canvas": {
         "x": 5, "y": -7, "alignment": 0, "tranmap": null, "children": [
-            {"graphic": {"x": 1, "patch": "stbar", "alignment": 57,
-             "tranmap": "GLASS", "translation": "T_MAGENTA"}}]}}"#]);
+            {"graphic": {"x": 1, "patch": "stbar", "alignment": 121,
+             "translucency": true, "tranmap": "GLASS", "translation": "T_MAGENTA"}}]}}"#]);
     assert_eq!(problems, [""; 0]);
     let [canvas] = &bars.bars[0].elements[..] else { panic!("one element") };
     assert_eq!(canvas.kind, StatusBarElementKind::Canvas);
     assert_eq!(canvas.position, [5, -7]);
     assert_eq!((canvas.transparency, canvas.translation), (None, None));
+    assert!(!canvas.translucent && canvas.alignment.side.is_none());
     let [graphic] = &canvas.children[..] else { panic!("one child") };
     let patch = name("STBAR");
-    assert_eq!(graphic.kind, StatusBarElementKind::Graphic { patch });
+    assert_eq!(
+        graphic.kind,
+        StatusBarElementKind::Graphic { patch, crop: None }
+    );
     assert_eq!(graphic.position, [1, 0]);
     let alignment = graphic.alignment;
     assert_eq!(alignment.across, StatusBarAlign::Middle);
     assert_eq!(alignment.down, StatusBarAlign::End);
     assert_eq!(alignment.ignores_offsets, [true, true]);
+    assert_eq!(alignment.side, Some(WideSide::Left));
+    assert!(graphic.translucent);
     assert_eq!(graphic.transparency, Some(name("GLASS")));
     assert_eq!(graphic.translation, Some(name("T_MAGENT")));
 }
@@ -122,8 +128,8 @@ fn every_kind_of_element_is_read() {
     assert_eq!(
         kinds,
         [
-            StatusBarElementKind::Face,
-            StatusBarElementKind::FaceBackground,
+            StatusBarElementKind::Face { crop: None },
+            StatusBarElementKind::FaceBackground { crop: None },
             StatusBarElementKind::Animation {
                 frames: vec![
                     // 17.5 tics.
@@ -201,6 +207,17 @@ fn the_elements_of_version_1_2_are_read() {
                 tics: None,
             },
         ),
+        (
+            r#"{"face": {"crop": {"width": 20, "top": -4, "center": true}}}"#,
+            Kind::Face {
+                crop: Some(StatusBarCrop {
+                    width: Some(20),
+                    height: None,
+                    from: [0, -4],
+                    centered: true,
+                }),
+            },
+        ),
         (r#"{"carousel": {}}"#, Kind::Carousel),
         (
             r#"{"minimap": {"width": 80, "height": 60, "background": 1}}"#,
@@ -233,6 +250,11 @@ fn bad_elements_of_version_1_2_say_what_is_wrong() {
         (
             r#"{"string": {"type": 4, "font": "Small"}}"#,
             "`type` needs to be from 0 to 3",
+        ),
+        (r#"{"face": {"crop": 7}}"#, "`crop` needs fields"),
+        (
+            r#"{"face": {"crop": {"width": -1}}}"#,
+            "`width` needs a number above 0",
         ),
         // A font for numbers is none for texts.
         (r#"{"string": {"type": 1, "font": "Red"}}"#, "there is no font `Red`"),
@@ -276,7 +298,7 @@ fn a_bad_element_is_left_out_with_its_line() {
     ]);
     // Only the bad child is missing, not the canvas around it.
     let left = [
-        StatusBarElementKind::Face,
+        StatusBarElementKind::Face { crop: None },
         StatusBarElementKind::Canvas,
         StatusBarElementKind::Canvas,
     ];
