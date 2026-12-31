@@ -116,7 +116,7 @@ version 3 only (`GPL-3.0-only`) before.
   own. View sizes up to 10 show the first one, larger ones the next. The view ends where the bar begins.
   Messages, titles, statistics, time, position and frame rate that a bar shows leave their usual place.
   Two new settings under Options > HUD let bars that can do so show your speed and what you pressed last.
-  Weapon carousels appear while you change weapons.
+  Weapon carousels appear while you change weapons, and minimaps follow you.
 - Stories that do not fit the page shrink, and very long ones scroll as they are typed.
 
 ### Fixed bugs

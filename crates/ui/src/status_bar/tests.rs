@@ -5,8 +5,8 @@ use redlink_resources::{
 
 use super::{
     StatusBarAmmo, StatusBarArt, StatusBarCarousel, StatusBarIcon,
-    StatusBarPart, StatusBarScene, StatusBarTitles, StatusBarValues,
-    StatusBarWeapon,
+    StatusBarMinimap, StatusBarPart, StatusBarScene, StatusBarTitles,
+    StatusBarValues, StatusBarWeapon,
 };
 use crate::{Expression, Face, ScreenPicture, ScreenPictures};
 
@@ -509,4 +509,56 @@ fn a_patch_can_name_the_icon_of_a_weapon() {
     assert_eq!(names(0, "SMUNKN"), ["SMFIST0", "SMFIST1"]);
     assert_eq!(names(2, "SMMINE"), ["SMMINE0", "SMMINE1"]);
     assert_eq!(names(100, "SMUNKN"), ["SMUNKN0", "SMUNKN1"]);
+}
+
+#[test]
+fn a_small_map_moves_with_what_is_around_it() {
+    let minimap = |place: &str, rest: &str| {
+        format!(
+            r#"{{"minimap": {{{place}, "width": 72, "height": 60{rest}}}}}"#
+        )
+    };
+    let show = |elements: &str| {
+        let bars = bars(r#""height": 200, "fullscreenrender": true"#, elements);
+        let pictures = ScreenPictures::default();
+        let mut sprites = Vec::new();
+        let scene = StatusBarScene {
+            art: &StatusBarArt::new(&bars, &pictures, mixing),
+            pictures: &pictures,
+            values: &values(),
+            titles: &StatusBarTitles::default(),
+            widgets: &[],
+            carousel: &StatusBarCarousel::default(),
+            level_tics: 0,
+            face: Face::Dead,
+            screen_width: 320.0,
+        };
+        let map = scene.append(&mut sprites, &bars.bars[0]);
+        assert!(sprites.iter().all(|it| it.shade == ScreenShade::SmallMap));
+        let places = sprites.iter().map(|it| (it.position, it.scale));
+        (map, places.collect::<Vec<_>>())
+    };
+    let size = [72.0, 60.0];
+    let usual = StatusBarMinimap { units_across: 1024.0, darkness: 0.0 };
+    let at = r#""x": 100, "y": 90, "alignment": 0"#;
+    assert_eq!(
+        show(&minimap(at, "")),
+        (Some(usual), vec![([100.0, 90.0], size)])
+    );
+    // Right and bottom, twice as much of the map on black. The second one of
+    // a bar does not show.
+    let end = r#""x": 100, "y": 90, "alignment": 10"#;
+    let both =
+        [minimap(end, r#", "scale": 2.0, "background": 2"#), minimap(at, "")];
+    let black = StatusBarMinimap { units_across: 2048.0, darkness: 1.0 };
+    assert_eq!(
+        show(&both.join(",")),
+        (Some(black), vec![([28.0, 30.0], size)])
+    );
+    let canvas = format!(
+        r#"{{"canvas": {{"x": 200, "y": 0, "alignment": 2,
+        "children": [{}]}}}}"#,
+        minimap(at, "")
+    );
+    assert_eq!(show(&canvas).1, [([128.0, 90.0], size)]);
 }

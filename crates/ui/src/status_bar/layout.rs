@@ -2,13 +2,16 @@
 
 use redlink_render::{ScreenShade, ScreenSprite};
 use redlink_resources::{
-    LumpName, StatusBarAlign, StatusBarAlignment, StatusBarCrop,
-    StatusBarElement, StatusBarElementKind, StatusBarFrame, StatusBarText,
-    StatusBarWidget, Translucency, WideSide,
+    LumpName, MinimapBackground, StatusBarAlign, StatusBarAlignment,
+    StatusBarCrop, StatusBarElement, StatusBarElementKind, StatusBarFrame,
+    StatusBarText, StatusBarWidget, Translucency, WideSide,
 };
 
 use super::fonts::{Letter, TextFont};
-use super::{CLASSIC_WIDTH, StatusBarCarousel, StatusBarPart, StatusBarScene};
+use super::{
+    CLASSIC_WIDTH, StatusBarCarousel, StatusBarMinimap, StatusBarPart,
+    StatusBarScene,
+};
 use crate::ScreenPicture;
 
 /// What lies behind the face of the first player.
@@ -16,6 +19,11 @@ pub(super) const FACE_BACKGROUND: &str = "STFB0";
 
 /// The table for what is complete, and for labels.
 pub(super) const GREEN: &str = "CRGREEN";
+/// How many map units a small map of the usual scale shows from its left to
+/// its right. Source: Woof's minimap.
+const MINIMAP_UNITS: f32 = 1024.0;
+/// How much darker the view is behind a small map that asks for it.
+const MINIMAP_DARKNESS: f32 = 0.6;
 /// How far two weapons are apart that pass by.
 const ICON_WIDTH: f32 = 64.0;
 /// How many of them show on each side of the chosen one.
@@ -123,22 +131,23 @@ impl Cut {
 pub(super) struct Painter<'a> {
     scene: &'a StatusBarScene<'a>,
     sprites: Vec<ScreenSprite>,
+    minimap: Option<StatusBarMinimap>,
 }
 
 impl<'a> Painter<'a> {
     pub(super) const fn new(scene: &'a StatusBarScene<'a>) -> Self {
-        Self { scene, sprites: Vec::new() }
+        Self { scene, sprites: Vec::new(), minimap: None }
     }
 
-    /// The pictures of a bar that starts at the row `top`.
+    /// The pictures of a bar that starts at the row `top`, and its small map.
     pub(super) fn paint(
         mut self,
         elements: &[StatusBarElement],
         top: f32,
-    ) -> Vec<ScreenSprite> {
+    ) -> (Vec<ScreenSprite>, Option<StatusBarMinimap>) {
         let beside = (self.scene.screen_width - CLASSIC_WIDTH) * 0.5;
         self.elements(elements, [0.0, top], beside.max(0.0));
-        self.sprites
+        (self.sprites, self.minimap)
     }
 
     /// Draws elements around the place of their parent. `beside` is how far
@@ -367,8 +376,50 @@ impl<'a> Painter<'a> {
                 self.rows(&lines, font.cell.height, look, place)
             }
             Kind::Carousel => self.carousel(look, place),
-            _ => None,
+            Kind::Minimap { size, background, scale } => {
+                let minimap = StatusBarMinimap {
+                    units_across: scale * MINIMAP_UNITS,
+                    darkness: match background {
+                        MinimapBackground::None => 0.0,
+                        MinimapBackground::Dark => MINIMAP_DARKNESS,
+                        MinimapBackground::Black => 1.0,
+                    },
+                };
+                self.minimap(minimap, size.map(f32::from), look, place)
+            }
+            Kind::Canvas | Kind::List { .. } => None,
         }
+    }
+
+    /// Leaves a rectangle for the map around the player, unless the whole map
+    /// is open. Only the first one of a bar shows.
+    fn minimap(
+        &mut self,
+        minimap: StatusBarMinimap,
+        size: [f32; 2],
+        look: Look,
+        [x, y]: [f32; 2],
+    ) -> Option<Extent> {
+        let [width, height] = size;
+        if self.scene.values.automap_open
+            || self.minimap.is_some()
+            || width <= 0.0
+            || height <= 0.0
+        {
+            return None;
+        }
+        self.minimap = Some(minimap);
+        let StatusBarAlignment { across, down, .. } = look.alignment;
+        let position = [x - back(across, width), y - back(down, height)];
+        self.sprites.push(ScreenSprite {
+            image: 0,
+            position,
+            scale: size,
+            shade: ScreenShade::SmallMap,
+            framed: false,
+            part: None,
+        });
+        Some(Extent::new(position, size))
     }
 
     /// Draws the weapons that pass by, the chosen one in the middle of the

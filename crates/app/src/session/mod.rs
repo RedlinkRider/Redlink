@@ -1230,6 +1230,8 @@ impl Session {
             renderer,
             self.screen_sprites.next(),
         )?;
+        let minimap = self.status_bars.as_ref().and_then(|it| it.minimap);
+        automap.update_small(level, body, minimap, renderer)?;
         Ok(())
     }
 

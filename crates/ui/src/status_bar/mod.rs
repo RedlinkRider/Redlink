@@ -78,6 +78,15 @@ pub struct StatusBarPart {
     pub green_value: bool,
 }
 
+/// What the small map of a status bar shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StatusBarMinimap {
+    /// How many map units it shows from its left to its right.
+    pub units_across: f32,
+    /// How much black covers what lies behind it, from 0 to 1.
+    pub darkness: f32,
+}
+
 /// What a status bar shows, and where.
 #[derive(Clone, Copy, Debug)]
 pub struct StatusBarScene<'a> {
@@ -129,7 +138,14 @@ impl StatusBarScene<'_> {
     /// the middle of the screen, which shrinks on screens narrower than 4:3:
     /// a bar toward its own top, as Doom's does, and a HUD that lies over the
     /// view toward the middle of the screen.
-    pub fn append(&self, output: &mut Vec<ScreenSprite>, bar: &StatusBar) {
+    ///
+    /// Returns what the bar's small map shows, if it has one: the rectangle is
+    /// among the sprites, with [`ScreenShade::SmallMap`](redlink_render::ScreenShade::SmallMap).
+    pub fn append(
+        &self,
+        output: &mut Vec<ScreenSprite>,
+        bar: &StatusBar,
+    ) -> Option<StatusBarMinimap> {
         let (top, fixed) = if bar.fullscreen {
             (0.0, SCREEN_HEIGHT * 0.5)
         } else {
@@ -141,7 +157,7 @@ impl StatusBarScene<'_> {
         if !bar.fullscreen {
             self.fill(output, bar.flat, top);
         }
-        let sprites = Painter::new(self).paint(&bar.elements, top);
+        let (sprites, minimap) = Painter::new(self).paint(&bar.elements, top);
         output.extend(sprites.into_iter().map(|sprite| {
             let [x, y] = sprite.position;
             ScreenSprite {
@@ -150,6 +166,7 @@ impl StatusBarScene<'_> {
                 ..sprite
             }
         }));
+        minimap
     }
 
     /// Tiles the flat of a bar from its `top` to the bottom of the screen.

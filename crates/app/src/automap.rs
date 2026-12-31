@@ -9,15 +9,18 @@ use redlink_engine::{
 use redlink_render::mesh::SurfaceOwner;
 use redlink_render::{
     MapGrid, MapLine, MapLineSet, MapView, RenderError, Renderer, ScreenSprite,
-    screen_ndc_position,
+    SmallMap, screen_ndc_position,
 };
 
 use crate::screen::ScreenPicture;
 use redlink_definitions::GameMessage;
+use redlink_ui::StatusBarMinimap;
 use winit::keyboard::KeyCode;
 
 /// One classic pixel of the 200-line screen, in frame heights.
 const LINE_WIDTH: f32 = 1.0 / 200.0;
+/// The lines of a small map, in heights of the screen.
+const SMALL_LINE_WIDTH: f32 = 1.0 / 400.0;
 
 /// Classic automap palette indices (linuxdoom-1.10 `am_map.c`).
 const fn palette_index(style: AutomapLineStyle) -> u8 {
@@ -103,6 +106,8 @@ pub(crate) struct AutomapController {
     open: bool,
     /// Whether the renderer currently shows the map.
     shown: bool,
+    /// Whether the renderer currently has a small map to show.
+    small_shown: bool,
     /// Whether level lines must be reclassified and uploaded.
     dirty: bool,
     level_lines: Vec<MapLine>,
@@ -136,6 +141,7 @@ impl AutomapController {
             keys: PanKeys::default(),
             open: false,
             shown: false,
+            small_shown: false,
             dirty: true,
             level_lines: Vec::new(),
             markers: Vec::new(),
@@ -315,22 +321,8 @@ impl AutomapController {
             self.view.reopen(body.position());
         }
         self.view.update(self.keys.input(), body.position(), elapsed_seconds);
-        if self.dirty || !self.shown {
-            self.level_lines.clear();
-            self.level_lines.extend(self.state.lines(level).map(map_line));
-            renderer.set_map_lines(MapLineSet::Level, &self.level_lines)?;
-            self.dirty = false;
-        }
-        self.markers.clear();
-        self.markers.extend(
-            player_arrow(body.position(), body.yaw_radians()).map(map_line),
-        );
-        if self.state.cheat == AutomapCheat::LinesAndThings {
-            self.markers.extend(
-                thing_triangles(level, body.position(), body.yaw_radians())
-                    .map(map_line),
-            );
-        }
+        self.send_level_lines(level, self.shown, renderer)?;
+        self.add_markers(level, body);
         let center = self.view.center();
         self.markers.push(map_line(crosshair(center)));
         renderer.set_map_lines(MapLineSet::Markers, &self.markers)?;
@@ -348,6 +340,63 @@ impl AutomapController {
         self.shown = true;
         self.add_mark_sprites(frame, sprites);
         Ok(())
+    }
+
+    /// Sends the renderer what the small map of a status bar shows, which is
+    /// what the automap would, around the player.
+    pub(crate) fn update_small(
+        &mut self,
+        level: &RuntimeLevel,
+        body: &PlayerBody,
+        minimap: Option<StatusBarMinimap>,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), RenderError> {
+        let Some(minimap) = minimap.filter(|_| !self.open) else {
+            if std::mem::take(&mut self.small_shown) {
+                renderer.set_small_map(None)?;
+            }
+            return Ok(());
+        };
+        self.send_level_lines(level, self.small_shown, renderer)?;
+        self.add_markers(level, body);
+        renderer.set_map_lines(MapLineSet::Markers, &self.markers)?;
+        let center = body.position();
+        renderer.set_small_map(Some(SmallMap {
+            center: [center.x as f32, center.y as f32],
+            units_across: minimap.units_across,
+            line_width: SMALL_LINE_WIDTH,
+            darkness: minimap.darkness,
+        }))?;
+        self.small_shown = true;
+        Ok(())
+    }
+
+    /// Sends the lines of the level if they changed, or if the renderer did
+    /// not show them before.
+    fn send_level_lines(
+        &mut self,
+        level: &RuntimeLevel,
+        shown: bool,
+        renderer: &mut Renderer<'_>,
+    ) -> Result<(), RenderError> {
+        if self.dirty || !shown {
+            self.level_lines.clear();
+            self.level_lines.extend(self.state.lines(level).map(map_line));
+            renderer.set_map_lines(MapLineSet::Level, &self.level_lines)?;
+            self.dirty = false;
+        }
+        Ok(())
+    }
+
+    /// The player's arrow and, with the cheat, all things.
+    fn add_markers(&mut self, level: &RuntimeLevel, body: &PlayerBody) {
+        let (position, yaw) = (body.position(), body.yaw_radians());
+        self.markers.clear();
+        self.markers.extend(player_arrow(position, yaw).map(map_line));
+        if self.state.cheat == AutomapCheat::LinesAndThings {
+            let things = thing_triangles(level, position, yaw);
+            self.markers.extend(things.map(map_line));
+        }
     }
 
     /// Places each mark's digit where the mark is, offset as classic

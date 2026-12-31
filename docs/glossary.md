@@ -619,6 +619,7 @@ behavior](#monster-behavior).
   picture, a bunny scroll or a cast call. `endfinale` in `UMAPINFO` names it.
   Source: the ID24 specification. Code: `FinaleDefinition`.
 * **Weapon carousel.** The player's weapons side by side, which a status bar of a WAD shows while the player changes from one to another. Source: `carousel` in the `SBARDEF` specification.
+* **Minimap.** A small automap that follows the player, in a status bar of a WAD. Source: `minimap` in the `SBARDEF` specification.
 * **SBARDEF.** ID24's lump that defines status bars and fullscreen HUDs as
   trees of elements, such as pictures and numbers. Source: the ID24
   specification and the community's version 1.2.0 of the lump. Code:

@@ -105,7 +105,13 @@ What they use comes first, the rest of the specification after it:
   - [x] Translations and the original's color flags.
   - [x] The endings that `endfinale` names.
   - [x] `DEMOLOOP`.
-- [ ] **11. Status bars.** `SBARDEF`.
+- [x] **11. Status bars.** `SBARDEF`, up to version 1.2 of the community.
+  - [x] Reading the lump.
+  - [x] Pictures, numbers and faces, and a view that ends where the bar begins.
+  - [x] View sizes for more than three bars.
+  - [x] Lists, animations and texts.
+  - [x] Widgets, with settings for the speed and the last commands.
+  - [x] Weapon carousels and minimaps.
 - [ ] **12. Screens between maps.** Interlevel lumps.
 
 Helion shows the way for `GAMECONF`, `SKYDEFS`, `SBARDEF`, translations, the weapons and some of the line specials. It

@@ -9,8 +9,8 @@ use redlink_resources::{
     Translucency,
 };
 use redlink_ui::{
-    Face, SCREEN_HEIGHT, ScreenPictures, StatusBarArt, StatusBarScene,
-    StatusBarTitles, StatusBarValues,
+    Face, SCREEN_HEIGHT, ScreenPictures, StatusBarArt, StatusBarMinimap,
+    StatusBarScene, StatusBarTitles, StatusBarValues,
 };
 use widgets::{WidgetText, find_widgets};
 
@@ -50,6 +50,8 @@ pub(super) struct StatusBars {
     titles: StatusBarTitles,
     found: FoundCounts,
     change: WeaponChange,
+    /// The small map in the bar that was drawn last.
+    pub(super) minimap: Option<StatusBarMinimap>,
 }
 
 /// What the bars can call `map`: its label is its marker, unless the WAD
@@ -108,6 +110,7 @@ impl StatusBars {
             titles: titles(resources, map),
             found: FoundCounts::default(),
             change: WeaponChange::default(),
+            minimap: None,
         })
     }
 
@@ -176,7 +179,7 @@ impl StatusBars {
             face: shown.face,
             screen_width: shown.screen_width,
         };
-        scene.append(sprites, self.bar(screen_blocks)?);
+        self.minimap = scene.append(sprites, self.bar(screen_blocks)?);
         Some(SCREEN_HEIGHT - f32::from(height))
     }
 }

@@ -203,6 +203,21 @@ The [resource record](../architecture/resources.md#map-entries) describes how it
   things are not known yet. Keys that start with the name of a port are skipped.
 * Heretic's keys are read, but Redlink does not play Heretic.
 
+## Status bars (`SBARDEF`)
+
+**Implemented**, by version 1.2.0 of the [community's specification](https://github.com/doom-cross-port-collab/id24), which contains ID24's 1.0: pictures, numbers, faces, animations, lists, texts, widgets, weapon carousels and minimaps, with all conditions. The last lump counts as a whole. View sizes up to 10 show its first bar, 11 the second, 12 the third and 13 on any further ones. Where a WAD has no bar for a size, Redlink shows its own HUD at 11 and nothing at 12. The [resource record](../architecture/resources.md#redlink-resources) describes how it is read.
+
+**Choices where the specification leaves room, or ports differ:**
+
+* A mistake costs only the element it is in and logs its line. A condition that Redlink cannot answer hides its element.
+* Pictures in the middle of their place ignore their own offset, as in Woof. Helion applies it.
+* Widgets are placed from the top of their bar, as in Woof. Helion places those outside of any group from the top of the screen.
+* The keys `STKEYS6` to `STKEYS8`, which Doom lacks, show as the skull key. Texts in a font that no WAD has use Doom's small letters.
+* A widget replaces Redlink's own version of its text. The settings for the title, the statistics and time, and the frame rate count for both. Speed and last commands have settings of their own, which are off at first.
+* A weapon carousel appears with every change of weapons. Without the pictures that Woof brings, weapons show as they lie on the floor; the fist and the pistol then show nothing.
+* A minimap shows 1024 map units from side to side; a larger `scale` shows more, as in Woof. Only the first one of a bar shows, and none while the automap is open.
+* The numbers for frags are 0 and chat is empty, since Redlink has only games for one player.
+
 ## Status vocabulary
 
 Use one of these statuses in compatibility-facing documents and change descriptions:

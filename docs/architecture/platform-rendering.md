@@ -158,6 +158,7 @@ A successful build does not establish that a layout is readable or free of colli
   with a 256-colour palette texture. A screen-image set beyond one device texture is rejected.
 * Each placed image is one instance of one draw. The fragment shader fetches exact texels without filtering, so pixel
   art stays crisp and atlas neighbours cannot bleed.
+* A placed image can be a rectangle with the lines of the automap instead, for the minimap of a WAD's status bar. It uses the automap's buffers, as only one of the two shows at a time.
 * Placed images are drawn in order in a colour-only pass after the scene or automap, so one pipeline serves both and
   frames without placed images pay nothing.
 * `redlink-ui` lays out available `STCFN` glyph pictures from mounted WADs and lays out strings as ordinary screen
