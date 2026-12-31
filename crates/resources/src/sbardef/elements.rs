@@ -3,12 +3,13 @@
 use redlink_definitions::LumpName;
 use serde_json::Value;
 
-use super::reader::{Reader, flag, integer, optional_name};
 use super::{
-    MinimapBackground, StatusBarCondition, StatusBarFont, StatusBarText,
+    Fonts, MinimapBackground, StatusBarCondition, StatusBarFont, StatusBarText,
     StatusBarWidget, widgets,
 };
-use crate::json_lump::{Object, Step, name, number, tics};
+use crate::json_lump::{
+    Object, Reader, Step, flag, integer, name, number, optional_name, tics,
+};
 
 /// Something that a status bar shows, or a group of such things.
 #[derive(Clone, Debug, PartialEq)]
@@ -286,7 +287,7 @@ const KINDS: [(&str, &[&str]); 12] = [
     ("minimap", &["width", "height", "background", "scale"]),
 ];
 
-impl<'a> Reader<'a> {
+impl<'a> Reader<'a, Fonts> {
     /// The elements within a status bar or another element.
     pub(super) fn elements(
         &mut self,
@@ -359,7 +360,7 @@ impl<'a> Reader<'a> {
                 }
                 "number" | "percent" => StatusBarElementKind::Number {
                     number: StatusBarNumber::read(fields)?,
-                    font: font(&self.number_fonts, fields)?,
+                    font: font(&self.shared.numbers, fields)?,
                     max_length: u8::try_from(integer(fields, "maxlength")?)
                         .map_err(|_| "`maxlength` needs a small number")?,
                     percent: kind == "percent",

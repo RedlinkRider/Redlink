@@ -3,9 +3,8 @@
 use redlink_definitions::LumpName;
 use serde_json::Value;
 
-use super::reader::{Reader, integer, optional_name};
-use super::{StatusBarNumber, StatusBarWidget};
-use crate::json_lump::Object;
+use super::{Fonts, StatusBarNumber, StatusBarWidget};
+use crate::json_lump::{Object, Reader, integer, optional_name};
 
 /// Something that has to be so, or not to be so, for an element to show.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -69,7 +68,7 @@ pub enum StatusBarTest {
 
 impl StatusBarCondition {
     pub(super) fn read<'a>(
-        reader: &mut Reader<'a>,
+        reader: &mut Reader<'a, Fonts>,
         condition: &'a Object,
     ) -> Result<Self, String> {
         use StatusBarNumber as Number;

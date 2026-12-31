@@ -6,6 +6,10 @@
 use redlink_definitions::LumpName;
 use serde_json::{Map, Value};
 
+pub(crate) use reader::{Reader, flag, integer, optional_name};
+
+mod reader;
+
 const TICS_PER_SECOND: f32 = 35.0;
 
 /// The fields of an item in a lump.

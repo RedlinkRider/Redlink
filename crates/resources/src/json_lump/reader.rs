@@ -1,47 +1,45 @@
-//! Goes through the lump and reports what is wrong with it.
+//! Goes through a JSON lump and reports what is wrong with it.
 
 use std::collections::BTreeSet;
 
 use redlink_definitions::LumpName;
 use serde_json::Value;
 
-use super::StatusBarFont;
-use crate::json_lump::{JsonLump, Object, Step, name};
+use super::{JsonLump, Object, Step, name};
 use crate::translations::long_table_name;
 
 /// Reads a lump and remembers where in it that is.
-pub(super) struct Reader<'a> {
+pub(crate) struct Reader<'a, T = ()> {
     lump: &'a JsonLump,
     /// The way from the data to what is being read.
-    pub(super) place: Vec<Step<'a>>,
-    pub(super) number_fonts: Vec<StatusBarFont>,
-    pub(super) hud_fonts: Vec<StatusBarFont>,
-    pub(super) problems: Vec<String>,
+    pub(crate) place: Vec<Step<'a>>,
+    /// What was read before and later parts of the lump refer to.
+    pub(crate) shared: T,
+    pub(crate) problems: Vec<String>,
     /// The fields without a meaning that are reported already, each with what
     /// it is in.
     unknown: BTreeSet<(&'a str, &'a str)>,
 }
 
-impl<'a> Reader<'a> {
-    pub(super) fn new(lump: &'a JsonLump) -> Self {
+impl<'a, T: Default> Reader<'a, T> {
+    pub(crate) fn new(lump: &'a JsonLump) -> Self {
         Self {
             lump,
             place: Vec::new(),
-            number_fonts: Vec::new(),
-            hud_fonts: Vec::new(),
+            shared: T::default(),
             problems: Vec::new(),
             unknown: BTreeSet::new(),
         }
     }
 
-    pub(super) fn report(&mut self, problem: &str) {
+    pub(crate) fn report(&mut self, problem: &str) {
         let line = self.lump.line_at(&self.place);
         self.problems.push(format!("line {line}: {problem}"));
     }
 
     /// Reports the first of each field that has no meaning in a `kind` of
     /// thing.
-    pub(super) fn check_fields(
+    pub(crate) fn check_fields(
         &mut self,
         kind: &'a str,
         fields: &'a Object,
@@ -60,13 +58,13 @@ impl<'a> Reader<'a> {
 
     /// The items of the list `key` that `read` can read; `what` one of them is
     /// goes into the reports about the others.
-    pub(super) fn list<T>(
+    pub(crate) fn list<Item>(
         &mut self,
         fields: &'a Object,
         key: &'static str,
         what: &str,
-        mut read: impl FnMut(&mut Self, &'a Object) -> Result<T, String>,
-    ) -> Vec<T> {
+        mut read: impl FnMut(&mut Self, &'a Object) -> Result<Item, String>,
+    ) -> Vec<Item> {
         self.place.push(Step::Key(key));
         let list = match fields.get(key) {
             None | Some(Value::Null) => &[][..],
@@ -97,7 +95,7 @@ impl<'a> Reader<'a> {
 }
 
 /// The whole number in the field `key`, or 0 without the field.
-pub(super) fn integer(fields: &Object, key: &str) -> Result<i32, String> {
+pub(crate) fn integer(fields: &Object, key: &str) -> Result<i32, String> {
     let integer = match fields.get(key) {
         None | Some(Value::Null) => Some(0),
         Some(value) => value.as_i64().and_then(|it| i32::try_from(it).ok()),
@@ -106,7 +104,7 @@ pub(super) fn integer(fields: &Object, key: &str) -> Result<i32, String> {
 }
 
 /// The switch in the field `key`, which is off without the field.
-pub(super) fn flag(fields: &Object, key: &str) -> Result<bool, String> {
+pub(crate) fn flag(fields: &Object, key: &str) -> Result<bool, String> {
     match fields.get(key) {
         None | Some(Value::Null) => Ok(false),
         Some(value) => value
@@ -116,7 +114,7 @@ pub(super) fn flag(fields: &Object, key: &str) -> Result<bool, String> {
 }
 
 /// The lump that the field `key` names, if any.
-pub(super) fn optional_name(
+pub(crate) fn optional_name(
     fields: &Object,
     key: &str,
 ) -> Result<Option<LumpName>, String> {

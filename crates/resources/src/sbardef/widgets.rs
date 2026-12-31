@@ -2,10 +2,9 @@
 
 use serde_json::Value;
 
-use super::StatusBarElementKind;
 use super::elements::font;
-use super::reader::{Reader, flag, integer};
-use crate::json_lump::{Object, number, tics};
+use super::{Fonts, StatusBarElementKind};
+use crate::json_lump::{Object, Reader, flag, integer, number, tics};
 
 /// A text that a status bar shows.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -89,7 +88,7 @@ pub enum MinimapBackground {
 pub(super) fn kind(
     kind: &str,
     fields: &Object,
-    reader: &Reader<'_>,
+    reader: &Reader<'_, Fonts>,
 ) -> Result<StatusBarElementKind, String> {
     Ok(match kind {
         "list" => StatusBarElementKind::List {
@@ -98,11 +97,11 @@ pub(super) fn kind(
         },
         "string" => StatusBarElementKind::Text {
             text: text(fields)?,
-            font: font(&reader.hud_fonts, fields)?,
+            font: font(&reader.shared.hud, fields)?,
         },
         "component" => StatusBarElementKind::Widget {
             widget: StatusBarWidget::read(fields, "type")?,
-            font: font(&reader.hud_fonts, fields)?,
+            font: font(&reader.shared.hud, fields)?,
             vertical: flag(fields, "vertical")?,
             tics: match fields.get("duration") {
                 None | Some(Value::Null) => None,

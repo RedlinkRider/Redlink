@@ -6,13 +6,13 @@ use redlink_definitions::LumpName;
 use serde_json::Value;
 use tracing::warn;
 
-use crate::json_lump::{JsonLump, JsonLumpError, Object};
+use crate::json_lump::{
+    JsonLump, JsonLumpError, Object, Reader, flag, optional_name,
+};
 use crate::{Namespace, ResourceStore};
-use reader::{Reader, flag, optional_name};
 
 mod conditions;
 mod elements;
-mod reader;
 #[cfg(test)]
 mod tests;
 mod widgets;
@@ -45,6 +45,13 @@ pub struct StatusBarFont {
     pub stem: String,
     /// How much room each letter takes.
     pub spacing: GlyphSpacing,
+}
+
+/// The fonts of a lump, which its elements name.
+#[derive(Default)]
+struct Fonts {
+    numbers: Vec<StatusBarFont>,
+    hud: Vec<StatusBarFont>,
 }
 
 /// How much room each letter of a font takes.
@@ -109,15 +116,15 @@ impl ResourceStore {
 /// The status bars of a lump, and what is wrong with it.
 fn read(lump: &[u8]) -> Result<(StatusBars, Vec<String>), JsonLumpError> {
     let lump = JsonLump::read(lump, "statusbar", [1, 2, 0])?;
-    let mut reader = Reader::new(&lump);
+    let mut reader = Reader::<Fonts>::new(&lump);
     reader.check_fields(
         "data",
         &lump.data,
         &["numberfonts", "hudfonts", "statusbars", "comment"],
     );
-    reader.number_fonts =
+    reader.shared.numbers =
         reader.list(&lump.data, "numberfonts", "a font", |_, it| font(it));
-    reader.hud_fonts =
+    reader.shared.hud =
         reader.list(&lump.data, "hudfonts", "a font", |_, it| font(it));
     let bars =
         reader.list(&lump.data, "statusbars", "a status bar", status_bar);
@@ -125,8 +132,8 @@ fn read(lump: &[u8]) -> Result<(StatusBars, Vec<String>), JsonLumpError> {
         reader.report("there is no status bar");
     }
     let bars = StatusBars {
-        number_fonts: reader.number_fonts,
-        hud_fonts: reader.hud_fonts,
+        number_fonts: reader.shared.numbers,
+        hud_fonts: reader.shared.hud,
         bars,
     };
     Ok((bars, reader.problems))
@@ -150,7 +157,7 @@ fn font(font: &Object) -> Result<StatusBarFont, String> {
 }
 
 fn status_bar<'a>(
-    reader: &mut Reader<'a>,
+    reader: &mut Reader<'a, Fonts>,
     bar: &'a Object,
 ) -> Result<StatusBar, String> {
     reader.check_fields(
