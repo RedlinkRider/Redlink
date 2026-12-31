@@ -2,6 +2,7 @@
 //! Source: `wi_stuff.c`.
 
 mod episode_map;
+mod interlevel;
 mod stats;
 
 use redlink_definitions::LumpName;
@@ -12,6 +13,7 @@ use crate::finale::{Finale, FinalePage};
 use crate::{MapExitRoute, RuntimeLevel};
 
 pub use episode_map::IntermissionMap;
+pub use interlevel::{InterlevelFacts, InterlevelPage};
 pub use stats::StatsCount;
 
 /// How long the next location shows without a press. Source:
@@ -88,6 +90,8 @@ pub struct Intermission {
     stage_tics: u32,
     stats: StatsCount,
     episode_map: Option<IntermissionMap>,
+    /// What a WAD puts behind the tallies and behind the next location.
+    interlevels: [Option<InterlevelPage>; 2],
     /// The finale to show after the next location.
     pending_finale: Option<Finale>,
     /// Whether the next location shows between the stats and the finale.
@@ -183,12 +187,91 @@ impl Intermission {
                 input.did_secret,
                 u64::from(input.level_tics),
             ),
+            interlevels: [None, None],
             pending_finale: (input.route.shows_tallies
                 && input.route.finale_before_destination)
                 .then(finale),
             shows_next_map: input.route.shows_next_map,
             destination,
             over: false,
+        }
+    }
+
+    /// Puts animated pages of a WAD behind the tallies and behind the next
+    /// location. Each starts when its page does.
+    ///
+    /// ```
+    /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+    /// # use redlink_definitions::{GameMission, MapNamingScheme};
+    /// # use redlink_engine::{ExitKind, IntermissionInput, MapExitRoute};
+    /// use std::collections::BTreeSet;
+    ///
+    /// use redlink_definitions::{
+    ///     InterlevelAnimation, InterlevelCondition, InterlevelDefinition,
+    ///     InterlevelDuration, InterlevelFrame, InterlevelLayer,
+    /// };
+    /// use redlink_engine::{InterlevelFacts, InterlevelPage, Intermission};
+    ///
+    /// # let level = room::level()?;
+    /// # let map = "MAP01".parse()?;
+    /// # let naming_scheme = MapNamingScheme::Numbered;
+    /// # let mut screen = Intermission::new(&IntermissionInput {
+    /// #     map,
+    /// #     naming_scheme,
+    /// #     mission: GameMission::DoomII,
+    /// #     route: MapExitRoute::new(naming_scheme, map, None, ExitKind::Normal, |_| true),
+    /// #     level: &level,
+    /// #     level_tics: 60 * 35,
+    /// #     did_secret: false,
+    /// # });
+    /// let frame = |name: &str| -> Result<_, redlink_definitions::LumpNameError> {
+    ///     Ok(InterlevelFrame {
+    ///         picture: name.parse()?,
+    ///         duration: InterlevelDuration::Fixed(5),
+    ///         random_start: false,
+    ///     })
+    /// };
+    /// let torch = InterlevelAnimation {
+    ///     position: [100, 80],
+    ///     frames: vec![frame("TORCH1")?, frame("TORCH2")?],
+    ///     conditions: vec![InterlevelCondition::MapIs(1)],
+    /// };
+    /// let castle = InterlevelDefinition {
+    ///     background: "CASTLE".parse()?,
+    ///     music: "D_CASTLE".parse()?,
+    ///     layers: vec![InterlevelLayer {
+    ///         animations: vec![torch],
+    ///         conditions: Vec::new(),
+    ///     }],
+    /// };
+    /// let facts = InterlevelFacts {
+    ///     map: Some(map),
+    ///     entering: false,
+    ///     secret_map: false,
+    ///     secret_visited: false,
+    ///     finished_maps: &BTreeSet::from([map]),
+    /// };
+    /// screen.set_interlevels([Some(InterlevelPage::new(&castle, &facts, 7)), None]);
+    /// // Seven tics: the second picture shows after five.
+    /// screen.advance(0.2, false);
+    /// let page = screen.interlevel().ok_or("no page")?;
+    /// let shown: Vec<_> = page.pictures().collect();
+    /// assert_eq!(shown, [("TORCH2".parse()?, [100, 80])]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn set_interlevels(&mut self, pages: [Option<InterlevelPage>; 2]) {
+        self.interlevels = pages;
+    }
+
+    /// The animated page of a WAD behind the current one, if any. See the
+    /// [example](Self::set_interlevels).
+    #[must_use]
+    pub const fn interlevel(&self) -> Option<&InterlevelPage> {
+        let [tallies, next_location] = &self.interlevels;
+        match &self.stage {
+            Stage::Stats => tallies.as_ref(),
+            Stage::NextLocation | Stage::NoState => next_location.as_ref(),
+            Stage::Finale(_) => None,
         }
     }
 
@@ -276,7 +359,7 @@ impl Intermission {
         sound: &mut Option<redlink_definitions::SoundEffect>,
     ) -> bool {
         use redlink_definitions::SoundEffect;
-        let map_changed = self.tic_episode_map();
+        let map_changed = self.tic_background();
         if !self.stats.done() {
             if button {
                 self.stats.finish();
@@ -312,7 +395,7 @@ impl Intermission {
     /// Blinks the pointer at the next location until the button or the
     /// stage's time ends it.
     fn tic_next_location(&mut self, button: bool) -> bool {
-        let map_changed = self.tic_episode_map();
+        let map_changed = self.tic_background();
         if button || self.stage_tics >= NEXT_LOCATION_TICS {
             self.enter(Stage::NoState);
             return true;
@@ -322,7 +405,7 @@ impl Intermission {
 
     /// Waits out the last pause, then starts the finale or ends.
     fn tic_no_state(&mut self) -> bool {
-        let map_changed = self.tic_episode_map();
+        let map_changed = self.tic_background();
         if self.stage_tics < NO_STATE_TICS {
             return map_changed;
         }
@@ -339,7 +422,16 @@ impl Intermission {
         self.stage_tics = 0;
     }
 
-    fn tic_episode_map(&mut self) -> bool {
+    /// Runs what is behind the page and returns whether it changed.
+    fn tic_background(&mut self) -> bool {
+        let [tallies, next_location] = &mut self.interlevels;
+        let page = match &self.stage {
+            Stage::Stats => tallies,
+            _ => next_location,
+        };
+        if let Some(page) = page {
+            return page.tic();
+        }
         self.episode_map.as_mut().is_some_and(IntermissionMap::tic)
     }
 

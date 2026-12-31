@@ -102,8 +102,8 @@ pub use compat::{
 };
 pub use finale::{CAST_MAP, CastCall, FinalePage};
 pub use intermission::{
-    Intermission, IntermissionInput, IntermissionMap, IntermissionOutcome,
-    IntermissionPage, StatsCount,
+    InterlevelFacts, InterlevelPage, Intermission, IntermissionInput,
+    IntermissionMap, IntermissionOutcome, IntermissionPage, StatsCount,
 };
 pub use level::{
     ActorId, ActorSpawnError, ActorState, ActorTarget, ActorTraceHit,
