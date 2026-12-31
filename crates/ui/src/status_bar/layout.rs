@@ -4,15 +4,20 @@ use redlink_render::{ScreenShade, ScreenSprite};
 use redlink_resources::{
     LumpName, StatusBarAlign, StatusBarAlignment, StatusBarCrop,
     StatusBarElement, StatusBarElementKind, StatusBarFrame, StatusBarText,
-    WideSide,
+    StatusBarWidget, Translucency, WideSide,
 };
 
-use super::fonts::Letter;
-use super::{CLASSIC_WIDTH, StatusBarScene};
+use super::fonts::{Letter, TextFont};
+use super::{CLASSIC_WIDTH, StatusBarPart, StatusBarScene};
 use crate::ScreenPicture;
 
 /// What lies behind the face of the first player.
 pub(super) const FACE_BACKGROUND: &str = "STFB0";
+
+/// The table for what is complete, and for labels.
+pub(super) const GREEN: &str = "CRGREEN";
+/// The room between two parts of a widget on the same line.
+const PART_GAP: f32 = 8.0;
 
 /// The room that something takes on the page.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -290,7 +295,7 @@ impl<'a> Painter<'a> {
     fn own(
         &mut self,
         element: &StatusBarElementKind,
-        look: Look,
+        mut look: Look,
         place: [f32; 2],
     ) -> Option<Extent> {
         use StatusBarElementKind as Kind;
@@ -327,16 +332,51 @@ impl<'a> Painter<'a> {
             Kind::Text { text, font } => {
                 let font = self.scene.art.text_fonts.get(*font)?;
                 let titles = self.scene.titles;
-                let line = font.line(match text {
-                    StatusBarText::Fixed(text) => text,
-                    StatusBarText::MapTitle => &titles.title,
-                    StatusBarText::MapLabel => &titles.label,
-                    StatusBarText::MapAuthor => &titles.author,
-                });
+                let line = font.line(
+                    match text {
+                        StatusBarText::Fixed(text) => text,
+                        StatusBarText::MapTitle => &titles.title,
+                        StatusBarText::MapLabel => &titles.label,
+                        StatusBarText::MapAuthor => &titles.author,
+                    },
+                    None,
+                );
                 self.row(&line, font.cell.height, look, place)
+            }
+            Kind::Widget { widget, font, vertical, tics } => {
+                let font = self.scene.art.text_fonts.get(*font)?;
+                if *widget == StatusBarWidget::AnnounceLevelTitle {
+                    let line = font.line(&self.scene.titles.title, None);
+                    let share = announced(self.scene.level_tics, *tics)?;
+                    look.shade = faded(look.shade, share);
+                    return self.row(&line, font.cell.height, look, place);
+                }
+                let mut widgets = self.scene.widgets.iter();
+                let (_, parts) = widgets.find(|(it, _)| it == widget)?;
+                let lines = widget_lines(parts, font, *vertical);
+                self.rows(&lines, font.cell.height, look, place)
             }
             _ => None,
         }
+    }
+
+    /// Draws lines one below the other. The alignment counts for all of them
+    /// from top to bottom, and for each one from left to right.
+    fn rows(
+        &mut self,
+        lines: &[Vec<Letter>],
+        height: f32,
+        look: Look,
+        [x, y]: [f32; 2],
+    ) -> Option<Extent> {
+        let down = look.alignment.down;
+        let all = lines.len() as f32 * height;
+        let mut top = y - back(down, all) + back(down, height);
+        lines.iter().fold(None, |extent, line| {
+            let own = self.row(line, height, look, [x, top]);
+            top += height;
+            Extent::of_both(extent, own)
+        })
     }
 
     fn picture(
@@ -415,10 +455,11 @@ impl<'a> Painter<'a> {
         one.alignment.ignores_offsets[0] |= across == StatusBarAlign::Middle;
         let start = x - back(across, all);
         let mut left = start;
-        for &Letter { glyph, width } in letters {
+        for &Letter { glyph, width, colors } in letters {
             if let Some(glyph) = glyph {
                 let pictures = self.scene.pictures;
-                let picture = pictures.get_in(glyph.name, look.colors);
+                let picture =
+                    pictures.get_in(glyph.name, colors.or(look.colors));
                 let picture = picture.unwrap_or(glyph.picture);
                 self.put(picture, one, [left, y], [width, height]);
             }
@@ -427,6 +468,61 @@ impl<'a> Painter<'a> {
         let top = y - back(down, height);
         (!letters.is_empty()).then(|| Extent::new([start, top], [all, height]))
     }
+}
+
+/// The lines of a widget: one for all its parts, or one for each.
+fn widget_lines(
+    parts: &[StatusBarPart],
+    font: &TextFont,
+    vertical: bool,
+) -> Vec<Vec<Letter>> {
+    let green = LumpName::parse(GREEN).ok();
+    let mut lines: Vec<Vec<Letter>> = Vec::new();
+    for part in parts {
+        let same_line = if vertical { None } else { lines.pop() };
+        let mut line = match same_line {
+            Some(mut line) => {
+                line.push(Letter::gap(PART_GAP));
+                line
+            }
+            None => Vec::new(),
+        };
+        let StatusBarPart { label, value, green_label, green_value } = part;
+        line.extend(font.line(label, green.filter(|_| *green_label)));
+        line.extend(font.line(value, green.filter(|_| *green_value)));
+        lines.push(line);
+    }
+    lines
+}
+
+/// The seconds that the title of a map takes to come and to go at its start.
+const ANNOUNCE_FADES: [f32; 2] = [0.25, 1.0];
+/// How long it stays, if the lump does not say.
+const ANNOUNCE_TICS: u32 = 88;
+const TICS_PER_SECOND: f32 = 35.0;
+
+/// How much of the title of a map shows after `tics` on it, from 0 to 1;
+/// `None` when it is gone.
+fn announced(tics: u32, lasts: Option<u32>) -> Option<f32> {
+    let [appears, vanishes] = ANNOUNCE_FADES;
+    let lasts = lasts.unwrap_or(ANNOUNCE_TICS);
+    let gone = tics.saturating_sub(lasts) as f32 / TICS_PER_SECOND / vanishes;
+    let come = tics as f32 / TICS_PER_SECOND / appears;
+    (gone < 1.0).then(|| (1.0 - gone).min(come))
+}
+
+/// `shade` with only a `share` of the picture.
+fn faded(shade: ScreenShade, share: f32) -> ScreenShade {
+    let whole = Translucency { front: 1.0, back: 0.0 };
+    let Translucency { front, back } = match shade {
+        ScreenShade::PlainTranslucent(it) => it,
+        _ if share < 1.0 => whole,
+        shade => return shade,
+    };
+    ScreenShade::PlainTranslucent(Translucency {
+        front: front * share,
+        back: 1.0 - (1.0 - back) * share,
+    })
 }
 
 /// The picture of an animation that shows after `tics`.

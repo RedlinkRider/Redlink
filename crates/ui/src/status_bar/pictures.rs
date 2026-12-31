@@ -8,7 +8,7 @@ use redlink_resources::{
 };
 
 use super::fonts::{classic_letter_names, letter_names, number_glyph_names};
-use super::layout::FACE_BACKGROUND;
+use super::layout::{FACE_BACKGROUND, GREEN};
 use crate::Face;
 
 /// The pictures that the status bars of a WAD can show, as far as the mounted
@@ -51,8 +51,11 @@ impl StatusBarPictures {
                     continue;
                 }
                 self.pictures.insert(name);
-                self.translated
-                    .extend(element.translation.map(|table| [name, table]));
+                let is_widget =
+                    matches!(element.kind, StatusBarElementKind::Widget { .. });
+                let green = LumpName::parse(GREEN).ok().filter(|_| is_widget);
+                let tables = element.translation.into_iter().chain(green);
+                self.translated.extend(tables.map(|table| [name, table]));
             }
             self.add(resources, &element.children, known);
         }
@@ -110,7 +113,9 @@ impl Known {
                 LumpName::parse(FACE_BACKGROUND).into_iter().collect()
             }
             Kind::Number { font, .. } => of(&self.numbers, *font),
-            Kind::Text { font, .. } => of(&self.letters, *font),
+            Kind::Text { font, .. } | Kind::Widget { font, .. } => {
+                of(&self.letters, *font)
+            }
             _ => Vec::new(),
         }
     }

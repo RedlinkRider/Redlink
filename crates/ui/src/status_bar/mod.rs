@@ -4,7 +4,8 @@ use std::collections::HashMap;
 
 use redlink_render::ScreenSprite;
 use redlink_resources::{
-    LumpName, StatusBar, StatusBarElement, StatusBars, Translucency,
+    LumpName, StatusBar, StatusBarElement, StatusBarWidget, StatusBars,
+    Translucency,
 };
 
 use crate::{Face, SCREEN_HEIGHT, ScreenPictures};
@@ -64,6 +65,17 @@ pub struct StatusBarTitles {
     pub author: String,
 }
 
+/// A part of what a widget shows, such as one of three counts.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct StatusBarPart {
+    /// What stands before the value.
+    pub label: String,
+    pub value: String,
+    /// Whether they are green instead of the color of the widget.
+    pub green_label: bool,
+    pub green_value: bool,
+}
+
 /// What a status bar shows, and where.
 #[derive(Clone, Copy, Debug)]
 pub struct StatusBarScene<'a> {
@@ -71,6 +83,8 @@ pub struct StatusBarScene<'a> {
     pub pictures: &'a ScreenPictures,
     pub values: &'a StatusBarValues,
     pub titles: &'a StatusBarTitles,
+    /// What the widgets show. Those that are missing show nothing.
+    pub widgets: &'a [(StatusBarWidget, Vec<StatusBarPart>)],
     /// The time on the map, which animations follow.
     pub level_tics: u32,
     pub face: Face,

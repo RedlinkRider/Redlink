@@ -48,7 +48,8 @@ impl Cell {
 
     pub(super) fn letter(self, glyph: Option<Glyph>) -> Letter {
         let own = || glyph.map_or(SPACE, |it| f32::from(it.picture.width));
-        Letter { glyph, width: self.width.unwrap_or_else(own) }
+        let width = self.width.unwrap_or_else(own);
+        Letter { glyph, width, colors: None }
     }
 }
 
@@ -57,6 +58,15 @@ impl Cell {
 pub(super) struct Letter {
     pub glyph: Option<Glyph>,
     pub width: f32,
+    /// The table that gives it other colors than the rest.
+    pub colors: Option<LumpName>,
+}
+
+impl Letter {
+    /// A gap between two parts of a line.
+    pub(super) const fn gap(width: f32) -> Self {
+        Self { glyph: None, width, colors: None }
+    }
 }
 
 /// The width of a space.
@@ -105,14 +115,19 @@ impl TextFont {
         Self { cell: Cell::new(font.spacing, zero, all), letters }
     }
 
-    /// The letters of a line of text.
-    pub(super) fn line(&self, text: &str) -> Vec<Letter> {
+    /// The letters of a line of text, in other colors if `colors` names some.
+    pub(super) fn line(
+        &self,
+        text: &str,
+        colors: Option<LumpName>,
+    ) -> Vec<Letter> {
         let letter = |letter: char| {
             let code = u8::try_from(letter.to_ascii_uppercase()).ok()?;
             let place = code.checked_sub(*LETTERS.start())?;
             self.letters.get(usize::from(place)).copied().flatten()
         };
-        text.chars().map(|it| self.cell.letter(letter(it))).collect()
+        let letters = text.chars().map(|it| self.cell.letter(letter(it)));
+        letters.map(|it| Letter { colors, ..it }).collect()
     }
 }
 

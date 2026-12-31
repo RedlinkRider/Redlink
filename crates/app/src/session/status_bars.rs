@@ -118,6 +118,7 @@ impl StatusBars {
             pictures: shown.pictures,
             values: &values,
             titles: &self.titles,
+            widgets: &[],
             level_tics: shown.level_tics,
             face: shown.face,
             screen_width: shown.screen_width,

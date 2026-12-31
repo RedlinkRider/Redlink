@@ -1,16 +1,18 @@
 use redlink_render::{ScreenShade, ScreenSprite};
-use redlink_resources::{LumpName, ResourceStore, StatusBars, Translucency};
+use redlink_resources::{
+    LumpName, ResourceStore, StatusBarWidget, StatusBars, Translucency,
+};
 
 use super::{
-    StatusBarAmmo, StatusBarArt, StatusBarScene, StatusBarTitles,
-    StatusBarValues, StatusBarWeapon,
+    StatusBarAmmo, StatusBarArt, StatusBarPart, StatusBarScene,
+    StatusBarTitles, StatusBarValues, StatusBarWeapon,
 };
 use crate::{Expression, Face, ScreenPicture, ScreenPictures};
 
 mod values;
 
 /// Pictures by name, size and offset. Each one's image is its place here.
-const PICTURES: [(&str, [u16; 2], [i16; 2]); 18] = [
+const PICTURES: [(&str, [u16; 2], [i16; 2]); 19] = [
     ("STBAR", [320, 32], [0, 0]),
     ("STNUM0", [14, 16], [0, 0]),
     ("STNUM1", [11, 16], [-1, 0]),
@@ -29,6 +31,7 @@ const PICTURES: [(&str, [u16; 2], [i16; 2]); 18] = [
     ("DIG065", [6, 7], [0, 0]),
     ("STCFN049", [4, 7], [0, 0]),
     ("STCFN065", [8, 7], [0, 0]),
+    ("GREEN0", [5, 6], [0, 0]),
 ];
 
 fn name(name: &str) -> LumpName {
@@ -46,7 +49,10 @@ fn pictures() -> ScreenPictures {
         let image = image(lump);
         (name(lump), ScreenPicture { image, width, height, offset })
     };
-    ScreenPictures::new(PICTURES.iter().map(picture).collect(), None)
+    let pictures: Vec<_> = PICTURES.iter().map(picture).collect();
+    let (_, green) = pictures[image("GREEN0") as usize];
+    ScreenPictures::new(pictures, None)
+        .with_translated(vec![([name("DIG048"), name("CRGREEN")], green)])
 }
 
 /// The bars of a lump with number fonts of all three spacings.
@@ -102,6 +108,18 @@ fn values() -> StatusBarValues {
     }
 }
 
+/// Two counts, of which one is complete.
+fn widgets() -> Vec<(StatusBarWidget, Vec<StatusBarPart>)> {
+    let part = |label: &str, value: &str, green_value| StatusBarPart {
+        label: label.to_owned(),
+        value: value.to_owned(),
+        green_label: false,
+        green_value,
+    };
+    let parts = vec![part("A", "1", false), part("A", "0", true)];
+    vec![(StatusBarWidget::StatTotals, parts)]
+}
+
 fn paint(bar: &str, elements: &str, screen_width: f32) -> Vec<ScreenSprite> {
     paint_after(0, bar, elements, screen_width)
 }
@@ -125,6 +143,7 @@ fn paint_after(
             label: String::new(),
             author: "1 a".to_owned(),
         },
+        widgets: &widgets(),
         level_tics,
         face: Face::Expression {
             expression: Expression::Straight(1),
@@ -407,4 +426,49 @@ fn a_list_leaves_no_gap_for_what_does_not_show() {
     // As a whole it is 12 long. Each child is aligned across it by itself.
     assert_eq!(list(true, 0xa), [[88.0, 43.0], [97.0, 47.0]]);
     assert_eq!(list(false, 0x5), [[97.0, 44.0], [99.0, 53.0]]);
+}
+
+fn widget(widget: &str, alignment: u32, rest: &str) -> String {
+    format!(
+        r#"{{"component": {{"x": 100, "y": 50, "alignment": {alignment},
+        "type": "{widget}", "font": "own"{rest}}}}}"#
+    )
+}
+
+#[test]
+fn widgets_show_their_parts_side_by_side_or_in_lines() {
+    let line = [
+        ("DIG065", [100.0, 50.0]),
+        ("DIG049", [106.0, 50.0]),
+        ("DIG065", [117.0, 50.0]),
+        ("GREEN0", [123.0, 50.0]),
+    ];
+    assert_eq!(places(&widget("stat_totals", 0, "")), line);
+    // Each line is 7 high, and ends at 100 by itself.
+    let lines = [
+        ("DIG065", [91.0, 36.0]),
+        ("DIG049", [97.0, 36.0]),
+        ("DIG065", [89.0, 43.0]),
+        ("GREEN0", [95.0, 43.0]),
+    ];
+    let vertical = r#", "vertical": true"#;
+    assert_eq!(places(&widget("stat_totals", 0xa, vertical)), lines);
+    assert_eq!(places(&widget("time", 0, "")), []);
+}
+
+#[test]
+fn the_title_of_a_map_comes_and_goes_at_its_start() {
+    let title = widget("announce_level_title", 0, r#", "duration": 2"#);
+    let shade = |tics| {
+        let sprites = paint_after(tics, r#""height": 32"#, &title, 320.0);
+        sprites.first().map(|it| it.shade)
+    };
+    let share = |front, back| {
+        Some(ScreenShade::PlainTranslucent(Translucency { front, back }))
+    };
+    assert_eq!(shade(0), share(0.0, 1.0));
+    assert_eq!(shade(9), Some(ScreenShade::Plain));
+    assert_eq!(shade(70), Some(ScreenShade::Plain));
+    assert_eq!(shade(104), share(1.0 - 34.0 / 35.0, 34.0 / 35.0));
+    assert_eq!(shade(105), None);
 }
