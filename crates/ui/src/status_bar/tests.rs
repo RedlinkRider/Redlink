@@ -2,15 +2,15 @@ use redlink_render::{ScreenShade, ScreenSprite};
 use redlink_resources::{LumpName, ResourceStore, StatusBars, Translucency};
 
 use super::{
-    StatusBarAmmo, StatusBarArt, StatusBarScene, StatusBarValues,
-    StatusBarWeapon,
+    StatusBarAmmo, StatusBarArt, StatusBarScene, StatusBarTitles,
+    StatusBarValues, StatusBarWeapon,
 };
 use crate::{Expression, Face, ScreenPicture, ScreenPictures};
 
 mod values;
 
 /// Pictures by name, size and offset. Each one's image is its place here.
-const PICTURES: [(&str, [u16; 2], [i16; 2]); 13] = [
+const PICTURES: [(&str, [u16; 2], [i16; 2]); 18] = [
     ("STBAR", [320, 32], [0, 0]),
     ("STNUM0", [14, 16], [0, 0]),
     ("STNUM1", [11, 16], [-1, 0]),
@@ -24,6 +24,11 @@ const PICTURES: [(&str, [u16; 2], [i16; 2]); 13] = [
     ("STFB0", [35, 31], [0, 1]),
     ("STFDEAD0", [24, 29], [-5, -2]),
     ("TINY", [3, 3], [0, 0]),
+    ("DIG048", [5, 6], [0, 0]),
+    ("DIG049", [3, 6], [0, 0]),
+    ("DIG065", [6, 7], [0, 0]),
+    ("STCFN049", [4, 7], [0, 0]),
+    ("STCFN065", [8, 7], [0, 0]),
 ];
 
 fn name(name: &str) -> LumpName {
@@ -51,6 +56,9 @@ fn bars(bar: &str, elements: &str) -> StatusBars {
         "numberfonts": [{{"name": "zero", "type": 0, "stem": "ST"}},
             {{"name": "widest", "type": 1, "stem": "ST"}},
             {{"name": "own", "type": 2, "stem": "ST"}}],
+        "hudfonts": [{{"name": "zero", "type": 0, "stem": "DIG"}},
+            {{"name": "own", "type": 2, "stem": "DIG"}},
+            {{"name": "missing", "type": 2, "stem": "NO"}}],
         "statusbars": [{{{bar}, "children": [{elements}]}}]}}}}"#
     );
     let mut wad = b"PWAD\x01\0\0\0".to_vec();
@@ -95,6 +103,16 @@ fn values() -> StatusBarValues {
 }
 
 fn paint(bar: &str, elements: &str, screen_width: f32) -> Vec<ScreenSprite> {
+    paint_after(0, bar, elements, screen_width)
+}
+
+/// What a status bar shows after some tics on the map.
+fn paint_after(
+    level_tics: u32,
+    bar: &str,
+    elements: &str,
+    screen_width: f32,
+) -> Vec<ScreenSprite> {
     let bars = bars(bar, elements);
     let pictures = pictures();
     let mut sprites = Vec::new();
@@ -102,6 +120,12 @@ fn paint(bar: &str, elements: &str, screen_width: f32) -> Vec<ScreenSprite> {
         art: &StatusBarArt::new(&bars, &pictures, mixing),
         pictures: &pictures,
         values: &values(),
+        titles: &StatusBarTitles {
+            title: "A1".to_owned(),
+            label: String::new(),
+            author: "1 a".to_owned(),
+        },
+        level_tics,
         face: Face::Expression {
             expression: Expression::Straight(1),
             pain_level: 2,
@@ -306,6 +330,56 @@ fn elements_can_let_the_view_through() {
     let half = ScreenShade::PlainTranslucent(HALF);
     assert_eq!(shade(r#", "tranmap": "HALF", "translucency": true"#), half);
     assert_eq!(shade(r#", "tranmap": "NONE""#), ScreenShade::Plain);
+}
+
+fn text(kind: u8, text: &str, font: &str, alignment: u32) -> String {
+    format!(
+        r#"{{"string": {{"x": 100, "y": 50, "alignment": {alignment},
+        "type": {kind}, "data": "{text}", "font": "{font}"}}}}"#
+    )
+}
+
+#[test]
+fn texts_show_in_the_letters_of_their_font() {
+    // A space is 4 wide, and so is a letter without a picture.
+    let own = [
+        ("DIG065", [100.0, 50.0]),
+        ("DIG049", [110.0, 50.0]),
+        ("DIG065", [117.0, 50.0]),
+    ];
+    assert_eq!(places(&text(0, "a 1?A", "own", 0)), own);
+    let right = [("DIG049", [90.0, 43.0]), ("DIG065", [95.0, 43.0])];
+    assert_eq!(places(&text(0, "1a", "zero", 0xa)), right);
+    // Doom's letters stand in for a font without pictures.
+    let missing = [("STCFN065", [100.0, 50.0]), ("STCFN049", [108.0, 50.0])];
+    assert_eq!(places(&text(0, "A1", "missing", 0)), missing);
+}
+
+#[test]
+fn texts_can_name_the_map() {
+    let names = |kind| {
+        let shown = places(&text(kind, "", "own", 0));
+        shown.into_iter().map(|it| it.0).collect::<Vec<_>>()
+    };
+    assert_eq!(names(1), ["DIG065", "DIG049"]);
+    assert!(names(2).is_empty());
+    assert_eq!(names(3), ["DIG049", "DIG065"]);
+}
+
+#[test]
+fn animations_follow_the_time_on_the_map() {
+    // The first picture lasts 7 tics and the second one 14.
+    let animation = r#"{"animation": {"x": 0, "y": 0, "alignment": 0,
+        "frames": [{"lump": "TINY", "duration": 0.2},
+            {"lump": "BOX", "duration": 0.4}]}}"#;
+    let shown = |tics| {
+        let sprites = paint_after(tics, r#""height": 32"#, animation, 320.0);
+        PICTURES[sprites[0].image as usize].0
+    };
+    assert_eq!(
+        [0, 6, 7, 20, 21].map(shown),
+        ["TINY", "TINY", "BOX", "BOX", "TINY"]
+    );
 }
 
 /// A list of a hidden box, a key 7 wide and high and a dot of 3.

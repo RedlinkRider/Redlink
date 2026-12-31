@@ -3,10 +3,11 @@
 use redlink_render::{ScreenShade, ScreenSprite};
 use redlink_resources::{
     LumpName, StatusBarAlign, StatusBarAlignment, StatusBarCrop,
-    StatusBarElement, StatusBarElementKind, WideSide,
+    StatusBarElement, StatusBarElementKind, StatusBarFrame, StatusBarText,
+    WideSide,
 };
 
-use super::fonts::{Cell, Glyph};
+use super::fonts::Letter;
 use super::{CLASSIC_WIDTH, StatusBarScene};
 use crate::ScreenPicture;
 
@@ -310,7 +311,29 @@ impl<'a> Painter<'a> {
                 let font = self.scene.art.number_fonts.get(*font)?;
                 let number = self.scene.values.number(*number).unwrap_or(0);
                 let glyphs = font.glyphs(number, *max_length, *percent);
-                self.glyphs(&glyphs, font.cell, look, place)
+                let letters = glyphs.into_iter();
+                let row = letters.map(|it| font.cell.letter(Some(it)));
+                self.row(
+                    &row.collect::<Vec<_>>(),
+                    font.cell.height,
+                    look,
+                    place,
+                )
+            }
+            Kind::Animation { frames } => {
+                let name = frame(frames, self.scene.level_tics)?;
+                self.picture(name, look, None, place)
+            }
+            Kind::Text { text, font } => {
+                let font = self.scene.art.text_fonts.get(*font)?;
+                let titles = self.scene.titles;
+                let line = font.line(match text {
+                    StatusBarText::Fixed(text) => text,
+                    StatusBarText::MapTitle => &titles.title,
+                    StatusBarText::MapLabel => &titles.label,
+                    StatusBarText::MapAuthor => &titles.author,
+                });
+                self.row(&line, font.cell.height, look, place)
             }
             _ => None,
         }
@@ -377,17 +400,14 @@ impl<'a> Painter<'a> {
     }
 
     /// Draws a row of digits or letters.
-    fn glyphs(
+    fn row(
         &mut self,
-        glyphs: &[Glyph],
-        cell: Cell,
+        letters: &[Letter],
+        height: f32,
         look: Look,
         [x, y]: [f32; 2],
     ) -> Option<Extent> {
-        let width = |glyph: &Glyph| {
-            cell.width.unwrap_or_else(|| f32::from(glyph.picture.width))
-        };
-        let all = glyphs.iter().map(width).sum();
+        let all = letters.iter().map(|it| it.width).sum();
         let StatusBarAlignment { across, down, .. } = look.alignment;
         // The row as a whole is aligned, so each picture starts at its place.
         let mut one = look;
@@ -395,17 +415,30 @@ impl<'a> Painter<'a> {
         one.alignment.ignores_offsets[0] |= across == StatusBarAlign::Middle;
         let start = x - back(across, all);
         let mut left = start;
-        for glyph in glyphs {
-            let size = [width(glyph), cell.height];
-            let picture = self.scene.pictures.get_in(glyph.name, look.colors);
-            let picture = picture.unwrap_or(glyph.picture);
-            self.put(picture, one, [left, y], size);
-            left += width(glyph);
+        for &Letter { glyph, width } in letters {
+            if let Some(glyph) = glyph {
+                let pictures = self.scene.pictures;
+                let picture = pictures.get_in(glyph.name, look.colors);
+                let picture = picture.unwrap_or(glyph.picture);
+                self.put(picture, one, [left, y], [width, height]);
+            }
+            left += width;
         }
-        let top = y - back(down, cell.height);
-        (!glyphs.is_empty())
-            .then(|| Extent::new([start, top], [all, cell.height]))
+        let top = y - back(down, height);
+        (!letters.is_empty()).then(|| Extent::new([start, top], [all, height]))
     }
+}
+
+/// The picture of an animation that shows after `tics`.
+fn frame(frames: &[StatusBarFrame], tics: u32) -> Option<LumpName> {
+    let whole = frames.iter().fold(0_u32, |sum, it| sum.wrapping_add(it.tics));
+    let mut left = tics.checked_rem(whole)?;
+    let shown = frames.iter().find(|frame| {
+        let shows = left < frame.tics;
+        left = left.saturating_sub(frame.tics);
+        shows
+    });
+    shown.map(|frame| frame.patch)
 }
 
 /// The key of the same color that Doom has. A status bar can ask for a picture

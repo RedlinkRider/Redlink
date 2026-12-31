@@ -8,7 +8,7 @@ use redlink_resources::{
 };
 
 use crate::{Face, SCREEN_HEIGHT, ScreenPictures};
-use fonts::NumberFont;
+use fonts::{NumberFont, TextFont};
 use layout::Painter;
 
 mod fonts;
@@ -31,6 +31,7 @@ const CLASSIC_WIDTH: f32 = 320.0;
 #[derive(Clone, Debug)]
 pub struct StatusBarArt {
     number_fonts: Vec<NumberFont>,
+    text_fonts: Vec<TextFont>,
     /// How see-through elements mix with what lies behind them, by table.
     mixing: HashMap<LumpName, Translucency>,
     /// The same for those that name no table.
@@ -54,12 +55,24 @@ fn find_mixing(
     }
 }
 
+/// What a status bar can call the map. Empty texts do not show.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct StatusBarTitles {
+    pub title: String,
+    /// What stands for the map, such as its marker.
+    pub label: String,
+    pub author: String,
+}
+
 /// What a status bar shows, and where.
 #[derive(Clone, Copy, Debug)]
 pub struct StatusBarScene<'a> {
     pub art: &'a StatusBarArt,
     pub pictures: &'a ScreenPictures,
     pub values: &'a StatusBarValues,
+    pub titles: &'a StatusBarTitles,
+    /// The time on the map, which animations follow.
+    pub level_tics: u32,
     pub face: Face,
     /// The width of a screen that is 200 high.
     pub screen_width: f32,
@@ -84,6 +97,11 @@ impl StatusBarArt {
             usual_mixing: mixing(None),
             number_fonts: number_fonts
                 .map(|font| NumberFont::new(font, pictures))
+                .collect(),
+            text_fonts: bars
+                .hud_fonts
+                .iter()
+                .map(|font| TextFont::new(font, pictures))
                 .collect(),
         }
     }

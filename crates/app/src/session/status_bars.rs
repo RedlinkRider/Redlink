@@ -1,5 +1,6 @@
 //! The status bars of a WAD, in place of Doom's.
 
+use redlink_definitions::Setting;
 use redlink_engine::{PlayerBody, RuntimeLevel};
 use redlink_render::ScreenSprite;
 use redlink_resources::{
@@ -7,6 +8,7 @@ use redlink_resources::{
 };
 use redlink_ui::{
     Face, SCREEN_HEIGHT, ScreenPictures, StatusBarArt, StatusBarScene,
+    StatusBarTitles,
 };
 
 use super::hud_values::status_bar::{FoundCounts, MapFacts, status_bar_values};
@@ -29,7 +31,25 @@ pub(super) struct StatusBars {
     bars: Bars,
     art: StatusBarArt,
     map: MapFacts,
+    titles: StatusBarTitles,
     found: FoundCounts,
+}
+
+/// What the bars can call `map`: its label is its marker, unless the WAD
+/// gives it one or none.
+fn titles(resources: &ResourceStore, map: LumpName) -> StatusBarTitles {
+    let entry = resources.game_definitions().map_entry(map.as_str());
+    let label = match entry.and_then(|it| it.label.as_ref()) {
+        Some(Setting::Cleared) => String::new(),
+        Some(Setting::Given(label)) => label.clone(),
+        None => map.as_str().to_owned(),
+    };
+    let author = entry.and_then(|it| it.author.clone());
+    StatusBarTitles {
+        title: resources.map_title(map.as_str()).unwrap_or_default(),
+        label,
+        author: author.unwrap_or_default(),
+    }
 }
 
 /// What a bar shows, and where.
@@ -57,6 +77,7 @@ impl StatusBars {
             art: StatusBarArt::new(&bars, pictures, mixing),
             bars,
             map: MapFacts::new(resources, map),
+            titles: titles(resources, map),
             found: FoundCounts::default(),
         })
     }
@@ -96,6 +117,8 @@ impl StatusBars {
             art: &self.art,
             pictures: shown.pictures,
             values: &values,
+            titles: &self.titles,
+            level_tics: shown.level_tics,
             face: shown.face,
             screen_width: shown.screen_width,
         };

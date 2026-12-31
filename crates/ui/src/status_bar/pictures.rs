@@ -4,9 +4,10 @@ use std::collections::BTreeSet;
 
 use redlink_resources::{
     LumpName, Namespace, ResourceStore, StatusBarElement, StatusBarElementKind,
+    StatusBars,
 };
 
-use super::fonts::number_glyph_names;
+use super::fonts::{classic_letter_names, letter_names, number_glyph_names};
 use super::layout::FACE_BACKGROUND;
 use crate::Face;
 
@@ -27,17 +28,13 @@ impl StatusBarPictures {
     pub fn new(resources: &ResourceStore) -> Self {
         let mut found = Self::default();
         let Some(bars) = resources.status_bars() else { return found };
-        let mut fonts: Vec<Vec<_>> = Vec::new();
-        for font in &bars.number_fonts {
-            fonts.push(number_glyph_names(&font.stem).collect());
-        }
-        let faces: Vec<_> = Face::picture_names().collect();
+        let known = Known::new(resources, bars);
         for bar in &bars.bars {
             let flat = bar.flat.filter(|&flat| {
                 resources.find(Namespace::Flats, flat).is_some()
             });
             found.flats.extend(flat);
-            found.add(resources, &bar.elements, &fonts, &faces);
+            found.add(resources, &bar.elements, &known);
         }
         found
     }
@@ -46,34 +43,75 @@ impl StatusBarPictures {
         &mut self,
         resources: &ResourceStore,
         elements: &[StatusBarElement],
-        fonts: &[Vec<LumpName>],
-        faces: &[LumpName],
+        known: &Known,
     ) {
-        use StatusBarElementKind as Kind;
-
         for element in elements {
-            let background = LumpName::parse(FACE_BACKGROUND).ok();
-            let names = match &element.kind {
-                Kind::Graphic { patch, .. } => std::slice::from_ref(patch),
-                Kind::Face { .. } => faces,
-                Kind::FaceBackground { .. } => background.as_slice(),
-                Kind::Number { font, .. } => {
-                    fonts.get(*font).map_or(&[][..], Vec::as_slice)
-                }
-                _ => &[],
-            };
-            let spaces =
-                [Namespace::Global, Namespace::Sprites, Namespace::Patches];
-            for &name in names {
-                if !spaces.iter().any(|&it| resources.find(it, name).is_some())
-                {
+            for name in known.names(&element.kind) {
+                if !exists(resources, name) {
                     continue;
                 }
                 self.pictures.insert(name);
                 self.translated
                     .extend(element.translation.map(|table| [name, table]));
             }
-            self.add(resources, &element.children, fonts, faces);
+            self.add(resources, &element.children, known);
+        }
+    }
+}
+
+fn exists(resources: &ResourceStore, name: LumpName) -> bool {
+    [Namespace::Global, Namespace::Sprites, Namespace::Patches]
+        .into_iter()
+        .any(|space| resources.find(space, name).is_some())
+}
+
+/// The names of pictures that many elements share.
+struct Known {
+    /// Those of each font.
+    numbers: Vec<Vec<LumpName>>,
+    letters: Vec<Vec<LumpName>>,
+    faces: Vec<LumpName>,
+}
+
+impl Known {
+    fn new(resources: &ResourceStore, bars: &StatusBars) -> Self {
+        let numbers = bars.number_fonts.iter();
+        let letters = bars.hud_fonts.iter();
+        Self {
+            numbers: numbers
+                .map(|font| number_glyph_names(&font.stem).collect())
+                .collect(),
+            letters: letters
+                .map(|font| {
+                    let mut names: Vec<_> = letter_names(&font.stem).collect();
+                    if !names.iter().any(|&it| exists(resources, it)) {
+                        names = classic_letter_names().collect();
+                    }
+                    names
+                })
+                .collect(),
+            faces: Face::picture_names().collect(),
+        }
+    }
+
+    fn names(&self, kind: &StatusBarElementKind) -> Vec<LumpName> {
+        use StatusBarElementKind as Kind;
+
+        let of = |fonts: &[Vec<_>], font: usize| {
+            fonts.get(font).cloned().unwrap_or_default()
+        };
+        match kind {
+            Kind::Graphic { patch, .. } => vec![*patch],
+            Kind::Animation { frames } => {
+                frames.iter().map(|it| it.patch).collect()
+            }
+            Kind::Face { .. } => self.faces.clone(),
+            Kind::FaceBackground { .. } => {
+                LumpName::parse(FACE_BACKGROUND).into_iter().collect()
+            }
+            Kind::Number { font, .. } => of(&self.numbers, *font),
+            Kind::Text { font, .. } => of(&self.letters, *font),
+            _ => Vec::new(),
         }
     }
 }

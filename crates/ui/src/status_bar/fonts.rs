@@ -45,6 +45,75 @@ impl Cell {
         };
         Self { width: width.map(f32::from), height: f32::from(height) }
     }
+
+    pub(super) fn letter(self, glyph: Option<Glyph>) -> Letter {
+        let own = || glyph.map_or(SPACE, |it| f32::from(it.picture.width));
+        Letter { glyph, width: self.width.unwrap_or_else(own) }
+    }
+}
+
+/// A letter or digit in a row, or the gap where its font has none.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Letter {
+    pub glyph: Option<Glyph>,
+    pub width: f32,
+}
+
+/// The width of a space.
+const SPACE: f32 = 4.0;
+/// The letters that a font for texts can have: `!` to `_`. Small ones look
+/// like capitals.
+const LETTERS: std::ops::RangeInclusive<u8> = b'!'..=b'_';
+/// How the names of Doom's own letters start.
+const CLASSIC_LETTERS: &str = "STCFN";
+
+/// The names of the pictures of a font for texts.
+pub(super) fn letter_names(stem: &str) -> impl Iterator<Item = LumpName> {
+    LETTERS.filter_map(move |code| {
+        LumpName::parse(&format!("{stem}{code:03}")).ok()
+    })
+}
+
+/// Those of Doom's own small letters, for fonts that have no pictures.
+pub(super) fn classic_letter_names() -> impl Iterator<Item = LumpName> {
+    letter_names(CLASSIC_LETTERS)
+}
+
+/// A font for texts.
+#[derive(Clone, Debug)]
+pub(super) struct TextFont {
+    /// By code, from the first of [`LETTERS`] on.
+    letters: Vec<Option<Glyph>>,
+    pub cell: Cell,
+}
+
+impl TextFont {
+    /// Without a single picture, it has Doom's own small letters.
+    pub(super) fn new(font: &StatusBarFont, pictures: &ScreenPictures) -> Self {
+        let find = |stem: &str| -> Vec<_> {
+            LETTERS
+                .map(|code| Glyph::find(&format!("{stem}{code:03}"), pictures))
+                .collect()
+        };
+        let mut letters = find(&font.stem);
+        if letters.iter().all(Option::is_none) {
+            letters = find(CLASSIC_LETTERS);
+        }
+        let zero = letters.get(usize::from(b'0' - LETTERS.start()));
+        let zero = zero.copied().flatten();
+        let all = letters.iter().copied().flatten();
+        Self { cell: Cell::new(font.spacing, zero, all), letters }
+    }
+
+    /// The letters of a line of text.
+    pub(super) fn line(&self, text: &str) -> Vec<Letter> {
+        let letter = |letter: char| {
+            let code = u8::try_from(letter.to_ascii_uppercase()).ok()?;
+            let place = code.checked_sub(*LETTERS.start())?;
+            self.letters.get(usize::from(place)).copied().flatten()
+        };
+        text.chars().map(|it| self.cell.letter(letter(it))).collect()
+    }
 }
 
 /// The names of the pictures of a font for numbers.
