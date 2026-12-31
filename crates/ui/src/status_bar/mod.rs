@@ -1,7 +1,7 @@
 //! Status bars that a WAD defines, drawn from plain values.
 
 use redlink_render::ScreenSprite;
-use redlink_resources::{StatusBar, StatusBars};
+use redlink_resources::{LumpName, StatusBar, StatusBars};
 
 use crate::{Face, SCREEN_HEIGHT, ScreenPictures};
 use fonts::NumberFont;
@@ -9,10 +9,12 @@ use layout::Painter;
 
 mod fonts;
 mod layout;
+mod pictures;
 #[cfg(test)]
 mod tests;
 mod values;
 
+pub use pictures::StatusBarPictures;
 pub use values::{
     StatusBarAmmo, StatusBarCount, StatusBarPower, StatusBarValues,
     StatusBarWeapon,
@@ -64,6 +66,9 @@ impl StatusBarScene<'_> {
         };
         let scale = (self.screen_width / CLASSIC_WIDTH).min(1.0);
         let left = (self.screen_width - CLASSIC_WIDTH * scale) * 0.5;
+        if !bar.fullscreen {
+            self.fill(output, bar.flat, top);
+        }
         let sprites = Painter::new(self).paint(&bar.elements, top);
         output.extend(sprites.into_iter().map(|sprite| {
             let [x, y] = sprite.position;
@@ -73,5 +78,29 @@ impl StatusBarScene<'_> {
                 ..sprite
             }
         }));
+    }
+
+    /// Tiles the flat of a bar from its `top` to the bottom of the screen.
+    /// The renderer has filled that with the border flat of the game.
+    fn fill(
+        &self,
+        output: &mut Vec<ScreenSprite>,
+        flat: Option<LumpName>,
+        top: f32,
+    ) {
+        let flat = flat.and_then(|flat| self.pictures.get(flat));
+        let Some(flat) = flat.filter(|it| it.width > 0 && it.height > 0) else {
+            return;
+        };
+        let tiles = |length: f32, size: u16| {
+            let count = (length / f32::from(size)).ceil() as u16;
+            (0..count).map(move |tile| f32::from(tile) * f32::from(size))
+        };
+        for down in tiles(SCREEN_HEIGHT - top, flat.height) {
+            output.extend(
+                tiles(self.screen_width, flat.width)
+                    .map(|across| flat.sprite_at([across, top + down], 1.0)),
+            );
+        }
     }
 }

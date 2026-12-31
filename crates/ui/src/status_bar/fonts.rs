@@ -47,6 +47,13 @@ impl Cell {
     }
 }
 
+/// The names of the pictures of a font for numbers.
+pub(super) fn number_glyph_names(stem: &str) -> impl Iterator<Item = LumpName> {
+    let digits = (0..10).map(|digit| format!("NUM{digit}"));
+    let ends = digits.chain(["MINUS", "PRCNT"].map(str::to_owned));
+    ends.filter_map(move |end| LumpName::parse(&format!("{stem}{end}")).ok())
+}
+
 /// A font for numbers.
 #[derive(Clone, Debug)]
 pub(super) struct NumberFont {

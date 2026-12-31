@@ -11,7 +11,7 @@ use super::{CLASSIC_WIDTH, StatusBarScene};
 use crate::ScreenPicture;
 
 /// What lies behind the face of the first player.
-const FACE_BACKGROUND: &str = "STFB0";
+pub(super) const FACE_BACKGROUND: &str = "STFB0";
 
 /// The room that something takes on the page.
 #[derive(Clone, Copy, Debug, PartialEq)]

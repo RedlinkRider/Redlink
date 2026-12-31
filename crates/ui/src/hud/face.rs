@@ -72,6 +72,14 @@ pub enum Face {
 }
 
 impl Face {
+    /// The lumps of all faces.
+    pub(crate) fn picture_names() -> impl Iterator<Item = LumpName> {
+        (0..pain_level_count())
+            .flat_map(expression_picture_names)
+            .chain([GOD_PICTURE, DEAD_PICTURE].map(str::to_owned))
+            .filter_map(|name| LumpName::parse(&name).ok())
+    }
+
     /// The lump that shows this face.
     pub(crate) fn picture_name(self) -> Option<LumpName> {
         let name = match self {
