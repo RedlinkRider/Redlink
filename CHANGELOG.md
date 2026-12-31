@@ -114,6 +114,7 @@ version 3 only (`GPL-3.0-only`) before.
   names, at their size: walls, floors, things, weapons, menus and screens. Voodoo Guns looks as meant.
 - Show the status bars and HUDs that a WAD defines in an `SBARDEF` lump, from ID24, in place of Redlink's
   own. View sizes up to 10 show the first one, larger ones the next. The view ends where the bar begins.
+  Messages, titles, statistics, time, position and frame rate that a bar shows leave their usual place.
 - Stories that do not fit the page shrink, and very long ones scroll as they are typed.
 
 ### Fixed bugs

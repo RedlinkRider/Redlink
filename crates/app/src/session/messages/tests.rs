@@ -98,3 +98,16 @@ fn a_patch_changes_what_a_message_says() {
     messages.push(GameMessage::GreenArmor);
     assert_eq!(messages.queue[0].text, "A coat. (x2)");
 }
+
+#[test]
+fn a_status_bar_with_messages_takes_the_place_of_the_rows() {
+    let mut messages =
+        GameMessages::new(GameDefinitions::builtin(), Vec::new());
+    assert_eq!(messages.newest(), None);
+    messages.push(GameMessage::MarksCleared);
+    messages.push(GameMessage::Gamma(0));
+    let newest = GameMessage::Gamma(0).text(GameDefinitions::builtin());
+    assert_eq!(messages.newest(), Some(newest.as_ref()));
+    messages.set_replaced(true);
+    assert_eq!(messages.position_below(1), [0.0, 10.0]);
+}

@@ -3,6 +3,7 @@
 //! top right.
 
 use redlink_engine::RuntimeLevel;
+use redlink_resources::StatusBarWidget;
 
 use crate::screen::ScreenFont;
 use crate::settings::ShownText;
@@ -25,6 +26,8 @@ pub(super) struct OverlayText {
     counted_tic: Option<u32>,
     shown: ShownText,
     renderer_shown: bool,
+    /// What a WAD's status bar shows instead.
+    replaced: Vec<StatusBarWidget>,
 }
 
 impl OverlayText {
@@ -45,6 +48,7 @@ impl OverlayText {
             counted_tic: None,
             shown: ShownText::default(),
             renderer_shown: false,
+            replaced: Vec::new(),
         }
     }
 
@@ -83,6 +87,15 @@ impl OverlayText {
     pub(super) const fn show(&mut self, shown: ShownText, renderer: bool) {
         self.shown = shown;
         self.renderer_shown = renderer;
+    }
+
+    /// Leaves out what the `widgets` of a WAD's status bar show.
+    pub(super) fn replace_with(&mut self, widgets: &[StatusBarWidget]) {
+        widgets.clone_into(&mut self.replaced);
+    }
+
+    pub(super) fn is_replaced(&self, widget: StatusBarWidget) -> bool {
+        self.replaced.contains(&widget)
     }
 
     /// Counts the stats of `level`, at most once a tic while they show.
@@ -135,12 +148,19 @@ impl OverlayText {
     ) {
         let title_top = hud_top - 1.0 - self.line_height;
         text.set_position(self.title, [0.0, title_top]);
-        text.set_visible(self.title, map_open && self.shown.map_title);
+        let own = |widget, shown: bool| shown && !self.is_replaced(widget);
+        text.set_visible(
+            self.title,
+            own(StatusBarWidget::LevelTitle, map_open && self.shown.map_title),
+        );
         let stats = map_open && self.shown.map_stats;
+        let fps = own(StatusBarWidget::FpsCounter, self.shown.fps);
+        let time = own(StatusBarWidget::Time, stats);
+        let totals = own(StatusBarWidget::StatTotals, stats);
         let [right, mut y] = top_right;
-        let lines = [(self.noclip, noclip), (self.fps, self.shown.fps)]
+        let lines = [(self.noclip, noclip), (self.fps, fps)]
             .into_iter()
-            .chain(self.stats.map(|id| (id, stats)));
+            .chain(self.stats.into_iter().zip([time, totals, totals, totals]));
         for (id, shown) in lines {
             text.set_position(id, [right, y]);
             text.set_visible(id, shown);
@@ -149,16 +169,17 @@ impl OverlayText {
             }
         }
         y = y.max(left_bottom);
+        let renderer = own(StatusBarWidget::RenderStats, self.renderer_shown);
         for id in self.renderer {
             text.set_position(id, [right, y]);
-            text.set_visible(id, self.renderer_shown);
+            text.set_visible(id, renderer);
             y += self.line_height;
         }
     }
 }
 
 /// `tics` as hours, minutes and seconds.
-fn clock(tics: u32) -> String {
+pub(super) fn clock(tics: u32) -> String {
     let seconds = tics / TICS_PER_SECOND;
     let (hours, minutes) = (seconds / 3600, seconds / 60 % 60);
     format!("{hours:02}:{minutes:02}:{:02}", seconds % 60)

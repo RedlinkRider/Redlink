@@ -136,3 +136,28 @@ fn the_clock_shows_hours_minutes_and_seconds() {
         assert_eq!(clock(tics), line);
     }
 }
+
+#[test]
+fn text_that_a_status_bar_shows_leaves_no_gap() {
+    use StatusBarWidget::{FpsCounter, LevelTitle, StatTotals, Time};
+
+    for (replaced, expected) in [
+        (vec![Time], "FPS:60 MONSTERS:3/20 ITEMS:1/5 SECRETS:0/2"),
+        (vec![FpsCounter, StatTotals], "00:01:23"),
+        (vec![FpsCounter, StatTotals, Time, LevelTitle], ""),
+    ] {
+        let mut text = ScreenUi::new(font());
+        let mut overlay = OverlayText::new(&mut text, &font());
+        overlay.show(EVERYTHING, false);
+        overlay.set_title(&mut text, "E1M1");
+        overlay.set_fps(&mut text, 60);
+        overlay.set_stats(&mut text, 35 * 83, [(3, 20), (1, 5), (0, 2)]);
+        overlay.replace_with(&replaced);
+        overlay.place(&mut text, true, false, [320.0, 0.0], 168.0, 0.0);
+        let mut sprites = Vec::new();
+        text.append_sprites(&mut sprites);
+        assert_eq!(corner_lines(&sprites, 320.0).join(" "), expected);
+        let title = sprites.iter().any(|it| it.position[1] == 167.0 - GLYPH);
+        assert_eq!(title, !replaced.contains(&LevelTitle));
+    }
+}

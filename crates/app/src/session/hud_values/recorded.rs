@@ -94,7 +94,7 @@ fn player() -> PlayerBody {
     PlayerBody::spawn(&level()).unwrap()
 }
 
-pub(super) fn level() -> RuntimeLevel {
+pub(in crate::session) fn level() -> RuntimeLevel {
     RuntimeLevel::start(
         &room(),
         CompatibilityProfile::DEFAULT,

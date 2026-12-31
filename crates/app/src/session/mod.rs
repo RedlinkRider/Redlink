@@ -29,7 +29,7 @@ use redlink_render::{
     CameraPose, Renderer, ScreenFlash, ScreenSprite, ViewLight,
     screen_position, screen_space_size,
 };
-use redlink_resources::{LumpName, ResourceStore};
+use redlink_resources::{LumpName, ResourceStore, StatusBarWidget};
 
 use intermission::SessionState;
 use messages::GameMessages;
@@ -528,6 +528,10 @@ impl Session {
             overlay
                 .show(redlink.shown_text, redlink.dev.active().renderer_info);
         }
+        if let Some(bars) = &mut self.status_bars {
+            bars.text.shown = redlink.shown_text;
+            bars.text.renderer_shown = redlink.dev.active().renderer_info;
+        }
         self.messages.set_enabled(settings.show_messages);
         self.accessibility = redlink.accessibility;
         self.dev = redlink.dev.active();
@@ -654,6 +658,9 @@ impl Session {
         {
             overlay.set_fps(text, fps);
         }
+        if let Some(bars) = &mut self.status_bars {
+            bars.text.fps = fps;
+        }
     }
 
     #[cfg(feature = "devtools")]
@@ -662,6 +669,9 @@ impl Session {
             (&mut self.screen_text, &self.overlay_text)
         {
             overlay.set_renderer(text, info);
+        }
+        if let Some(bars) = &mut self.status_bars {
+            info.clone_into(&mut bars.text.renderer);
         }
     }
 
@@ -771,6 +781,7 @@ impl Session {
             window_size.0,
             window_size.1,
         );
+        self.replace_text(screen_blocks);
         if self.showing_page() {
             self.place_overlay_text(top_right, SCREEN_HEIGHT);
             return;
@@ -870,6 +881,7 @@ impl Session {
             face: self.status_face.face(),
             screen_width,
             map_open,
+            message: self.messages.newest(),
         };
         if let Some(bars) = &mut self.status_bars
             && let Some(top) = bars.append(sprites, screen_blocks, &shown)
@@ -888,9 +900,32 @@ impl Session {
         }
     }
 
+    /// Hides the text that a WAD's status bar shows by itself.
+    fn replace_text(&mut self, screen_blocks: u8) {
+        let bars = self.status_bars.as_ref().filter(|_| !self.showing_page());
+        let widgets = bars.map_or(&[][..], |it| it.widgets(screen_blocks));
+        self.messages.set_replaced(widgets.contains(&StatusBarWidget::Message));
+        if let Some(overlay) = &mut self.overlay_text {
+            overlay.replace_with(widgets);
+        }
+    }
+
+    /// Whether Redlink's own line tells where the camera is.
+    fn position_line_shown(&self) -> bool {
+        let widget = StatusBarWidget::Coordinates;
+        let overlay = self.overlay_text.as_ref();
+        self.position_shown()
+            && !overlay.is_some_and(|it| it.is_replaced(widget))
+    }
+
+    fn position_shown(&self) -> bool {
+        self.noclip_active() || self.dev.show_position
+    }
+
     fn place_overlay_text(&mut self, top_right: [f32; 2], hud_top: f32) {
         let map_open = self.map_open();
         let noclip = self.noclip_active();
+        let position_lines = usize::from(self.position_line_shown());
         let world_tics = self
             .runtime
             .as_ref()
@@ -907,7 +942,6 @@ impl Session {
         {
             overlay.count(text, level, runtime.level_tics());
         }
-        let position_lines = usize::from(noclip || self.dev.show_position);
         overlay.place_world_tics(
             text,
             world_tics,
@@ -920,6 +954,7 @@ impl Session {
     }
 
     fn append_screen_text(&mut self, [width, height]: [f32; 2]) {
+        let position_shown = self.position_line_shown();
         let Some(text) = &mut self.screen_text else { return };
         if let Some([id, stage]) = self.loading_message_text {
             text.set_position(id, [width * 0.5, height * 0.5]);
@@ -928,6 +963,7 @@ impl Session {
         self.messages.place(text);
         if let Some(id) = self.position_text {
             text.set_position(id, self.messages.position_below(0));
+            text.set_visible(id, position_shown);
         }
         text.append_sprites(self.screen_sprites.next());
     }
@@ -1019,7 +1055,11 @@ impl Session {
     }
 
     fn show_camera_position(&mut self, camera: Camera) {
-        let shown = self.noclip_active() || self.dev.show_position;
+        let shown = self.position_shown();
+        if let Some(bars) = &mut self.status_bars {
+            let [x, y, z] = camera.position.to_array();
+            bars.text.position = shown.then_some([x, -z, y]);
+        }
         let (Some(text), Some(id)) =
             (&mut self.screen_text, self.position_text)
         else {
@@ -1028,7 +1068,6 @@ impl Session {
         if shown {
             text.set_text(id, &camera_position_line(camera));
         }
-        text.set_visible(id, shown);
     }
 
     /// Sends the level as it looks now to the renderer.

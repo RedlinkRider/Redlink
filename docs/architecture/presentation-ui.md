@@ -15,7 +15,7 @@ The app keeps the state, keys, sounds and settings behind them, and passes plain
 | Screen | What the app passes |
 | --- | --- |
 | HUDs and status bar face | `HudValues` and `FaceInput`, read from the player |
-| Status bars that a WAD defines | `StatusBarScene`: the bar's elements from `redlink-resources` and `StatusBarValues`, read from the player, the map and the settings |
+| Status bars that a WAD defines | `StatusBarScene`: the bar's elements from `redlink-resources` and `StatusBarValues`, read from the player, the map and the settings. Its widgets get their text as `StatusBarPart`s, and `OverlayText` and `GameMessages` leave that text out |
 | Main menu, its messages and the help pages | The `MenuPage` to show, with the selected item |
 | Options | `OptionsContents`: the title, the rows in view, the selection, the scroll position and a description |
 | The original Options page, which no menu leads to | `ClassicOptionsContents` |

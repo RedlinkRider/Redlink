@@ -27,6 +27,8 @@ pub(super) struct GameMessages {
     queue: VecDeque<QueuedMessage>,
     /// Source: `showMessages`.
     enabled: bool,
+    /// Whether a WAD's status bar shows them instead of the rows.
+    replaced: bool,
 }
 
 impl GameMessages {
@@ -45,11 +47,27 @@ impl GameMessages {
         game: &'static GameDefinitions,
         rows: Vec<ScreenUiId>,
     ) -> Self {
-        Self { game, rows, queue: VecDeque::new(), enabled: true }
+        Self {
+            game,
+            rows,
+            queue: VecDeque::new(),
+            enabled: true,
+            replaced: false,
+        }
     }
 
     pub(super) const fn set_enabled(&mut self, enabled: bool) {
         self.enabled = enabled;
+    }
+
+    /// Hides the rows while a WAD's status bar shows the messages.
+    pub(super) const fn set_replaced(&mut self, replaced: bool) {
+        self.replaced = replaced;
+    }
+
+    /// The text of the message that came last, while it shows.
+    pub(super) fn newest(&self) -> Option<&str> {
+        self.queue.back().map(|queued| queued.text.as_ref())
     }
 
     /// Shows `message`, in place of the oldest when every row is taken, unless
@@ -96,7 +114,7 @@ impl GameMessages {
 
     pub(super) fn place(&self, text: &mut ScreenUi) {
         for (row, &id) in self.rows.iter().enumerate() {
-            let message = self.queue.get(row);
+            let message = self.queue.get(row).filter(|_| !self.replaced);
             if let Some(message) = message {
                 text.set_text(id, &message.text);
                 text.set_position(id, row_position(row));
@@ -107,7 +125,8 @@ impl GameMessages {
 
     /// The left end of the line `skipped_lines` below the last message.
     pub(super) fn position_below(&self, skipped_lines: usize) -> [f32; 2] {
-        row_position(self.queue.len() + skipped_lines)
+        let rows = if self.replaced { 0 } else { self.queue.len() };
+        row_position(rows + skipped_lines)
     }
 
     /// Forgets the messages, and the rows of a screen text being dropped.
