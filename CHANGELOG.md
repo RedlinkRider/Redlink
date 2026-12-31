@@ -121,6 +121,9 @@ version 3 only (`GPL-3.0-only`) before.
 
 ### Fixed bugs
 
+- The status bar's table of ammunition had cells and rockets swapped, and the numbers of the ARMS
+  panel stood one pixel too far left.
+
 - A thin leaf the node builder leaves in a map no longer lays its floor and ceiling across the rooms
   its cell crosses. The parts of such a leaf that none of its walls face now take the sector around
   them even when the middle of the part lies in rock. Eternal Doom's MAP28 showed a grey line on a

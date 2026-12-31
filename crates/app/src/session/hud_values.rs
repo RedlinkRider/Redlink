@@ -18,8 +18,8 @@ const ARMS: [WeaponType; 6] = [
     WeaponType::Bfg9000,
 ];
 
-/// The kinds of ammunition in the status bar's table, from the top.
-const AMMO_ROWS: [AmmoType; 4] =
+/// The kinds of ammunition in [`HudValues::ammo`].
+const AMMO_KINDS: [AmmoType; 4] =
     [AmmoType::Bullets, AmmoType::Shells, AmmoType::Cells, AmmoType::Rockets];
 
 /// What the HUD shows of `player`.
@@ -28,7 +28,7 @@ pub(crate) fn hud_values(player: &PlayerBody) -> HudValues {
     HudValues {
         health: inventory.health(),
         armor: inventory.armor(),
-        ammo: AMMO_ROWS.map(|kind| HudAmmo {
+        ammo: AMMO_KINDS.map(|kind| HudAmmo {
             held: inventory.ammo(kind),
             most: inventory.max_ammo(kind),
         }),

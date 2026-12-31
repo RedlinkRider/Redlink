@@ -53,6 +53,11 @@ pub fn hud_picture_names(resources: &ResourceStore) -> Vec<LumpName> {
 /// Stand-ins for missing ammo icons, in [`HudValues::ammo`] order.
 const AMMO_LABELS: [&str; 4] = ["B", "S", "C", "R"];
 
+/// Where the status bar's table has each kind of ammunition, in
+/// [`HudValues::ammo`] order: the row of the cells is below that of the
+/// rockets. Source: `ST_AMMO0Y` to `ST_AMMO3Y`.
+const AMMO_TABLE_ROWS: [f32; 4] = [173.0, 179.0, 191.0, 185.0];
+
 /// The keys of the status bar, top to bottom, in [`HudValues::keys`] order.
 const STATUS_BAR_KEYS: [usize; 3] = [2, 0, 1];
 
@@ -176,7 +181,7 @@ impl HudArt {
                 if lit { &self.short_digits } else { &self.gray_digits };
             painter.picture(
                 digits.get(number).copied().flatten(),
-                110.0 + (index % 3) as f32 * 12.0,
+                111.0 + (index % 3) as f32 * 12.0,
                 172.0 + (index / 3) as f32 * 10.0,
             );
         }
@@ -199,8 +204,8 @@ impl HudArt {
 
     fn paint_ammo_table(&self, painter: &mut Painter<'_>, ammo: [HudAmmo; 4]) {
         let yellow = Digits::new(&self.short_digits);
-        for (row, HudAmmo { held, most }) in ammo.into_iter().enumerate() {
-            let y = 173.0 + row as f32 * 6.0;
+        for (y, HudAmmo { held, most }) in AMMO_TABLE_ROWS.into_iter().zip(ammo)
+        {
             painter.number(yellow, held, 288.0, y);
             painter.number(yellow, most, 314.0, y);
         }
