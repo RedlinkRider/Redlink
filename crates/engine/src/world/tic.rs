@@ -3,7 +3,7 @@
 use super::World;
 use crate::{
     ExitKind, MusicChange, PlayerBody, PlayerCommand, PlayerSpawnError,
-    SectorMovers, UseOutcome,
+    SectorMovers, TicCommand, UseOutcome,
 };
 use crate::{KeyColor, KeyItem, KeyLock};
 use redlink_definitions::GameMessage;
@@ -53,6 +53,7 @@ impl World {
     ) -> TicOutcome {
         let use_requested = self.take_use(buttons);
         let alive = self.body.is_alive();
+        let attack = alive && self.body.attack_held();
         let restart = (use_requested && !alive).then(|| self.restart());
         if restart == Some(Ok(())) {
             return TicOutcome { restart, ..TicOutcome::default() };
@@ -70,6 +71,11 @@ impl World {
         if movers.exit_resets() {
             body.lose_inventory_at_exit();
         }
+        self.tic_commands.push(TicCommand {
+            attack,
+            use_action: use_requested && alive,
+            ..body.take_tic_command()
+        });
         let exit_request = movers.take_exit_request();
         let music_changes = movers.take_music_changes();
         TicOutcome {

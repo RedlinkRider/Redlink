@@ -2,7 +2,7 @@ use super::World;
 use crate::compat::{CompatLevel, CompatibilityProfile, GameFamily};
 use crate::{
     BeholdPower, ExitKind, MapPoint, MusicChange, PlayerBody, PlayerCommand,
-    RuntimeLevel, SimulationRate, SongChange, TicInput,
+    RuntimeLevel, SimulationRate, SongChange, TicCommand, TicInput,
 };
 use std::f64::consts::{PI, TAU};
 
@@ -611,5 +611,50 @@ fn the_view_turns_smoothly_at_any_frame_rate_and_load() {
             );
             drawn = now;
         }
+    }
+}
+
+#[test]
+fn every_tic_tells_what_the_player_did() {
+    let mut world = world();
+    let step = SimulationRate::DEFAULT.step_seconds();
+    let command = PlayerCommand {
+        yaw_delta_radians: TAU / 64.0,
+        input: TicInput { forward: true, run: true, ..TicInput::default() },
+        ..PlayerCommand::default()
+    };
+    let walk = TicCommand { forward_move: 50, ..TicCommand::default() };
+    world.body_mut().hold_attack(true);
+    // The mouse turns once a frame, however many tics that takes.
+    world.advance(command, true, 2.0 * step);
+    assert_eq!(
+        world.tic_commands(),
+        [
+            TicCommand { turn: 1024, attack: true, use_action: true, ..walk },
+            TicCommand { attack: true, ..walk },
+        ]
+    );
+    world.set_paused(true);
+    assert!(world.tic_commands().is_empty());
+    world.set_paused(false);
+    world.advance(command, false, 0.0);
+    assert!(world.tic_commands().is_empty());
+    world.body_mut().hold_attack(false);
+    let both = TicCommand { turn: 2048, ..walk };
+    world.advance(command, false, step);
+    assert_eq!(world.tic_commands(), [both]);
+}
+
+#[test]
+fn the_speed_is_that_of_the_last_tic() {
+    let mut world = world();
+    let step = SimulationRate::DEFAULT.step_seconds();
+    let command = PlayerCommand { forward: 1.0, ..PlayerCommand::default() };
+    for _ in 0..3 {
+        let from = world.body().position().x;
+        world.advance(command, false, step);
+        let moved = world.body().position().x - from;
+        assert!((world.body().speed() - moved * 35.0).abs() < 1e-9);
+        assert!(moved > 0.0);
     }
 }

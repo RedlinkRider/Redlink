@@ -13,7 +13,7 @@ use tic::MouseButtons;
 use crate::tic_command::DoubleClick;
 use crate::{
     MapPoint, PlayerBody, PlayerCommand, RuntimeLevel, SectorMovers,
-    SimulationRate,
+    SimulationRate, TicCommand,
 };
 
 /// A running level with its sector movers and player, as Helion's `World`.
@@ -64,6 +64,9 @@ pub struct World {
     /// Clicks of the forward and the strafe mouse button.
     forward_clicks: DoubleClick,
     strafe_clicks: DoubleClick,
+    /// What the player did in each tic of the last advance. Kept here, so
+    /// that a tic needs no new list.
+    tic_commands: Vec<TicCommand>,
 }
 
 impl World {
@@ -80,6 +83,7 @@ impl World {
             pending_use: false,
             forward_clicks: DoubleClick::default(),
             strafe_clicks: DoubleClick::default(),
+            tic_commands: Vec::new(),
         }
     }
 
@@ -104,6 +108,7 @@ impl World {
         if self.paused {
             return TicOutcome::default();
         }
+        self.tic_commands.clear();
         self.pending_use |= use_requested;
         let buttons = MouseButtons::held_in(&command);
         let command = if elapsed_seconds.is_finite() {
@@ -154,10 +159,28 @@ impl World {
         if self.paused {
             return TicOutcome::default();
         }
+        self.tic_commands.clear();
         self.pending_use |= use_requested;
         let buttons = MouseButtons::held_in(&command);
         let command = self.body.frame_input(command);
         self.run_tic(command, buttons)
+    }
+
+    /// What the player did in each tic of the last [`Self::advance`] or
+    /// [`Self::tick`], in order; nothing while the world is paused.
+    ///
+    /// ```
+    /// # mod room { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/room.rs")); }
+    /// use redlink_engine::PlayerCommand;
+    ///
+    /// let mut world = room::world()?;
+    /// world.tick(PlayerCommand::default(), true);
+    /// assert!(world.tic_commands()[0].use_action);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn tic_commands(&self) -> &[TicCommand] {
+        if self.paused { &[] } else { &self.tic_commands }
     }
 
     /// Runs one diagnostic tic without player input, movement or pickup checks.

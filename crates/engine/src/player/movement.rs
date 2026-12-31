@@ -64,6 +64,7 @@ impl PlayerBody {
             if self.is_alive() { command } else { PlayerCommand::default() };
         self.yaw_radians += command.yaw_delta_radians;
         self.pending_mouse_strafe += command.mouse_strafe;
+        self.pending_mouse_turn += command.yaw_delta_radians;
         self.aim_slope = aim_slope(command.pitch_radians);
         Some(command)
     }
@@ -86,6 +87,7 @@ impl PlayerBody {
         let tic = if self.is_alive() {
             self.inventory.powers.advance(1);
             let tic = self.tic_command(command);
+            self.tic_command = self.with_mouse_turn(tic);
             self.turn_and_thrust((*level).borrow(), tic);
             if self.grounded {
                 self.settle_view_height();
@@ -233,6 +235,18 @@ impl PlayerBody {
         }
         self.grounded = self.feet_z <= bounds.floor_z;
         self.update_view_z(bounds, level.level_tics());
+    }
+
+    /// `tic` with the turn of the mouse, which the view has already taken.
+    fn with_mouse_turn(&mut self, tic: TicCommand) -> TicCommand {
+        let mouse = std::mem::take(&mut self.pending_mouse_turn);
+        let turn = (mouse / TAU * TURN_UNITS).round() as i16;
+        TicCommand { turn: tic.turn.saturating_add(turn), ..tic }
+    }
+
+    /// What the player did in the tic that just ran.
+    pub(crate) fn take_tic_command(&mut self) -> TicCommand {
+        std::mem::take(&mut self.tic_command)
     }
 
     /// The tic command for `command`: its held keys built the classic way,

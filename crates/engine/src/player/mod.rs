@@ -6,7 +6,7 @@ use crate::level::{
 };
 use crate::random::GameplayRandom;
 use crate::specials::KeyLock;
-use crate::tic_command::{TicCommandBuilder, TicInput};
+use crate::tic_command::{TicCommand, TicCommandBuilder, TicInput};
 use redlink_definitions::SoundEffect;
 use serde::{Deserialize, Serialize};
 
@@ -107,6 +107,7 @@ pub struct PlayerCommand {
 /// // Eyes are 41 units above the feet.
 /// assert_eq!(player.eye_position(), (center, 41.0));
 /// assert_eq!((player.yaw_radians(), player.aim_slope()), (0.0, 0.0));
+/// assert_eq!(player.speed(), 0.0);
 ///
 /// // The weapon change starts with the next tic.
 /// player.select_weapon_slot(1);
@@ -162,6 +163,14 @@ pub struct PlayerBody {
     grunts: bool,
     teleport_hold_tics: u8,
     pending_mouse_strafe: f64,
+    /// How far the mouse turned the player since the last tic, in radians.
+    /// Only for `tic_command`. Not saved: every tic takes it.
+    #[serde(skip)]
+    pending_mouse_turn: f64,
+    /// What the player did in the tic, for the caller to show. Not saved:
+    /// every tic takes it.
+    #[serde(skip)]
+    tic_command: TicCommand,
     /// Where the last tic began and how far it turned the player, so a view
     /// between tics can be drawn.
     tic_start_position: MapPoint,
@@ -305,6 +314,8 @@ impl PlayerBody {
             grunts: false,
             teleport_hold_tics: 0,
             pending_mouse_strafe: 0.0,
+            pending_mouse_turn: 0.0,
+            tic_command: TicCommand::default(),
             tic_start_position: start.position,
             blocked_moves: slide::BlockedMoves::default(),
             silent_teleport: None,
@@ -382,6 +393,15 @@ impl PlayerBody {
     /// See the [example](Self).
     pub const fn feet_z(self) -> f64 {
         self.feet_z
+    }
+
+    /// How fast the player got ahead in the last tic, in map units per second,
+    /// not counting up and down. See the [example](Self).
+    #[must_use]
+    pub fn speed(&self) -> f64 {
+        let from = self.tic_start_position;
+        let (x, y) = (self.position.x - from.x, self.position.y - from.y);
+        x.hypot(y) * TIC_RATE
     }
 
     /// The body as monsters' sight and attacks see it.
