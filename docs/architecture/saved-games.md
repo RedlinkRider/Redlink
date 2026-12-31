@@ -10,7 +10,7 @@ A save holds what play can change in one `World`, and what it takes to load the 
 
 | Part | Saved | Rebuilt or kept |
 |---|---|---|
-| Game | map name and checksum, WADs, time saved, skill and level options, secret exit taken | player settings, compatibility flags |
+| Game | map name and checksum, WADs, time saved, skill and level options, secret exit taken, maps finished | player settings, compatibility flags |
 | Lines | which specials are used up | geometry, flags, tags, sides |
 | Sectors | heights, flats, light, special, sound target | tags, bounding boxes, starting state |
 | Actors | every record, with the slot and generation of its ID | blockmap links |

@@ -192,8 +192,14 @@ fn a_session_goes_on_where_it_was_saved() {
     let mut setup = SessionSetup::empty();
     setup.runtime = Some(runtime);
     setup.automap = Some(automap);
-    setup.did_secret = true;
+    setup.progress.did_secret = true;
     let mut session = setup.into_session();
+    // The map before adds to what the game remembers.
+    let finished = redlink_resources::LumpName::parse("E1M1").unwrap();
+    session.keep_progress(crate::session::Progress {
+        did_secret: false,
+        finished_maps: [finished].into(),
+    });
     let input = &mut InputState::default();
     let camera = session.advance_level(input, 0.0, true).unwrap();
     assert!((camera.forward.y - highest.sin()).abs() < 1.0e-6);
@@ -201,7 +207,8 @@ fn a_session_goes_on_where_it_was_saved() {
     let saved = session.save_play().unwrap().session;
     assert_eq!(saved.mapped_lines, [1, 3]);
     assert_eq!(saved.view_pitch, highest);
-    assert!(saved.did_secret);
+    assert!(saved.progress.did_secret);
+    assert!(saved.progress.finished_maps.contains(&finished));
     // Outside a level there is nothing to save.
     assert!(SessionSetup::empty().into_session().save_play().is_none());
 }

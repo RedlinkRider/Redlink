@@ -9,12 +9,14 @@ mod intermission_ui;
 mod messages;
 mod music;
 mod overlay_text;
+mod progress;
 mod saved;
 mod setup;
 mod status_bars;
 mod title;
 
 pub(crate) use music::{LevelSong, LineSongs, MusicSelection};
+pub(crate) use progress::Progress;
 pub(crate) use saved::{SavedPlay, SavedSession};
 
 #[cfg(feature = "devtools")]
@@ -137,10 +139,7 @@ pub(super) struct Session {
     /// What `screen_pictures` was uploaded from, to restore after the
     /// loading screen replaces the screen images.
     screen_art: Option<crate::screen::ScreenArt>,
-    /// Whether the player took a secret exit since starting the game or
-    /// last dying; the episode map splats the secret level then. Source:
-    /// `didsecret`.
-    did_secret: bool,
+    progress: Progress,
 }
 
 pub(super) struct CampaignTransition {
@@ -149,8 +148,7 @@ pub(super) struct CampaignTransition {
     pub(super) options: LevelOptions,
     pub(super) inventory: Option<PlayerInventory>,
     pub(super) show_loading_message: bool,
-    /// Whether the player took a secret exit this episode.
-    pub(super) did_secret: bool,
+    pub(super) progress: Progress,
     /// The saved game to go on from, made with the same `options`.
     pub(super) saved: Option<SavedPlay>,
 }
@@ -306,9 +304,10 @@ impl Session {
         self.has_scene() || self.intermission_active()
     }
 
-    /// Keeps the secret exit taken on the previous map of the campaign.
-    pub(super) fn keep_did_secret(&mut self, did_secret: bool) {
-        self.did_secret |= did_secret;
+    /// Goes on with what the game remembers of the maps before.
+    pub(super) fn keep_progress(&mut self, progress: Progress) {
+        self.progress.did_secret |= progress.did_secret;
+        self.progress.finished_maps.extend(progress.finished_maps);
     }
 
     pub(super) fn take_campaign_transition(
@@ -1053,7 +1052,7 @@ impl Session {
             self.level_restarted = true;
             self.song = None;
             // Rebirth clears the player, the secret exit with it.
-            self.did_secret = false;
+            self.progress.did_secret = false;
             if let Some((level, body)) = runtime.player() {
                 *input = InputState::default();
                 if let Some(automap) = &mut self.automap {

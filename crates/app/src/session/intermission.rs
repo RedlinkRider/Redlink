@@ -182,7 +182,8 @@ impl Session {
             map,
             exit,
         );
-        self.did_secret |= route.secret_exit;
+        self.progress.did_secret |= route.secret_exit;
+        self.progress.finished_maps.insert(map);
         let (skill, inventory, level_tics) = runtime.campaign_state();
         let mission = map_progression::game_mission(resources, naming_scheme);
         let intermission = Intermission::new(&IntermissionInput {
@@ -192,10 +193,10 @@ impl Session {
             route,
             level,
             level_tics,
-            did_secret: self.did_secret,
+            did_secret: self.progress.did_secret,
         });
         // Rebirth on the next map clears the player, the secret exit with it.
-        self.did_secret &= body.is_alive();
+        self.progress.did_secret &= body.is_alive();
         let picture = |name| self.screen_pictures.as_ref()?.get(name);
         let background =
             map_progression::intermission_background(naming_scheme, map)
@@ -280,7 +281,7 @@ impl Session {
                 },
                 inventory: Some(state.inventory),
                 show_loading_message: false,
-                did_secret: self.did_secret,
+                progress: self.progress.clone(),
                 saved: None,
             });
         }

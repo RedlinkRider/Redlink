@@ -6,7 +6,7 @@ use redlink_definitions::GameMessage;
 use redlink_engine::{CheatAction, LevelOptions, SkillLevel};
 
 use super::music::cheat_track;
-use super::{CampaignTransition, Session, SessionState};
+use super::{CampaignTransition, Progress, Session, SessionState};
 use crate::controls::RuntimeController;
 
 impl Session {
@@ -119,7 +119,7 @@ impl Session {
             options: LevelOptions { skill, ..self.level_options },
             inventory: None,
             show_loading_message: true,
-            did_secret: false,
+            progress: Progress::default(),
             saved: None,
         });
     }

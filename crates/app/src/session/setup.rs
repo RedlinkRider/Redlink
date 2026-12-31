@@ -16,7 +16,7 @@ use crate::presentation_sounds::PresentationSounds;
 use super::messages::GameMessages;
 use super::overlay_text::OverlayText;
 use super::status_bars::StatusBars;
-use super::{LevelSong, LineSongs, Session, SessionState};
+use super::{LevelSong, LineSongs, Progress, Session, SessionState};
 use crate::AppError;
 use crate::automap::{AutomapController, MARK_DIGITS};
 use crate::controls::RuntimeController;
@@ -62,7 +62,7 @@ struct SessionSetup {
     sector_colormaps: SectorColormaps,
     sky_fires: SkyFires,
     title: bool,
-    did_secret: bool,
+    progress: Progress,
     song: Option<LevelSong>,
     line_songs: LineSongs,
     ui: SessionUiSetup,
@@ -140,7 +140,7 @@ impl SessionSetup {
             sector_colormaps: SectorColormaps::default(),
             sky_fires: SkyFires::default(),
             title: false,
-            did_secret: false,
+            progress: Progress::default(),
             song: None,
             line_songs: LineSongs::default(),
             ui: SessionUiSetup::default(),
@@ -229,7 +229,7 @@ impl SessionSetup {
             sector_colormaps: startup.sector_colormaps,
             sky_fires: startup.sky_fires,
             title: false,
-            did_secret: startup.saved.did_secret,
+            progress: startup.saved.progress,
             song: startup.saved.song,
             line_songs: startup.line_songs,
             ui,
@@ -310,7 +310,7 @@ impl SessionSetup {
             sector_colormaps,
             sky_fires,
             title,
-            did_secret,
+            progress,
             song,
             line_songs,
             ..
@@ -378,7 +378,7 @@ impl SessionSetup {
             cheat_input: Default::default(),
             screen_pictures,
             screen_art,
-            did_secret,
+            progress,
             scene,
             runtime,
             world_things,

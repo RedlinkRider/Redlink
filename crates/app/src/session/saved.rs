@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::Session;
-use super::{CampaignTransition, LevelSong};
+use super::{CampaignTransition, LevelSong, Progress};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::saved_game::{SavedGame, SavedMap};
 
@@ -24,8 +24,8 @@ pub(crate) struct SavedPlay {
 /// What a session knows beside its world.
 #[derive(Debug, Default, Deserialize, Serialize)]
 pub(crate) struct SavedSession {
-    /// Source: `didsecret`.
-    pub(crate) did_secret: bool,
+    #[serde(flatten)]
+    pub(crate) progress: Progress,
     /// How far the player looks up, in radians.
     pub(crate) view_pitch: f32,
     /// The lines the automap has shown. Source: `ML_MAPPED`.
@@ -48,7 +48,7 @@ impl CampaignTransition {
             options: play.world.options(),
             inventory: None,
             show_loading_message: true,
-            did_secret: play.session.did_secret,
+            progress: play.session.progress.clone(),
             saved: Some(play),
         }
     }
@@ -84,7 +84,7 @@ impl Session {
         let automap = self.automap.as_ref();
         Some(SavedPlay {
             session: SavedSession {
-                did_secret: self.did_secret,
+                progress: self.progress.clone(),
                 view_pitch: runtime.view_pitch(),
                 mapped_lines: automap
                     .map_or_else(Vec::new, |automap| automap.mapped_lines()),

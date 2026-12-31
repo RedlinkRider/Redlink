@@ -29,7 +29,7 @@ use crate::AppError;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::loading::LoadingComposition;
 use crate::loading::LoadingScreen;
-use crate::session::Session;
+use crate::session::{Progress, Session};
 use crate::settings::{RedlinkSettings, Settings, WindowSize};
 use crate::startup::Startup;
 #[cfg(target_arch = "wasm32")]
@@ -529,8 +529,8 @@ struct WindowSession {
     #[cfg(not(target_arch = "wasm32"))]
     saves: saves::Saves,
     melt: Option<crate::wipe::Melt>,
-    /// The secret exit a loading campaign map keeps; new games clear it.
-    carried_did_secret: bool,
+    /// What a loading campaign map keeps; new games clear it.
+    carried_progress: Progress,
     /// Draws the melt's column starts, as the original's menu random does.
     random: fastrand::Rng,
 }
@@ -667,7 +667,7 @@ impl WindowSession {
             #[cfg(not(target_arch = "wasm32"))]
             saves: saves::Saves::default(),
             melt: None,
-            carried_did_secret: false,
+            carried_progress: Progress::default(),
             random: fastrand::Rng::with_seed(0),
         })
     }
@@ -819,8 +819,7 @@ impl WindowSession {
         )?;
         self.session.set_ghost_monsters(self.ghost_monsters);
         self.session.set_compatibility_flags(self.compatibility);
-        self.session
-            .keep_did_secret(std::mem::take(&mut self.carried_did_secret));
+        self.session.keep_progress(std::mem::take(&mut self.carried_progress));
         self.apply_settings();
         // Keys held or pressed on the screen before do nothing in the new
         // level. Source: `G_DoLoadLevel` clearing `gamekeydown`.
@@ -844,7 +843,7 @@ impl WindowSession {
     /// Prepares a new game on `map` and returns whether the worker can
     /// skip sending its own copy of the artwork.
     fn begin_loading(&mut self, map: LumpName) -> Result<bool, AppError> {
-        self.carried_did_secret = false;
+        self.carried_progress = Progress::default();
         self.renderer.capture_wipe_start();
         // Hide the previous screen behind the loading artwork.
         self.renderer.set_screen_flash(ScreenFlash {

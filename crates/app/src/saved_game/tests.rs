@@ -1,10 +1,11 @@
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use redlink_engine::PlayerCommand;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::session::{LevelSong, SavedSession};
+use crate::session::{LevelSong, Progress, SavedSession};
 
 mod room {
     include!("../../../engine/tests/support/room.rs");
@@ -75,7 +76,7 @@ fn fight() -> SavedGame {
     };
     let play = SavedPlay {
         session: SavedSession {
-            did_secret: true,
+            progress: Progress { did_secret: true, ..Progress::default() },
             view_pitch: 0.25,
             mapped_lines: vec![0, 2, 3],
             song: None,
@@ -113,6 +114,20 @@ fn a_song_that_a_line_chose_is_saved() {
     let text = serde_json::to_string(&game).unwrap();
     let loaded = SavedGame::parse(text.as_bytes()).unwrap();
     assert_eq!(loaded.play.session.song, song);
+}
+
+#[test]
+fn the_maps_finished_before_are_saved() {
+    // A save made before Redlink remembered them has none.
+    let mut game = SavedGame::parse(SAMPLE.as_bytes()).unwrap();
+    assert!(game.play.session.progress.did_secret);
+    assert!(game.play.session.progress.finished_maps.is_empty());
+    let maps: BTreeSet<_> =
+        ["E1M1", "E1M9"].map(|it| LumpName::parse(it).unwrap()).into();
+    game.play.session.progress.finished_maps = maps.clone();
+    let text = serde_json::to_string(&game).unwrap();
+    let loaded = SavedGame::parse(text.as_bytes()).unwrap();
+    assert_eq!(loaded.play.session.progress.finished_maps, maps);
 }
 
 #[test]

@@ -32,7 +32,7 @@ impl WindowLoop {
             session.session.show_map_loading_message(transition.map);
         }
         session.begin_campaign_loading();
-        session.carried_did_secret = transition.did_secret;
+        session.carried_progress = transition.progress.clone();
         let mut phases = StartupPhases::new(Instant::now());
         let startup = crate::startup::load_campaign_scene(
             transition,
@@ -85,7 +85,7 @@ impl WindowLoop {
             session.session.show_map_loading_message(transition.map);
         }
         session.begin_campaign_loading();
-        session.carried_did_secret = transition.did_secret;
+        session.carried_progress = transition.progress.clone();
         session.window.request_redraw();
         info!(map = %transition.map.as_str(), "starting campaign map load");
         let mut phases = StartupPhases::new(Instant::now());
