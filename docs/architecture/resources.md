@@ -171,7 +171,8 @@ Gameplay and rendering both consume the repaired BSP, and the intended raised tr
 `ResourceStore::palette_translation` gives the [palette translation](../glossary.md) of a name: that of an ID24
 `translation` lump, or one of the eight built-in tables that the specification names. The first four of these follow the
 original's `R_InitTranslationTables`; the others spread the 16 greens over the ranges the specification gives. A lump
-name holds eight letters, so its `T_MAGENTA` is kept as `T_MAGENT`.
+name holds eight letters, so its `T_MAGENTA` is kept as `T_MAGENT`. Boom's text colors, such as `CRGOLD`, are built in
+too. A lump of 256 bytes, as Boom's own, is a table without any more ado.
 `player_translation` names the table for each player's colors, from `GAMECONF` if that has any. A table changes palette
 indices only: pictures keep their true colors.
 

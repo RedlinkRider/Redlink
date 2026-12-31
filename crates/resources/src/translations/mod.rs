@@ -77,6 +77,25 @@ const BUILT_IN: [BuiltIn; 8] = [
     built_in(MAGENTA, 250, 6, 0),
 ];
 
+/// Boom's colors for texts: which ones the 16 reds of Doom's small letters turn
+/// into. Source: the lumps of these names that Boom brings.
+const TEXT_COLORS: [(&str, u8, u8); 14] = [
+    ("CRBRICK", 16, 32),
+    ("CRTAN", 48, 32),
+    ("CRGRAY", 80, 32),
+    ("CRGREEN", 112, 16),
+    ("CRBROWN", 128, 16),
+    ("CRGOLD", 160, 8),
+    ("CRRED", 176, 16),
+    ("CRBLUE", 196, 8),
+    ("CRORANGE", 208, 16),
+    ("CRYELLOW", 224, 8),
+    ("CRBLUE2", 200, 8),
+    ("CRBLACK", 104, 8),
+    ("CRPURPLE", 251, 4),
+    ("CRWHITE", 80, 8),
+];
+
 /// `T_MAGENTA` of the specification, cut to the length of a lump name.
 const MAGENTA: &str = "T_MAGENT";
 
@@ -85,6 +104,11 @@ pub(crate) fn long_table_name(text: &str) -> Option<LumpName> {
     let named = text.trim().eq_ignore_ascii_case("T_MAGENTA");
     named.then(|| LumpName::parse(MAGENTA).ok()).flatten()
 }
+
+/// The reds of the small letters, and darker browns at their edges, which take
+/// the darkest color.
+const LETTER_REDS: std::ops::Range<u8> = 176..192;
+const LETTER_EDGES: [usize; 4] = [44, 45, 47, 67];
 
 /// The greens of the player's armor.
 const PLAYER_GREENS: std::ops::Range<u8> = 0x70..0x80;
@@ -100,13 +124,21 @@ impl ResourceStore {
     ) -> Option<PaletteTranslation> {
         let Some(id) = self.find(Namespace::Global, name) else {
             let table = BUILT_IN.iter().find(|it| it.name == name.as_str());
+            let table = table
+                .map(BuiltIn::translation)
+                .or_else(|| text_color(name.as_str()));
             if table.is_none() {
                 warn!("there is no palette translation {name}");
             }
-            return table.map(BuiltIn::translation);
+            return table;
         };
+        let bytes = self.bytes(id).ok()?;
+        // Boom's tables are the bare 256 bytes.
+        if let Ok(table) = bytes.try_into() {
+            return Some(PaletteTranslation::bare(table));
+        }
         let source = self.mount_source(id.mount()).unwrap_or_default();
-        PaletteTranslation::read(source, name, self.bytes(id).ok()?)
+        PaletteTranslation::read(source, name, bytes)
     }
 
     /// The name of the table for things that take the colors of the player
@@ -131,15 +163,34 @@ impl ResourceStore {
     }
 }
 
+/// The table that leaves all colors but the 16 of `from`, which spread over
+/// the `count` colors from `first` on.
+fn spread(from: std::ops::Range<u8>, first: u8, count: u8) -> [u8; 256] {
+    let mut table = std::array::from_fn(|index| index as u8);
+    for (step, old) in (0..16_u16).zip(from) {
+        if let Some(color) = table.get_mut(usize::from(old)) {
+            // At most 255, the last color of the last range.
+            *color = first + (step * u16::from(count) / 16) as u8;
+        }
+    }
+    table
+}
+
+fn text_color(name: &str) -> Option<PaletteTranslation> {
+    let (_, first, count) = TEXT_COLORS.iter().find(|(it, ..)| *it == name)?;
+    let mut table = spread(LETTER_REDS, *first, *count);
+    let darkest = first + (15 * u16::from(*count) / 16) as u8;
+    for edge in LETTER_EDGES {
+        if let Some(color) = table.get_mut(edge) {
+            *color = darkest;
+        }
+    }
+    Some(PaletteTranslation::bare(table))
+}
+
 impl BuiltIn {
     fn translation(&self) -> PaletteTranslation {
-        let mut table = std::array::from_fn(|index| index as u8);
-        for (step, green) in (0..16_u16).zip(PLAYER_GREENS) {
-            if let Some(color) = table.get_mut(usize::from(green)) {
-                // At most 255, the last color of the last range.
-                *color = self.first + (step * u16::from(self.count) / 16) as u8;
-            }
-        }
+        let table = spread(PLAYER_GREENS, self.first, self.count);
         let back = |picture: &str| PlayerBack {
             picture: LumpName::parse(&format!("{picture}{}", self.player)).ok(),
             // The other tables borrow the first player's picture.
@@ -155,6 +206,16 @@ impl BuiltIn {
 }
 
 impl PaletteTranslation {
+    fn bare(table: [u8; 256]) -> Self {
+        let back = PlayerBack::default();
+        Self {
+            name: None,
+            status_bar_back: back,
+            intermission_back: back,
+            table,
+        }
+    }
+
     /// `image` in the new colors. True colors stay as they are.
     ///
     /// ```

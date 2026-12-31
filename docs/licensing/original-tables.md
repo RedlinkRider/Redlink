@@ -66,6 +66,10 @@ for it.
 
 ## Comparison
 
+The text colors in `crates/resources/src/translations/mod.rs` are ranges of the palette, such as "160 to 167". They were
+read on 2026-12-31 off the lumps `CRBRICK` to `CRWHITE`, which Boom brings and Woof still has; the lumps themselves were
+not copied.
+
 On 2026-12-27 a script compared every row with two other projects:
 
 - **PrBoom+** has the same 967 states, 137 things, 138 sprites and 108 sounds as id's source, but for `TRANSLUCENT`.

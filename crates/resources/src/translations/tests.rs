@@ -128,3 +128,26 @@ fn lumps_replace_built_in_tables_and_game_conf_names_those_of_players() {
     let expected = ["A", "B", "C", "D", "A", "A"].map(|it| Some(name(it)));
     assert_eq!(players(&store), expected);
 }
+
+#[test]
+fn the_text_colors_of_boom_need_no_lump() {
+    let mut store = ResourceStore::new();
+    let table = |store: &ResourceStore, table| {
+        store.palette_translation(name(table)).unwrap().table
+    };
+    let gold = table(&store, "CRGOLD");
+    assert_eq!(
+        [gold[176], gold[177], gold[178], gold[191]],
+        [160, 160, 161, 167]
+    );
+    assert_eq!([gold[45], gold[47], gold[46]], [167, 167, 46]);
+    let tan = table(&store, "CRTAN");
+    assert_eq!([tan[176], tan[177], tan[191]], [48, 50, 78]);
+    let purple = table(&store, "CRPURPLE");
+    assert_eq!([purple[176], purple[191]], [251, 254]);
+
+    // A WAD can bring its own, as Boom does.
+    let own = [7; 256];
+    store.mount_wad_bytes("own.wad", wad(&[("CRGOLD", &own)])).unwrap();
+    assert_eq!(table(&store, "CRGOLD"), own);
+}
