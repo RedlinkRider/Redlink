@@ -28,6 +28,7 @@ pub use boss_death::{
 pub use id24_flags::{Id24Flag, Id24Flags};
 pub use mbf21_flags::{Mbf21Flag, Mbf21Flags};
 pub use states::StateLabel;
+pub(crate) use weapons::ID24_FIRST;
 pub use weapons::{AmmoType, WEAPONS, WeaponFlag, WeaponFlags, WeaponType};
 
 /// Actor classes, named by their community class names.

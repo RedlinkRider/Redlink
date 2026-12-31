@@ -248,3 +248,23 @@ fn every_named_class_has_the_number_of_its_thing() {
         assert_eq!(game.actor(class).class, class);
     }
 }
+
+#[test]
+fn weapons_and_ammunition_are_found_by_their_own_numbers() {
+    let mut game = GameDefinitions::with_id24().clone();
+    game.add_weapon(100).unwrap();
+    game.add_ammo(200).unwrap();
+    for weapon in game.weapon_types() {
+        let number = game.weapon_number(weapon).unwrap();
+        assert_eq!(game.weapon_numbered(number), Some(weapon));
+    }
+    for kind in game.ammo_types() {
+        let number = game.ammo_number(kind).unwrap();
+        assert_eq!(game.ammo_numbered(number), Some(kind));
+    }
+    // Doom has neither ID24's weapons nor its fuel.
+    let game = GameDefinitions::builtin();
+    assert_eq!(game.weapon_number(WeaponType::Incinerator), None);
+    assert_eq!(game.weapon_number(WeaponType::Added(0)), None);
+    assert_eq!(game.ammo_number(AmmoType::Fuel), None);
+}

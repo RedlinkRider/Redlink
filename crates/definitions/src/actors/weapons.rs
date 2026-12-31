@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::ActorClass;
 
 /// The number of the first row that ID24 adds to a table.
-const ID24_FIRST: u32 = 0x9000_0000;
+pub(crate) const ID24_FIRST: u32 = 0x9000_0000;
 
 /// Kinds of ammunition, in the order of their numbers. Source: `ammotype_t`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
