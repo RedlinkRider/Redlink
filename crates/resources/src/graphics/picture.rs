@@ -100,7 +100,7 @@ fn decode_png_picture(
     let pixel_count = usize::from(image.width)
         .checked_mul(usize::from(image.height))
         .ok_or_else(|| "PNG pixel count overflowed".to_owned())?;
-    let lookup = palette_lookup(palette);
+    let mut nearest = NearestColors::new(palette);
     let mut pixels = Vec::with_capacity(pixel_count);
     let mut coverage = Vec::with_capacity(pixel_count);
     let (rgba_pixels, remainder) = image.pixels.as_chunks::<4>();
@@ -108,8 +108,7 @@ fn decode_png_picture(
         return Err("PNG RGBA pixel data is truncated".to_owned());
     }
     for &[red, green, blue, alpha] in rgba_pixels {
-        let index = color_cube_index([red, green, blue]);
-        pixels.push(lookup.get(index).copied().unwrap_or(0));
+        pixels.push(nearest.index([red, green, blue]));
         coverage.push(alpha);
     }
     let of_palette: HashSet<_> =
@@ -133,29 +132,27 @@ fn decode_png_picture(
     })
 }
 
-/// Builds a bounded 5-bit-per-channel nearest-color lookup for PLAYPAL.
-fn palette_lookup(palette: &Palette) -> Vec<u8> {
-    let mut lookup = vec![0; 32 * 32 * 32];
-    for red in 0..32_u8 {
-        for green in 0..32_u8 {
-            for blue in 0..32_u8 {
-                let color = [red * 8 + 4, green * 8 + 4, blue * 8 + 4];
-                let index = usize::from(red) * 1024
-                    + usize::from(green) * 32
-                    + usize::from(blue);
-                if let Some(slot) = lookup.get_mut(index) {
-                    *slot = palette.nearest(color);
-                }
-            }
-        }
-    }
-    lookup
+/// The closest colors of a palette, with 5 bits for each channel. Each is
+/// looked for only once a pixel needs it, as most pictures have few colors.
+struct NearestColors<'a> {
+    palette: &'a Palette,
+    found: Vec<Option<u8>>,
 }
 
-fn color_cube_index([red, green, blue]: [u8; 3]) -> usize {
-    usize::from(red >> 3) * 1024
-        + usize::from(green >> 3) * 32
-        + usize::from(blue >> 3)
+impl<'a> NearestColors<'a> {
+    fn new(palette: &'a Palette) -> Self {
+        Self { palette, found: vec![None; 32 * 32 * 32] }
+    }
+
+    fn index(&mut self, color: [u8; 3]) -> u8 {
+        let [red, green, blue] = color.map(|channel| usize::from(channel >> 3));
+        let place = red * 32 * 32 + green * 32 + blue;
+        let palette = self.palette;
+        self.found.get_mut(place).map_or(0, |found| {
+            let middle = color.map(|channel| (channel & !7) + 4);
+            *found.get_or_insert_with(|| palette.nearest(middle))
+        })
+    }
 }
 
 /// Decodes pictures in order; native targets use available cores for
