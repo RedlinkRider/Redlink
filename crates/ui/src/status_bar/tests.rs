@@ -1,5 +1,5 @@
-use redlink_render::ScreenSprite;
-use redlink_resources::{LumpName, ResourceStore, StatusBars};
+use redlink_render::{ScreenShade, ScreenSprite};
+use redlink_resources::{LumpName, ResourceStore, StatusBars, Translucency};
 
 use super::{
     StatusBarAmmo, StatusBarArt, StatusBarScene, StatusBarValues,
@@ -64,6 +64,16 @@ fn bars(bar: &str, elements: &str) -> StatusBars {
     store.status_bars().unwrap().clone()
 }
 
+const USUAL: Translucency = Translucency { front: 0.66, back: 0.34 };
+const HALF: Translucency = Translucency { front: 0.5, back: 0.5 };
+
+fn mixing(table: Option<LumpName>) -> Option<Translucency> {
+    match table {
+        None => Some(USUAL),
+        Some(table) => (table.as_str() == "HALF").then_some(HALF),
+    }
+}
+
 fn values() -> StatusBarValues {
     StatusBarValues {
         health: 100,
@@ -89,7 +99,7 @@ fn paint(bar: &str, elements: &str, screen_width: f32) -> Vec<ScreenSprite> {
     let pictures = pictures();
     let mut sprites = Vec::new();
     let scene = StatusBarScene {
-        art: &StatusBarArt::new(&bars, &pictures),
+        art: &StatusBarArt::new(&bars, &pictures, mixing),
         pictures: &pictures,
         values: &values(),
         face: Face::Expression {
@@ -191,7 +201,7 @@ fn numbers_take_the_room_that_their_font_says() {
 fn numbers_that_are_too_large_show_the_largest_one() {
     let digits = |number: i32, length| {
         let bars = bars(r#""height": 32"#, "");
-        let art = StatusBarArt::new(&bars, &pictures());
+        let art = StatusBarArt::new(&bars, &pictures(), mixing);
         let glyphs = art.number_fonts[0].glyphs(number, length, false);
         let ends = glyphs.iter().map(|it| it.name.as_str()[2..].to_owned());
         ends.collect::<String>().replace("NUM", "").replace("MINUS", "-")
@@ -257,4 +267,43 @@ fn a_bar_keeps_to_the_bottom_and_a_hud_to_the_page() {
     assert_eq!(place(bar, 160.0), (small.to_vec(), 0.5));
     let small = [[0.0, 50.0], [0.0, 50.0], [158.5, 50.0]];
     assert_eq!(place(hud, 160.0), (small.to_vec(), 0.5));
+}
+
+#[test]
+fn a_crop_shows_a_part_of_a_picture() {
+    // The box is 10 wide and 20 high.
+    let cut = |crop: &str, alignment: u32| {
+        let rest = format!(r#", "crop": {{{crop}}}"#);
+        let elements = graphic("BOX", [100, 50], alignment | 0x30, &rest);
+        let sprites = paint(
+            r#""height": 200, "fullscreenrender": true"#,
+            &elements,
+            320.0,
+        );
+        sprites.first().map(|it| (it.position, it.part.unwrap()))
+    };
+    let part = cut(r#""width": 4, "height": 5, "left": 3, "top": 6"#, 0);
+    assert_eq!(part, Some(([100.0, 50.0], [3, 6, 4, 5])));
+    let rest = cut(r#""left": 3, "top": 6"#, 0);
+    assert_eq!(rest, Some(([100.0, 50.0], [3, 6, 7, 14])));
+    // The asked size counts, also where the picture ends.
+    let beyond = cut(r#""width": 12, "height": 5, "left": -2, "top": 0"#, 2);
+    assert_eq!(beyond, Some(([90.0, 50.0], [0, 0, 10, 5])));
+    let middle = r#""width": 4, "height": 4, "left": -2, "center": true"#;
+    assert_eq!(cut(middle, 1), Some(([98.0, 50.0], [3, 10, 4, 4])));
+    assert_eq!(cut(r#""width": 4, "left": 10"#, 0), None);
+}
+
+#[test]
+fn elements_can_let_the_view_through() {
+    let shade = |rest| {
+        paint(r#""height": 32"#, &graphic("BOX", [0, 0], 0, rest), 320.0)[0]
+            .shade
+    };
+    assert_eq!(shade(""), ScreenShade::Plain);
+    let usual = ScreenShade::PlainTranslucent(USUAL);
+    assert_eq!(shade(r#", "translucency": true"#), usual);
+    let half = ScreenShade::PlainTranslucent(HALF);
+    assert_eq!(shade(r#", "tranmap": "HALF", "translucency": true"#), half);
+    assert_eq!(shade(r#", "tranmap": "NONE""#), ScreenShade::Plain);
 }

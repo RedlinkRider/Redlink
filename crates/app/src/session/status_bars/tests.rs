@@ -22,7 +22,7 @@ fn resources(bars: &str) -> ResourceStore {
 fn status_bars(bars: &str) -> Option<StatusBars> {
     let resources = resources(bars);
     let map = LumpName::parse("MAP01").unwrap();
-    StatusBars::new(&resources, &ScreenPictures::default(), map)
+    StatusBars::new(&resources, &ScreenPictures::default(), map, |_| None)
 }
 
 #[test]

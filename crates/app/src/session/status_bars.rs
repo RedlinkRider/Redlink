@@ -3,7 +3,7 @@
 use redlink_engine::{PlayerBody, RuntimeLevel};
 use redlink_render::ScreenSprite;
 use redlink_resources::{
-    LumpName, ResourceStore, StatusBar, StatusBars as Bars,
+    LumpName, ResourceStore, StatusBar, StatusBars as Bars, Translucency,
 };
 use redlink_ui::{
     Face, SCREEN_HEIGHT, ScreenPictures, StatusBarArt, StatusBarScene,
@@ -44,15 +44,17 @@ pub(super) struct Shown<'a> {
 }
 
 impl StatusBars {
-    /// Those for `map`; `None` if no WAD defines any.
+    /// Those for `map`; `None` if no WAD defines any. `mixing` says how a
+    /// table mixes colors, or that of the game with `None`.
     pub(super) fn new(
         resources: &ResourceStore,
         pictures: &ScreenPictures,
         map: LumpName,
+        mixing: impl Fn(Option<LumpName>) -> Option<Translucency>,
     ) -> Option<Self> {
         let bars = resources.status_bars()?.clone();
         Some(Self {
-            art: StatusBarArt::new(&bars, pictures),
+            art: StatusBarArt::new(&bars, pictures, mixing),
             bars,
             map: MapFacts::new(resources, map),
             found: FoundCounts::default(),

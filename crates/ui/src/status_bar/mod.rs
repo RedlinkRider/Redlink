@@ -1,7 +1,11 @@
 //! Status bars that a WAD defines, drawn from plain values.
 
+use std::collections::HashMap;
+
 use redlink_render::ScreenSprite;
-use redlink_resources::{LumpName, StatusBar, StatusBars};
+use redlink_resources::{
+    LumpName, StatusBar, StatusBarElement, StatusBars, Translucency,
+};
 
 use crate::{Face, SCREEN_HEIGHT, ScreenPictures};
 use fonts::NumberFont;
@@ -27,6 +31,27 @@ const CLASSIC_WIDTH: f32 = 320.0;
 #[derive(Clone, Debug)]
 pub struct StatusBarArt {
     number_fonts: Vec<NumberFont>,
+    /// How see-through elements mix with what lies behind them, by table.
+    mixing: HashMap<LumpName, Translucency>,
+    /// The same for those that name no table.
+    usual_mixing: Option<Translucency>,
+}
+
+/// Adds how the tables that `elements` name mix colors.
+fn find_mixing(
+    elements: &[StatusBarElement],
+    mixing: &impl Fn(Option<LumpName>) -> Option<Translucency>,
+    found: &mut HashMap<LumpName, Translucency>,
+) {
+    for element in elements {
+        if let Some(table) = element.transparency
+            && !found.contains_key(&table)
+            && let Some(shares) = mixing(Some(table))
+        {
+            found.insert(table, shares);
+        }
+        find_mixing(&element.children, mixing, found);
+    }
 }
 
 /// What a status bar shows, and where.
@@ -41,10 +66,22 @@ pub struct StatusBarScene<'a> {
 }
 
 impl StatusBarArt {
+    /// `mixing` says how the lump of a table mixes colors, or the table of the
+    /// game with `None`.
     #[must_use]
-    pub fn new(bars: &StatusBars, pictures: &ScreenPictures) -> Self {
+    pub fn new(
+        bars: &StatusBars,
+        pictures: &ScreenPictures,
+        mixing: impl Fn(Option<LumpName>) -> Option<Translucency>,
+    ) -> Self {
         let number_fonts = bars.number_fonts.iter();
+        let mut tables = HashMap::new();
+        for bar in &bars.bars {
+            find_mixing(&bar.elements, &mixing, &mut tables);
+        }
         Self {
+            mixing: tables,
+            usual_mixing: mixing(None),
             number_fonts: number_fonts
                 .map(|font| NumberFont::new(font, pictures))
                 .collect(),

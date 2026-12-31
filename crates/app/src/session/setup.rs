@@ -187,10 +187,17 @@ impl SessionSetup {
             aspect,
             renderer,
         )?;
-        ui.status_bars = resources
-            .as_deref()
-            .zip(ui.screen_pictures.as_ref())
-            .and_then(|(it, pictures)| StatusBars::new(it, pictures, map_name));
+        ui.status_bars = (|| {
+            let resources = resources.as_deref()?;
+            let pictures = ui.screen_pictures.as_ref()?;
+            let palette = &ui.screen_art.as_ref()?.palette;
+            StatusBars::new(resources, pictures, map_name, |table| {
+                table.map_or_else(
+                    || Some(resources.default_translucency(palette)),
+                    |table| resources.translucency(table, palette),
+                )
+            })
+        })();
         let digits = MARK_DIGITS.map(|name| {
             LumpName::parse(name)
                 .ok()

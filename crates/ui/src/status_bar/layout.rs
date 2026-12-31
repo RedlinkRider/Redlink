@@ -2,8 +2,8 @@
 
 use redlink_render::{ScreenShade, ScreenSprite};
 use redlink_resources::{
-    LumpName, StatusBarAlign, StatusBarAlignment, StatusBarElement,
-    StatusBarElementKind, WideSide,
+    LumpName, StatusBarAlign, StatusBarAlignment, StatusBarCrop,
+    StatusBarElement, StatusBarElementKind, WideSide,
 };
 
 use super::fonts::{Cell, Glyph};
@@ -66,6 +66,47 @@ struct Look {
     alignment: StatusBarAlignment,
     /// The table that gives it other colors.
     colors: Option<LumpName>,
+    shade: ScreenShade,
+}
+
+/// The part of a picture that shows.
+#[derive(Clone, Copy)]
+struct Cut {
+    /// The room it takes, also where the picture has nothing.
+    size: [f32; 2],
+    /// Where the picture starts in that room.
+    inset: [f32; 2],
+    /// Its left and top in the picture, its width and height.
+    part: [u32; 4],
+}
+
+impl Cut {
+    fn new(crop: StatusBarCrop, picture: ScreenPicture) -> Self {
+        let along = |from: i32, length: Option<u16>, all: u16| {
+            let middle = if crop.centered { i32::from(all / 2) } else { 0 };
+            let (from, all) = (from.saturating_add(middle), i32::from(all));
+            let length = length.map_or((all - from).max(0), i32::from);
+            let first = from.clamp(0, all);
+            let last = from.saturating_add(length).clamp(0, all);
+            let size = length as f32;
+            let inset = (first - from.min(first)) as f32;
+            let [first, shown] = [first, last - first].map(i32::cast_unsigned);
+            (size, inset, first, shown)
+        };
+        let [left, top] = crop.from;
+        let across = along(left, crop.width, picture.width);
+        let down = along(top, crop.height, picture.height);
+        Self {
+            size: [across.0, down.0],
+            inset: [across.1, down.1],
+            part: [across.2, down.2, across.3, down.3],
+        }
+    }
+
+    fn is_empty(self) -> bool {
+        let [_, _, width, height] = self.part;
+        width == 0 || height == 0
+    }
 }
 
 /// Puts the pictures of a status bar on a page of 320 by 200 units.
@@ -127,7 +168,11 @@ impl<'a> Painter<'a> {
         let extent = if element.kind == StatusBarElementKind::Canvas {
             self.canvas(&element.children, alignment, place, beside)
         } else {
-            let look = Look { alignment, colors: element.translation };
+            let look = Look {
+                alignment,
+                colors: element.translation,
+                shade: self.shade(element),
+            };
             let own = self.own(&element.kind, look, place);
             // Only a canvas lets its children go to the edge of the screen.
             let children = self.elements(&element.children, place, 0.0);
@@ -170,6 +215,16 @@ impl<'a> Painter<'a> {
         }
     }
 
+    /// Whether an element lets through what lies behind it.
+    fn shade(&self, element: &StatusBarElement) -> ScreenShade {
+        let art = self.scene.art;
+        let own = element.transparency.and_then(|it| art.mixing.get(&it));
+        own.or_else(|| {
+            art.usual_mixing.as_ref().filter(|_| element.translucent)
+        })
+        .map_or(ScreenShade::Plain, |&it| ScreenShade::PlainTranslucent(it))
+    }
+
     /// Draws an element without its children.
     fn own(
         &mut self,
@@ -180,14 +235,16 @@ impl<'a> Painter<'a> {
         use StatusBarElementKind as Kind;
 
         match element {
-            Kind::Graphic { patch, .. } => self.picture(*patch, look, place),
-            Kind::Face { .. } => {
-                let name = self.scene.face.picture_name()?;
-                self.picture(name, look, place)
+            Kind::Graphic { patch, crop } => {
+                self.picture(*patch, look, *crop, place)
             }
-            Kind::FaceBackground { .. } => {
+            Kind::Face { crop } => {
+                let name = self.scene.face.picture_name()?;
+                self.picture(name, look, *crop, place)
+            }
+            Kind::FaceBackground { crop } => {
                 let name = LumpName::parse(FACE_BACKGROUND).ok()?;
-                self.picture(name, look, place)
+                self.picture(name, look, *crop, place)
             }
             Kind::Number { number, font, max_length, percent } => {
                 let font = self.scene.art.number_fonts.get(*font)?;
@@ -203,13 +260,28 @@ impl<'a> Painter<'a> {
         &mut self,
         name: LumpName,
         look: Look,
+        crop: Option<StatusBarCrop>,
         place: [f32; 2],
     ) -> Option<Extent> {
         let pictures = self.scene.pictures;
         let find = |name| pictures.get_in(name, look.colors);
         let picture = find(name).or_else(|| find(skull_of(name)?))?;
         let size = [picture.width, picture.height].map(f32::from);
-        Some(self.put(picture, look, place, size))
+        let cut = crop.map(|crop| Cut::new(crop, picture));
+        let first = self.sprites.len();
+        let size = cut.map_or(size, |cut| cut.size);
+        let extent = self.put(picture, look, place, size);
+        if let Some(cut) = cut {
+            let sprites = self.sprites.iter_mut().skip(first);
+            for sprite in sprites {
+                sprite.position = add(sprite.position, cut.inset);
+                sprite.part = Some(cut.part);
+            }
+            if cut.is_empty() {
+                self.sprites.truncate(first);
+            }
+        }
+        Some(extent)
     }
 
     /// Draws a picture that takes the room `size` at `place`.
@@ -237,7 +309,7 @@ impl<'a> Painter<'a> {
             image: picture.image,
             position,
             scale: [1.0; 2],
-            shade: ScreenShade::Plain,
+            shade: look.shade,
             framed: false,
             part: None,
         });
