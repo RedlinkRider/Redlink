@@ -226,6 +226,7 @@ impl<'window> Renderer<'window> {
             depth_target,
             configured,
             screen_blocks: 10,
+            status_bar_height: None,
             light: crate::ViewLight::default(),
             stretch_sky: false,
             dynamic_sky: false,

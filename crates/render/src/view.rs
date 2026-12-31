@@ -57,6 +57,9 @@ pub const FIELD_OF_VIEW_RANGE_DEGREES: (f32, f32) = (60.0, 120.0);
 /// 320x200 view shown at 4:3.
 const PIXEL_STRETCH: f32 = 1.2;
 
+/// Rows of Doom's status bar, of the screen's 200. Source: `SBARHEIGHT`.
+const STATUS_BAR_HEIGHT: u8 = 32;
+
 /// Projection whose half view angles have the given horizontal and vertical
 /// tangents.
 pub(super) fn perspective(tangents: [f32; 2]) -> Mat4 {
@@ -86,6 +89,8 @@ impl Renderer<'_> {
     /// fn apply(renderer: &mut Renderer<'_>, palette: &ViewPalette) -> Result<(), RenderError> {
     ///     renderer.set_screen_blocks(11);
     ///     assert_eq!(renderer.screen_blocks(), 11);
+    ///     // A status bar of a WAD can take more room, and at any step.
+    ///     renderer.set_status_bar_height(Some(40));
     ///     renderer.set_field_of_view_degrees(100.0);
     ///     let [horizontal, _] = renderer.scene_view_tangents();
     ///     println!("{} degrees wide", 2.0 * horizontal.atan().to_degrees());
@@ -113,6 +118,18 @@ impl Renderer<'_> {
         let blocks = blocks.clamp(2, 12);
         if blocks != self.screen_blocks {
             self.screen_blocks = blocks;
+            self.hall_of_mirrors.forget();
+        }
+    }
+
+    /// Sets how many of the screen's 200 rows the status bar takes. The view
+    /// and the map end where it begins. With `None` they are Doom's 32 up to
+    /// step 10, and none above.
+    /// See the [example](Self::set_screen_blocks).
+    pub fn set_status_bar_height(&mut self, rows: Option<u8>) {
+        let rows = rows.map(|rows| rows.min(200));
+        if rows != self.status_bar_height {
+            self.status_bar_height = rows;
             self.hall_of_mirrors.forget();
         }
     }
@@ -149,11 +166,7 @@ impl Renderer<'_> {
 
     /// Where the surface shows the scene.
     pub(super) fn scene_viewport(&self) -> PixelRect {
-        let surface = self.surface_size();
-        if self.screen_blocks >= 11 {
-            return PixelRect::whole(surface.width, surface.height);
-        }
-        let blocks = u32::from(self.screen_blocks);
+        let blocks = u32::from(self.screen_blocks.min(10));
         let area = self.map_area();
         let width = (area.width * blocks / 10).max(1);
         let height = (area.height * blocks / 10).max(1);
@@ -165,27 +178,35 @@ impl Renderer<'_> {
         }
     }
 
+    /// The rows of the status bar.
+    fn status_bar_rows(&self) -> u32 {
+        let usual =
+            if self.screen_blocks <= 10 { STATUS_BAR_HEIGHT } else { 0 };
+        self.status_bar_height.unwrap_or(usual).into()
+    }
+
     /// The screen above the status bar, which the map fills.
     pub(super) fn map_area(&self) -> PixelRect {
         let surface = self.surface_size();
-        let height = (surface.height * 168 / 200).max(1);
-        PixelRect::whole(surface.width, height)
+        let height = surface.height * (200 - self.status_bar_rows()) / 200;
+        PixelRect::whole(surface.width, height.max(1))
     }
 
     /// The scene or map that the border fill surrounds, when it shows.
     pub(super) fn bordered_area(&self) -> Option<PixelRect> {
-        if self.scene.is_none() || self.screen_blocks > 10 {
-            return None;
-        }
+        self.scene.as_ref()?;
         let surface = self.surface_size();
         let wide =
             surface.width as f32 * 240.0 / surface.height.max(1) as f32 > 320.0;
-        // The map covers the whole width above the status bar, which the
-        // border flanks on wide screens.
+        // The border flanks the status bar on wide screens. One of a WAD can
+        // have gaps, which show it, too.
+        let own = self.status_bar_height.is_some();
+        let below = self.status_bar_rows() > 0 && (wide || own);
         if self.map_view.is_some() {
-            wide.then(|| self.map_area())
+            // The map covers the whole width above the status bar.
+            below.then(|| self.map_area())
         } else {
-            (self.screen_blocks < 10 || wide).then(|| self.scene_viewport())
+            (self.screen_blocks < 10 || below).then(|| self.scene_viewport())
         }
     }
 }
@@ -202,11 +223,7 @@ pub(super) fn scene_view_tangents(
 ) -> [f32; 2] {
     let surface_width = surface.width.max(1) as f32;
     let surface_height = surface.height.max(1) as f32;
-    let full_height = if screen_blocks >= 11 {
-        surface_height
-    } else {
-        surface_height * f32::from(screen_blocks) / 10.0
-    };
+    let full_height = surface_height * f32::from(screen_blocks.min(10)) / 10.0;
     let aspect = (surface_width / surface_height).min(4.0 / 3.0);
     let horizontal_4_3 = (field_of_view_degrees.to_radians() * 0.5).tan();
     let vertical =

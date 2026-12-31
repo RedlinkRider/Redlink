@@ -14,9 +14,6 @@ const WEAPON_X: f32 = 1.0;
 /// The middle of the classic view the weapon layout is written for.
 /// Source: `160` and `BASEYCENTER` in `R_DrawPSprite`.
 const VIEW_CENTER: [f32; 2] = [160.0, 100.0];
-/// Height of the screen, and of the view above the status bar.
-const SCREEN_HEIGHT: f32 = 200.0;
-const STATUS_BAR_VIEW_HEIGHT: f32 = 168.0;
 
 /// Pictures of every frame the weapons' states in `game` show.
 pub(crate) fn picture_names(
@@ -104,18 +101,16 @@ pub(crate) fn append(
 /// Where a weapon picture's origin is drawn, moved by the offset, and its
 /// scale, on a screen `screen_width` wide: classic
 /// `R_DrawPSprite` places it relative to the middle of the view, as on a 320
-/// by 200 view, scaled by the reduced view's size. The view's middle is
-/// above the status bar below `screen_blocks` 11.
+/// by 200 view, scaled by the reduced view's size. The view ends `view_height`
+/// below the top of the screen, where the status bar begins.
 pub(crate) fn weapon_position(
     screen_width: f32,
     screen_blocks: u8,
+    view_height: f32,
     [offset_x, offset_y]: [f32; 2],
 ) -> ([f32; 2], f32) {
-    let (middle, scale) = if screen_blocks >= 11 {
-        (SCREEN_HEIGHT / 2.0, 1.0)
-    } else {
-        (STATUS_BAR_VIEW_HEIGHT / 2.0, f32::from(screen_blocks) / 10.0)
-    };
+    let (middle, scale) =
+        (view_height / 2.0, f32::from(screen_blocks.min(10)) / 10.0);
     let [center_x, center_y] = VIEW_CENTER;
     (
         [

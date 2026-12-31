@@ -335,6 +335,8 @@ pub struct Renderer<'window> {
     /// View size: 2..=10 reserves a border and status area, 11 shows the
     /// fullscreen HUD over a full view, and 12 hides the HUD.
     screen_blocks: u8,
+    /// Rows of 200 below the view, if not those of Doom's status bar.
+    status_bar_height: Option<u8>,
     field_of_view_degrees: f32,
     light: ViewLight,
     stretch_sky: bool,

@@ -275,3 +275,35 @@ fn screen_pictures_show_true_colors() {
     let shot = renderer.screenshot().unwrap();
     assert_eq!(shot.rgba[..4 * 16], COLOR.repeat(16));
 }
+
+#[test]
+fn the_view_ends_where_the_status_bar_begins() {
+    let Some(mut renderer) = renderer() else { return };
+    upload_wall(&mut renderer, None);
+    let lit = lit(|it| it);
+    let palette = [&lit[..1024], &lit].concat();
+    let border = ScreenImage {
+        width: 1,
+        height: 1,
+        texels: &[3, 255],
+        colors: None,
+        drawn_size: None,
+    };
+    renderer.set_screen_images(&[border], &palette).unwrap();
+    renderer.set_screen_border_fill(Some(0)).unwrap();
+    // The first row that does not show the wall left of the middle.
+    let mut end = |blocks, bar| {
+        renderer.set_screen_blocks(blocks);
+        renderer.set_status_bar_height(bar);
+        renderer.set_camera([0.0, 32.0, 0.0], [0.0, 0.0, -1.0], 0).unwrap();
+        let shot = renderer.screenshot().unwrap();
+        let (rows, _) = shot.rgba.as_chunks::<{ 4 * 64 }>();
+        let is_wall = |row: &&[u8; 4 * 64]| row[4 * 16..4 * 17] == COLOR;
+        rows.iter().skip(12).take_while(is_wall).count() + 12
+    };
+    // The screen is 48 high here, so 25 of its 200 rows are 6 pixels.
+    assert_eq!(end(10, Some(50)), 36);
+    assert_eq!(end(11, Some(50)), 36);
+    assert_eq!(end(10, Some(0)), 48);
+    assert_eq!(end(12, None), 48);
+}

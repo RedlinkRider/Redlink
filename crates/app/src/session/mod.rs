@@ -788,9 +788,12 @@ impl Session {
             runtime.interpolation_alpha(),
             self.accessibility.weapon_bob_scale(),
         );
+        let view_height =
+            if screen_blocks <= 10 { STATUS_BAR_TOP } else { SCREEN_HEIGHT };
         let position = crate::weapon_sprite::weapon_position(
             screen_width,
             screen_blocks,
+            view_height,
             offset.map(|offset| offset as f32),
         );
         crate::weapon_sprite::append(
