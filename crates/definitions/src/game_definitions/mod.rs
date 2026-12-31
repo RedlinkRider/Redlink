@@ -749,6 +749,12 @@ impl GameDefinitions {
         self.map_entries.get(&LumpName::parse(map).ok()?)
     }
 
+    /// All maps that WADs say something about. See the
+    /// [example](MapEntry).
+    pub fn map_entries(&self) -> impl Iterator<Item = (LumpName, &MapEntry)> {
+        self.map_entries.iter().map(|(&map, entry)| (map, entry))
+    }
+
     /// Changes all that a WAD says about a map. See the
     /// [example](MapEntry).
     pub fn replace_map_entry(&mut self, map: LumpName, entry: MapEntry) {

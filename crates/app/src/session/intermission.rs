@@ -6,8 +6,9 @@ use std::sync::Arc;
 
 use redlink_definitions::FinaleDefinition;
 use redlink_engine::{
-    ExitKind, FinalePage, Intermission, IntermissionInput, IntermissionMap,
-    IntermissionPage, LevelOptions, PlayerInventory, SkillLevel,
+    ExitKind, FinalePage, InterlevelFacts, InterlevelPage, Intermission,
+    IntermissionInput, IntermissionMap, IntermissionPage, LevelOptions,
+    PlayerInventory, SkillLevel,
 };
 use redlink_resources::{LumpName, Namespace, ResourceStore, Translucency};
 
@@ -99,18 +100,31 @@ enum PageBackground {
     Classic(Option<ScreenPicture>),
     /// A picture of a WAD's own.
     Own(ScreenPicture),
+    /// One with animations of the WAD's own.
+    Animated(ScreenPicture),
+}
+
+/// What is drawn behind a page between levels.
+#[derive(Clone, Copy)]
+pub(super) struct PageArt<'a> {
+    pub(super) background: Option<ScreenPicture>,
+    pub(super) episode_map: Option<&'a IntermissionMap>,
+    pub(super) interlevel: Option<&'a InterlevelPage>,
 }
 
 impl PageBackground {
-    /// The picture, and the episode's map if it shows on it.
-    fn with_map(
-        self,
-        map: Option<&IntermissionMap>,
-    ) -> (Option<ScreenPicture>, Option<&IntermissionMap>) {
-        match self {
-            Self::Classic(picture) => (picture, map),
-            Self::Own(picture) => (Some(picture), None),
-        }
+    /// The picture and what moves on it now.
+    fn art(self, intermission: &Intermission) -> PageArt<'_> {
+        let (background, episode_map, interlevel) = match self {
+            Self::Classic(picture) => {
+                (picture, intermission.episode_map(), None)
+            }
+            Self::Own(picture) => (Some(picture), None, None),
+            Self::Animated(picture) => {
+                (Some(picture), None, intermission.interlevel())
+            }
+        };
+        PageArt { background, episode_map, interlevel }
     }
 }
 
@@ -184,16 +198,17 @@ impl Session {
         );
         self.progress.did_secret |= route.secret_exit;
         self.progress.finished_maps.insert(map);
+        let did_secret = self.progress.did_secret;
         let (skill, inventory, level_tics) = runtime.campaign_state();
         let mission = map_progression::game_mission(resources, naming_scheme);
-        let intermission = Intermission::new(&IntermissionInput {
+        let mut intermission = Intermission::new(&IntermissionInput {
             map,
             naming_scheme,
             mission,
             route,
             level,
             level_tics,
-            did_secret: self.progress.did_secret,
+            did_secret,
         });
         // Rebirth on the next map clears the player, the secret exit with it.
         self.progress.did_secret &= body.is_alive();
@@ -211,12 +226,54 @@ impl Session {
             )
         };
         let game = self.definitions();
-        let pictures = IntermissionPictures {
-            tallies: page(map_progression::exit_picture(game, map)),
-            entering: page(route.destination.map_or_else(
+        let mut pages = [
+            page(map_progression::exit_picture(game, map)),
+            page(route.destination.map_or_else(
                 || map_progression::exit_picture(game, map),
                 |next| map_progression::enter_picture(game, map, next),
             )),
+        ];
+        let next = route.destination;
+        let animations = [
+            map_progression::exit_animation(game, map),
+            next.and_then(|it| map_progression::enter_animation(game, it)),
+        ];
+        let secret_visited = did_secret
+            || self
+                .progress
+                .finished_maps
+                .iter()
+                .any(|&it| map_progression::is_secret_map(game, it));
+        let animate = |name: Option<LumpName>, map, entering, page: &mut _| {
+            let name = name?;
+            let facts = InterlevelFacts {
+                map,
+                entering,
+                secret_map: map
+                    .is_some_and(|it| map_progression::is_secret_map(game, it)),
+                secret_visited,
+                finished_maps: &self.progress.finished_maps,
+            };
+            let seed = u64::from(level_tics) + u64::from(entering);
+            let (picture, running) =
+                self.animated_page(name, &facts, seed).unzip();
+            *page = picture.map_or(
+                PageBackground::Classic(background),
+                PageBackground::Animated,
+            );
+            running
+        };
+        let [exit, enter] = animations;
+        let [tallies, entering] = &mut pages;
+        let running = [
+            animate(exit, Some(map), false, tallies),
+            animate(enter, next, true, entering),
+        ];
+        intermission.set_interlevels(running);
+        let [tallies, entering] = pages;
+        let pictures = IntermissionPictures {
+            tallies,
+            entering,
             story_backdrop: map_progression::story_backdrop(game, mission, map)
                 .and_then(|name| {
                     let picture = picture(name)?;
@@ -258,6 +315,19 @@ impl Session {
             inventory,
         }));
         tracing::info!(?map, ?exit, ?route, "campaign intermission started");
+    }
+
+    /// The background and the animations of a WAD's page, unless the lump
+    /// `name` cannot be used.
+    fn animated_page(
+        &self,
+        name: LumpName,
+        facts: &InterlevelFacts<'_>,
+        seed: u64,
+    ) -> Option<(ScreenPicture, InterlevelPage)> {
+        let page = self.resources.as_ref()?.interlevel(name)?;
+        let picture = self.screen_pictures.as_ref()?.get(page.background)?;
+        Some((picture, InterlevelPage::new(page, facts, seed)))
     }
 
     pub(super) fn advance_intermission(&mut self, button: bool, elapsed: f32) {
@@ -315,20 +385,13 @@ impl Session {
             own_ending,
             ref mixing,
         } = pictures;
-        let episode_map = intermission.episode_map();
         match intermission.page() {
             IntermissionPage::Stats(stats) => {
-                let (background, map) = tallies.with_map(episode_map);
-                self.build_stats_ui(finished, stats, background, map)
+                self.build_stats_ui(finished, stats, tallies.art(intermission))
             }
             IntermissionPage::NextLocation { destination, pointer_on } => {
-                let (background, map) = entering.with_map(episode_map);
-                self.build_next_location_ui(
-                    destination,
-                    background,
-                    map,
-                    pointer_on,
-                )
+                let art = entering.art(intermission);
+                self.build_next_location_ui(destination, art, pointer_on)
             }
             IntermissionPage::Finale(page) => match page {
                 FinalePage::Text(text) => self.build_story_ui(

@@ -18,6 +18,7 @@ use crate::game_definitions::thing_number_by_name;
 /// );
 /// assert_eq!(game.map_entry("map30").and_then(|it| it.next), next);
 /// assert_eq!(game.map_entry("MAP01"), None);
+/// assert_eq!(game.map_entries().count(), 1);
 /// # Ok::<(), redlink_definitions::LumpNameError>(())
 /// ```
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

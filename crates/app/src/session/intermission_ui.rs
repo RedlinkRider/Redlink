@@ -6,7 +6,7 @@ use redlink_render::ScreenShade;
 use redlink_resources::{LumpName, Translucency};
 
 use super::Session;
-use super::intermission::StoryBackdrop;
+use super::intermission::{PageArt, StoryBackdrop};
 use crate::map_progression;
 use crate::screen::ScreenPicture;
 use crate::ui::{FittedText, ScreenUi, ScreenUiBuilder};
@@ -42,6 +42,13 @@ fn flat_tiles(width: u16, height: u16) -> impl Iterator<Item = [f32; 2]> {
 /// sides to fill a wide screen.
 fn background_origin(background: ScreenPicture) -> [f32; 2] {
     [(320.0 - f32::from(background.width)) * 0.5, 0.0]
+}
+
+/// Where a picture of a WAD's page starts, whose own offsets count as in
+/// `V_DrawPatch`.
+fn placed(picture: ScreenPicture, position: [i32; 2]) -> [f32; 2] {
+    let [x, y] = picture.offset.map(f32::from);
+    [position[0] as f32 - x, position[1] as f32 - y]
 }
 
 /// The pictures of the bunny's page: two that scroll by from left to right,
@@ -177,17 +184,11 @@ impl Session {
         &self,
         map: LumpName,
         stats: &StatsCount,
-        background: Option<ScreenPicture>,
-        episode_map: Option<&IntermissionMap>,
+        art: PageArt<'_>,
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font.clone());
-        if let Some(background) = background {
-            builder.picture(background, background_origin(background));
-        }
-        if let Some(map) = episode_map {
-            self.add_animations(&mut builder, map);
-        }
+        self.add_background(&mut builder, art);
         let finish = self.picture("WIF");
         let title_bottom = if let Some(title) = self.title_picture(map) {
             builder.picture(
@@ -308,17 +309,13 @@ impl Session {
     pub(super) fn build_next_location_ui(
         &self,
         destination: Option<LumpName>,
-        background: Option<ScreenPicture>,
-        episode_map: Option<&IntermissionMap>,
+        art: PageArt<'_>,
         pointer_on: bool,
     ) -> Option<ScreenUi> {
         let font = self.screen_pictures.as_ref()?.font();
         let mut builder = ScreenUiBuilder::new(font);
-        if let Some(background) = background {
-            builder.picture(background, background_origin(background));
-        }
-        if let Some(map) = episode_map {
-            self.add_animations(&mut builder, map);
+        self.add_background(&mut builder, art);
+        if let Some(map) = art.episode_map {
             self.add_locations(&mut builder, map, pointer_on);
         }
         if let Some(entering) = self.picture("WIENTER") {
@@ -349,15 +346,25 @@ impl Session {
         Some(builder.build())
     }
 
-    /// Draws the episode map's animations over the background.
-    fn add_animations(
-        &self,
-        builder: &mut ScreenUiBuilder,
-        map: &IntermissionMap,
-    ) {
-        for (name, position) in map.animation_pictures() {
-            if let Some(picture) = self.picture(&name) {
-                builder.picture(picture, position.map(f32::from));
+    /// Draws what is behind a page between levels, with the animations of the
+    /// episode's map or of a WAD.
+    fn add_background(&self, builder: &mut ScreenUiBuilder, art: PageArt<'_>) {
+        if let Some(background) = art.background {
+            builder.picture(background, background_origin(background));
+        }
+        if let Some(map) = art.episode_map {
+            for (name, position) in map.animation_pictures() {
+                if let Some(picture) = self.picture(&name) {
+                    builder.picture(picture, position.map(f32::from));
+                }
+            }
+        }
+        let pictures = art.interlevel.into_iter().flat_map(|it| it.pictures());
+        for (name, position) in pictures {
+            if let Some(picture) =
+                self.screen_pictures.as_ref().and_then(|it| it.get(name))
+            {
+                builder.picture(picture, placed(picture, position));
             }
         }
     }

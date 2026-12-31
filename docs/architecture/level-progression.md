@@ -27,6 +27,8 @@ The `exitpic` of a level's `UMAPINFO` entry replaces the picture behind its tall
 one behind the page that names it; without an `enterpic` the last `exitpic` stays. Such a picture has no episode map
 with animations and marks on it.
 
+ID24's `exitanim` and `enteranim` go before these pictures, each for its own page. They name [interlevel lumps](resources.md#gameconf-and-json-lumps): a background with animations of the WAD's own instead of the episode map's. `InterlevelPage` in the engine decides once, when the intermission starts, which animations show, and runs their frames with random numbers of its own. A lump that cannot be used gives the original's background, not the picture of `exitpic` or `enterpic`; the specification rules that out.
+
 A level's title on these pages is the picture its `UMAPINFO` entry names (`levelpic`), or else the entry's `levelname`
 with the `author` below it, in the small font. Such a title breaks into lines and shrinks, to half size at most, until it
 leaves the tallies their place; what is still too long ends in `...`. Without either key the original's `WILV` and

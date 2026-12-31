@@ -9,6 +9,8 @@ use redlink_engine::{
 use redlink_input::{Action, InputState};
 use winit::keyboard::KeyCode;
 
+mod pages;
+
 fn square_map() -> MapData {
     let vertices = [
         MapVertex { x: -128.0, y: -128.0 },
