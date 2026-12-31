@@ -1,5 +1,7 @@
 //! Uploaded screen pictures and the font laid out from them.
 
+use std::collections::HashMap;
+
 use redlink_render::{ScreenShade, ScreenSprite};
 use redlink_resources::LumpName;
 
@@ -55,14 +57,15 @@ impl ScreenPicture {
 /// Available uploaded screen pictures from mounted game resources.
 #[derive(Clone, Debug, Default)]
 pub struct ScreenPictures {
-    pictures: Vec<(LumpName, ScreenPicture)>,
-    /// Each with its lump and its palette translation.
-    translated: Vec<([LumpName; 2], ScreenPicture)>,
+    pictures: HashMap<LumpName, ScreenPicture>,
+    /// By lump and palette translation.
+    translated: HashMap<[LumpName; 2], ScreenPicture>,
     border_fill: Option<u32>,
     border_picture: Option<ScreenPicture>,
 }
 
 impl ScreenPictures {
+    /// Of several pictures with the same name the first one counts.
     #[must_use]
     pub fn new(
         pictures: Vec<(LumpName, ScreenPicture)>,
@@ -74,7 +77,12 @@ impl ScreenPictures {
                 .find(|(_, picture)| picture.image == image)
                 .map(|(_, picture)| *picture)
         });
-        Self { pictures, translated: Vec::new(), border_fill, border_picture }
+        Self {
+            pictures: pictures.into_iter().rev().collect(),
+            translated: HashMap::new(),
+            border_fill,
+            border_picture,
+        }
     }
 
     /// Adds pictures in other colors, each with the names of its lump and of
@@ -84,7 +92,7 @@ impl ScreenPictures {
         self,
         translated: Vec<([LumpName; 2], ScreenPicture)>,
     ) -> Self {
-        Self { translated, ..self }
+        Self { translated: translated.into_iter().rev().collect(), ..self }
     }
 
     #[must_use]
@@ -99,10 +107,7 @@ impl ScreenPictures {
 
     #[must_use]
     pub fn get(&self, name: LumpName) -> Option<ScreenPicture> {
-        self.pictures
-            .iter()
-            .find(|(candidate, _)| *candidate == name)
-            .map(|(_, picture)| *picture)
+        self.pictures.get(&name).copied()
     }
 
     /// The picture in the colors of `translation`, or in its own if there is
@@ -114,11 +119,7 @@ impl ScreenPictures {
         translation: Option<LumpName>,
     ) -> Option<ScreenPicture> {
         translation
-            .and_then(|table| {
-                let key = [name, table];
-                self.translated.iter().find(|(it, _)| *it == key)
-            })
-            .map(|(_, picture)| *picture)
+            .and_then(|table| self.translated.get(&[name, table]).copied())
             .or_else(|| self.get(name))
     }
 
