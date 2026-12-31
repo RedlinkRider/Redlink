@@ -7,6 +7,7 @@ mod hud;
 mod layout;
 mod menu;
 mod screen;
+mod status_bar;
 #[cfg(test)]
 mod tests;
 mod ui;
@@ -24,4 +25,8 @@ pub use menu::{
     SkullCursor, Thermometer, main_menu_picture_names, message_hit,
 };
 pub use screen::{FittedText, ScreenFont, ScreenPicture, ScreenPictures};
+pub use status_bar::{
+    StatusBarAmmo, StatusBarCount, StatusBarPower, StatusBarValues,
+    StatusBarWeapon,
+};
 pub use ui::{ScreenAnimationPhase, ScreenUi, ScreenUiBuilder, ScreenUiId};
