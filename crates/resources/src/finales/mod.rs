@@ -10,7 +10,9 @@ use redlink_definitions::{
 use serde_json::Value;
 use tracing::warn;
 
-use crate::json_lump::{JsonLump, JsonLumpError, Object, name, number, tics};
+use crate::json_lump::{
+    JsonLump, JsonLumpError, Object, Step, name, number, tics,
+};
 use crate::translations::long_table_name;
 use crate::{Namespace, ResourceStore};
 
@@ -169,7 +171,11 @@ fn cast_call(
         match cast_entry(member) {
             Ok(entry) => cast.push(entry),
             Err(problem) => {
-                let line = lump.line_of_item(key, index);
+                let line = lump.line_at(&[
+                    Step::Key("castrollcall"),
+                    Step::Key(key),
+                    Step::Item(index),
+                ]);
                 problems.push(format!(
                     "line {line}: one of `{key}` is left out: {problem}"
                 ));
