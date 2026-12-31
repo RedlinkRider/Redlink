@@ -85,6 +85,7 @@ impl ResourceStore {
         self.older_definitions = Default::default();
         self.sky_definitions = OnceLock::new();
         self.own_endings = OnceLock::new();
+        self.interlevels = OnceLock::new();
         self.demo_loop = OnceLock::new();
         self.status_bars = OnceLock::new();
     }

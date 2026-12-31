@@ -247,6 +247,8 @@ The engine learns the flats from the `GameDefinitions`, as shots vanish in every
 call, as a `FinaleDefinition`. A mistake in one member of the cast costs that member; any other costs the ending. The
 specification calls the list of members `castmembers`, but released WADs have `castanims`, so both are read.
 
+`ResourceStore::interlevel` reads the animated pages between maps that the entries of `UMAPINFO` name, all at once on first use. An animation needs all its frames, their pictures and all its conditions, or else it is left out and logged with its line; a layer needs its conditions and one animation. Without its background or the name of a song the whole page is left out.
+
 `ResourceStore::demo_loop` reads the title pages of the last `DEMOLOOP` lump, with their times, songs and melts. Demos in
 it are left out, as Redlink plays none, and so are pages without a picture. Without a usable page the title screen shows
 the main game's.

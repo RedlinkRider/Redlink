@@ -618,6 +618,7 @@ behavior](#monster-behavior).
 * **Finale lump.** ID24's lump that defines an ending of a WAD's own: a
   picture, a bunny scroll or a cast call. `endfinale` in `UMAPINFO` names it.
   Source: the ID24 specification. Code: `FinaleDefinition`.
+* **Interlevel lump.** ID24's lump that defines a page of the intermission: a background, a song and animations, each shown under its own conditions. `exitanim` in `UMAPINFO` names the one behind the tallies, `enteranim` the one behind the next location. Source: the ID24 specification. Code: `InterlevelDefinition`.
 * **Weapon carousel.** The player's weapons side by side, which a status bar of a WAD shows while the player changes from one to another. Source: `carousel` in the `SBARDEF` specification.
 * **Minimap.** A small automap that follows the player, in a status bar of a WAD. Source: `minimap` in the `SBARDEF` specification.
 * **SBARDEF.** ID24's lump that defines status bars and fullscreen HUDs as

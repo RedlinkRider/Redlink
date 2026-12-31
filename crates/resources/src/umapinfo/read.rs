@@ -14,7 +14,7 @@ use crate::map_text::{Token, tokens};
 /// costs no more than its key and is listed in the problems.
 #[derive(Debug, Default)]
 pub(crate) struct MapEntries {
-    pub(super) entries: Vec<(LumpName, MapEntry)>,
+    pub(crate) entries: Vec<(LumpName, MapEntry)>,
     pub(super) problems: Vec<Problem>,
 }
 
@@ -190,6 +190,8 @@ fn set(
         "music" => entry.music = lump()?,
         "exitpic" => entry.exit_picture = lump()?,
         "enterpic" => entry.enter_picture = lump()?,
+        "exitanim" => entry.exit_animation = lump()?,
+        "enteranim" => entry.enter_animation = lump()?,
         "partime" => {
             let seconds = single(values).and_then(|it| it.parse().ok());
             entry.par_seconds =

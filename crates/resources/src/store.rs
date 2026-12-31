@@ -6,7 +6,9 @@ use std::sync::OnceLock;
 
 use crustywad::Wad;
 use crustywad::map::MapGroup;
-use redlink_definitions::{FinaleDefinition, GameDefinitions};
+use redlink_definitions::{
+    FinaleDefinition, GameDefinitions, InterlevelDefinition,
+};
 use thiserror::Error;
 use tracing::{debug, info};
 
@@ -297,6 +299,9 @@ pub struct ResourceStore {
     /// The endings that maps name, read on first use after the last mount.
     pub(crate) own_endings:
         OnceLock<BTreeMap<LumpName, &'static FinaleDefinition>>,
+    /// The pages between maps that maps name, read on first use after the
+    /// last mount.
+    pub(crate) interlevels: OnceLock<BTreeMap<LumpName, InterlevelDefinition>>,
 }
 
 impl std::fmt::Debug for ResourceStore {

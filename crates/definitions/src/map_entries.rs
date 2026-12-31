@@ -45,6 +45,12 @@ pub struct MapEntry {
     /// The picture behind the page that names this map as the next. Source:
     /// `enterpic`.
     pub enter_picture: Option<LumpName>,
+    /// The lump of an animated page behind the tallies, which goes before
+    /// `exit_picture`. Source: ID24's `exitanim`.
+    pub exit_animation: Option<LumpName>,
+    /// The same for the page that names this map as the next. Source: ID24's
+    /// `enteranim`.
+    pub enter_animation: Option<LumpName>,
     /// The par time. Source: `partime`.
     pub par_seconds: Option<u16>,
     /// How the game ends after the normal exit. Source: the last of the keys

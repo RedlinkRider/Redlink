@@ -31,6 +31,7 @@ fn every_key_of_an_entry_is_read() {
         skytexture = "sky9" /* music = "NO"
         } */
         music = "A_SONG"  exitpic = "EXIT"  enterpic = "ENTER"
+        exitanim = "LEFT"  enteranim = "AHEAD"
         partime = 120
         endgame = true  endfinale = "DFINALE"  endpalette = "PAL"  nointermission = TRUE
         intertext = "One,", "",
@@ -62,6 +63,8 @@ fn every_key_of_an_entry_is_read() {
         music: Some(lump("A_SONG")),
         exit_picture: Some(lump("EXIT")),
         enter_picture: Some(lump("ENTER")),
+        exit_animation: Some(lump("LEFT")),
+        enter_animation: Some(lump("AHEAD")),
         par_seconds: Some(120),
         ending: Some(Setting::Given(Ending::Classic)),
         finale: Some(lump("DFINALE")),

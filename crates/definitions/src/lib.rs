@@ -33,6 +33,7 @@ mod finale_definitions;
 mod finales;
 mod game_definitions;
 mod game_messages;
+mod interlevel_definitions;
 mod intermission_maps;
 mod language;
 mod lump_name;
@@ -64,6 +65,10 @@ pub use game_definitions::{
     WeaponChoice, WeaponDefinition, WeaponFirstStates,
 };
 pub use game_messages::GameMessage;
+pub use interlevel_definitions::{
+    InterlevelAnimation, InterlevelCondition, InterlevelDefinition,
+    InterlevelDuration, InterlevelFrame, InterlevelLayer,
+};
 pub use intermission_maps::{
     EpisodeMap, IntermissionAnimation, IntermissionAnimationKind,
     episode_animation_lump, episode_map,

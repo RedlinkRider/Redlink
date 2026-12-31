@@ -39,6 +39,7 @@ mod finales;
 mod gameconf;
 mod genmidi;
 mod graphics;
+mod interlevels;
 mod iwad;
 mod json_lump;
 mod launch;
