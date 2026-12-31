@@ -86,6 +86,7 @@ impl ResourceStore {
         self.sky_definitions = OnceLock::new();
         self.own_endings = OnceLock::new();
         self.demo_loop = OnceLock::new();
+        self.status_bars = OnceLock::new();
     }
 
     /// The file name and checksum of every patch from a file of its own, in

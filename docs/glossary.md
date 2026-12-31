@@ -618,6 +618,10 @@ behavior](#monster-behavior).
 * **Finale lump.** ID24's lump that defines an ending of a WAD's own: a
   picture, a bunny scroll or a cast call. `endfinale` in `UMAPINFO` names it.
   Source: the ID24 specification. Code: `FinaleDefinition`.
+* **SBARDEF.** ID24's lump that defines status bars and fullscreen HUDs as
+  trees of elements, such as pictures and numbers. Source: the ID24
+  specification and the community's version 1.2.0 of the lump. Code:
+  `StatusBars`.
 * **Quit message.** The line the quit confirmation picks to plead with the
   player. Source: `endmsg` in `dstrings.c`; named `QUITMSG1` to `QUITMSG14`
   in the community `LANGUAGE` convention.

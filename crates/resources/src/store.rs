@@ -15,7 +15,9 @@ use crate::graphics::{SpriteRotation, SpriteRotations};
 use crate::iwad::{self, IwadProfile};
 use crate::load_list::WadFile;
 use crate::patches::PatchFile;
-use crate::{DemoLoopPage, GameConf, LumpName, LumpNameError, SkyDefinitions};
+use crate::{
+    DemoLoopPage, GameConf, LumpName, LumpNameError, SkyDefinitions, StatusBars,
+};
 
 /// A marker-derived namespace within a classic WAD.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -290,6 +292,8 @@ pub struct ResourceStore {
     pub(crate) sky_definitions: OnceLock<SkyDefinitions>,
     /// Read on first use after the last mount.
     pub(crate) demo_loop: OnceLock<Vec<DemoLoopPage>>,
+    /// Read on first use after the last mount.
+    pub(crate) status_bars: OnceLock<Option<StatusBars>>,
     /// The endings that maps name, read on first use after the last mount.
     pub(crate) own_endings:
         OnceLock<BTreeMap<LumpName, &'static FinaleDefinition>>,

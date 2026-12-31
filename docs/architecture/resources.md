@@ -250,6 +250,10 @@ specification calls the list of members `castmembers`, but released WADs have `c
 it are left out, as Redlink plays none, and so are pages without a picture. Without a usable page the title screen shows
 the main game's.
 
+`ResourceStore::status_bars` reads the last `SBARDEF` lump, which counts as a whole: the fonts and the bars, each a tree
+of elements. A bad element is left out and logged with its line, together with the elements within it; the others count.
+Each field without a meaning is logged once for every kind of element.
+
 All of ID24's JSON lumps share a frame of `type`, `version` and `data`, which `json_lump.rs` checks. A lump of another
 type or a newer version is ignored as a whole, as the specification asks. Unlike there, a missing `metadata` or an extra
 field beside the four is no error, since the game does not need to know.
