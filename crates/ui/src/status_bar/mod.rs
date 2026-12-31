@@ -1,11 +1,13 @@
 //! Status bars that a WAD defines, drawn from plain values.
 
 use redlink_render::ScreenSprite;
-use redlink_resources::StatusBar;
+use redlink_resources::{StatusBar, StatusBars};
 
-use crate::{SCREEN_HEIGHT, ScreenPictures};
+use crate::{Face, SCREEN_HEIGHT, ScreenPictures};
+use fonts::NumberFont;
 use layout::Painter;
 
+mod fonts;
 mod layout;
 #[cfg(test)]
 mod tests;
@@ -19,13 +21,33 @@ pub use values::{
 /// The width of a 4:3 screen that is 200 high.
 const CLASSIC_WIDTH: f32 = 320.0;
 
+/// The fonts that the status bars of a WAD use.
+#[derive(Clone, Debug)]
+pub struct StatusBarArt {
+    number_fonts: Vec<NumberFont>,
+}
+
 /// What a status bar shows, and where.
 #[derive(Clone, Copy, Debug)]
 pub struct StatusBarScene<'a> {
+    pub art: &'a StatusBarArt,
     pub pictures: &'a ScreenPictures,
     pub values: &'a StatusBarValues,
+    pub face: Face,
     /// The width of a screen that is 200 high.
     pub screen_width: f32,
+}
+
+impl StatusBarArt {
+    #[must_use]
+    pub fn new(bars: &StatusBars, pictures: &ScreenPictures) -> Self {
+        let number_fonts = bars.number_fonts.iter();
+        Self {
+            number_fonts: number_fonts
+                .map(|font| NumberFont::new(font, pictures))
+                .collect(),
+        }
+    }
 }
 
 impl StatusBarScene<'_> {

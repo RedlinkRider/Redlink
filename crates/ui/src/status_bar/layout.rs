@@ -6,8 +6,12 @@ use redlink_resources::{
     StatusBarElementKind, WideSide,
 };
 
+use super::fonts::{Cell, Glyph};
 use super::{CLASSIC_WIDTH, StatusBarScene};
 use crate::ScreenPicture;
+
+/// What lies behind the face of the first player.
+const FACE_BACKGROUND: &str = "STFB0";
 
 /// The room that something takes on the page.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -177,6 +181,20 @@ impl<'a> Painter<'a> {
 
         match element {
             Kind::Graphic { patch, .. } => self.picture(*patch, look, place),
+            Kind::Face { .. } => {
+                let name = self.scene.face.picture_name()?;
+                self.picture(name, look, place)
+            }
+            Kind::FaceBackground { .. } => {
+                let name = LumpName::parse(FACE_BACKGROUND).ok()?;
+                self.picture(name, look, place)
+            }
+            Kind::Number { number, font, max_length, percent } => {
+                let font = self.scene.art.number_fonts.get(*font)?;
+                let number = self.scene.values.number(*number).unwrap_or(0);
+                let glyphs = font.glyphs(number, *max_length, *percent);
+                self.glyphs(&glyphs, font.cell, look, place)
+            }
             _ => None,
         }
     }
@@ -224,6 +242,37 @@ impl<'a> Painter<'a> {
             part: None,
         });
         Extent::new(position, [width, height])
+    }
+
+    /// Draws a row of digits or letters.
+    fn glyphs(
+        &mut self,
+        glyphs: &[Glyph],
+        cell: Cell,
+        look: Look,
+        [x, y]: [f32; 2],
+    ) -> Option<Extent> {
+        let width = |glyph: &Glyph| {
+            cell.width.unwrap_or_else(|| f32::from(glyph.picture.width))
+        };
+        let all = glyphs.iter().map(width).sum();
+        let StatusBarAlignment { across, down, .. } = look.alignment;
+        // The row as a whole is aligned, so each picture starts at its place.
+        let mut one = look;
+        one.alignment.across = StatusBarAlign::Start;
+        one.alignment.ignores_offsets[0] |= across == StatusBarAlign::Middle;
+        let start = x - back(across, all);
+        let mut left = start;
+        for glyph in glyphs {
+            let size = [width(glyph), cell.height];
+            let picture = self.scene.pictures.get_in(glyph.name, look.colors);
+            let picture = picture.unwrap_or(glyph.picture);
+            self.put(picture, one, [left, y], size);
+            left += width(glyph);
+        }
+        let top = y - back(down, cell.height);
+        (!glyphs.is_empty())
+            .then(|| Extent::new([start, top], [all, cell.height]))
     }
 }
 

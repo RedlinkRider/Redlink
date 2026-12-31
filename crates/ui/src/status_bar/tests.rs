@@ -1,8 +1,11 @@
 use redlink_render::ScreenSprite;
 use redlink_resources::{LumpName, ResourceStore, StatusBars};
 
-use super::{StatusBarAmmo, StatusBarScene, StatusBarValues, StatusBarWeapon};
-use crate::{ScreenPicture, ScreenPictures};
+use super::{
+    StatusBarAmmo, StatusBarArt, StatusBarScene, StatusBarValues,
+    StatusBarWeapon,
+};
+use crate::{Expression, Face, ScreenPicture, ScreenPictures};
 
 mod values;
 
@@ -41,10 +44,13 @@ fn pictures() -> ScreenPictures {
     ScreenPictures::new(PICTURES.iter().map(picture).collect(), None)
 }
 
-/// The bars of a lump.
+/// The bars of a lump with number fonts of all three spacings.
 fn bars(bar: &str, elements: &str) -> StatusBars {
     let lump = format!(
         r#"{{"type": "statusbar", "version": "1.2.0", "data": {{
+        "numberfonts": [{{"name": "zero", "type": 0, "stem": "ST"}},
+            {{"name": "widest", "type": 1, "stem": "ST"}},
+            {{"name": "own", "type": 2, "stem": "ST"}}],
         "statusbars": [{{{bar}, "children": [{elements}]}}]}}}}"#
     );
     let mut wad = b"PWAD\x01\0\0\0".to_vec();
@@ -82,8 +88,16 @@ fn paint(bar: &str, elements: &str, screen_width: f32) -> Vec<ScreenSprite> {
     let bars = bars(bar, elements);
     let pictures = pictures();
     let mut sprites = Vec::new();
-    let scene =
-        StatusBarScene { pictures: &pictures, values: &values(), screen_width };
+    let scene = StatusBarScene {
+        art: &StatusBarArt::new(&bars, &pictures),
+        pictures: &pictures,
+        values: &values(),
+        face: Face::Expression {
+            expression: Expression::Straight(1),
+            pain_level: 2,
+        },
+        screen_width,
+    };
     scene.append(&mut sprites, &bars.bars[0]);
     sprites
 }
@@ -148,6 +162,68 @@ fn a_canvas_aligns_all_of_its_children_together() {
     assert_eq!(canvas(0), [[100.0, 50.0], [110.0, 54.0]]);
     assert_eq!(canvas(0x5), [[92.0, 45.0], [102.0, 49.0]]);
     assert_eq!(canvas(0xa), [[83.0, 39.0], [93.0, 43.0]]);
+}
+
+/// A number, of which 14, 11 and 15 are the widths of 0, 1 and 7.
+fn number(kind: u8, font: &str, length: u8, alignment: u32) -> String {
+    format!(
+        r#"{{"number": {{"x": 90, "y": 3, "alignment": {alignment},
+        "font": "{font}", "type": {kind}, "param": 0,
+        "maxlength": {length}}}}}"#
+    )
+}
+
+#[test]
+fn numbers_take_the_room_that_their_font_says() {
+    let lefts = |number: String| {
+        places(&number).into_iter().map(|it| it.1[0]).collect::<Vec<_>>()
+    };
+    // The picture of the 1 lies one to the right.
+    assert_eq!(lefts(number(0, "zero", 3, 0)), [91.0, 104.0, 118.0]);
+    assert_eq!(lefts(number(0, "widest", 3, 0)), [91.0, 105.0, 120.0]);
+    assert_eq!(lefts(number(0, "own", 3, 0)), [91.0, 101.0, 115.0]);
+    assert_eq!(lefts(number(0, "zero", 3, 0x2)), [49.0, 62.0, 76.0]);
+    // In the middle, no offset counts.
+    assert_eq!(lefts(number(0, "zero", 3, 0x1)), [69.0, 83.0, 97.0]);
+}
+
+#[test]
+fn numbers_that_are_too_large_show_the_largest_one() {
+    let digits = |number: i32, length| {
+        let bars = bars(r#""height": 32"#, "");
+        let art = StatusBarArt::new(&bars, &pictures());
+        let glyphs = art.number_fonts[0].glyphs(number, length, false);
+        let ends = glyphs.iter().map(|it| it.name.as_str()[2..].to_owned());
+        ends.collect::<String>().replace("NUM", "").replace("MINUS", "-")
+    };
+    assert_eq!(digits(0, 3), "0");
+    assert_eq!(digits(1000, 3), "999");
+    assert_eq!(digits(-1000, 3), "-99");
+    assert_eq!(digits(-17, 3), "-17");
+    assert_eq!(digits(-17, 1), "0");
+    assert_eq!(digits(7, 0), "0");
+    // The other digits have no pictures here.
+    assert_eq!(digits(i32::MAX, 255), "177");
+}
+
+#[test]
+fn a_percent_sign_follows_its_number() {
+    let percent = r#"{"percent": {"x": 90, "y": 171, "alignment": 2,
+        "font": "zero", "type": 1, "param": 0, "maxlength": 3}}"#;
+    let expected = [
+        ("STNUM7", [48.0, 171.0]),
+        ("STNUM7", [62.0, 171.0]),
+        ("STPRCNT", [76.0, 171.0]),
+    ];
+    assert_eq!(places(percent), expected);
+}
+
+#[test]
+fn faces_and_their_background_show() {
+    let elements = r#"{"facebackground": {"x": 143, "y": 170, "alignment": 0}},
+        {"face": {"x": 143, "y": 168, "alignment": 0}}"#;
+    let expected = [("STFB0", [143.0, 169.0]), ("STFST21", [148.0, 170.0])];
+    assert_eq!(places(elements), expected);
 }
 
 #[test]

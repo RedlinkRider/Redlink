@@ -3,6 +3,8 @@
 
 use std::f64::consts::FRAC_PI_4;
 
+use redlink_resources::LumpName;
+
 const PAIN_LEVELS: u16 = 5;
 const STRAIGHT_TICS: u8 = 17;
 const TURN_TICS: u8 = 35;
@@ -67,6 +69,22 @@ pub enum Face {
     Expression { expression: Expression, pain_level: u8 },
     God,
     Dead,
+}
+
+impl Face {
+    /// The lump that shows this face.
+    pub(crate) fn picture_name(self) -> Option<LumpName> {
+        let name = match self {
+            Self::Expression { expression, pain_level } => {
+                let mut names =
+                    expression_picture_names(pain_level).into_iter();
+                names.nth(expression.picture_index())?
+            }
+            Self::God => GOD_PICTURE.to_owned(),
+            Self::Dead => DEAD_PICTURE.to_owned(),
+        };
+        LumpName::parse(&name).ok()
+    }
 }
 
 /// What the face reacts to on one tic.
