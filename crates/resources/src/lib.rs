@@ -82,9 +82,9 @@ pub use redlink_definitions::{
 };
 pub use sbardef::{
     GlyphSpacing, MinimapBackground, StatusBar, StatusBarAlign,
-    StatusBarAlignment, StatusBarCrop, StatusBarElement, StatusBarElementKind,
-    StatusBarFont, StatusBarFrame, StatusBarNumber, StatusBarText,
-    StatusBarWidget, StatusBars, WideSide,
+    StatusBarAlignment, StatusBarCondition, StatusBarCrop, StatusBarElement,
+    StatusBarElementKind, StatusBarFont, StatusBarFrame, StatusBarNumber,
+    StatusBarTest, StatusBarText, StatusBarWidget, StatusBars, WideSide,
 };
 pub use skydefs::{SkyDefinition, SkyDefinitions, SkyFire, SkyKind, SkyLayer};
 pub use store::{

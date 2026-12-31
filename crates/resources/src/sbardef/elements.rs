@@ -5,7 +5,8 @@ use serde_json::Value;
 
 use super::reader::{Reader, flag, integer, optional_name};
 use super::{
-    MinimapBackground, StatusBarFont, StatusBarText, StatusBarWidget, widgets,
+    MinimapBackground, StatusBarCondition, StatusBarFont, StatusBarText,
+    StatusBarWidget, widgets,
 };
 use crate::json_lump::{Object, Step, name, number, tics};
 
@@ -22,6 +23,8 @@ pub struct StatusBarElement {
     pub translucent: bool,
     /// The table that gives it other colors.
     pub translation: Option<LumpName>,
+    /// What has to be so for it to show, together with its children.
+    pub conditions: Vec<StatusBarCondition>,
     /// What it is.
     pub kind: StatusBarElementKind,
     /// The elements that move and vanish with it. They lie over it.
@@ -211,6 +214,19 @@ pub enum StatusBarNumber {
     /// invulnerability, berserk, partial invisibility, radiation suit,
     /// computer map, light amplification.
     PowerSeconds(i32),
+    /// Health as a share of 100. Only conditions ask for this and what
+    /// follows.
+    HealthPercent,
+    /// Armor as a share of what the worn one gives.
+    ArmorPercent,
+    /// The ammunition for the ready weapon, as a share of the most.
+    ReadyAmmoPercent,
+    /// The ammunition of a kind, as a share of the most.
+    AmmoPercent(i32),
+    /// What is left of a power, as a share of its whole time.
+    PowerPercent(i32),
+    /// The number of the map.
+    Level,
 }
 
 impl StatusBarNumber {
@@ -241,7 +257,7 @@ impl StatusBarNumber {
 }
 
 /// The fields that every kind of element can have.
-const COMMON_FIELDS: [&str; 9] = [
+const COMMON_FIELDS: [&str; 10] = [
     "name",
     "x",
     "y",
@@ -249,6 +265,7 @@ const COMMON_FIELDS: [&str; 9] = [
     "tranmap",
     "translation",
     "translucency",
+    "conditions",
     "children",
     "comment",
 ];
@@ -297,6 +314,25 @@ impl<'a> Reader<'a> {
         element
     }
 
+    /// What has to be so for an element to show. A condition that cannot be
+    /// read costs the element, as it would show at the wrong time.
+    fn conditions(
+        &mut self,
+        element: &'a Object,
+    ) -> Result<Vec<StatusBarCondition>, String> {
+        let list = element.get("conditions").and_then(Value::as_array);
+        let conditions = self.list(
+            element,
+            "conditions",
+            "a condition",
+            StatusBarCondition::read,
+        );
+        if conditions.len() < list.map_or(0, Vec::len) {
+            return Err("it needs all its conditions".to_owned());
+        }
+        Ok(conditions)
+    }
+
     fn element_of(
         &mut self,
         kind: &str,
@@ -308,6 +344,7 @@ impl<'a> Reader<'a> {
             transparency: optional_name(fields, "tranmap")?,
             translucent: flag(fields, "translucency")?,
             translation: optional_name(fields, "translation")?,
+            conditions: self.conditions(fields)?,
             kind: match kind {
                 "graphic" => StatusBarElementKind::Graphic {
                     patch: name(fields, "patch")?,

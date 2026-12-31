@@ -63,7 +63,7 @@ impl StatusBarWidget {
     ];
 
     /// The widget that the field `key` names.
-    fn read(fields: &Object, key: &str) -> Result<Self, String> {
+    pub(super) fn read(fields: &Object, key: &str) -> Result<Self, String> {
         let name = fields.get(key).and_then(Value::as_str);
         let name = name.ok_or_else(|| format!("`{key}` needs a text"))?;
         Self::ALL

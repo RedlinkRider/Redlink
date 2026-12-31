@@ -1,7 +1,7 @@
 use super::{
-    GlyphSpacing, MinimapBackground, StatusBarAlign, StatusBarCrop,
-    StatusBarElementKind, StatusBarFrame, StatusBarNumber, StatusBarText,
-    StatusBarWidget, StatusBars, WideSide, read,
+    GlyphSpacing, MinimapBackground, StatusBarAlign, StatusBarCondition,
+    StatusBarCrop, StatusBarElementKind, StatusBarFrame, StatusBarNumber,
+    StatusBarTest, StatusBarText, StatusBarWidget, StatusBars, WideSide, read,
 };
 use crate::tests::wad;
 use crate::{LumpName, ResourceStore};
@@ -319,6 +319,100 @@ fn a_bad_element_is_left_out_with_its_line() {
     ]
     .map(|it| format!("line {it}"));
     assert_eq!(problems, expected);
+}
+
+/// The conditions of an element that has only this one.
+fn condition(fields: &str) -> (Vec<StatusBarCondition>, Vec<String>) {
+    let face = format!(r#"{{"face": {{"conditions": [{{{fields}}}]}}}}"#);
+    let (bars, problems) = read_elements(&[&face]);
+    let elements = bars.bars[0].elements.iter();
+    (elements.flat_map(|it| it.conditions.clone()).collect(), problems)
+}
+
+#[test]
+fn every_condition_has_a_question_and_an_answer() {
+    use StatusBarNumber as Number;
+    use StatusBarTest as Test;
+    let at_least = |number| Test::AtLeast(number, 1);
+    let automap = Test::Automap { open: true, overlay: false, closed: false };
+    let picture = Test::PictureExists(Some(name("STBAR")));
+    let widget = Test::WidgetShown(StatusBarWidget::Time);
+    let expected = [
+        (Test::WeaponOwned(1), "0 !22"),
+        (Test::WeaponReady(1), "1 !2"),
+        (Test::WeaponUsesAmmo(1), "3"),
+        (Test::ReadyWeaponUsesAmmo, "4"),
+        (Test::ReadyAmmoIs(1), "5"),
+        (Test::SlotOwned(1), "6 !7"),
+        (Test::SlotReady(1), "8 !9"),
+        (Test::ItemHeld(1), "10 !11"),
+        (Test::FeatureLevel(1), "12 !13"),
+        (Test::Session(1), "14 !15"),
+        (Test::GameMode(1), "16 !17"),
+        (Test::Compact, "18"),
+        (automap, "19"),
+        (widget, "20 !21"),
+        (at_least(Number::Health), "23 !24"),
+        (at_least(Number::HealthPercent), "25 !26"),
+        (at_least(Number::Armor), "27 !28"),
+        (at_least(Number::ArmorPercent), "29 !30"),
+        (at_least(Number::ReadyAmmo), "31 !32"),
+        (at_least(Number::ReadyAmmoPercent), "33 !34"),
+        (at_least(Number::Ammo(2)), "35 !36"),
+        (at_least(Number::AmmoPercent(2)), "37 !38"),
+        (Test::Wide, "39"),
+        (Test::Episode(1), "40"),
+        (at_least(Number::Level), "41 !42"),
+        (picture, "44 !43"),
+        (at_least(Number::Kills), "46 !45"),
+        (at_least(Number::Items), "48 !47"),
+        (at_least(Number::Secrets), "50 !49"),
+        (at_least(Number::KillsPercent), "52 !51"),
+        (at_least(Number::ItemsPercent), "54 !53"),
+        (at_least(Number::SecretsPercent), "56 !55"),
+        (at_least(Number::PowerSeconds(2)), "58 !57"),
+        (at_least(Number::PowerPercent(2)), "60 !59"),
+    ];
+    let mut seen = 0;
+    for (test, kinds) in expected {
+        for kind in kinds.split(' ') {
+            let (kind, expected) = match kind.strip_prefix('!') {
+                Some(kind) => (kind, false),
+                None => (kind, true),
+            };
+            let text = if test == picture { "stbar" } else { "time" };
+            let (conditions, problems) = condition(&format!(
+                r#""condition": {kind}, "param": 1, "param2": 2,
+                    "param_string": "{text}""#
+            ));
+            assert_eq!(problems, [""; 0], "{kind}");
+            let expected = StatusBarCondition { test, expected };
+            assert_eq!(conditions, [expected], "{kind}");
+            seen += 1;
+        }
+    }
+    assert_eq!(seen, 61);
+    // Without a parameter it counts as 0.
+    let expected = StatusBarCondition { test: Test::Wide, expected: false };
+    assert_eq!(condition(r#""condition": 39"#).0, [expected]);
+}
+
+#[test]
+fn a_bad_condition_costs_its_element() {
+    let kinds = [
+        (r#""condition": 61"#, "`condition` needs to be from 0 to 60"),
+        (r#""condition": 18, "param": 2"#, "`param` needs to be 0 or 1"),
+        (r#""condition": 0, "param": "x""#, "`param` needs a whole number"),
+        (r#""condition": 20"#, "`param_string` needs a text"),
+    ];
+    for (fields, problem) in kinds {
+        let expected = [
+            format!("line 4: a condition is left out: {problem}"),
+            "line 4: an element is left out: it needs all its conditions"
+                .to_owned(),
+        ];
+        assert_eq!(condition(fields), (Vec::new(), expected.to_vec()));
+    }
 }
 
 #[test]

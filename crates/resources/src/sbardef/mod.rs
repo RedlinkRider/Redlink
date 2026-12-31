@@ -10,12 +10,14 @@ use crate::json_lump::{JsonLump, JsonLumpError, Object};
 use crate::{Namespace, ResourceStore};
 use reader::{Reader, flag, optional_name};
 
+mod conditions;
 mod elements;
 mod reader;
 #[cfg(test)]
 mod tests;
 mod widgets;
 
+pub use conditions::{StatusBarCondition, StatusBarTest};
 pub use elements::{
     StatusBarAlign, StatusBarAlignment, StatusBarCrop, StatusBarElement,
     StatusBarElementKind, StatusBarFrame, StatusBarNumber, WideSide,
