@@ -319,8 +319,8 @@ Extended DeHackEd patches and custom translucency tables are still unsupported.
   front of it, and set it on fire as in the PlayStation version of Doom.
 - Maps can end with a WAD's own cast call, picture or bunny's page, which ID24's `endfinale` names in
   `UMAPINFO`, as after `MAP30` of Dominus Diabolicus.
-- The pages between maps can have backgrounds with animations of a WAD's own, which ID24's `exitanim` and
-  `enteranim` name in `UMAPINFO`. They can depend on the maps finished before, which saved games now keep.
+- The pages between maps can have backgrounds with animations and songs of a WAD's own, which ID24's `exitanim`
+  and `enteranim` name in `UMAPINFO`. They can depend on the maps finished before, which saved games now keep.
 - The title screen shows the pages that a WAD lists in ID24's `DEMOLOOP`, with their songs and melts.
 
 - Draw the skies that MBF's lines 271 and 272 give single sectors, with their offsets, scrolling and

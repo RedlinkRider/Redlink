@@ -65,6 +65,16 @@ impl IntermissionState {
         })
     }
 
+    /// The song that a WAD gives the page between maps that shows now.
+    pub(super) fn page_song(&self) -> Option<LumpName> {
+        let [tallies, entering] = self.pictures.songs;
+        match self.intermission.page() {
+            IntermissionPage::Stats(_) => tallies,
+            IntermissionPage::NextLocation { .. } => entering,
+            IntermissionPage::Finale(_) => None,
+        }
+    }
+
     pub(super) fn bunny_scroll(&self) -> bool {
         matches!(
             self.intermission.page(),
@@ -77,6 +87,8 @@ struct IntermissionPictures {
     /// Behind the tallies, and behind the page that names the next map.
     tallies: PageBackground,
     entering: PageBackground,
+    /// The songs of these two, where a WAD has animated ones.
+    songs: [Option<LumpName>; 2],
     story_backdrop: Option<StoryBackdrop>,
     finale_art: Option<ScreenPicture>,
     own_ending: Option<&'static FinaleDefinition>,
@@ -269,11 +281,15 @@ impl Session {
             animate(exit, Some(map), false, tallies),
             animate(enter, next, true, entering),
         ];
+        let [ran_exit, ran_enter] = running.each_ref().map(Option::is_some);
+        let songs = [exit.filter(|_| ran_exit), enter.filter(|_| ran_enter)]
+            .map(|name| Some(resources.interlevel(name?)?.music));
         intermission.set_interlevels(running);
         let [tallies, entering] = pages;
         let pictures = IntermissionPictures {
             tallies,
             entering,
+            songs,
             story_backdrop: map_progression::story_backdrop(game, mission, map)
                 .and_then(|name| {
                     let picture = picture(name)?;
@@ -384,6 +400,7 @@ impl Session {
             finale_art,
             own_ending,
             ref mixing,
+            ..
         } = pictures;
         match intermission.page() {
             IntermissionPage::Stats(stats) => {

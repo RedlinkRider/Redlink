@@ -129,6 +129,28 @@ fn an_animated_page_goes_before_a_picture() {
 }
 
 #[test]
+fn an_animated_page_has_a_song_of_its_own() {
+    let songs = |first: &str, second: &str| {
+        let pictures = ["LEFT", "AHEAD", "TORCH"].map(str::to_owned);
+        let mut session = session(first, second, &Fixture::new(pictures));
+        let song = |session: &Session| {
+            let selection = session.selected_music(false).unwrap();
+            assert!(selection.looping);
+            selection.store.info(selection.id).unwrap().name.to_string()
+        };
+        let tallies = song(&session);
+        for _ in 0..2 {
+            session.advance_intermission(true, 1.0 / 35.0);
+        }
+        [tallies, song(&session)]
+    };
+    assert_eq!(songs("", ""), ["D_DM2INT", "D_DM2INT"]);
+    let [left, next] = ["exitanim = \"LEFTPAGE\"", "enteranim = \"NEXTPAGE\""];
+    assert_eq!(songs(left, next), ["D_LEFT", "D_AHEAD"]);
+    assert_eq!(songs(left, ""), ["D_LEFT", "D_DM2INT"]);
+}
+
+#[test]
 fn a_broken_page_gives_way_to_the_originals_not_to_a_picture() {
     let keys = "exitpic = \"STILL\" exitanim = \"BROKEN\"";
     let [tallies, _] = drawn(keys, "");

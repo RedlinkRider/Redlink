@@ -112,7 +112,7 @@ What they use comes first, the rest of the specification after it:
   - [x] Lists, animations and texts.
   - [x] Widgets, with settings for the speed and the last commands.
   - [x] Weapon carousels and minimaps.
-- [ ] **12. Screens between maps.** Interlevel lumps.
+- [x] **12. Screens between maps.** Interlevel lumps: animated backgrounds with conditions and songs.
 
 Helion shows the way for `GAMECONF`, `SKYDEFS`, `SBARDEF`, translations, the weapons and some of the line specials. It
 has nothing for the new monsters, interlevel and finale lumps and `DEMOLOOP`: these follow the specification and its

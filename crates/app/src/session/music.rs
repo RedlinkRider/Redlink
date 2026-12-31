@@ -136,6 +136,20 @@ impl Session {
                         start,
                     });
                 }
+                let page_song = match &self.state {
+                    SessionState::Intermission(state) => state.page_song(),
+                    _ => None,
+                };
+                if let Some(id) = page_song
+                    .and_then(|it| resources.find(Namespace::Global, it))
+                {
+                    return Some(MusicSelection {
+                        store: resources,
+                        id,
+                        looping,
+                        start,
+                    });
+                }
                 looping = screen != GameScreen::Title && !bunny_scroll;
                 if matches!(screen, GameScreen::Finale | GameScreen::FinaleArt)
                     && !bunny_scroll
