@@ -1,4 +1,4 @@
-use redlink_resources::ResourceStore;
+use redlink_resources::{LumpName, ResourceStore};
 
 use super::StatusBars;
 use crate::screen::ScreenPictures;
@@ -16,7 +16,8 @@ fn status_bars(bars: &str) -> Option<StatusBars> {
     wad.extend(b"SBARDEF\0");
     let mut resources = ResourceStore::new();
     resources.mount_wad_bytes("bars.wad", wad).unwrap();
-    StatusBars::new(&resources, &ScreenPictures::default())
+    let map = LumpName::parse("MAP01").unwrap();
+    StatusBars::new(&resources, &ScreenPictures::default(), map)
 }
 
 #[test]

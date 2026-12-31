@@ -190,7 +190,7 @@ impl SessionSetup {
         ui.status_bars = resources
             .as_deref()
             .zip(ui.screen_pictures.as_ref())
-            .and_then(|(it, pictures)| StatusBars::new(it, pictures));
+            .and_then(|(it, pictures)| StatusBars::new(it, pictures, map_name));
         let digits = MARK_DIGITS.map(|name| {
             LumpName::parse(name)
                 .ok()

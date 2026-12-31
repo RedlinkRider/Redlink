@@ -837,12 +837,13 @@ impl Session {
         let shown = status_bars::Shown {
             level,
             player,
+            level_tics: runtime.level_tics(),
             pictures,
             face: self.status_face.face(),
             screen_width,
             map_open,
         };
-        if let Some(bars) = &self.status_bars
+        if let Some(bars) = &mut self.status_bars
             && let Some(top) = bars.append(sprites, screen_blocks, &shown)
         {
             return top;

@@ -2,26 +2,31 @@
 
 use redlink_engine::{PlayerBody, RuntimeLevel};
 use redlink_render::ScreenSprite;
-use redlink_resources::{ResourceStore, StatusBar, StatusBars as Bars};
+use redlink_resources::{
+    LumpName, ResourceStore, StatusBar, StatusBars as Bars,
+};
 use redlink_ui::{
     Face, SCREEN_HEIGHT, ScreenPictures, StatusBarArt, StatusBarScene,
 };
 
-use super::hud_values::status_bar::status_bar_values;
+use super::hud_values::status_bar::{FoundCounts, MapFacts, status_bar_values};
 
 /// The largest view size at which the first bar shows.
 const FIRST_BAR_SIZE: u8 = 10;
 
-/// The status bars of the last mounted `SBARDEF` lump.
+/// The status bars of the last mounted `SBARDEF` lump on a map.
 pub(super) struct StatusBars {
     bars: Bars,
     art: StatusBarArt,
+    map: MapFacts,
+    found: FoundCounts,
 }
 
 /// What a bar shows, and where.
 pub(super) struct Shown<'a> {
     pub(super) level: &'a RuntimeLevel,
     pub(super) player: &'a PlayerBody,
+    pub(super) level_tics: u32,
     pub(super) pictures: &'a ScreenPictures,
     pub(super) face: Face,
     pub(super) screen_width: f32,
@@ -29,13 +34,19 @@ pub(super) struct Shown<'a> {
 }
 
 impl StatusBars {
-    /// `None` if no WAD defines any.
+    /// Those for `map`; `None` if no WAD defines any.
     pub(super) fn new(
         resources: &ResourceStore,
         pictures: &ScreenPictures,
+        map: LumpName,
     ) -> Option<Self> {
         let bars = resources.status_bars()?.clone();
-        Some(Self { art: StatusBarArt::new(&bars, pictures), bars })
+        Some(Self {
+            art: StatusBarArt::new(&bars, pictures),
+            bars,
+            map: MapFacts::new(resources, map),
+            found: FoundCounts::default(),
+        })
     }
 
     /// The bar for a view size; `None` if the WAD has none for it.
@@ -55,14 +66,20 @@ impl StatusBars {
     /// Draws the bar for a view size and returns its top; `None` if the WAD
     /// has no bar for it.
     pub(super) fn append(
-        &self,
+        &mut self,
         sprites: &mut Vec<ScreenSprite>,
         screen_blocks: u8,
         shown: &Shown<'_>,
     ) -> Option<f32> {
         let height = self.height(screen_blocks)?;
-        let values =
-            status_bar_values(shown.level, shown.player, shown.map_open);
+        self.found.count(shown.level, shown.level_tics);
+        let values = status_bar_values(
+            shown.level,
+            shown.player,
+            self.map,
+            self.found,
+            shown.map_open,
+        );
         let scene = StatusBarScene {
             art: &self.art,
             pictures: shown.pictures,
