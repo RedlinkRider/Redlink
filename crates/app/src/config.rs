@@ -145,6 +145,12 @@ impl Config {
             "redlink_show_map_stats" => {
                 set_flag(&mut self.redlink.shown_text.map_stats)
             }
+            "redlink_show_speed" => {
+                set_flag(&mut self.redlink.shown_text.speed)
+            }
+            "redlink_show_last_commands" => {
+                set_flag(&mut self.redlink.shown_text.last_commands)
+            }
             "redlink_view_bob" => {
                 number(0..=100).map(|percent| accessibility.view_bob = percent)
             }
@@ -268,6 +274,11 @@ impl Config {
             ("redlink_show_fps", flag(self.redlink.shown_text.fps)),
             ("redlink_show_map_title", flag(self.redlink.shown_text.map_title)),
             ("redlink_show_map_stats", flag(self.redlink.shown_text.map_stats)),
+            ("redlink_show_speed", flag(self.redlink.shown_text.speed)),
+            (
+                "redlink_show_last_commands",
+                flag(self.redlink.shown_text.last_commands),
+            ),
             ("redlink_view_bob", accessibility.view_bob.to_string()),
             ("redlink_weapon_bob", accessibility.weapon_bob.to_string()),
             ("redlink_damage_tint", accessibility.damage_tint.to_string()),
@@ -411,6 +422,8 @@ mod tests {
         config.redlink.shown_text.fps = false;
         config.redlink.shown_text.map_title = false;
         config.redlink.shown_text.map_stats = true;
+        config.redlink.shown_text.speed = true;
+        config.redlink.shown_text.last_commands = true;
         config.redlink.accessibility = Accessibility {
             view_bob: 0,
             weapon_bob: 10,

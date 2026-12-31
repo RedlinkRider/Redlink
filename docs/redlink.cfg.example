@@ -52,6 +52,9 @@ redlink_show_fps 1
 redlink_show_map_title 1
 # Show the level's time, monsters, items and secrets on the automap.
 redlink_show_map_stats 0
+# Show the speed in map units per second, and what the player pressed last. Only the status bars of some WADs can.
+redlink_show_speed 0
+redlink_show_last_commands 0
 # Accessibility. How much the view and the weapon bob while moving, from 0 to 100 percent.
 redlink_view_bob 100
 redlink_weapon_bob 100

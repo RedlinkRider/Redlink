@@ -15,6 +15,7 @@ use widgets::{WidgetText, find_widgets};
 
 use super::hud_values::status_bar::{FoundCounts, MapFacts, status_bar_values};
 
+mod commands;
 mod widgets;
 
 /// The largest view size at which the first bar shows.

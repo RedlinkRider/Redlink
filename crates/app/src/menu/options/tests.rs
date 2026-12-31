@@ -134,6 +134,8 @@ fn settings_appear_once_in_each_of_their_categories() {
         ("HUD", Setting::HudSize),
         ("HUD", Setting::Messages),
         ("HUD", Setting::ShowText(TextOption::Fps)),
+        ("HUD", Setting::ShowText(TextOption::Speed)),
+        ("HUD", Setting::ShowText(TextOption::LastCommands)),
         ("Automap", Setting::ShowText(TextOption::MapStats)),
         ("Automap", Setting::ShowText(TextOption::MapTitle)),
         ("Player Settings", Setting::PlayerName),
@@ -398,12 +400,14 @@ fn categories_without_settings_yet_say_coming_soon() {
 }
 
 #[test]
-fn the_fps_and_automap_settings_toggle_towards_the_other_state() {
+fn the_settings_for_text_toggle_towards_the_other_state() {
     let menu = menu();
     for (option, enabled) in [
         (TextOption::Fps, true),
         (TextOption::MapTitle, true),
         (TextOption::MapStats, false),
+        (TextOption::Speed, false),
+        (TextOption::LastCommands, false),
     ] {
         let setting = Setting::ShowText(option);
         let action = MenuAction::ToggleText(option);

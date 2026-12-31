@@ -235,6 +235,12 @@ const SHOW_MAP_STATS: Entry =
     Entry::Setting("Show Map Stats", Setting::ShowText(TextOption::MapStats));
 const SHOW_MAP_TITLE: Entry =
     Entry::Setting("Show Map Title", Setting::ShowText(TextOption::MapTitle));
+const SHOW_SPEED: Entry =
+    Entry::Setting("Show Speed", Setting::ShowText(TextOption::Speed));
+const SHOW_LAST_COMMANDS: Entry = Entry::Setting(
+    "Show Last Commands",
+    Setting::ShowText(TextOption::LastCommands),
+);
 const PLAYER_NAME: Entry = Entry::Setting("Player Name", Setting::PlayerName);
 const SOUND_VOLUME: Entry = Entry::Category(
     "Audio",
@@ -267,7 +273,10 @@ const CATEGORIES: &[Entry] = &[
     Entry::Category("Display", DISPLAY_OPTIONS),
     SOUND_VOLUME,
     Entry::Category("Automap", &[SHOW_MAP_STATS, SHOW_MAP_TITLE]),
-    Entry::Category("HUD", &[HUD_SIZE, SHOW_MESSAGES, SHOW_FPS]),
+    Entry::Category(
+        "HUD",
+        &[HUD_SIZE, SHOW_MESSAGES, SHOW_FPS, SHOW_SPEED, SHOW_LAST_COMMANDS],
+    ),
     Entry::Category(accessibility::LABEL, accessibility::ROWS),
     Entry::Category(PLAYER_LABEL, &[PLAYER_NAME]),
     #[cfg(feature = "devtools")]
@@ -821,6 +830,12 @@ fn description(setting: Setting) -> Option<&'static str> {
         }
         Setting::DoubleClickUse => Some(
             "Double-click a mouse button bound to Move Forward or Hold to Strafe to Use.",
+        ),
+        Setting::ShowText(TextOption::Speed) => Some(
+            "In map units per second. Only the status bars of some WADs can show it.",
+        ),
+        Setting::ShowText(TextOption::LastCommands) => Some(
+            "What you pressed last. Only the status bars of some WADs can show it.",
         ),
         Setting::DynamicSky => Some(
             "Raises the skyline of tall sky textures. Stretch Sky overrides this.",

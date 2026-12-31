@@ -1,11 +1,16 @@
-use redlink_engine::PlayerBody;
+use redlink_engine::{PlayerBody, TicCommand};
 use redlink_ui::{Face, ScreenPictures};
 
 use super::*;
 use crate::session::hud_values::recorded::level;
 
-const EVERYTHING: ShownText =
-    ShownText { fps: true, map_title: true, map_stats: true };
+const EVERYTHING: ShownText = ShownText {
+    fps: true,
+    map_title: true,
+    map_stats: true,
+    speed: true,
+    last_commands: true,
+};
 
 /// The parts of a widget, one after the other, with `*` before green ones.
 fn text(text: &WidgetText, widget: Widget, map_open: bool) -> Vec<String> {
@@ -37,7 +42,10 @@ fn text(text: &WidgetText, widget: Widget, map_open: bool) -> Vec<String> {
 
 #[test]
 fn widgets_show_the_text_of_the_game() {
+    let mut commands = CommandHistory::default();
+    commands.add(&[TicCommand { turn: 640, ..TicCommand::default() }]);
     let widgets = WidgetText {
+        commands,
         shown: EVERYTHING,
         fps: 60,
         position: Some([-0.4, 1056.6, 41.0]),
@@ -53,6 +61,8 @@ fn widgets_show_the_text_of_the_game() {
         (Widget::FpsCounter, &["60"]),
         (Widget::Coordinates, &["*X: 0", "*Y: 1057", "*Z: 41"]),
         (Widget::RenderStats, &["Vulkan", "9 draws"]),
+        (Widget::CommandHistory, &["TL640"]),
+        (Widget::Speedometer, &["0 *UPS"]),
         (Widget::Chat, &[]),
     ] {
         assert_eq!(text(&widgets, widget, true), expected, "{widget:?}");
@@ -70,14 +80,19 @@ fn the_settings_decide_which_widgets_show() {
         Widget::FpsCounter,
         Widget::Coordinates,
         Widget::RenderStats,
+        Widget::CommandHistory,
+        Widget::Speedometer,
     ];
     let hidden = |text: &WidgetText| {
         let hidden = text.hidden();
         of_settings.map(|widget| hidden.contains(&widget))
     };
-    assert_eq!(hidden(&widgets), [false, true, true, false, true, true]);
+    assert_eq!(
+        hidden(&widgets),
+        [false, true, true, false, true, true, true, true]
+    );
     widgets.shown = EVERYTHING;
     widgets.position = Some([0.0; 3]);
     widgets.renderer_shown = true;
-    assert_eq!(hidden(&widgets), [false; 6]);
+    assert_eq!(hidden(&widgets), [false; 8]);
 }

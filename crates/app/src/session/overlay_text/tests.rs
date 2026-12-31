@@ -5,10 +5,20 @@ use crate::screen::ScreenPicture;
 
 const GLYPH: f32 = 8.0;
 
-const NOTHING: ShownText =
-    ShownText { fps: false, map_title: false, map_stats: false };
-const EVERYTHING: ShownText =
-    ShownText { fps: true, map_title: true, map_stats: true };
+const NOTHING: ShownText = ShownText {
+    fps: false,
+    map_title: false,
+    map_stats: false,
+    speed: false,
+    last_commands: false,
+};
+const EVERYTHING: ShownText = ShownText {
+    fps: true,
+    map_title: true,
+    map_stats: true,
+    speed: true,
+    last_commands: true,
+};
 
 fn font() -> ScreenFont {
     ScreenFont::from_glyphs((b'!'..=b'~').map(|code| {

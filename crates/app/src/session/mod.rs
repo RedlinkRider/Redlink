@@ -530,6 +530,9 @@ impl Session {
         }
         if let Some(bars) = &mut self.status_bars {
             bars.text.shown = redlink.shown_text;
+            if !redlink.shown_text.last_commands {
+                bars.text.commands.clear();
+            }
             bars.text.renderer_shown = redlink.dev.active().renderer_info;
         }
         self.messages.set_enabled(settings.show_messages);
@@ -1012,6 +1015,11 @@ impl Session {
             runtime.player().is_some_and(|(_, body)| body.is_alive());
         if let Some(slot) = input.take_weapon_slot() {
             runtime.select_weapon_slot(slot);
+            if let Some(bars) = &mut self.status_bars
+                && bars.text.shown.last_commands
+            {
+                bars.text.commands.choose_slot(slot);
+            }
         }
         let use_requested = input.take_use_request();
         let attack = input.take_attack_request() | input.attack_held();
@@ -1030,6 +1038,11 @@ impl Session {
             && let Some(automap) = &mut self.automap
         {
             automap.close_on_death();
+        }
+        if let Some(bars) = &mut self.status_bars
+            && bars.text.shown.last_commands
+        {
+            bars.text.commands.add(runtime.tic_commands());
         }
         for message in outcome.messages {
             self.messages.push(message);

@@ -353,7 +353,13 @@ impl<'a> Painter<'a> {
                 }
                 let mut widgets = self.scene.widgets.iter();
                 let (_, parts) = widgets.find(|(it, _)| it == widget)?;
-                let lines = widget_lines(parts, font, *vertical);
+                let vertical = *vertical
+                    || matches!(
+                        widget,
+                        StatusBarWidget::CommandHistory
+                            | StatusBarWidget::RenderStats
+                    );
+                let lines = widget_lines(parts, font, vertical);
                 self.rows(&lines, font.cell.height, look, place)
             }
             _ => None,

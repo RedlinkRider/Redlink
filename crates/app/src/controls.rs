@@ -433,6 +433,11 @@ impl RuntimeController {
         Some((self.player.world.level(), self.player.world.body()))
     }
 
+    /// What the player did in each tic of the last frame.
+    pub(super) fn tic_commands(&self) -> &[redlink_engine::TicCommand] {
+        self.player.world.tic_commands()
+    }
+
     /// Writes current render plane heights.
     pub(super) fn plane_heights(&self, out: &mut Vec<f32>) {
         let world = &self.player.world;

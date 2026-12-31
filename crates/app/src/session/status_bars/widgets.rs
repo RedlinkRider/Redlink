@@ -6,6 +6,7 @@ use redlink_resources::{
 use redlink_ui::{StatusBarCount, StatusBarPart, StatusBarValues};
 
 use super::Shown;
+use super::commands::CommandHistory;
 use crate::session::overlay_text::clock;
 use crate::settings::ShownText;
 
@@ -19,6 +20,7 @@ pub(in crate::session) struct WidgetText {
     pub(in crate::session) renderer_shown: bool,
     /// The lines about the renderer.
     pub(in crate::session) renderer: String,
+    pub(in crate::session) commands: CommandHistory,
 }
 
 /// Adds the widgets among `elements` to `found`, each one once.
@@ -49,8 +51,8 @@ impl WidgetText {
             (Widget::Coordinates, self.position.is_some()),
             (Widget::RenderStats, self.renderer_shown),
             (Widget::Chat, false),
-            (Widget::CommandHistory, false),
-            (Widget::Speedometer, false),
+            (Widget::CommandHistory, shown.last_commands),
+            (Widget::Speedometer, shown.speed),
         ]
         .into_iter()
         .filter(|&(_, shows)| !shows)
@@ -87,6 +89,15 @@ impl WidgetText {
                 })
                 .collect(),
             Widget::RenderStats => self.renderer.lines().map(plain).collect(),
+            Widget::CommandHistory => {
+                self.commands.lines().map(|line| plain(&line)).collect()
+            }
+            Widget::Speedometer => vec![StatusBarPart {
+                label: format!("{:.0} ", shown.player.speed()),
+                value: "UPS".to_owned(),
+                green_label: false,
+                green_value: true,
+            }],
             _ => Vec::new(),
         }
     }

@@ -163,6 +163,8 @@ pub(crate) enum TextOption {
     Fps,
     MapTitle,
     MapStats,
+    Speed,
+    LastCommands,
 }
 
 /// Which of the [`TextOption`]s show.
@@ -173,11 +175,21 @@ pub(crate) struct ShownText {
     pub map_title: bool,
     /// The level's time, monsters, items and secrets, on the automap.
     pub map_stats: bool,
+    /// How fast the player is, in status bars of WADs that can show it.
+    pub speed: bool,
+    /// What the player pressed last, in status bars of WADs that can show it.
+    pub last_commands: bool,
 }
 
 impl Default for ShownText {
     fn default() -> Self {
-        Self { fps: true, map_title: true, map_stats: false }
+        Self {
+            fps: true,
+            map_title: true,
+            map_stats: false,
+            speed: false,
+            last_commands: false,
+        }
     }
 }
 
@@ -187,6 +199,8 @@ impl ShownText {
             TextOption::Fps => self.fps,
             TextOption::MapTitle => self.map_title,
             TextOption::MapStats => self.map_stats,
+            TextOption::Speed => self.speed,
+            TextOption::LastCommands => self.last_commands,
         }
     }
 
@@ -195,6 +209,8 @@ impl ShownText {
             TextOption::Fps => &mut self.fps,
             TextOption::MapTitle => &mut self.map_title,
             TextOption::MapStats => &mut self.map_stats,
+            TextOption::Speed => &mut self.speed,
+            TextOption::LastCommands => &mut self.last_commands,
         };
         *shown = !*shown;
     }
