@@ -26,7 +26,7 @@ pub use menu::{
 };
 pub use screen::{FittedText, ScreenFont, ScreenPicture, ScreenPictures};
 pub use status_bar::{
-    StatusBarAmmo, StatusBarCount, StatusBarPower, StatusBarValues,
-    StatusBarWeapon,
+    StatusBarAmmo, StatusBarCount, StatusBarPower, StatusBarScene,
+    StatusBarValues, StatusBarWeapon,
 };
 pub use ui::{ScreenAnimationPhase, ScreenUi, ScreenUiBuilder, ScreenUiId};

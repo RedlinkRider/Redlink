@@ -1,6 +1,7 @@
-use redlink_resources::LumpName;
+use redlink_render::ScreenSprite;
+use redlink_resources::{LumpName, ResourceStore, StatusBars};
 
-use super::{StatusBarAmmo, StatusBarValues, StatusBarWeapon};
+use super::{StatusBarAmmo, StatusBarScene, StatusBarValues, StatusBarWeapon};
 use crate::{ScreenPicture, ScreenPictures};
 
 mod values;
@@ -40,6 +41,23 @@ fn pictures() -> ScreenPictures {
     ScreenPictures::new(PICTURES.iter().map(picture).collect(), None)
 }
 
+/// The bars of a lump.
+fn bars(bar: &str, elements: &str) -> StatusBars {
+    let lump = format!(
+        r#"{{"type": "statusbar", "version": "1.2.0", "data": {{
+        "statusbars": [{{{bar}, "children": [{elements}]}}]}}}}"#
+    );
+    let mut wad = b"PWAD\x01\0\0\0".to_vec();
+    wad.extend((12 + lump.len() as u32).to_le_bytes());
+    wad.extend(lump.as_bytes());
+    wad.extend(12_u32.to_le_bytes());
+    wad.extend((lump.len() as u32).to_le_bytes());
+    wad.extend(b"SBARDEF\0");
+    let mut store = ResourceStore::new();
+    store.mount_wad_bytes("bars.wad", wad).unwrap();
+    store.status_bars().unwrap().clone()
+}
+
 fn values() -> StatusBarValues {
     StatusBarValues {
         health: 100,
@@ -58,4 +76,109 @@ fn values() -> StatusBarValues {
         level: 7,
         ..StatusBarValues::default()
     }
+}
+
+fn paint(bar: &str, elements: &str, screen_width: f32) -> Vec<ScreenSprite> {
+    let bars = bars(bar, elements);
+    let pictures = pictures();
+    let mut sprites = Vec::new();
+    let scene =
+        StatusBarScene { pictures: &pictures, values: &values(), screen_width };
+    scene.append(&mut sprites, &bars.bars[0]);
+    sprites
+}
+
+/// Which pictures a HUD over the whole view shows on a 4:3 screen, and where.
+fn places(elements: &str) -> Vec<(&'static str, [f32; 2])> {
+    let sprites =
+        paint(r#""height": 200, "fullscreenrender": true"#, elements, 320.0);
+    let place =
+        |it: &ScreenSprite| (PICTURES[it.image as usize].0, it.position);
+    sprites.iter().map(place).collect()
+}
+
+fn graphic(patch: &str, place: [i32; 2], alignment: u32, rest: &str) -> String {
+    let [x, y] = place;
+    format!(
+        r#"{{"graphic": {{"x": {x}, "y": {y}, "alignment": {alignment},
+        "patch": "{patch}"{rest}}}}}"#
+    )
+}
+
+#[test]
+fn an_alignment_puts_a_part_of_a_picture_at_its_place() {
+    let at = |alignment| places(&graphic("BOX", [100, 50], alignment, ""))[0].1;
+    // Its offset is 2 to the left and 5 to the top.
+    assert_eq!(at(0), [98.0, 45.0]);
+    assert_eq!(at(0x10), [100.0, 45.0]);
+    assert_eq!(at(0x20), [98.0, 50.0]);
+    assert_eq!(at(0x1 | 0x4), [95.0, 40.0]);
+    assert_eq!(at(0x2 | 0x8), [88.0, 25.0]);
+}
+
+#[test]
+fn children_start_at_the_place_of_their_parent() {
+    let child = graphic("TINY", [1, 2], 0, "");
+    let rest = format!(r#", "children": [{child}]"#);
+    // The parent's own alignment does not move them.
+    let parent = graphic("BOX", [100, 50], 0x32, &rest);
+    let expected = [("BOX", [90.0, 50.0]), ("TINY", [101.0, 52.0])];
+    assert_eq!(places(&parent), expected);
+
+    let hidden = r#", "conditions": [{"condition": 1, "param": 0}]"#;
+    let rest = format!(r#"{hidden}, "children": [{child}]"#);
+    assert_eq!(places(&graphic("BOX", [100, 50], 0, &rest)), []);
+}
+
+#[test]
+fn a_canvas_aligns_all_of_its_children_together() {
+    let canvas = |alignment: u32| {
+        let children = [
+            graphic("TINY", [0, 0], 0, ""),
+            graphic("STKEYS3", [10, 4], 0, ""),
+        ];
+        let canvas = format!(
+            r#"{{"canvas": {{"x": 100, "y": 50, "alignment": {alignment},
+            "children": [{}]}}}}"#,
+            children.join(",")
+        );
+        places(&canvas).into_iter().map(|it| it.1).collect::<Vec<_>>()
+    };
+    // Together they are 17 wide and 11 high.
+    assert_eq!(canvas(0), [[100.0, 50.0], [110.0, 54.0]]);
+    assert_eq!(canvas(0x5), [[92.0, 45.0], [102.0, 49.0]]);
+    assert_eq!(canvas(0xa), [[83.0, 39.0], [93.0, 43.0]]);
+}
+
+#[test]
+fn both_keys_fall_back_on_the_skull() {
+    let key = |name| places(&graphic(name, [0, 0], 0, ""));
+    assert_eq!(key("STKEYS6"), [("STKEYS3", [0.0, 0.0])]);
+    assert_eq!(key("STKEYS7"), []);
+    assert_eq!(key("NOTHING"), []);
+}
+
+#[test]
+fn a_bar_keeps_to_the_bottom_and_a_hud_to_the_page() {
+    let elements = [
+        graphic("STBAR", [0, 0], 0, ""),
+        graphic("TINY", [0, 0], 0x40, ""),
+        graphic("TINY", [317, 0], 0x80, ""),
+    ]
+    .join(",");
+    let place = |bar, width| {
+        let sprites = paint(bar, &elements, width);
+        let scale = sprites[0].scale[0];
+        let places: Vec<_> = sprites.iter().map(|it| it.position).collect();
+        (places, scale)
+    };
+    let bar = r#""height": 40"#;
+    let hud = r#""height": 200, "fullscreenrender": true"#;
+    // On wide screens two pictures go to the edges.
+    let wide = [[50.0, 160.0], [0.0, 160.0], [417.0, 160.0]];
+    assert_eq!(place(bar, 420.0), (wide.to_vec(), 1.0));
+    let small = [[0.0, 160.0], [0.0, 160.0], [158.5, 160.0]];
+    assert_eq!(place(bar, 160.0), (small.to_vec(), 0.5));
+    let small = [[0.0, 50.0], [0.0, 50.0], [158.5, 50.0]];
+    assert_eq!(place(hud, 160.0), (small.to_vec(), 0.5));
 }
