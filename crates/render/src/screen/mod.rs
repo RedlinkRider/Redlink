@@ -116,6 +116,22 @@ pub(super) struct ScreenRenderer {
     fuzz: Option<wgpu::RenderPipeline>,
 }
 
+/// The texels of the image at `rect` in the atlas that a sprite's `part` of
+/// it takes. Texels of larger pictures are smaller than the units of a part.
+fn part_of(rect: [u32; 4], texel_size: [f32; 2], part: [u32; 4]) -> [u32; 4] {
+    let [x, y, width, height] = rect;
+    let [left, top, part_width, part_height] = part;
+    let along = |from: u32, length: u32, texel: f32, all: u32| {
+        let texels = |units: u32| (units as f32 / texel).round() as u32;
+        let start = texels(from).min(all);
+        (start, texels(length).min(all - start))
+    };
+    let [across, down] = texel_size;
+    let (left, width) = along(left, part_width, across, width);
+    let (top, height) = along(top, part_height, down, height);
+    [x + left, y + top, width, height]
+}
+
 impl ScreenRenderer {
     pub(super) fn new(
         device: &wgpu::Device,
@@ -270,6 +286,9 @@ impl ScreenRenderer {
             .map(|sprite| {
                 let (rect, [texel_width, texel_height]) =
                     self.image(sprite.image)?;
+                let rect = sprite.part.map_or(rect, |part| {
+                    part_of(rect, [texel_width, texel_height], part)
+                });
                 let [scale_x, scale_y] = sprite.scale;
                 if !sprite.position.iter().all(|value| value.is_finite())
                     || !(scale_x.is_finite() && scale_x != 0.0)

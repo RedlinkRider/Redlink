@@ -27,6 +27,7 @@ impl ScreenPicture {
             scale: [scale, scale],
             shade: ScreenShade::Plain,
             framed: false,
+            part: None,
         }
     }
 
@@ -46,6 +47,7 @@ impl ScreenPicture {
             scale: [fit, fit],
             shade: ScreenShade::Plain,
             framed: false,
+            part: None,
         }
     }
 }

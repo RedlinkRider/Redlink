@@ -1339,6 +1339,7 @@ mod page_tests {
             scale: [fit, fit],
             shade: ScreenShade::Plain,
             framed: false,
+            part: None,
         }];
         centre_page(Some(&mut sprites), viewport_width, fit);
         sprites[0].position

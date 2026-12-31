@@ -234,6 +234,7 @@ fn screen_pictures_show_true_colors() {
             scale: [13.4, 20.0],
             shade,
             framed: false,
+            part: None,
         };
         renderer.set_screen_sprites(&[sprite]).unwrap();
         seen(&mut renderer)
@@ -250,6 +251,21 @@ fn screen_pictures_show_true_colors() {
     assert_eq!(show(1, ScreenShade::Plain)[1], [150, 30, 20, 255]);
     let [gold, own] = show(1, ScreenShade::GoldTranslation);
     assert_eq!(gold, own);
+    // The right half alone fills the screen.
+    let half = ScreenSprite {
+        image: 1,
+        position: [0.0; 2],
+        scale: [26.8, 20.0],
+        shade: ScreenShade::Plain,
+        framed: false,
+        part: Some([10, 0, 10, 10]),
+    };
+    renderer.set_screen_sprites(&[half]).unwrap();
+    assert_eq!(seen(&mut renderer), [[150, 30, 20, 255]; 2]);
+    // Beyond the picture there is only the wall, whose right half is blue.
+    let none = ScreenSprite { part: Some([20, 0, 10, 10]), ..half };
+    renderer.set_screen_sprites(&[none]).unwrap();
+    assert_eq!(seen(&mut renderer), [COLOR, [0, 0, 255, 255]]);
 
     // Around a smaller view, tiled.
     renderer.set_screen_sprites(&[]).unwrap();

@@ -92,6 +92,7 @@ fn screen_images_upload_and_validate_on_an_available_adapter() {
         scale: [1.0, 1.0],
         shade: ScreenShade::Plain,
         framed: false,
+        part: None,
     };
     screen.set_sprites(&device, &queue, &[sprite]).unwrap();
     assert!(screen.has_sprites());
@@ -348,6 +349,7 @@ fn a_fuzz_weapon_draws_over_the_scene_copy_on_an_available_adapter() {
         scale: [1.0, 1.0],
         shade: ScreenShade::Plain,
         framed: false,
+        part: None,
     };
     let fuzz = ScreenSprite { shade: ScreenShade::Fuzz, ..sprite };
     screen.set_sprites(&device, &queue, &[sprite, fuzz, sprite]).unwrap();

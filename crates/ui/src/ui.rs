@@ -388,6 +388,7 @@ impl ScreenUi {
                             scale: [direction * self.scale[0], self.scale[1]],
                             shade: *shade,
                             framed: false,
+                            part: None,
                         });
                     }
                 }
@@ -440,6 +441,7 @@ fn append_animation(
             scale,
             shade: ScreenShade::Plain,
             framed: false,
+            part: None,
         });
         return;
     }

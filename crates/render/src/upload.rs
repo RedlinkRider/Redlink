@@ -331,6 +331,10 @@ pub struct ScreenSprite {
     /// Clipped to the centred 320 by 200 page frame, as a page that
     /// scrolls or tiles past its edges is.
     pub framed: bool,
+    /// The part of the image that shows, if not all of it: how far from its
+    /// left and top it starts, then its width and height. `position` is the
+    /// corner of this part, and what lies beyond the image stays empty.
+    pub part: Option<[u32; 4]>,
 }
 
 /// How a screen image is coloured.

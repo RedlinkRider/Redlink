@@ -328,6 +328,7 @@ mod tests {
                     scale: [1.0, 1.0],
                     shade: ScreenShade::Plain,
                     framed: false,
+                    part: None,
                 },
                 ScreenSprite {
                     image: 7,
@@ -335,6 +336,7 @@ mod tests {
                     scale: [1.0, 1.0],
                     shade: ScreenShade::Plain,
                     framed: false,
+                    part: None,
                 },
                 ScreenSprite {
                     image: 3,
@@ -342,6 +344,7 @@ mod tests {
                     scale: [1.0, 1.0],
                     shade: ScreenShade::Plain,
                     framed: false,
+                    part: None,
                 },
             ]
         );
@@ -372,6 +375,7 @@ mod tests {
                 scale: [1.0, 1.0],
                 shade: ScreenShade::Plain,
                 framed: false,
+                part: None,
             }]
         );
 
@@ -398,6 +402,7 @@ mod tests {
                     scale: [1.0, 1.0],
                     shade: ScreenShade::Plain,
                     framed: false,
+                    part: None,
                 },
                 ScreenSprite {
                     image: 7,
@@ -405,6 +410,7 @@ mod tests {
                     scale: [1.0, 1.0],
                     shade: ScreenShade::Plain,
                     framed: false,
+                    part: None,
                 },
             ]
         );
@@ -420,6 +426,7 @@ mod tests {
                 scale: [1.0, 1.0],
                 shade: ScreenShade::Plain,
                 framed: false,
+                part: None,
             }]
         );
     }

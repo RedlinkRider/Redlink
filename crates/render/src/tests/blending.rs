@@ -273,6 +273,7 @@ fn translucent_walls_blend_far_to_near_over_walls_and_sprites() {
         scale: [400.0, 200.0],
         shade: ScreenShade::Translucent(0, USUAL),
         framed: false,
+        part: None,
     };
     renderer.set_screen_sprites(&[weapon]).unwrap();
     assert_shows(&mut renderer, &[SPRITE, RED, GREEN, NORTH_WALL]);

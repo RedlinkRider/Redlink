@@ -52,6 +52,7 @@
 //!     scale: [1.0, 1.0],
 //!     shade: ScreenShade::Plain,
 //!     framed: false,
+//!     part: None,
 //! }])?;
 //! // The same image tiled around a reduced view.
 //! renderer.set_screen_border_fill(Some(0))?;

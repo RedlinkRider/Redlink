@@ -149,6 +149,20 @@ fn screen_ndc_positions_invert_sprite_placement_across_the_full_surface() {
 }
 
 #[test]
+fn a_part_of_an_image_keeps_within_it() {
+    let image = [100, 50, 40, 20];
+    let part = |part| part_of(image, [1.0, 1.0], part);
+    assert_eq!(part([0, 0, 40, 20]), image);
+    assert_eq!(part([5, 3, 10, 4]), [105, 53, 10, 4]);
+    // It ends with the image, and nothing is left beyond it.
+    assert_eq!(part([30, 15, 40, 20]), [130, 65, 10, 5]);
+    assert_eq!(part([90, 0, 10, 20]), [140, 50, 0, 20]);
+    // Two texels of a larger picture take one unit.
+    let large = part_of(image, [0.5, 0.5], [5, 3, 10, 4]);
+    assert_eq!(large, [110, 56, 20, 8]);
+}
+
+#[test]
 fn page_frame_is_the_centred_4_by_3_area_and_shrinks_on_narrow_screens() {
     assert_eq!(page_frame(640, 480), PixelRect::whole(640, 480));
     assert_eq!(
