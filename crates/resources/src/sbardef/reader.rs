@@ -15,6 +15,7 @@ pub(super) struct Reader<'a> {
     /// The way from the data to what is being read.
     pub(super) place: Vec<Step<'a>>,
     pub(super) number_fonts: Vec<StatusBarFont>,
+    pub(super) hud_fonts: Vec<StatusBarFont>,
     pub(super) problems: Vec<String>,
     /// The fields without a meaning that are reported already, each with what
     /// it is in.
@@ -27,6 +28,7 @@ impl<'a> Reader<'a> {
             lump,
             place: Vec::new(),
             number_fonts: Vec::new(),
+            hud_fonts: Vec::new(),
             problems: Vec::new(),
             unknown: BTreeSet::new(),
         }

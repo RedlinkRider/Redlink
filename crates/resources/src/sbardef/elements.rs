@@ -3,8 +3,10 @@
 use redlink_definitions::LumpName;
 use serde_json::Value;
 
-use super::StatusBarFont;
 use super::reader::{Reader, integer, optional_name};
+use super::{
+    MinimapBackground, StatusBarFont, StatusBarText, StatusBarWidget, widgets,
+};
 use crate::json_lump::{Object, Step, name, number, tics};
 
 /// Something that a status bar shows, or a group of such things.
@@ -80,6 +82,48 @@ pub enum StatusBarElementKind {
         /// Whether a percent sign follows.
         percent: bool,
     },
+    /// Its children one after the other, without gaps for those that do not
+    /// show. Its alignment counts for all of them together.
+    List {
+        /// Whether they stand side by side instead of one below the other.
+        horizontal: bool,
+        /// The room between two of them.
+        spacing: i32,
+    },
+    /// A text.
+    Text {
+        /// Which one.
+        text: StatusBarText,
+        /// Its font, counted in [`StatusBars::hud_fonts`].
+        ///
+        /// [`StatusBars::hud_fonts`]: super::StatusBars::hud_fonts
+        font: usize,
+    },
+    /// A text that the game puts together. The specification calls it a
+    /// component.
+    Widget {
+        /// Which one.
+        widget: StatusBarWidget,
+        /// Its font, counted in [`StatusBars::hud_fonts`].
+        ///
+        /// [`StatusBars::hud_fonts`]: super::StatusBars::hud_fonts
+        font: usize,
+        /// Whether its parts stand one below the other.
+        vertical: bool,
+        /// How long it shows, if it does not stay.
+        tics: Option<u32>,
+    },
+    /// The player's weapons, while they change.
+    Carousel,
+    /// A small map around the player.
+    Minimap {
+        /// Its width and height.
+        size: [u16; 2],
+        /// What lies behind it.
+        background: MinimapBackground,
+        /// How much larger than usual things are on it.
+        scale: f32,
+    },
 }
 
 /// One picture of an animation.
@@ -111,6 +155,28 @@ pub enum StatusBarNumber {
     WeaponAmmo(i32),
     /// The most that can be held of the ammunition for a weapon.
     WeaponMaxAmmo(i32),
+    /// Monsters killed on the map.
+    Kills,
+    /// Items found on the map.
+    Items,
+    /// Secrets found on the map.
+    Secrets,
+    /// The share of the monsters killed.
+    KillsPercent,
+    /// The share of the items found.
+    ItemsPercent,
+    /// The share of the secrets found.
+    SecretsPercent,
+    /// All monsters of the map.
+    MaxKills,
+    /// All items of the map.
+    MaxItems,
+    /// All secrets of the map.
+    MaxSecrets,
+    /// The seconds that a power lasts. In this order, counted from 0:
+    /// invulnerability, berserk, partial invisibility, radiation suit,
+    /// computer map, light amplification.
+    PowerSeconds(i32),
 }
 
 impl StatusBarNumber {
@@ -125,17 +191,35 @@ impl StatusBarNumber {
             Some(5) => Self::MaxAmmo(param),
             Some(6) => Self::WeaponAmmo(param),
             Some(7) => Self::WeaponMaxAmmo(param),
-            _ => return Err("`type` needs to be from 0 to 7".to_owned()),
+            Some(8) => Self::Kills,
+            Some(9) => Self::Items,
+            Some(10) => Self::Secrets,
+            Some(11) => Self::KillsPercent,
+            Some(12) => Self::ItemsPercent,
+            Some(13) => Self::SecretsPercent,
+            Some(14) => Self::MaxKills,
+            Some(15) => Self::MaxItems,
+            Some(16) => Self::MaxSecrets,
+            Some(17) => Self::PowerSeconds(param),
+            _ => return Err("`type` needs to be from 0 to 17".to_owned()),
         })
     }
 }
 
 /// The fields that every kind of element can have.
-const COMMON_FIELDS: [&str; 7] =
-    ["x", "y", "alignment", "tranmap", "translation", "children", "comment"];
+const COMMON_FIELDS: [&str; 8] = [
+    "name",
+    "x",
+    "y",
+    "alignment",
+    "tranmap",
+    "translation",
+    "children",
+    "comment",
+];
 
 /// The kinds of elements, with the fields that only they have.
-const KINDS: [(&str, &[&str]); 7] = [
+const KINDS: [(&str, &[&str]); 12] = [
     ("canvas", &[]),
     ("graphic", &["patch"]),
     ("animation", &["frames"]),
@@ -143,6 +227,11 @@ const KINDS: [(&str, &[&str]); 7] = [
     ("facebackground", &[]),
     ("number", &["font", "type", "param", "maxlength"]),
     ("percent", &["font", "type", "param", "maxlength"]),
+    ("list", &["horizontal", "spacing"]),
+    ("string", &["type", "data", "font"]),
+    ("component", &["type", "font", "vertical", "duration"]),
+    ("carousel", &[]),
+    ("minimap", &["width", "height", "background", "scale"]),
 ];
 
 impl<'a> Reader<'a> {
@@ -199,7 +288,7 @@ impl<'a> Reader<'a> {
                         .map_err(|_| "`maxlength` needs a small number")?,
                     percent: kind == "percent",
                 },
-                _ => StatusBarElementKind::Canvas,
+                _ => widgets::kind(kind, fields, self)?,
             },
             children: self.elements(fields),
         })
@@ -222,7 +311,10 @@ fn frames(animation: &Object) -> Result<Vec<StatusBarFrame>, String> {
 }
 
 /// Which of `fonts` the element names.
-fn font(fonts: &[StatusBarFont], element: &Object) -> Result<usize, String> {
+pub(super) fn font(
+    fonts: &[StatusBarFont],
+    element: &Object,
+) -> Result<usize, String> {
     let font = element.get("font").and_then(Value::as_str);
     let font = font.ok_or("`font` needs the name of a font")?;
     fonts

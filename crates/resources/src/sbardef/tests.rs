@@ -1,6 +1,7 @@
 use super::{
-    GlyphSpacing, StatusBarAlign, StatusBarElementKind, StatusBarFrame,
-    StatusBarNumber, StatusBars, read,
+    GlyphSpacing, MinimapBackground, StatusBarAlign, StatusBarElementKind,
+    StatusBarFrame, StatusBarNumber, StatusBarText, StatusBarWidget,
+    StatusBars, read,
 };
 use crate::tests::wad;
 use crate::{LumpName, ResourceStore};
@@ -146,6 +147,117 @@ fn every_kind_of_element_is_read() {
     );
 }
 
+/// What an element becomes beside a font for texts, or what is wrong.
+fn added(element: &str) -> Result<StatusBarElementKind, String> {
+    let text = lump(element).replace(
+        "\"statusbars\"",
+        r#""hudfonts": [{"name": "Small", "type": 2, "stem": "STCFN"}], "statusbars""#,
+    );
+    let (mut bars, mut problems) = read(text.as_bytes()).unwrap();
+    match problems.pop() {
+        Some(problem) => {
+            let problem =
+                problem.strip_prefix("line 4: an element is left out: ");
+            Err(problem.unwrap().to_owned())
+        }
+        None => Ok(bars.bars.remove(0).elements.remove(0).kind),
+    }
+}
+
+#[test]
+fn the_elements_of_version_1_2_are_read() {
+    use StatusBarElementKind as Kind;
+    for (element, expected) in [
+        (
+            r#"{"list": {"name": "Row", "horizontal": true, "spacing": -2}}"#,
+            Kind::List { horizontal: true, spacing: -2 },
+        ),
+        (r#"{"list": {}}"#, Kind::List { horizontal: false, spacing: 0 }),
+        (
+            r#"{"string": {"type": 0, "data": "Ammo", "font": "small"}}"#,
+            Kind::Text { text: StatusBarText::Fixed("Ammo".into()), font: 0 },
+        ),
+        (
+            r#"{"string": {"type": 3, "data": null, "font": "Small"}}"#,
+            Kind::Text { text: StatusBarText::MapAuthor, font: 0 },
+        ),
+        (
+            r#"{"component": {"type": "message", "font": "Small",
+                "duration": 4.0}}"#,
+            Kind::Widget {
+                widget: StatusBarWidget::Message,
+                font: 0,
+                vertical: false,
+                tics: Some(140),
+            },
+        ),
+        (
+            r#"{"component": {"type": "Stat_Totals", "font": "Small",
+                "vertical": true}}"#,
+            Kind::Widget {
+                widget: StatusBarWidget::StatTotals,
+                font: 0,
+                vertical: true,
+                tics: None,
+            },
+        ),
+        (r#"{"carousel": {}}"#, Kind::Carousel),
+        (
+            r#"{"minimap": {"width": 80, "height": 60, "background": 1}}"#,
+            Kind::Minimap {
+                size: [80, 60],
+                background: MinimapBackground::Dark,
+                scale: 1.0,
+            },
+        ),
+        (
+            r#"{"number": {"font": "Red", "type": 17, "param": 5,
+                "maxlength": 3}}"#,
+            Kind::Number {
+                number: StatusBarNumber::PowerSeconds(5),
+                font: 0,
+                max_length: 3,
+                percent: false,
+            },
+        ),
+    ] {
+        assert_eq!(added(element), Ok(expected), "{element}");
+    }
+}
+
+#[test]
+fn bad_elements_of_version_1_2_say_what_is_wrong() {
+    for (element, expected) in [
+        (r#"{"list": {"horizontal": 1}}"#, "`horizontal` needs true or false"),
+        (r#"{"string": {"type": 0, "font": "Small"}}"#, "`data` needs a text"),
+        (
+            r#"{"string": {"type": 4, "font": "Small"}}"#,
+            "`type` needs to be from 0 to 3",
+        ),
+        // A font for numbers is none for texts.
+        (r#"{"string": {"type": 1, "font": "Red"}}"#, "there is no font `Red`"),
+        (r#"{"component": {"font": "Small"}}"#, "`type` needs a text"),
+        (
+            r#"{"component": {"type": "clock", "font": "Small"}}"#,
+            "there is no component `clock`",
+        ),
+        (
+            r#"{"minimap": {"width": 0, "height": 60}}"#,
+            "`width` needs a number above 0",
+        ),
+        (
+            r#"{"minimap": {"width": 9, "height": 9, "background": 3}}"#,
+            "`background` needs to be 0, 1 or 2",
+        ),
+        (
+            r#"{"minimap": {"width": 9, "height": 9, "scale": 0}}"#,
+            "`scale` needs a number above 0",
+        ),
+    ] {
+        assert_eq!(added(element), Err(expected.to_owned()), "{element}");
+    }
+}
+
 #[test]
 fn a_bad_element_is_left_out_with_its_line() {
     let (kinds, problems) = kinds(&[
@@ -175,7 +287,7 @@ fn a_bad_element_is_left_out_with_its_line() {
         "7: an element is left out: `patch` needs the name of a lump",
         "8: an element is left out: `x` needs a whole number",
         "9: an element is left out: `frames` needs a list",
-        "10: an element is left out: `type` needs to be from 0 to 7",
+        "10: an element is left out: `type` needs to be from 0 to 17",
         "11: an element is left out: there is no font `Blue`",
         "12: an element is left out: `maxlength` needs a small number",
         // The second one like it is not reported again.

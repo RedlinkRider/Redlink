@@ -14,17 +14,21 @@ mod elements;
 mod reader;
 #[cfg(test)]
 mod tests;
+mod widgets;
 
 pub use elements::{
     StatusBarAlign, StatusBarAlignment, StatusBarElement, StatusBarElementKind,
     StatusBarFrame, StatusBarNumber,
 };
+pub use widgets::{MinimapBackground, StatusBarText, StatusBarWidget};
 
 /// The status bars of a WAD and the fonts they use.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StatusBars {
     /// The fonts for numbers.
     pub number_fonts: Vec<StatusBarFont>,
+    /// The fonts for texts.
+    pub hud_fonts: Vec<StatusBarFont>,
     /// The bars; at least one. View sizes up to 10 show the first one, each
     /// larger one the next.
     pub bars: Vec<StatusBar>,
@@ -107,16 +111,22 @@ fn read(lump: &[u8]) -> Result<(StatusBars, Vec<String>), JsonLumpError> {
     reader.check_fields(
         "data",
         &lump.data,
-        &["numberfonts", "statusbars", "comment"],
+        &["numberfonts", "hudfonts", "statusbars", "comment"],
     );
     reader.number_fonts =
         reader.list(&lump.data, "numberfonts", "a font", |_, it| font(it));
+    reader.hud_fonts =
+        reader.list(&lump.data, "hudfonts", "a font", |_, it| font(it));
     let bars =
         reader.list(&lump.data, "statusbars", "a status bar", status_bar);
     if bars.is_empty() {
         reader.report("there is no status bar");
     }
-    let bars = StatusBars { number_fonts: reader.number_fonts, bars };
+    let bars = StatusBars {
+        number_fonts: reader.number_fonts,
+        hud_fonts: reader.hud_fonts,
+        bars,
+    };
     Ok((bars, reader.problems))
 }
 
