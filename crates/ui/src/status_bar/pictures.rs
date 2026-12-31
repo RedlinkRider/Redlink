@@ -7,6 +7,7 @@ use redlink_resources::{
     StatusBars,
 };
 
+use super::carousel::StatusBarIcon;
 use super::fonts::{classic_letter_names, letter_names, number_glyph_names};
 use super::layout::{FACE_BACKGROUND, GREEN};
 use crate::Face;
@@ -74,13 +75,20 @@ struct Known {
     numbers: Vec<Vec<LumpName>>,
     letters: Vec<Vec<LumpName>>,
     faces: Vec<LumpName>,
+    weapons: Vec<LumpName>,
 }
 
 impl Known {
     fn new(resources: &ResourceStore, bars: &StatusBars) -> Self {
         let numbers = bars.number_fonts.iter();
         let letters = bars.hud_fonts.iter();
+        let game = resources.game_definitions();
+        let weapons = game.weapon_types().filter_map(|weapon| {
+            let icon = game.weapon(weapon).choice.icon;
+            Some(StatusBarIcon::new(game.weapon_number(weapon)?, icon))
+        });
         Self {
+            weapons: weapons.flat_map(StatusBarIcon::names).collect(),
             numbers: numbers
                 .map(|font| number_glyph_names(&font.stem).collect())
                 .collect(),
@@ -116,6 +124,7 @@ impl Known {
             Kind::Text { font, .. } | Kind::Widget { font, .. } => {
                 of(&self.letters, *font)
             }
+            Kind::Carousel => self.weapons.clone(),
             _ => Vec::new(),
         }
     }

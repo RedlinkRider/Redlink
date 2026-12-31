@@ -12,6 +12,7 @@ use crate::{Face, SCREEN_HEIGHT, ScreenPictures};
 use fonts::{NumberFont, TextFont};
 use layout::Painter;
 
+mod carousel;
 mod fonts;
 mod layout;
 mod pictures;
@@ -19,6 +20,7 @@ mod pictures;
 mod tests;
 mod values;
 
+pub use carousel::{StatusBarCarousel, StatusBarIcon};
 pub use pictures::StatusBarPictures;
 pub use values::{
     StatusBarAmmo, StatusBarCount, StatusBarPower, StatusBarValues,
@@ -85,6 +87,7 @@ pub struct StatusBarScene<'a> {
     pub titles: &'a StatusBarTitles,
     /// What the widgets show. Those that are missing show nothing.
     pub widgets: &'a [(StatusBarWidget, Vec<StatusBarPart>)],
+    pub carousel: &'a StatusBarCarousel,
     /// The time on the map, which animations follow.
     pub level_tics: u32,
     pub face: Face,

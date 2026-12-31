@@ -8,7 +8,7 @@ use redlink_resources::{
 };
 
 use super::fonts::{Letter, TextFont};
-use super::{CLASSIC_WIDTH, StatusBarPart, StatusBarScene};
+use super::{CLASSIC_WIDTH, StatusBarCarousel, StatusBarPart, StatusBarScene};
 use crate::ScreenPicture;
 
 /// What lies behind the face of the first player.
@@ -16,6 +16,10 @@ pub(super) const FACE_BACKGROUND: &str = "STFB0";
 
 /// The table for what is complete, and for labels.
 pub(super) const GREEN: &str = "CRGREEN";
+/// How far two weapons are apart that pass by.
+const ICON_WIDTH: f32 = 64.0;
+/// How many of them show on each side of the chosen one.
+const ICONS_BESIDE: usize = 2;
 /// The room between two parts of a widget on the same line.
 const PART_GAP: f32 = 8.0;
 
@@ -362,8 +366,31 @@ impl<'a> Painter<'a> {
                 let lines = widget_lines(parts, font, vertical);
                 self.rows(&lines, font.cell.height, look, place)
             }
+            Kind::Carousel => self.carousel(look, place),
             _ => None,
         }
+    }
+
+    /// Draws the weapons that pass by, the chosen one in the middle of the
+    /// page wherever the element is.
+    fn carousel(&mut self, look: Look, [_, y]: [f32; 2]) -> Option<Extent> {
+        let StatusBarCarousel { weapons, chosen, away } = self.scene.carousel;
+        let first = chosen.saturating_sub(ICONS_BESIDE);
+        let near = weapons.iter().enumerate().skip(first);
+        let mut extent = None;
+        for (place, icon) in near.take_while(|it| it.0 <= chosen + ICONS_BESIDE)
+        {
+            let is_chosen = place == *chosen;
+            let name = if is_chosen { icon.chosen } else { icon.usual };
+            let places = place as f32 - *chosen as f32 + away;
+            let x = CLASSIC_WIDTH * 0.5 + (places * ICON_WIDTH).round();
+            let own = [name, icon.sprite]
+                .into_iter()
+                .flatten()
+                .find_map(|name| self.picture(name, look, None, [x, y]));
+            extent = Extent::of_both(extent, own);
+        }
+        extent
     }
 
     /// Draws lines one below the other. The alignment counts for all of them

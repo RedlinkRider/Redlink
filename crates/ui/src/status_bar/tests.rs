@@ -4,8 +4,9 @@ use redlink_resources::{
 };
 
 use super::{
-    StatusBarAmmo, StatusBarArt, StatusBarPart, StatusBarScene,
-    StatusBarTitles, StatusBarValues, StatusBarWeapon,
+    StatusBarAmmo, StatusBarArt, StatusBarCarousel, StatusBarIcon,
+    StatusBarPart, StatusBarScene, StatusBarTitles, StatusBarValues,
+    StatusBarWeapon,
 };
 use crate::{Expression, Face, ScreenPicture, ScreenPictures};
 
@@ -120,6 +121,19 @@ fn widgets() -> Vec<(StatusBarWidget, Vec<StatusBarPart>)> {
     vec![(StatusBarWidget::StatTotals, parts)]
 }
 
+/// Four weapons, of which the second is chosen and not yet in the middle. The
+/// first has an icon, the last only a sprite.
+fn carousel() -> StatusBarCarousel {
+    let name = |name| LumpName::parse(name).ok();
+    let none = StatusBarIcon::default();
+    let boxed = StatusBarIcon { chosen: name("BOX"), ..none };
+    let tiny = StatusBarIcon { usual: name("TINY"), ..none };
+    let sprite = name("TINY");
+    let last = StatusBarIcon { usual: name("MISSING"), sprite, ..none };
+    let weapons = vec![tiny, boxed, none, last];
+    StatusBarCarousel { weapons, chosen: 1, away: 0.25 }
+}
+
 fn paint(bar: &str, elements: &str, screen_width: f32) -> Vec<ScreenSprite> {
     paint_after(0, bar, elements, screen_width)
 }
@@ -144,6 +158,7 @@ fn paint_after(
             author: "1 a".to_owned(),
         },
         widgets: &widgets(),
+        carousel: &carousel(),
         level_tics,
         face: Face::Expression {
             expression: Expression::Straight(1),
@@ -471,4 +486,27 @@ fn the_title_of_a_map_comes_and_goes_at_its_start() {
     assert_eq!(shade(70), Some(ScreenShade::Plain));
     assert_eq!(shade(104), share(1.0 - 34.0 / 35.0, 34.0 / 35.0));
     assert_eq!(shade(105), None);
+}
+
+#[test]
+fn weapons_pass_by_around_the_middle_of_the_page() {
+    let carousel = r#"{"carousel": {"x": 7, "y": 50, "alignment": 48}}"#;
+    let expected = [
+        ("TINY", [112.0, 50.0]),
+        ("BOX", [176.0, 50.0]),
+        ("TINY", [304.0, 50.0]),
+    ];
+    assert_eq!(places(carousel), expected);
+}
+
+#[test]
+fn a_patch_can_name_the_icon_of_a_weapon() {
+    let names = |number, icon| {
+        let icon = StatusBarIcon::new(number, LumpName::parse(icon).unwrap());
+        icon.names().map(|it| it.as_str().to_owned()).collect::<Vec<_>>()
+    };
+    assert_eq!(names(2, "SMUNKN"), ["SMSHOT0", "SMSHOT1", "SHOTA0"]);
+    assert_eq!(names(0, "SMUNKN"), ["SMFIST0", "SMFIST1"]);
+    assert_eq!(names(2, "SMMINE"), ["SMMINE0", "SMMINE1"]);
+    assert_eq!(names(100, "SMUNKN"), ["SMUNKN0", "SMUNKN1"]);
 }

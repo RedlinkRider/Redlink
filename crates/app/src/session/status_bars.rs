@@ -1,5 +1,6 @@
 //! The status bars of a WAD, in place of Doom's.
 
+use carousel::WeaponChange;
 use redlink_definitions::Setting;
 use redlink_engine::{PlayerBody, RuntimeLevel};
 use redlink_render::ScreenSprite;
@@ -15,6 +16,7 @@ use widgets::{WidgetText, find_widgets};
 
 use super::hud_values::status_bar::{FoundCounts, MapFacts, status_bar_values};
 
+mod carousel;
 mod commands;
 mod widgets;
 
@@ -47,6 +49,7 @@ pub(super) struct StatusBars {
     map: MapFacts,
     titles: StatusBarTitles,
     found: FoundCounts,
+    change: WeaponChange,
 }
 
 /// What the bars can call `map`: its label is its marker, unless the WAD
@@ -71,6 +74,8 @@ pub(super) struct Shown<'a> {
     pub(super) level: &'a RuntimeLevel,
     pub(super) player: &'a PlayerBody,
     pub(super) level_tics: u32,
+    /// How much of the next tic has passed, from 0 to 1.
+    pub(super) part_of_tic: f32,
     pub(super) pictures: &'a ScreenPictures,
     pub(super) face: Face,
     pub(super) screen_width: f32,
@@ -102,6 +107,7 @@ impl StatusBars {
             map: MapFacts::new(resources, map),
             titles: titles(resources, map),
             found: FoundCounts::default(),
+            change: WeaponChange::default(),
         })
     }
 
@@ -153,12 +159,19 @@ impl StatusBars {
                 (widget, self.text.parts(widget, title, &values, shown))
             })
             .collect();
+        let carousel = self.change.carousel(
+            shown.level.definitions(),
+            shown.player.inventory(),
+            shown.level_tics as f32 + shown.part_of_tic,
+            shown.map_open || !shown.player.is_alive(),
+        );
         let scene = StatusBarScene {
             art: &self.art,
             pictures: shown.pictures,
             values: &values,
             titles: &self.titles,
             widgets: &widgets,
+            carousel: &carousel,
             level_tics: shown.level_tics,
             face: shown.face,
             screen_width: shown.screen_width,

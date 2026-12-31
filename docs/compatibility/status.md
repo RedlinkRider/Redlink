@@ -164,7 +164,7 @@ specification names no amounts, so these are Helion's. `IDFA` gives the two only
 Patches for ID24 can give a weapon a number key and priorities, say when it can be chosen and what the player starts with.
 They can also add weapons and ammunition under numbers of their own. There is room for 64 weapons and 32 kinds of
 ammunition with the known ones; the log names those that do not fit.
-`Carousel icon` is read, but there is no such menu. New ammunition changes weapons by priority under ID24, as in Helion,
+`Carousel icon` names the pictures in the weapon carousels of status bars. New ammunition changes weapons by priority under ID24, as in Helion,
 and by number under MBF21.
 
 Things with Boom's `TRANSLUCENT` flag show what is behind them. They cover 66% of it, Boom's default, unless the WAD

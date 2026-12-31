@@ -30,7 +30,7 @@ pub struct WeaponChoice {
     pub initial_owned: bool,
     /// Whether the player starts with it in hand. Source: `Initial Raised`.
     pub initial_raised: bool,
-    /// Its picture in a menu of weapons, which Redlink does not have. Source:
+    /// The start of the names of its pictures in a weapon carousel. Source:
     /// `Carousel icon`.
     pub icon: LumpName,
     /// The number of a weapon that keeps this one from being chosen. Source:

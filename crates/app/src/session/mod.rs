@@ -880,6 +880,7 @@ impl Session {
             level,
             player,
             level_tics: runtime.level_tics(),
+            part_of_tic: runtime.interpolation_alpha() as f32,
             pictures,
             face: self.status_face.face(),
             screen_width,

@@ -19,6 +19,7 @@ fn text(text: &WidgetText, widget: Widget, map_open: bool) -> Vec<String> {
         player: &PlayerBody::spawn(&level).unwrap(),
         level: &level,
         level_tics: 35 * 83,
+        part_of_tic: 0.0,
         pictures: &ScreenPictures::default(),
         face: Face::Dead,
         screen_width: 320.0,
