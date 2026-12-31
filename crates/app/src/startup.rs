@@ -20,6 +20,7 @@ use redlink_resources::{
     DecodedMap, FlatCatalog, LoadedMap, LumpName, Palette, PaletteSet,
     ResourceStore, WallTextureCatalog,
 };
+use redlink_ui::StatusBarPictures;
 use tracing::warn;
 
 use crate::automap::MARK_DIGITS;
@@ -436,6 +437,11 @@ fn load_mounted_startup_scene(
         ),
         &palette,
     );
+    let bars = StatusBarPictures::new(resources);
+    pictures.add_translated(resources, &bars.translated, &palette);
+    for flat in bars.flats {
+        pictures.prefer_flat(resources, flat, &palette);
+    }
     let entry = game.map_entry(map_name.as_str());
     if let Some(name) = entry.and_then(|entry| entry.story_backdrop) {
         pictures.prefer_flat(resources, name, &palette);
@@ -485,6 +491,9 @@ fn screen_picture_names(
     names.extend(resources.demo_loop().iter().map(|page| page.picture));
     names.extend(screen::font_glyph_names(resources));
     names.extend(redlink_ui::hud_picture_names(resources));
+    let mut others = StatusBarPictures::new(resources).pictures;
+    others.retain(|name| !names.contains(name));
+    names.extend(others);
     names.extend(crate::weapon_sprite::picture_names(game, resources));
     names.extend(crate::menu::picture_names(game, iwad_profile));
     Ok(names)

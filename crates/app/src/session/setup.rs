@@ -15,6 +15,7 @@ use crate::presentation_sounds::PresentationSounds;
 
 use super::messages::GameMessages;
 use super::overlay_text::OverlayText;
+use super::status_bars::StatusBars;
 use super::{LevelSong, LineSongs, Session, SessionState};
 use crate::AppError;
 use crate::automap::{AutomapController, MARK_DIGITS};
@@ -180,12 +181,16 @@ impl SessionSetup {
             palette: startup.palette,
             lit_palette: startup.assets.colormap.clone(),
         };
-        let ui = SessionUiSetup::new(
+        let mut ui = SessionUiSetup::new(
             art,
             MenuGame { definitions, episodes, scheme: map_naming_scheme },
             aspect,
             renderer,
         )?;
+        ui.status_bars = resources
+            .as_deref()
+            .zip(ui.screen_pictures.as_ref())
+            .and_then(|(it, pictures)| StatusBars::new(it, pictures));
         let digits = MARK_DIGITS.map(|name| {
             LumpName::parse(name)
                 .ok()
@@ -311,6 +316,7 @@ impl SessionSetup {
             position_text,
             mut overlay_text,
             hud_art,
+            status_bars,
             screen_pictures,
             screen_art,
         } = ui;
@@ -349,6 +355,7 @@ impl SessionSetup {
             position_text,
             overlay_text,
             hud_art,
+            status_bars,
             status_face: Default::default(),
             resources,
             map_name,
@@ -397,6 +404,7 @@ struct SessionUiSetup {
     position_text: Option<ScreenUiId>,
     overlay_text: Option<OverlayText>,
     hud_art: Option<HudArt>,
+    status_bars: Option<StatusBars>,
     screen_pictures: Option<ScreenPictures>,
     screen_art: Option<ScreenArt>,
 }
@@ -440,6 +448,7 @@ impl SessionUiSetup {
             position_text: Some(position_id),
             overlay_text: Some(overlay_text),
             hud_art,
+            status_bars: None,
             screen_pictures: Some(pictures),
             screen_art: Some(art),
         })

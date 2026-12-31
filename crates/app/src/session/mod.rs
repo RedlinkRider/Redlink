@@ -11,6 +11,7 @@ mod music;
 mod overlay_text;
 mod saved;
 mod setup;
+mod status_bars;
 mod title;
 
 pub(crate) use music::{LevelSong, LineSongs, MusicSelection};
@@ -33,6 +34,7 @@ use redlink_resources::{LumpName, ResourceStore};
 use intermission::SessionState;
 use messages::GameMessages;
 use overlay_text::OverlayText;
+use status_bars::StatusBars;
 
 /// CPU time spent running game tics and building world sprites.
 #[cfg(feature = "devtools")]
@@ -110,6 +112,8 @@ pub(super) struct Session {
     position_text: Option<ScreenUiId>,
     overlay_text: Option<OverlayText>,
     hud_art: Option<HudArt>,
+    /// Those of a WAD, if it has some.
+    status_bars: Option<StatusBars>,
     status_face: StatusFace,
     resources: Option<Arc<ResourceStore>>,
     map_name: Option<LumpName>,
@@ -664,6 +668,9 @@ impl Session {
         // use the state produced by this update.
         self.advance_status_face();
         let map_open = self.map_open();
+        renderer.set_status_bar_height(
+            self.status_bar_height(renderer.screen_blocks()),
+        );
         self.prepare_screen_overlays(window_size, renderer.screen_blocks());
         let was_intermission = self.intermission_active();
         let screen = self.game_screen();
@@ -710,6 +717,7 @@ impl Session {
         self.screen_text = None;
         self.messages.release();
         self.hud_art = None;
+        self.status_bars = None;
         self.status_face = StatusFace::default();
         // The original returns to the plain palette on leaving the level.
         self.applied_palette = None;
@@ -788,8 +796,11 @@ impl Session {
             runtime.interpolation_alpha(),
             self.accessibility.weapon_bob_scale(),
         );
-        let view_height =
-            if screen_blocks <= 10 { STATUS_BAR_TOP } else { SCREEN_HEIGHT };
+        let view_height = match self.status_bar_height(screen_blocks) {
+            Some(rows) => SCREEN_HEIGHT - f32::from(rows),
+            None if screen_blocks <= 10 => STATUS_BAR_TOP,
+            None => SCREEN_HEIGHT,
+        };
         let position = crate::weapon_sprite::weapon_position(
             screen_width,
             screen_blocks,
@@ -806,16 +817,37 @@ impl Session {
         );
     }
 
+    /// The rows that a WAD's status bar for the view size takes from the view.
+    fn status_bar_height(&self, screen_blocks: u8) -> Option<u8> {
+        self.status_bars.as_ref()?.height(screen_blocks)
+    }
+
     /// Draws the HUD that goes with the view size and returns its top.
     fn append_hud(&mut self, screen_width: f32, screen_blocks: u8) -> f32 {
-        let Some(hud) = &self.hud_art else { return SCREEN_HEIGHT };
-        let Some((_, player)) =
-            self.runtime.as_ref().and_then(RuntimeController::player)
+        let map_open = self.map_open();
+        let (Some(hud), Some(pictures), Some(runtime)) =
+            (&self.hud_art, &self.screen_pictures, &self.runtime)
         else {
             return SCREEN_HEIGHT;
         };
-        let values = hud_values::hud_values(player);
+        let Some((level, player)) = runtime.player() else {
+            return SCREEN_HEIGHT;
+        };
         let sprites = self.screen_sprites.next();
+        let shown = status_bars::Shown {
+            level,
+            player,
+            pictures,
+            face: self.status_face.face(),
+            screen_width,
+            map_open,
+        };
+        if let Some(bars) = &self.status_bars
+            && let Some(top) = bars.append(sprites, screen_blocks, &shown)
+        {
+            return top;
+        }
+        let values = hud_values::hud_values(player);
         match screen_blocks {
             2..=10 => {
                 let face = self.status_face.face();

@@ -91,7 +91,11 @@ fn names() -> impl Iterator<Item = String> {
 }
 
 fn player() -> PlayerBody {
-    let level = RuntimeLevel::start(
+    PlayerBody::spawn(&level()).unwrap()
+}
+
+pub(super) fn level() -> RuntimeLevel {
+    RuntimeLevel::start(
         &room(),
         CompatibilityProfile::DEFAULT,
         GameDefinitions::builtin(),
@@ -100,8 +104,7 @@ fn player() -> PlayerBody {
         LevelOptions::default(),
         None,
     )
-    .unwrap();
-    PlayerBody::spawn(&level).unwrap()
+    .unwrap()
 }
 
 fn room() -> MapData {

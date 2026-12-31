@@ -68,5 +68,7 @@ pub(crate) fn face_input(player: &PlayerBody) -> FaceInput {
     }
 }
 
+pub(crate) mod status_bar;
+
 #[cfg(test)]
 mod recorded;

@@ -1,0 +1,79 @@
+//! The status bars of a WAD, in place of Doom's.
+
+use redlink_engine::{PlayerBody, RuntimeLevel};
+use redlink_render::ScreenSprite;
+use redlink_resources::{ResourceStore, StatusBar, StatusBars as Bars};
+use redlink_ui::{
+    Face, SCREEN_HEIGHT, ScreenPictures, StatusBarArt, StatusBarScene,
+};
+
+use super::hud_values::status_bar::status_bar_values;
+
+/// The largest view size at which the first bar shows.
+const FIRST_BAR_SIZE: u8 = 10;
+
+/// The status bars of the last mounted `SBARDEF` lump.
+pub(super) struct StatusBars {
+    bars: Bars,
+    art: StatusBarArt,
+}
+
+/// What a bar shows, and where.
+pub(super) struct Shown<'a> {
+    pub(super) level: &'a RuntimeLevel,
+    pub(super) player: &'a PlayerBody,
+    pub(super) pictures: &'a ScreenPictures,
+    pub(super) face: Face,
+    pub(super) screen_width: f32,
+    pub(super) map_open: bool,
+}
+
+impl StatusBars {
+    /// `None` if no WAD defines any.
+    pub(super) fn new(
+        resources: &ResourceStore,
+        pictures: &ScreenPictures,
+    ) -> Option<Self> {
+        let bars = resources.status_bars()?.clone();
+        Some(Self { art: StatusBarArt::new(&bars, pictures), bars })
+    }
+
+    /// The bar for a view size; `None` if the WAD has none for it.
+    fn bar(&self, screen_blocks: u8) -> Option<&StatusBar> {
+        let place = screen_blocks.saturating_sub(FIRST_BAR_SIZE);
+        self.bars.bars.get(usize::from(place))
+    }
+
+    /// How many of the screen's 200 rows the bar for a view size takes from
+    /// the view; `None` if the WAD has no bar for it.
+    pub(super) fn height(&self, screen_blocks: u8) -> Option<u8> {
+        let bar = self.bar(screen_blocks)?;
+        let rows = if bar.fullscreen { 0 } else { bar.height };
+        Some(u8::try_from(rows).unwrap_or(u8::MAX))
+    }
+
+    /// Draws the bar for a view size and returns its top; `None` if the WAD
+    /// has no bar for it.
+    pub(super) fn append(
+        &self,
+        sprites: &mut Vec<ScreenSprite>,
+        screen_blocks: u8,
+        shown: &Shown<'_>,
+    ) -> Option<f32> {
+        let height = self.height(screen_blocks)?;
+        let values =
+            status_bar_values(shown.level, shown.player, shown.map_open);
+        let scene = StatusBarScene {
+            art: &self.art,
+            pictures: shown.pictures,
+            values: &values,
+            face: shown.face,
+            screen_width: shown.screen_width,
+        };
+        scene.append(sprites, self.bar(screen_blocks)?);
+        Some(SCREEN_HEIGHT - f32::from(height))
+    }
+}
+
+#[cfg(test)]
+mod tests;
