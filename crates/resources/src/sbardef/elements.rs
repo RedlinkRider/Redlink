@@ -158,7 +158,7 @@ pub enum StatusBarElementKind {
         size: [u16; 2],
         /// What lies behind it.
         background: MinimapBackground,
-        /// How much larger than usual things are on it.
+        /// How many times 1024 map units it shows from side to side.
         scale: f32,
     },
 }

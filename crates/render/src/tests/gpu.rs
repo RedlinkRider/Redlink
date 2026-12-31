@@ -383,6 +383,8 @@ fn a_fuzz_weapon_draws_over_the_scene_copy_on_an_available_adapter() {
             size: SurfaceSize::new(64, 48),
             bordered: None,
             scene_copy: copy.bind_group(),
+            map: None,
+            format: wgpu::TextureFormat::Rgba8Unorm,
         },
         None,
     );

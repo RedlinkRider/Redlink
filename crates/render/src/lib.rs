@@ -144,8 +144,8 @@ pub use crate::upload::{
     HeightLimit, LIGHT_ROWS, MapGrid, MapLine, MapLineSet, MapView, MaskedEdge,
     MaterialLayer, PALETTE_SIZE, SceneBatch, SceneCluster, SceneColormap,
     SceneMaterial, SceneUpload, SceneVertex, ScreenFlash, ScreenImage,
-    ScreenShade, ScreenSprite, SkyFront, SkyProjection, SkySource, SurfaceKind,
-    TextureAnchor, WorldSprite, WorldSpriteImage,
+    ScreenShade, ScreenSprite, SkyFront, SkyProjection, SkySource, SmallMap,
+    SurfaceKind, TextureAnchor, WorldSprite, WorldSpriteImage,
 };
 
 /// Physical dimensions of a presentation surface in pixels.
@@ -825,6 +825,42 @@ impl<'window> Renderer<'window> {
             return Err(RenderError::InvalidMapView);
         }
         self.map_view = view;
+        Ok(())
+    }
+
+    /// Changes what sprites with [`ScreenShade::SmallMap`] show of the lines
+    /// from [`Self::set_map_lines`]; nothing with `None`.
+    ///
+    /// ```
+    /// use redlink_render::{Renderer, RenderError, ScreenShade, ScreenSprite, SmallMap};
+    ///
+    /// fn show_small_map(renderer: &mut Renderer<'_>, player: [f32; 2]) -> Result<(), RenderError> {
+    ///     renderer.set_small_map(Some(SmallMap {
+    ///         center: player, units_across: 1024.0, line_width: 1.0 / 400.0, darkness: 0.5,
+    ///     }))?;
+    ///     renderer.set_screen_sprites(&[ScreenSprite {
+    ///         image: 0, position: [8.0, 8.0], scale: [72.0, 60.0],
+    ///         shade: ScreenShade::SmallMap, framed: false, part: None,
+    ///     }])
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Values that are not finite, or a width of 0 or less, return
+    /// [`RenderError::InvalidMapView`] before replacing the current one.
+    pub fn set_small_map(
+        &mut self,
+        small: Option<SmallMap>,
+    ) -> Result<(), RenderError> {
+        if let Some(small) = &small {
+            let SmallMap { center: [x, y], units_across, .. } = *small;
+            let values = [x, y, units_across, small.line_width, small.darkness];
+            if !values.iter().all(|it| it.is_finite()) || units_across <= 0.0 {
+                return Err(RenderError::InvalidMapView);
+            }
+        }
+        self.map.small = small;
         Ok(())
     }
 

@@ -9,7 +9,8 @@ struct MapView {
     half_width: vec2<f32>,
     // Non-zero when the target encodes sRGB, so colours must be linear.
     linear_output: u32,
-    _padding: u32,
+    // How much black covers what lies behind a small map.
+    darkness: f32,
     // Frame size in pixels.
     frame_size: vec2<f32>,
     grid_origin: vec2<f32>,
@@ -101,6 +102,11 @@ fn grid_fragment(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> 
         discard;
     }
     return output_color(view.grid_index);
+}
+
+@fragment
+fn darkness_fragment() -> @location(0) vec4<f32> {
+    return vec4(0.0, 0.0, 0.0, view.darkness);
 }
 
 @fragment

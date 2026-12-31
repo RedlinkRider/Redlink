@@ -284,6 +284,8 @@ impl Renderer<'_> {
                     .scene_copy
                     .as_ref()
                     .and_then(SceneCopy::bind_group),
+                map: self.map_view.is_none().then_some(&self.map),
+                format: self.configuration.format,
             },
             timer.and_then(|timer| timer.render_writes(TimedPass::Screen)),
         );

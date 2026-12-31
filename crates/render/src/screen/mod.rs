@@ -9,6 +9,7 @@
 use bytemuck::{Pod, Zeroable};
 
 use crate::gpu::{self, InstanceBuffer};
+use crate::map::MapRenderer;
 use crate::tint::Tints;
 use crate::view::PixelRect;
 use crate::{RenderError, ScreenFlash, ScreenShade, ScreenSprite, SurfaceSize};
@@ -23,7 +24,7 @@ use pipelines::{
 };
 
 /// Consecutive sprites drawn alike.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 struct SpriteRun {
     range: std::ops::Range<u32>,
     /// Drawn as fuzz over the scene copy.
@@ -32,6 +33,8 @@ struct SpriteRun {
     in_view: bool,
     /// Clipped to the centred page frame.
     framed: bool,
+    /// The rectangle of the small map, in screen units; it is not a sprite.
+    small_map: Option<[[f32; 2]; 2]>,
 }
 
 /// What one frame's screen is drawn onto.
@@ -43,6 +46,9 @@ pub(super) struct ScreenTarget<'a> {
     pub(super) bordered: Option<PixelRect>,
     /// The scene copy that fuzz samples.
     pub(super) scene_copy: Option<&'a wgpu::BindGroup>,
+    /// The map that the small one is drawn from, unless it fills the view.
+    pub(super) map: Option<&'a MapRenderer>,
+    pub(super) format: wgpu::TextureFormat,
 }
 
 /// The screen shader with the shared functions for fuzz and true colors.
@@ -285,7 +291,11 @@ impl ScreenRenderer {
             .iter()
             .map(|sprite| {
                 let (rect, [texel_width, texel_height]) =
-                    self.image(sprite.image)?;
+                    if sprite.shade == ScreenShade::SmallMap {
+                        ([0; 4], [1.0; 2])
+                    } else {
+                        self.image(sprite.image)?
+                    };
                 let rect = sprite.part.map_or(rect, |part| {
                     part_of(rect, [texel_width, texel_height], part)
                 });
@@ -304,7 +314,8 @@ impl ScreenRenderer {
                     }
                     ScreenShade::Plain
                     | ScreenShade::PlainTranslucent(_)
-                    | ScreenShade::Fuzz => Some(0),
+                    | ScreenShade::Fuzz
+                    | ScreenShade::SmallMap => Some(0),
                 }
                 .ok_or(RenderError::InvalidScreenSprite)?;
                 let shares = match sprite.shade {
@@ -334,11 +345,17 @@ impl ScreenRenderer {
                     | ScreenShade::Translucent(..)
             );
             let framed = sprite.framed;
+            let [x, y] = sprite.position;
+            let [across, down] = sprite.scale;
+            let small_map = (sprite.shade == ScreenShade::SmallMap)
+                .then_some([[x, y], [x + across, y + down]]);
             match self.runs.last_mut() {
                 Some(run)
                     if run.fuzz == fuzz
                         && run.in_view == in_view
-                        && run.framed == framed =>
+                        && run.framed == framed
+                        && run.small_map.is_none()
+                        && small_map.is_none() =>
                 {
                     run.range.end = index + 1;
                 }
@@ -347,6 +364,7 @@ impl ScreenRenderer {
                     fuzz,
                     in_view,
                     framed,
+                    small_map,
                 }),
             }
         }
@@ -480,9 +498,30 @@ impl ScreenRenderer {
             0,
             bytemuck::bytes_of(&transform(width, height)),
         );
-        pass.set_bind_group(0, &atlas.bind_group, &[]);
-        pass.set_vertex_buffer(0, sprites.slice(..));
+        let start = |pass: &mut wgpu::RenderPass<'_>| {
+            pass.set_bind_group(0, &atlas.bind_group, &[]);
+            pass.set_vertex_buffer(0, sprites.slice(..));
+        };
+        start(pass);
         for run in &self.runs {
+            if let Some(corners) = run.small_map {
+                if let Some(map) = target.map {
+                    let unit = height as f32;
+                    let unit =
+                        [unit / SCREEN_WIDTH_AT_HEIGHT, unit / SCREEN_HEIGHT];
+                    let corners =
+                        corners.map(|[x, y]| [x * unit[0], y * unit[1]]);
+                    map.draw_small(
+                        queue,
+                        pass,
+                        target.format,
+                        target.size,
+                        corners,
+                    );
+                    start(pass);
+                }
+                continue;
+            }
             match (run.fuzz, &self.fuzz, target.scene_copy) {
                 (true, Some(pipeline), Some(copy)) => {
                     pass.set_pipeline(pipeline);

@@ -357,6 +357,23 @@ pub enum ScreenShade {
     /// Fuzz over the scene, as for an invisible player's weapon; plain
     /// where the surface cannot be copied.
     Fuzz,
+    /// No image, but the [`SmallMap`], in a rectangle whose width and height
+    /// are the scale of the sprite.
+    SmallMap,
+}
+
+/// The lines of the map as a [`ScreenSprite`] with [`ScreenShade::SmallMap`]
+/// shows them, while the scene shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SmallMap {
+    /// The place in the middle, in map units.
+    pub center: [f32; 2],
+    /// How many map units it shows from its left to its right.
+    pub units_across: f32,
+    /// How thick lines are, in heights of the surface.
+    pub line_width: f32,
+    /// How much black covers what lies behind it, from 0 to 1.
+    pub darkness: f32,
 }
 
 /// A blended colour wash drawn over the rendered frame before screen sprites.

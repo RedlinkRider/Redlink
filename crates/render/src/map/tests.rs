@@ -91,21 +91,22 @@ fn the_grid_is_passed_through_with_its_palette_index() {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-#[test]
-fn palette_changes_recolour_the_existing_map_at_both_aspects() {
-    use crate::{Renderer, RendererSelection, SurfaceSize};
-
-    let mut renderer = match Renderer::new_headless(
-        SurfaceSize::new(120, 90),
-        RendererSelection::Auto,
-    ) {
-        Ok(renderer) => renderer,
+fn headless(width: u32, height: u32) -> Option<crate::Renderer<'static>> {
+    let size = SurfaceSize::new(width, height);
+    match crate::Renderer::new_headless(size, crate::RendererSelection::Auto) {
+        Ok(renderer) => Some(renderer),
         Err(RenderError::RequestAdapter(_) | RenderError::RequestDevice(_)) => {
             eprintln!("SKIPPED: no GPU adapter or device is available");
-            return;
+            None
         }
         Err(error) => panic!("{error}"),
-    };
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn palette_changes_recolour_the_existing_map_at_both_aspects() {
+    let Some(mut renderer) = headless(120, 90) else { return };
     for (set, y, palette_index) in
         [(MapLineSet::Level, 20.0, 176), (MapLineSet::Markers, -20.0, 209)]
     {
@@ -142,4 +143,77 @@ fn palette_changes_recolour_the_existing_map_at_both_aspects() {
             }
         }
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn the_small_map_lies_between_the_pictures_around_it() {
+    use crate::{ScreenImage, ScreenShade, ScreenSprite};
+
+    // At this size, a pixel is one unit of the screen high and 1.2 wide.
+    let Some(mut renderer) = headless(240, 200) else { return };
+    let palette: Vec<u8> =
+        (0..=255).flat_map(|index| [index, 255 - index, 64, 255]).collect();
+    let texels = [[200, 255], [100, 255]];
+    let images = texels.each_ref().map(|texels| ScreenImage {
+        width: 1,
+        height: 1,
+        texels,
+        colors: None,
+        drawn_size: None,
+    });
+    renderer.set_screen_images(&images, &palette).unwrap();
+    renderer.set_palette(&palette, &[]).unwrap();
+    let line = |start, end| MapLine { start, end, palette_index: 7 };
+    let lines = [
+        line([-40.0, 0.0], [40.0, 0.0]),
+        // Far beyond the edges of the small map.
+        line([0.0, -900.0], [0.0, 900.0]),
+    ];
+    renderer.set_map_lines(MapLineSet::Level, &lines).unwrap();
+    let sprite = |image, position, scale| ScreenSprite {
+        image,
+        position,
+        scale,
+        shade: ScreenShade::Plain,
+        framed: false,
+        part: None,
+    };
+    let small = ScreenSprite {
+        shade: ScreenShade::SmallMap,
+        ..sprite(99, [120.0, 100.0], [96.0, 40.0])
+    };
+    let sprites = [
+        sprite(0, [0.0; 2], [288.0, 200.0]),
+        small,
+        sprite(1, [180.0, 90.0], [48.0, 60.0]),
+    ];
+    renderer.set_screen_sprites(&sprites).unwrap();
+    let mut shot = |darkness| {
+        let map = SmallMap {
+            center: [0.0; 2],
+            units_across: 160.0,
+            line_width: 0.02,
+            darkness,
+        };
+        renderer.set_small_map(Some(map)).unwrap();
+        let shot = renderer.screenshot().unwrap();
+        move |x: usize, y: usize| {
+            let at = (y * 240 + x) * 4;
+            [shot.rgba[at], shot.rgba[at + 1], shot.rgba[at + 2]]
+        }
+    };
+    let [behind, front, lines] = [[200, 55, 64], [100, 155, 64], [7, 248, 64]];
+    let black = shot(1.0);
+    assert_eq!(black(105, 120), [0; 3]);
+    assert_eq!(black(125, 120), lines);
+    assert_eq!(black(140, 101), lines);
+    assert_eq!(black(140, 98), behind);
+    assert_eq!(black(140, 142), behind);
+    assert_eq!(black(155, 120), front);
+    let clear = shot(0.0);
+    assert_eq!(clear(105, 120), behind);
+    assert_eq!(clear(125, 120), lines);
+    let dark = shot(0.5)(105, 120);
+    assert!(dark[0] > 0 && dark[0] < behind[0], "{dark:?}");
 }
