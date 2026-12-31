@@ -307,3 +307,30 @@ fn elements_can_let_the_view_through() {
     assert_eq!(shade(r#", "tranmap": "HALF", "translucency": true"#), half);
     assert_eq!(shade(r#", "tranmap": "NONE""#), ScreenShade::Plain);
 }
+
+/// A list of a hidden box, a key 7 wide and high and a dot of 3.
+fn list(horizontal: bool, alignment: u32) -> Vec<[f32; 2]> {
+    let hidden = r#", "conditions": [{"condition": 1, "param": 0}]"#;
+    let children = [
+        graphic("BOX", [0, 0], 0, hidden),
+        // Its own alignment does not count.
+        graphic("STKEYS3", [0, 0], 0x8a, ""),
+        graphic("TINY", [0, 0], 0, ""),
+    ]
+    .join(",");
+    let list = format!(
+        r#"{{"list": {{"x": 100, "y": 50, "alignment": {alignment},
+        "horizontal": {horizontal}, "spacing": 2,
+        "children": [{children}]}}}}"#
+    );
+    places(&list).into_iter().map(|it| it.1).collect()
+}
+
+#[test]
+fn a_list_leaves_no_gap_for_what_does_not_show() {
+    assert_eq!(list(true, 0), [[100.0, 50.0], [109.0, 50.0]]);
+    assert_eq!(list(false, 0), [[100.0, 50.0], [100.0, 59.0]]);
+    // As a whole it is 12 long. Each child is aligned across it by itself.
+    assert_eq!(list(true, 0xa), [[88.0, 43.0], [97.0, 47.0]]);
+    assert_eq!(list(false, 0x5), [[97.0, 44.0], [99.0, 53.0]]);
+}

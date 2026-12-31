@@ -165,18 +165,26 @@ impl<'a> Painter<'a> {
         };
         let place = add(parent, element.position.map(|it| it as f32));
         let place = add(place, [beside_by, 0.0]);
-        let extent = if element.kind == StatusBarElementKind::Canvas {
-            self.canvas(&element.children, alignment, place, beside)
-        } else {
-            let look = Look {
-                alignment,
-                colors: element.translation,
-                shade: self.shade(element),
-            };
-            let own = self.own(&element.kind, look, place);
-            // Only a canvas lets its children go to the edge of the screen.
-            let children = self.elements(&element.children, place, 0.0);
-            Extent::of_both(own, children)
+        let children = &element.children;
+        let extent = match element.kind {
+            StatusBarElementKind::Canvas => {
+                self.canvas(children, alignment, place, beside)
+            }
+            StatusBarElementKind::List { horizontal, spacing } => {
+                let axis = usize::from(!horizontal);
+                self.list(children, alignment, axis, spacing as f32, place)
+            }
+            _ => {
+                let look = Look {
+                    alignment,
+                    colors: element.translation,
+                    shade: self.shade(element),
+                };
+                let own = self.own(&element.kind, look, place);
+                // Only a canvas lets its children go to the screen's edge.
+                let children = self.elements(children, place, 0.0);
+                Extent::of_both(own, children)
+            }
         };
         extent.map(|it| it.moved([-beside_by, 0.0]))
     }
@@ -206,6 +214,58 @@ impl<'a> Painter<'a> {
         let by = [by(across, |[x, _]| x), by(down, |[_, y]| y)];
         self.shift(first, by);
         Some(extent.moved(by))
+    }
+
+    /// Draws the children of a list one after the other, along the first
+    /// `axis` if they stand side by side, or else along the second. Along it,
+    /// `alignment` counts for the whole list, and across it for each child.
+    /// Their own does not count, and those that show nothing take no room.
+    fn list(
+        &mut self,
+        children: &[StatusBarElement],
+        alignment: StatusBarAlignment,
+        axis: usize,
+        spacing: f32,
+        place: [f32; 2],
+    ) -> Option<Extent> {
+        let mut shown = Vec::new();
+        for child in children {
+            let first = self.sprites.len();
+            let mut own = child.alignment;
+            own.across = StatusBarAlign::Start;
+            own.down = StatusBarAlign::Start;
+            own.side = None;
+            if let Some(extent) = self.element(child, own, [0.0; 2], 0.0) {
+                let [x, y] = child.position.map(|it| it as f32);
+                let size = add(extent.to, [-x, -y]);
+                shown.push((first, self.sprites.len(), extent, size));
+            }
+        }
+        let along = |[x, y]: [f32; 2]| if axis == 0 { x } else { y };
+        let lengths = shown.iter().map(|(.., size)| along(*size));
+        let lengths = lengths.filter(|it| *it > 0.0);
+        let gaps = lengths.clone().count().saturating_sub(1) as f32;
+        let whole = lengths.sum::<f32>() + gaps * spacing;
+        let StatusBarAlignment { across, down, .. } = alignment;
+        let mut next = 0.0;
+        let mut all = None;
+        for (first, end, extent, size) in shown {
+            let [width, height] = size;
+            let by = if axis == 0 {
+                [next - back(across, whole), -back(down, height)]
+            } else {
+                [-back(across, width), next - back(down, whole)]
+            };
+            let by = add(place, by);
+            for sprite in self.sprites.iter_mut().take(end).skip(first) {
+                sprite.position = add(sprite.position, by);
+            }
+            all = Extent::of_both(all, Some(extent.moved(by)));
+            if along(size) > 0.0 {
+                next += along(size) + spacing;
+            }
+        }
+        all
     }
 
     /// Moves everything drawn since there were `first` pictures.
