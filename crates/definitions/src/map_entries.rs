@@ -163,28 +163,33 @@ pub enum Boss {
 impl Boss {
     /// The thing with a name of the `UMAPINFO` specification, in any case. A
     /// thing that a patch adds is `Deh_Actor_` with a number that counts from
-    /// 0, so one less than its `Thing` block has.
+    /// 0, so one less than its `Thing` block has. ID24's own things, which the
+    /// specification does not name, start with `ID24` or `DEHTHING_`.
     ///
     /// ```
     /// use redlink_definitions::Boss;
     ///
     /// assert_eq!(Boss::from_name("Cyberdemon"), Some(Boss::Thing(22)));
     /// assert_eq!(Boss::from_name("deh_actor_150"), Some(Boss::Thing(151)));
+    /// let tyrant = Some(Boss::Thing(0x9000_0005));
+    /// assert_eq!(Boss::from_name("ID24Tyrant"), tyrant);
+    /// assert_eq!(Boss::from_name("DEHTHING_Tyrant"), tyrant);
     /// assert_eq!(Boss::from_name("Nobody"), None);
     /// ```
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         let name = name.to_ascii_lowercase();
-        let number = match name.strip_prefix("deh_actor_") {
-            Some(index) => {
-                index.parse().ok().and_then(|it: u32| it.checked_add(1))
-            }
-            None => match name.as_str() {
+        let number = if let Some(index) = name.strip_prefix("deh_actor_") {
+            index.parse().ok().and_then(|it: u32| it.checked_add(1))
+        } else if let Some(name) = name.strip_prefix("dehthing_") {
+            thing_number_by_name(&format!("id24{name}"))
+        } else {
+            match name.as_str() {
                 "bosseye" => Some(27),
                 "gibbedmarine" => Some(119),
                 "musicchanger" => Some(145),
                 _ => thing_number_by_name(&name),
-            },
+            }
         };
         number.map(Self::Thing)
     }

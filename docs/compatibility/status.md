@@ -199,8 +199,9 @@ The [resource record](../architecture/resources.md#map-entries) describes how it
 
 * `freeaim = disallow` and `endpalette` are read but do nothing yet.
 * Redlink cannot jump or crouch, so a map that requires either logs a warning.
-* ID24's additions work too: `bossactionednum`, and a DeHackEd thing number in `bossaction`. The names of ID24's own
-  things are not known yet. Keys that start with the name of a port are skipped.
+* ID24's additions work too: `bossactionednum`, and a DeHackEd thing number in `bossaction`. No specification names
+  ID24's own things there. Redlink takes its own class names, such as `ID24Tyrant`, and the form `DEHTHING_Tyrant`,
+  which the specification's test WAD uses. Keys that start with the name of a port are skipped.
 * Heretic's keys are read, but Redlink does not play Heretic.
 
 ## Status bars (`SBARDEF`)

@@ -259,11 +259,13 @@ fn weapon_choice<'a>(
     })
 }
 
-/// The number of the thing whose class has this name, in any case.
+/// The number of the thing whose class has this name, in any case, among those
+/// of ID24 too.
 pub(crate) fn thing_number_by_name(name: &str) -> Option<u32> {
-    rows(THINGS).filter_map(|row| row.strip_prefix("thing ")).find_map(|it| {
+    let rows = rows(THINGS).chain(rows(ID24_THINGS));
+    rows.filter_map(|row| row.strip_prefix("thing ")).find_map(|it| {
         let mut words = it.split_whitespace();
-        let number = words.next()?.parse().ok()?;
+        let number = row_number(words.next()?)?;
         words.nth(1)?.eq_ignore_ascii_case(name).then_some(number)
     })
 }

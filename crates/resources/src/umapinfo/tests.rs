@@ -164,6 +164,14 @@ fn clearing_boss_actions_drops_only_those_before_it() {
     let tyrant = BossAction { boss, ..action };
     let named = actions("bossaction = -1879048187, 24792, 90");
     assert_eq!(named, Some(vec![tyrant]));
+    for keys in [
+        "bossaction = DEHTHING_Tyrant, 24792, 90",
+        "bossaction = dehthing_tyrant, 24792, 90",
+        "bossaction = ID24Tyrant, 24792, 90",
+    ] {
+        assert_eq!(actions(keys), Some(vec![tyrant]), "{keys}");
+    }
+    assert_eq!(actions("bossaction = DEHTHING_Cyberdemon, 24792, 90"), None);
 
     let (entry, problems) = entry(
         "bossaction = Nobody, 23, 5\n\
