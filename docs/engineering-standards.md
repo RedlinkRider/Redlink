@@ -399,10 +399,9 @@ support with [evidence](compatibility/status.md).
 * **PWADs:** Basic PWADs may be used for exploratory testing, but broad PWAD
   compatibility is optional. Investigate PWAD failures that also affect the
   campaign or reference IWADs against the same quality criteria.
-* **Build targets:** Keep the existing tested target set in the README: Linux
-  x86_64 GNU and Windows x86_64 GNU. Do not add a
-  target before `v1.0.0`; fixes and verification for these targets remain in
-  scope.
+* **Build targets:** Keep the [supported targets](../README.md#build-targets)
+  fixed at Linux x86_64 GNU, Windows x86_64 GNU, Intel macOS and Apple silicon
+  macOS. Fixes and verification for all four remain in scope.
 * **Quality blockers:** In addition to zero dropped renderable map geometry,
   block the milestone on crashes, data loss, or defects that prevent ordinary
   play through the campaign IWADs. Record lesser known issues and

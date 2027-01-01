@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/RedlinkRider/Redlink/actions/workflows/tag-builds.yml"><img src="https://img.shields.io/github/actions/workflow/status/RedlinkRider/Redlink/tag-builds.yml?label=build" alt="Build status"></a>
   <a href="https://github.com/RedlinkRider/Redlink/tags"><img src="https://img.shields.io/github/v/tag/RedlinkRider/Redlink?sort=semver&label=version" alt="Latest version"></a>
-  <a href="#get-started"><img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-blue" alt="Platforms: Linux and Windows"></a>
+  <a href="#build-targets"><img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-blue" alt="Platforms: Linux, Windows and macOS"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
 </p>
 
@@ -49,9 +49,11 @@ Redlink is developed with the help of AI tools; see [how they are used](#use-of-
 
 You need a Doom IWAD: one from a copy of the game you own, or the free [Freedoom](https://freedoom.github.io/).
 
-Compiled binaries [for intended targets](README.md#build-targets) are available [at Releases](https://github.com/RedlinkRider/Redlink/releases).
+Download the archive for your [build target](#build-targets) from the artifacts of a successful
+[version tag build](https://github.com/RedlinkRider/Redlink/actions/workflows/tag-builds.yml).
+Artifacts expire after seven days.
 
-Redlink supports both Linux and Windows, but sadly, for now, you'd need to run it with command-line flags. For example, from the folder you put it in:
+Launch Redlink from a terminal in the extracted folder. For example, on Linux or macOS run
 
 ```
 ./redlink --iwad /path/to/doom2.wad
@@ -116,14 +118,17 @@ You can explore developer tool examples in crate `redlink-samples`.
 
 ### Build targets
 
-Builds have been tried on these Rust targets so far:
+Redlink supports these build targets. The tier is the Rust toolchain's.
 
 | Target | Triple | Details | Tier |
 | --- | --- | --- | --- |
 | Linux x86_64 | `x86_64-unknown-linux-gnu` | 64-bit Linux (kernel 3.2+, glibc 2.17+) | 1 |
 | Windows x86_64 (GNU) | `x86_64-pc-windows-gnu` | 64-bit MinGW (Windows 10+, Windows Server 2016+) | 1 |
+| macOS Intel | `x86_64-apple-darwin` | 64-bit Intel | 2 |
+| macOS Apple silicon | `aarch64-apple-darwin` | ARM64 | 1 |
 
-Other build targets are planned for support.
+The two macOS archives contain separate, ad hoc signed executables. Native macOS builds
+and Metal frame presentation still need verification.
 
 See [Graphics backend selection](docs/architecture/platform-rendering.md#graphics-backend-selection)
 for the selectable backends and documented frame verification.

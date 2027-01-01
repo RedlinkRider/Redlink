@@ -44,11 +44,10 @@ jobs:
             target: x86_64-pc-windows-gnu
             tests: compile
             setup: mingw
-          # todo: usually capacity constrained on Github
-          #- runner: macos-15
-          #  host: aarch64-apple-darwin
-          #  target: aarch64-apple-darwin
-          #  tests: run
+          - runner: macos-15
+            host: aarch64-apple-darwin
+            target: aarch64-apple-darwin
+            tests: run
           - runner: macos-15-intel
             host: x86_64-apple-darwin
             target: x86_64-apple-darwin

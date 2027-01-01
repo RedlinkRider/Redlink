@@ -20,6 +20,8 @@ version 3 only (`GPL-3.0-only`) before.
 
 ### Features
 
+- Add separate macOS builds for Intel and Apple silicon to the version tag workflow.
+  Native macOS builds and Metal frame presentation still need verification.
 - Enable Toggle Fists and Chainsaw under Options > Gameplay to switch from the chainsaw to fists
   with slot 1 even without berserk. It defaults to off.
 

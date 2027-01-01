@@ -30,6 +30,8 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 
 ## Bugs
 
+- [ ] Return success for `redlink --version` and `redlink --help`. Both print the expected text but exit
+  with status 1 on Linux. The [tag workflow](../.github/workflows/tag-builds.yml) checks the version text only.
 - [ ] Changing AV Ghosts Compatibility Flag doesn't erase existing ghosts.
 - [ ] Handle Lost Soul bouncing off from floor
 - [ ] Semi-epileptic sector lighting blinking when moving in freeflight.

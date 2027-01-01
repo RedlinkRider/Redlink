@@ -159,9 +159,9 @@ of the tree it checked, which `git write-tree` prints for what is staged now. Fo
 ## Native target evaluation
 
 The [Native target evaluation](../.github/workflows/native-target-evaluation.yml)
-workflow checks the Rust Tier 1 targets and Intel macOS on GitHub-hosted
-runners. It runs only when manually dispatched. It does not publish releases
-or require a version tag.
+workflow checks the [supported build targets](../README.md#build-targets) and
+additional Linux and Windows targets on GitHub-hosted runners. It runs only
+when manually dispatched. It does not publish releases or require a version tag.
 
 Once the workflow is on the default branch, open **Actions → Native target
 evaluation → Run workflow**, select the branch and start the run. With GitHub
@@ -176,7 +176,13 @@ gh run watch RUN_ID
 Replace `RUN_ID` with the ID from the list. The jobs check the workspace, run
 tests and build the release executable for each target. Windows GNU is
 cross-compiled on Linux, so its tests are linked without being run. The
-32-bit Linux and Windows MSVC tests run on 64-bit hosts.
+32-bit Linux tests run on a 64-bit host. Each macOS architecture runs its
+own tests natively.
+
+The separate [tag workflow](../.github/workflows/tag-builds.yml) builds both
+macOS archives on Intel runners. It checks each architecture and ad hoc
+signature and runs `--version` on the Intel executable. Use the manual
+workflow above to run the Apple silicon tests.
 
 The results establish build and test status for the selected revision.
 GPU tests can skip when no adapter is available. Verify a presented frame

@@ -10,16 +10,29 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     strategy:
+      # Keep packaging the other targets if one build fails.
+      fail-fast: false
       matrix:
         include:
-          - target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
             executable: redlink
             extension: tar.gz
-          - target: x86_64-pc-windows-gnu
+          - runner: ubuntu-24.04
+            target: x86_64-pc-windows-gnu
             executable: redlink.exe
             extension: zip
+          # Cross-compile for Apple silicon to avoid waiting for an ARM runner.
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            executable: redlink
+            extension: tar.gz
+          - runner: macos-15-intel
+            target: aarch64-apple-darwin
+            executable: redlink
+            extension: tar.gz
     env:
       RUST_TARGET: ${{ matrix.target }}
       EXECUTABLE: ${{ matrix.executable }}
@@ -52,6 +65,19 @@ jobs:
           rustup target add "$RUST_TARGET"
           cargo build --locked --release --package redlink --target "$RUST_TARGET"
 
+      # Use an ad hoc signature for each standalone executable.
+      - name: Sign the macOS executable
+        if: runner.os == 'macOS'
+        run: |
+          binary="target/$RUST_TARGET/release/$EXECUTABLE"
+          case "$RUST_TARGET" in
+            x86_64-apple-darwin) arch=x86_64 ;;
+            aarch64-apple-darwin) arch=arm64 ;;
+          esac
+          test "$(lipo -archs "$binary")" = "$arch"
+          codesign --force --sign - "$binary"
+          codesign --verify --strict "$binary"
+
       - name: Package Redlink
         run: |
           binary="target/$RUST_TARGET/release/$EXECUTABLE"
@@ -61,8 +87,11 @@ jobs:
           printf 'Source for this build: %s/%s/tree/%s\n' \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$(git rev-parse HEAD)" > "$PACKAGE/SOURCE.txt"
           case "$RUST_TARGET" in
-            x86_64-unknown-linux-gnu)
+            x86_64-unknown-linux-gnu | x86_64-apple-darwin)
               test "$("$binary" --version)" = "redlink ${GITHUB_REF_NAME#v}"
+              tar -czf "$PACKAGE.tar.gz" "$PACKAGE"
+              ;;
+            aarch64-apple-darwin)
               tar -czf "$PACKAGE.tar.gz" "$PACKAGE"
               ;;
             x86_64-pc-windows-gnu)

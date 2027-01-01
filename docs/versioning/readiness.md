@@ -13,7 +13,7 @@ An unchecked box alone establishes neither success nor failure.
 | Doom shareware | Local debug binary simulated E1M1 for 35 tics with player health 100. | Confirm launch and entry into play on the candidate build. |
 | Rendering integrity | The local debug binary's geometry audit accounted for all surfaces on Freedoom Phases 1 and 2, with no unexplained omissions. See the audit results below. | Audit Ultimate Doom and verify the candidate build. Check suspect views using [rendered evidence](../verification.md#the-picture). |
 | Stability | [Open bugs](../TODO.md#bugs) need assessment against the campaign and reference IWADs. | Record crashes, data loss and ordinary play blockers with affected maps, reproduction steps and retest results. |
-| Native builds | The [README](../../README.md#build-targets) records prior Linux and Windows x86_64 GNU builds. | Record [target checks](../verification.md#native-target-evaluation) for both on the candidate revision. |
+| Native builds | Previous builds covered Linux and Windows x86_64 GNU. Intel and Apple silicon macOS builds remain unverified. | Record [target checks](../verification.md#native-target-evaluation) for all four [supported targets](../../README.md#build-targets) on the candidate revision. |
 
 For each result, link the run or report and identify the revision, inputs,
 coverage and remaining gaps. Use the [compatibility statuses](../compatibility/status.md#status-vocabulary).
