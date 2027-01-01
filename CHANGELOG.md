@@ -90,7 +90,8 @@ version 3 only (`GPL-3.0-only`) before.
   and par times count too, and so do their own pictures behind the screens between maps, the stories
   told after them, with their backdrop and song, how they end the game, and what the deaths of their
   bosses start. The New Game menu lists their episodes, for Doom II too. Where a map forbids to aim
-  up and down (`freeaim = disallow`), the view stays level.
+  up and down (`freeaim = disallow`), the view stays level. An ending can have
+  a palette of its own (`endpalette`).
 - Follow a WAD's `GAMECONF` lump, from ID24: start the main game it names instead of the one given,
   and load the WADs it needs. Both are looked for beside that WAD and beside the given main game. If
   the WAD asks for ID24, `id24res.wad` or Freedoom's free `fd24res.wad` loads by itself. The lump

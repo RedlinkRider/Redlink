@@ -10,6 +10,7 @@ use redlink_engine::{
     IntermissionInput, IntermissionMap, IntermissionPage, LevelOptions,
     PlayerInventory, SkillLevel,
 };
+use redlink_render::ViewPalette;
 use redlink_resources::{LumpName, Namespace, ResourceStore, Translucency};
 
 use super::{CampaignTransition, Session};
@@ -75,6 +76,20 @@ impl IntermissionState {
         }
     }
 
+    /// The palette that the map just finished names for the picture or the
+    /// bunny of its ending, while that shows. Source: `endpalette` in
+    /// `UMAPINFO`.
+    pub(super) fn ending_palette(&self) -> Option<&ViewPalette> {
+        let page = self.intermission.page();
+        let shows = matches!(
+            page,
+            IntermissionPage::Finale(
+                FinalePage::Art | FinalePage::BunnyScroll(_)
+            )
+        );
+        self.pictures.ending_palette.as_ref().filter(|_| shows)
+    }
+
     pub(super) fn bunny_scroll(&self) -> bool {
         matches!(
             self.intermission.page(),
@@ -92,6 +107,7 @@ struct IntermissionPictures {
     story_backdrop: Option<StoryBackdrop>,
     finale_art: Option<ScreenPicture>,
     own_ending: Option<&'static FinaleDefinition>,
+    ending_palette: Option<ViewPalette>,
     /// How the frames of a WAD's own cast mix with what is behind them.
     mixing: HashMap<LumpName, Translucency>,
 }
@@ -137,6 +153,28 @@ impl PageBackground {
             }
         };
         PageArt { background, episode_map, interlevel }
+    }
+}
+
+/// The first palette of the lump `name`, with the light levels of the game.
+fn named_palette(
+    resources: &ResourceStore,
+    name: LumpName,
+) -> Option<ViewPalette> {
+    let Some(lump) = resources.find(Namespace::Global, name) else {
+        tracing::warn!(%name, "the palette of an ending is missing");
+        return None;
+    };
+    let palettes = resources.decode_palette_set(lump).and_then(|palettes| {
+        let colormaps = resources.decode_game_colormaps()?;
+        Ok(ViewPalette::all(&palettes, &colormaps))
+    });
+    match palettes {
+        Ok(palettes) => palettes.into_iter().next(),
+        Err(error) => {
+            tracing::warn!(%name, %error, "the palette of an ending is broken");
+            None
+        }
     }
 }
 
@@ -314,6 +352,11 @@ impl Session {
                 .and_then(picture)
                 .or(background),
             own_ending: route.own_ending(),
+            ending_palette: game
+                .map_entry(map.as_str())
+                .filter(|_| route.own_ending().is_none())
+                .and_then(|entry| entry.ending_palette)
+                .and_then(|name| named_palette(resources, name)),
             mixing: route
                 .own_ending()
                 .map(|ending| mixing_tables(resources, ending))

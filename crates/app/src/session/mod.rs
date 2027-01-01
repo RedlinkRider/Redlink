@@ -68,15 +68,23 @@ use redlink_scene::{
 };
 use redlink_ui::{HudArt, SCREEN_HEIGHT, STATUS_BAR_TOP, StatusFace};
 
+/// Which palette the renderer draws with.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum AppliedPalette {
+    /// That of `PLAYPAL` with this number, through a colormap of deep water.
+    Game(u8, Option<usize>),
+    /// The one that a map names for its ending.
+    Ending,
+}
+
 pub(super) struct Session {
     scene: Option<MapScene>,
     runtime: Option<RuntimeController>,
     world_things: Option<WorldThingSprites>,
     /// Every PLAYPAL palette, plain and lit.
     view_palettes: Vec<ViewPalette>,
-    /// The PLAYPAL palette the renderer draws with, and the colormap of deep
-    /// water; `None` sends it again.
-    applied_palette: Option<(u8, Option<usize>)>,
+    /// What the renderer draws with; `None` sends it again.
+    applied_palette: Option<AppliedPalette>,
     /// Direction the world was last drawn facing, for frame statistics.
     #[cfg(feature = "devtools")]
     view_forward: Option<Vec3>,
@@ -1262,14 +1270,26 @@ impl Session {
     }
 
     /// Draws with the player's PLAYPAL palette, the plain one during the
-    /// intermission, and through the colormap of deep water. The renderer's
-    /// palettes are rewritten only on a change.
+    /// intermission but for an ending that has its own, and through the
+    /// colormap of deep water. The renderer's palettes are rewritten only on
+    /// a change.
     fn apply_view_palette(
         &mut self,
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
-        if self.intermission_active() {
-            return self.reset_view_palette(renderer);
+        if let SessionState::Intermission(state) = &self.state {
+            let Some(ending) = state.ending_palette() else {
+                return self.reset_view_palette(renderer);
+            };
+            if self.applied_palette != Some(AppliedPalette::Ending) {
+                let colors = self.view_palettes.first().map_or_else(
+                    || ending.clone(),
+                    |game| ending.with_sector_colormaps(game),
+                );
+                renderer.set_palette(&colors.plain, &colors.lit)?;
+                self.applied_palette = Some(AppliedPalette::Ending);
+            }
+            return Ok(());
         }
         let palette = self
             .runtime
@@ -1295,10 +1315,11 @@ impl Session {
         palette: (u8, Option<usize>),
         renderer: &mut Renderer<'_>,
     ) -> Result<(), AppError> {
-        if self.applied_palette == Some(palette) {
+        let (index, colormap) = palette;
+        let applied = Some(AppliedPalette::Game(index, colormap));
+        if self.applied_palette == applied {
             return Ok(());
         }
-        let (index, colormap) = palette;
         let pick = |palettes: &[ViewPalette]| {
             palettes
                 .get(usize::from(index))
@@ -1312,7 +1333,7 @@ impl Session {
         let colours = water.map(|water| water.with_sector_colormaps(&level));
         let colours = colours.unwrap_or(level);
         renderer.set_palette(&colours.plain, &colours.lit)?;
-        self.applied_palette = Some(palette);
+        self.applied_palette = applied;
         Ok(())
     }
 

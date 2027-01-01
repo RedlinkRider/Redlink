@@ -45,6 +45,9 @@ fn session(first: &str, second: &str, fixture: &Fixture) -> Session {
         ("LEFTPAGE", left.as_bytes()),
         ("NEXTPAGE", ahead.as_bytes()),
         ("BROKEN", b"{}"),
+        ("RED", &[[200, 0, 0]; 256].concat()),
+        ("SHORT", b"-"),
+        ("COLORMAP", &[0; 34 * 256]),
         ("LEFT", b"-"),
         ("AHEAD", b"-"),
         ("TORCH", b"-"),
@@ -68,7 +71,7 @@ fn session(first: &str, second: &str, fixture: &Fixture) -> Session {
     let level = RuntimeLevel::start(
         &square_map(),
         CompatibilityProfile::DEFAULT,
-        GameDefinitions::builtin(),
+        resources.game_definitions(),
         &|_| None,
         &[],
         LevelOptions::default(),
@@ -155,4 +158,37 @@ fn a_broken_page_gives_way_to_the_originals_not_to_a_picture() {
     let keys = "exitpic = \"STILL\" exitanim = \"BROKEN\"";
     let [tallies, _] = drawn(keys, "");
     assert!(tallies.starts_with("INTERPIC "), "{tallies}");
+}
+
+#[test]
+fn an_ending_can_have_a_palette_of_its_own() {
+    let reds = |ending: &str| {
+        let fixture = Fixture::new(["STILL"].map(str::to_owned));
+        let mut session = session(ending, "", &fixture);
+        let mut reds = Vec::new();
+        for _ in 0..3 {
+            let SessionState::Intermission(state) = &session.state else {
+                panic!("no intermission")
+            };
+            let palette = state.ending_palette();
+            reds.push(palette.map(|it| it.plain[..3].to_vec()));
+            // A story takes a press only after a delay.
+            for tic in 0..54 {
+                session.advance_intermission(tic >= 52, 1.0 / 35.0);
+            }
+        }
+        reds
+    };
+    let red = Some(vec![200, 0, 0]);
+    let picture = "endpic = \"STILL\" intertext = \"Done.\"";
+    let with =
+        |ending: &str, name| reds(&format!("{ending} endpalette = \"{name}\""));
+    // The tallies and the story before it keep the colors of the game.
+    assert_eq!(with(picture, "RED"), [None, None, red.clone()]);
+    assert_eq!(reds(picture), [None, None, None]);
+    assert_eq!(with("endbunny = true", "RED")[1], red);
+    assert_eq!(with("endcast = true", "RED"), [None, None, None]);
+    for broken in ["SHORT", "NOWHERE"] {
+        assert_eq!(with(picture, broken), [None, None, None], "{broken}");
+    }
 }
