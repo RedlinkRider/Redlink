@@ -1,7 +1,7 @@
 //! Player and camera controls for the running session.
 
 use glam::Vec3;
-use redlink_definitions::GameMessage;
+use redlink_definitions::{GameMessage, MapEntry, Permission};
 use redlink_engine::{
     PlayerBody, PlayerCommand, RuntimeLevel, RuntimeSectorId, TicInput,
     UseOutcome, World,
@@ -85,6 +85,8 @@ pub(super) struct RuntimeController {
     always_run: bool,
     always_allow_fists: bool,
     mouselook: bool,
+    /// Whether the map forbids to aim up and down.
+    level_aim: bool,
     lookstrafe: bool,
     double_click_use: bool,
     /// How much the view bobs, from 0 to 1.
@@ -184,6 +186,7 @@ impl RuntimeController {
             always_run: false,
             always_allow_fists: false,
             mouselook: true,
+            level_aim: false,
             lookstrafe: false,
             double_click_use: false,
             view_bob: 1.0,
@@ -256,6 +259,15 @@ impl RuntimeController {
         }
     }
 
+    /// Keeps the player's view level, whatever the setting, where the `entry`
+    /// of the map forbids to aim up and down. The free camera still looks
+    /// everywhere. Source: `freeaim` in `UMAPINFO`; that it stops the view
+    /// too is from Helion.
+    pub(super) fn follow_map_entry(&mut self, entry: Option<&MapEntry>) {
+        let aim = entry.and_then(|entry| entry.free_aim);
+        self.level_aim = aim == Some(Permission::Disallow);
+    }
+
     pub(super) fn set_lookstrafe(&mut self, enabled: bool) {
         self.lookstrafe = enabled;
     }
@@ -296,7 +308,7 @@ impl RuntimeController {
 
     /// Looks up by `pitch` radians, as when the game was saved.
     pub(super) fn restore_view_pitch(&mut self, pitch: f32) {
-        self.player.pitch = next_pitch(0.0, pitch, true);
+        self.player.pitch = next_pitch(0.0, pitch, !self.level_aim);
         self.refresh_player_view();
     }
 
@@ -323,6 +335,7 @@ impl RuntimeController {
         elapsed_seconds: f32,
         simulate_gameplay: bool,
     ) -> FrameOutcome {
+        let looks_up = self.mouselook && !self.level_aim;
         let PlayerController { world, view, pitch } = &mut self.player;
         let mut view_input = input;
         let mut exit_request = None;
@@ -388,7 +401,7 @@ impl RuntimeController {
                 tracing::info!(?kind, "level exit requested");
             }
             if world.body().is_alive() && player_active {
-                *pitch = next_pitch(*pitch, input.pitch, self.mouselook);
+                *pitch = next_pitch(*pitch, input.pitch, looks_up);
             }
             if !world.body().is_alive() {
                 if alive_before_step {

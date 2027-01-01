@@ -168,6 +168,48 @@ fn either_alt_key_strafes_with_the_mouse_without_turning() {
 }
 
 #[test]
+fn a_map_can_keep_the_view_level() {
+    use redlink_definitions::{MapEntry, Permission};
+
+    let pitch = |free_aim, mouselook| {
+        let level = RuntimeLevel::start(
+            &square_map(),
+            CompatibilityProfile::DEFAULT,
+            GameDefinitions::builtin(),
+            &|_| None,
+            &[],
+            LevelOptions::default(),
+            None,
+        )
+        .unwrap();
+        let body = PlayerBody::spawn(&level).unwrap();
+        let world = Box::new(World::new(level, body));
+        let mut runtime = RuntimeController::new(world, false).unwrap();
+        let entry = MapEntry { free_aim, ..MapEntry::default() };
+        runtime.follow_map_entry(Some(&entry));
+        runtime.restore_view_pitch(0.5);
+        let restored = runtime.view_pitch() > 0.0;
+        runtime.set_mouselook(mouselook);
+        let mut setup = SessionSetup::empty();
+        setup.runtime = Some(runtime);
+        let mut session = setup.into_session();
+        let mut input = InputState::default();
+        input.add_look_delta(0.0, -40.0);
+        session.advance_level(&mut input, 1.0 / 35.0, true);
+        let moved = session.runtime.as_ref().unwrap().view_pitch() != 0.0;
+        [restored, moved]
+    };
+    for free in [None, Some(Permission::Allow), Some(Permission::Require)] {
+        assert_eq!(pitch(free, true), [true, true], "{free:?}");
+        assert_eq!(pitch(free, false), [true, false], "{free:?}");
+    }
+    for mouselook in [true, false] {
+        let forbidden = pitch(Some(Permission::Disallow), mouselook);
+        assert_eq!(forbidden, [false, false]);
+    }
+}
+
+#[test]
 fn a_session_goes_on_where_it_was_saved() {
     let level = RuntimeLevel::start(
         &square_map(),

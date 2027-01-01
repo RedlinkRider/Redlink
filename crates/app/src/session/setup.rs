@@ -168,6 +168,7 @@ impl SessionSetup {
             .map(|sector| sector.light_level)
             .collect();
         let mut runtime = RuntimeController::new(startup.world, noclip)?;
+        runtime.follow_map_entry(definitions.map_entry(map_name.as_str()));
         runtime.restore_view_pitch(startup.saved.view_pitch);
         let mut plane_heights = Vec::new();
         runtime.plane_heights(&mut plane_heights);

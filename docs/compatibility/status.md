@@ -197,7 +197,9 @@ The [resource record](../architecture/resources.md#map-entries) describes how it
 
 **Known differences:**
 
-* `freeaim = disallow` and `endpalette` are read but do nothing yet.
+* `freeaim = disallow` keeps the player's view level, as in Helion, so that only autoaim shoots up or down. `require`
+  does not turn mouselook on for a player who turned it off.
+* `endpalette` is read but does nothing yet.
 * Redlink cannot jump or crouch, so a map that requires either logs a warning.
 * ID24's additions work too: `bossactionednum`, and a DeHackEd thing number in `bossaction`. No specification names
   ID24's own things there. Redlink takes its own class names, such as `ID24Tyrant`, and the form `DEHTHING_Tyrant`,
