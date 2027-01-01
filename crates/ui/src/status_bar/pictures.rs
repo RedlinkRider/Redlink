@@ -85,7 +85,8 @@ impl Known {
         let game = resources.game_definitions();
         let weapons = game.weapon_types().filter_map(|weapon| {
             let icon = game.weapon(weapon).choice.icon;
-            Some(StatusBarIcon::new(game.weapon_number(weapon)?, icon))
+            let held = game.held_picture(weapon);
+            Some(StatusBarIcon::new(game.weapon_number(weapon)?, icon, held))
         });
         Self {
             weapons: weapons.flat_map(StatusBarIcon::names).collect(),

@@ -214,11 +214,11 @@ The [resource record](../architecture/resources.md#map-entries) describes how it
 **Choices where the specification leaves room, or ports differ:**
 
 * A mistake costs only the element it is in and logs its line. A condition that Redlink cannot answer hides its element.
-* Pictures in the middle of their place ignore their own offset, as in Woof. Helion applies it.
-* Widgets are placed from the top of their bar, as in Woof. Helion places those outside of any group from the top of the screen.
+* Pictures in the middle of their place ignore their own offset, as in Woof. Helion applies it, which moves icons made for Woof, such as armor and ammunition, by 12 to 17 pixels.
+* Widgets are placed from the top of their bar, as in Woof. Helion places those outside of any group from the top of the screen, which puts texts of bars made for Woof above it.
 * The keys `STKEYS6` to `STKEYS8`, which Doom lacks, show as the skull key. Texts in a font that no WAD has use Doom's small letters.
 * A widget replaces Redlink's own version of its text. The settings for the title, the statistics and time, and the frame rate count for both. Speed and last commands have settings of their own, which are off at first.
-* A weapon carousel appears with every change of weapons. Without the pictures that Woof brings, weapons show as they lie on the floor; the fist and the pistol then show nothing.
+* A weapon carousel appears with every change of weapons. Without the pictures that Woof brings, weapons show as they lie on the floor. Those that never do, such as the fist and the pistol, show as the player holds them, made small.
 * A minimap shows 1024 map units from side to side; a larger `scale` shows more, as in Woof. Only the first one of a bar shows, and none while the automap is open.
 * The numbers for frags are 0 and chat is empty, since Redlink has only games for one player.
 

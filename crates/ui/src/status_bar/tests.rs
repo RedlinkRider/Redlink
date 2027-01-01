@@ -13,7 +13,7 @@ use crate::{Expression, Face, ScreenPicture, ScreenPictures};
 mod values;
 
 /// Pictures by name, size and offset. Each one's image is its place here.
-const PICTURES: [(&str, [u16; 2], [i16; 2]); 19] = [
+const PICTURES: [(&str, [u16; 2], [i16; 2]); 21] = [
     ("STBAR", [320, 32], [0, 0]),
     ("STNUM0", [14, 16], [0, 0]),
     ("STNUM1", [11, 16], [-1, 0]),
@@ -33,6 +33,8 @@ const PICTURES: [(&str, [u16; 2], [i16; 2]); 19] = [
     ("STCFN049", [4, 7], [0, 0]),
     ("STCFN065", [8, 7], [0, 0]),
     ("GREEN0", [5, 6], [0, 0]),
+    ("HIGH", [40, 48], [-126, -106]),
+    ("WIDE", [128, 40], [-96, -128]),
 ];
 
 fn name(name: &str) -> LumpName {
@@ -145,6 +147,17 @@ fn paint_after(
     elements: &str,
     screen_width: f32,
 ) -> Vec<ScreenSprite> {
+    paint_weapons(&carousel(), level_tics, bar, elements, screen_width)
+}
+
+/// The same with these weapons passing by.
+fn paint_weapons(
+    carousel: &StatusBarCarousel,
+    level_tics: u32,
+    bar: &str,
+    elements: &str,
+    screen_width: f32,
+) -> Vec<ScreenSprite> {
     let bars = bars(bar, elements);
     let pictures = pictures();
     let mut sprites = Vec::new();
@@ -158,7 +171,7 @@ fn paint_after(
             author: "1 a".to_owned(),
         },
         widgets: &widgets(),
-        carousel: &carousel(),
+        carousel,
         level_tics,
         face: Face::Expression {
             expression: Expression::Straight(1),
@@ -500,12 +513,40 @@ fn weapons_pass_by_around_the_middle_of_the_page() {
 }
 
 #[test]
+fn a_weapon_without_an_icon_shows_small_as_the_player_holds_it() {
+    let held = |name| {
+        let held = LumpName::parse(name).ok();
+        let weapon = StatusBarIcon { held, ..StatusBarIcon::default() };
+        let weapons = vec![StatusBarIcon::default(), weapon];
+        StatusBarCarousel { weapons, chosen: 1, away: 0.0 }
+    };
+    let show = |name, alignment| {
+        let element = format!(
+            r#"{{"carousel": {{"x": 0, "y": 50, "alignment": {alignment}}}}}"#
+        );
+        let bar = r#""height": 200, "fullscreenrender": true"#;
+        let sprites = paint_weapons(&held(name), 0, bar, &element, 320.0);
+        let [sprite] = &sprites[..] else {
+            panic!("{} sprites", sprites.len())
+        };
+        (sprite.position, sprite.scale)
+    };
+    // As tall as allowed, or as wide, but never larger than it is.
+    assert_eq!(show("HIGH", 0), ([150.0, 26.0], [0.5; 2]));
+    assert_eq!(show("HIGH", 5), ([150.0, 38.0], [0.5; 2]));
+    assert_eq!(show("WIDE", 0), ([128.0, 30.0], [0.5; 2]));
+    assert_eq!(show("TINY", 48), ([160.0, 50.0], [1.0; 2]));
+}
+
+#[test]
 fn a_patch_can_name_the_icon_of_a_weapon() {
     let names = |number, icon| {
-        let icon = StatusBarIcon::new(number, LumpName::parse(icon).unwrap());
+        let icon = LumpName::parse(icon).unwrap();
+        let icon = StatusBarIcon::new(number, icon, None);
         icon.names().map(|it| it.as_str().to_owned()).collect::<Vec<_>>()
     };
     assert_eq!(names(2, "SMUNKN"), ["SMSHOT0", "SMSHOT1", "SHOTA0"]);
+    assert_eq!(names(2, "SMSHOT"), names(2, "SMUNKN"));
     assert_eq!(names(0, "SMUNKN"), ["SMFIST0", "SMFIST1"]);
     assert_eq!(names(2, "SMMINE"), ["SMMINE0", "SMMINE1"]);
     assert_eq!(names(100, "SMUNKN"), ["SMUNKN0", "SMUNKN1"]);

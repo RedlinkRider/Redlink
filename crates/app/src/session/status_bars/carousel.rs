@@ -67,7 +67,10 @@ impl WeaponChange {
         let icons = weapons.iter().map(|&weapon| {
             let icon = game.weapon(weapon).choice.icon;
             let number = game.weapon_number(weapon);
-            number.map(|it| StatusBarIcon::new(it, icon)).unwrap_or_default()
+            let held = game.held_picture(weapon);
+            number
+                .map(|it| StatusBarIcon::new(it, icon, held))
+                .unwrap_or_default()
         });
         StatusBarCarousel { weapons: icons.collect(), chosen: middle, away }
     }

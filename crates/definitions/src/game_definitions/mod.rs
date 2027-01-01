@@ -856,6 +856,23 @@ impl GameDefinitions {
         self.weapon(weapon).states
     }
 
+    /// The picture of a weapon that the player holds ready.
+    ///
+    /// ```
+    /// use redlink_definitions::GameDefinitions;
+    /// use redlink_definitions::actors::WeaponType;
+    ///
+    /// let held = GameDefinitions::builtin().held_picture(WeaponType::Fist);
+    /// assert_eq!(held.map(|it| it.to_string()).as_deref(), Some("PUNGA0"));
+    /// ```
+    #[must_use]
+    pub fn held_picture(&self, weapon: WeaponType) -> Option<LumpName> {
+        let state = self.state(self.weapon_states(weapon).ready)?;
+        let (sprite, frame) =
+            (self.sprite(state.sprite)?, state.frame_letter()?);
+        LumpName::parse(&format!("{sprite}{frame}0")).ok()
+    }
+
     /// The first state under `label`; `None` where the class has no such
     /// behavior. Every class has a `Spawn` state, which may be
     /// [`StateId::NULL`]: such an actor exists, but shows and does nothing.

@@ -26,6 +26,9 @@ const MINIMAP_UNITS: f32 = 1024.0;
 const MINIMAP_DARKNESS: f32 = 0.6;
 /// How far two weapons are apart that pass by.
 const ICON_WIDTH: f32 = 64.0;
+/// The height of a weapon as the player holds it, which stands in for one that
+/// has no other picture: about that of the others as they lie on the floor.
+const HELD_HEIGHT: f32 = 24.0;
 /// How many of them show on each side of the chosen one.
 const ICONS_BESIDE: usize = 2;
 /// The room between two parts of a widget on the same line.
@@ -439,9 +442,33 @@ impl<'a> Painter<'a> {
                 .into_iter()
                 .flatten()
                 .find_map(|name| self.picture(name, look, None, [x, y]));
+            let own = own.or_else(|| self.held(icon.held?, look, [x, y]));
             extent = Extent::of_both(extent, own);
         }
         extent
+    }
+
+    /// Draws the picture of a weapon in the player's hands small enough for
+    /// its place among those that pass by. Its offsets are for the view, so it
+    /// stands on its place as things on the floor do.
+    fn held(
+        &mut self,
+        name: LumpName,
+        look: Look,
+        place: [f32; 2],
+    ) -> Option<Extent> {
+        let picture = self.scene.pictures.get_in(name, look.colors)?;
+        let size = [picture.width, picture.height].map(f32::from);
+        let [width, height] = size;
+        let scale = (ICON_WIDTH / width).min(HELD_HEIGHT / height).min(1.0);
+        let size = size.map(|it| it * scale);
+        let offset = [size[0] * 0.5, size[1]].map(|it| it.round() as i16);
+        let small = ScreenPicture { offset, ..picture };
+        let extent = self.put(small, look, place, size);
+        if let Some(sprite) = self.sprites.last_mut() {
+            sprite.scale = [scale; 2];
+        }
+        Some(extent)
     }
 
     /// Draws lines one below the other. The alignment counts for all of them

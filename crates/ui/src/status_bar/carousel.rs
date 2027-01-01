@@ -27,27 +27,33 @@ pub struct StatusBarIcon {
     pub(super) chosen: Option<LumpName>,
     /// Stands in for the others where the WADs lack them.
     pub(super) sprite: Option<LumpName>,
+    /// The weapon in the player's hands, for one without any of these.
+    pub(super) held: Option<LumpName>,
 }
 
 impl StatusBarIcon {
     /// Those of the weapon with this `number`, for which the definitions of
-    /// the game name `icon`.
+    /// the game name `icon`, and which looks like `held` in the player's
+    /// hands.
     #[must_use]
-    pub fn new(number: u32, icon: LumpName) -> Self {
-        let known = usize::try_from(number).ok().and_then(|it| ICONS.get(it));
-        let &(stem, sprite) = known
-            .filter(|_| icon.as_str() == UNKNOWN)
-            .unwrap_or(&(icon.as_str(), None));
+    pub fn new(number: u32, icon: LumpName, held: Option<LumpName>) -> Self {
+        let known = if icon.as_str() == UNKNOWN {
+            usize::try_from(number).ok().and_then(|it| ICONS.get(it))
+        } else {
+            ICONS.iter().find(|(stem, _)| *stem == icon.as_str())
+        };
+        let &(stem, sprite) = known.unwrap_or(&(icon.as_str(), None));
         let name = |end| LumpName::parse(&format!("{stem}{end}")).ok();
         Self {
             usual: name("0"),
             chosen: name("1"),
             sprite: sprite.and_then(|it| LumpName::parse(it).ok()),
+            held,
         }
     }
 
     pub(super) fn names(self) -> impl Iterator<Item = LumpName> {
-        [self.usual, self.chosen, self.sprite].into_iter().flatten()
+        [self.usual, self.chosen, self.sprite, self.held].into_iter().flatten()
     }
 }
 
