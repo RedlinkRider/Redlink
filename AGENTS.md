@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Redlink is an independent, modern Doom source port and game engine written in Rust.
+Redlink is a modern Doom source port and game engine written in Rust.
 
 Primary goal: implementing the feature set of 1993 first-person shooter Doom. Ideally, as time goes on, extend this to other IWADs.
 
