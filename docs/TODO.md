@@ -36,9 +36,6 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] It is possible to get stuck into walls on sharp edges when running.
 - [ ] Gravity is applied on explosion effects coming from the IoS.
 - [ ] Sprite distance from ground still doesn't fit everywhere (berserk pack, invulnerability, etc)
-- [ ] Thing 81, the pool of brains (`BRS1`), is missing: maps that place it show nothing there.
-- [ ] Boom: line 260 draws every translucent line at 66%. Mixing tables a map brings (`TRANMAP` or a named lump) are not
-  used. Another todo: use them?
 - [ ] Sometimes I still suspect missing puff effects. Example: shooting outside the window in Doom2 MAP01. Is it maybe expected there? Also: on raised floor mini-sectors pretending doors on Comatose.
 - [ ] Why autosave calls the save file "right now"?
 - [ ] Boom: monsters cant move on its own on ice
@@ -46,6 +43,9 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] Boom: sudden flat height changes or teleports can expose out-of-bounds. SOS_Boom MAP32's start did it. 
 - [ ] Shooting through fences may not work
 - [ ] Autoaim doesn't seem to work on DEH-patched enemies (example: Ancient Aliens MAP31)
+- [ ] Investigate why toggling `IDCLIP` can launch a player stuck in a wall or thing.
+- [ ] REKKR: reproduce the reported problem on the "Entering" screen.
+- [ ] REKKR: the axe or hand remains partly visible when the player dies.
 
 ## Dev features
 
@@ -80,6 +80,7 @@ Track milestone evidence separately in the [v1.0.0 readiness report](versioning/
 - [ ] README.md: separate "build" and "run" requirements.
 - [ ] In freeflight mode, display number of particles/things/whatever on screen
   - [ ] Maybe make it a debug overlay on normal play too? Reconsider this whole thing
+- [ ] Add a developer switch to freeze the world while the player moves.
 
 ## Later: classic Doom completeness
 
@@ -109,28 +110,6 @@ Expand these into smaller tasks only as their prerequisites become active.
   the [action reference](linedef-action-reference.md).
 - [ ] Prepare early on into the architecture/basics phase for exposing engine
   features for a potential future ZScript implementation.
-- [ ] Keep existing demos in sync from start to finish. Start with Doom 1.9
-  IWAD demos, then add community recordings one compatibility level at a
-  time. Demos of other executables, such as Ultimate Doom's, come later.
-  - [ ] First settle where the random sequence and angle tables may come
-    from. They must not be copied from the original source; see
-    [Reference sources](engineering-standards.md#reference-sources).
-    `GameplayRandom::byte` in `crates/engine/src/random.rs` is the only
-    source of gameplay random numbers, so a sequence can be swapped in there.
-  - [ ] Make `--play-demo` (`-playdemo`) start a demo. Today it only logs a
-    warning.
-  - [ ] Match the recording's engine version, exact IWAD revision, ordered
-    add-ons and patches. Apply its gameplay rules before spawning anything,
-    including settings the demo header leaves implicit.
-  - [ ] Feed each active player's recorded tic command directly to the
-    simulation. Preserve turn precision, button bits and command timing
-    through intermissions and map changes, independent of input and frame rate.
-  - [ ] Match fixed-point rounding, angle tables, blockmap traversal and
-    thinker order. Reproduce the gameplay random sequence, including when
-    it resets and which actions draw from it, starting at level setup.
-  - [ ] Compare gameplay state and random draws against a matching reference
-    engine every tic. Report the first difference and keep full runs as
-    regression tests, including demos that span maps.
 
 ## Later: scripting and Boom
 
@@ -151,7 +130,6 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for UMAPINFO and 
 - [ ] Exercise DECORATE inheritance, property overrides and state-label resolution with one
   small actor definition. See [actor architecture](architecture/actors.md#preparing-for-mod-defined-behavior).
 - [ ] Evaluate `MUSINFO` for in-map music changes.
-- [ ] Keys of `UMAPINFO` that are read but do nothing yet: `freeaim = disallow` and `endpalette`.
 - [ ] Load maps whose nodes are compressed (`ZNOD`), such as Eviternity II's MAP36 and Afternoon's MAP09.
 - [ ] Look for main games, and for the files a `GAMECONF` lump names, in folders of the player's choice, such as the
   original's `DOOMWADDIR`. Today only the folders of the named WADs count.
@@ -166,8 +144,6 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for UMAPINFO and 
     add-on do not affect maps in another.
   - [ ] Only `COMPLVL` and `GAMECONF` select the rules of MBF.
   - [ ] UMAPINFO is not considered.
-- [ ] Translucency (not fuzz!!), in a way it will be applicable to everything
-      in the future, any sprite, not only walls.
 
 ## Later: minor additions
 
@@ -190,6 +166,12 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for UMAPINFO and 
   Done: property tests for WAD mounting, pictures, flats and map lumps. Left:
   fuzz targets and their seeds, resource-use bounds, and the smoke runs.
 - [ ] Track full game time, not only current level, on automap stats.
+- [ ] Show the map identifier even when the map definition omits it, as in Eviternity II.
+- [ ] Check custom chapters in Eviternity, Eviternity II and Ancient Aliens.
+- [ ] Play Ogg Vorbis music (example: `D_OPENIN` in Eviternity II, MAP30). `load_player` in
+  `crates/app/src/audio.rs` knows only MUS and MIDI. The owner agreed to `symphonia` as the decoder, with only its Ogg
+  and Vorbis parts; confirm its license before adding it.
+  - [ ] Stop the previous track when the new one cannot be loaded. It plays on now.
 
 ## Later: settings
 
@@ -217,6 +199,7 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for UMAPINFO and 
 - [ ] Holding down arrow buttons should progress scale values.
 - [ ] Maybe message grouping is a setting too?
 - [ ] Translucency: OG fuzz vs other fuzz(?) vs simple opaque vs negative blend(?) vs other?
+- [ ] Setting: how much translucent things and lines cover, Boom's `tran_filter_pct`. The default stays 66%. A `TRANMAP` of the WAD, or a table that a frame or line names, goes before the setting.
 
 ## Later: Redlink features
 
@@ -234,6 +217,12 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for UMAPINFO and 
 - [ ] Support for commercial Doom games, potentially to the level of Definitions.
 - [ ] Make on-screen messages from some of the logs, with "press any key to continue/exit..."
 - [ ] A crate or even an MCP for agents to generate small test maps.
+- [ ] IWAD detection: have it better separated. I want to plan it more thoroughly.
+- [ ] A console! It's non-negotiable by now.
+- [ ] Fully reconsider saving, it's not ergonomic.
+  - [ ] Quickloading after death skips the confirmation prompt.
+- [ ] True color mode as setting is inevitable.
+- [ ] Better highlight, calculated from lump color if necessary.
 
 ## Later: crates
 
@@ -255,6 +244,7 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for UMAPINFO and 
 
 - [ ] Ad Mortem, Map18: there's a section with what supposed to be a spinning starry sky (for lack of a better description). It does this in DSDA, Nyan, and Nugget. In Helion, the starry sky texture is there, but it's not spinning/rotating.
 - [ ] HDoom 64 for Doom 2, Map01: Music just doesn't play. Console states "Cannot find music track: MAP01E". The lumpname is D_MAP01E. Again, works in DSDA, Nyan, and Nugget otherwise.
+- [ ] Investigate mismatched IWADs, such as loading REKKR with Doom II.
 
 ## Later: distribution
 
@@ -276,6 +266,13 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for UMAPINFO and 
 - [ ] Measure frame-time consistency on modest hardware and very large maps.
   Publish repeatable runs with median, 99th and 99.9th percentile frame times
   and the cost of a world tic during heavy fights.
+- [ ] Reuse the sprites of map things that never move, mainly for weak processors. `WorldThingSprites::sync` prepares every such thing near the view again in each frame, even when nothing about it changed.
+  - Measured on 2026-12-30, without a window, on the CPU of the owner's computer: sprite preparation on Comatose MAP01 took a median of 0.76 ms per view, and 0.60 ms of it remained with the actors' work left out except for their view test. A typical view there had about 7,200 sprites; the map has 674 actors. A processor four times slower would need roughly 2.4 ms for that part, of the 16.7 ms a frame has at 60 frames per second. That is an estimate.
+  - [ ] First measure on weak hardware: a slow processor and an integrated graphics chip, on Comatose MAP01 and on ordinary IWAD maps. Report processor and graphics time apart, since a faster processor step does not help where the graphics chip holds the frame back. Comatose MAP01 took 9–13 ms per frame on an Intel UHD chip [even without things](architecture/visibility.md#measurements).
+  - [ ] Keep each still thing's finished sprite, and renew only what changed: its light, its floor or ceiling height, its animation frame, its colormap, the picture for its side that faces the camera, and whether it was collected.
+  - [ ] Keep the work on the processor or remove it. Do not move it to the graphics chip without measuring an integrated one.
+  - [ ] Check that the list of sprites stays identical to today's in the same views, and compare the median and the slowest frames.
+  - Smaller gains, only if weak hardware shows a need: remembering each actor's sector instead of finding it through the BSP in every frame saved 0.02–0.09 ms per view on four large maps, and leaving out the choice of rotation another 0.01–0.06 ms.
 - [ ] Track peak and steady memory use as map size and actor count grow.
   Reduce allocations during play, measuring frame preparation alongside the
   existing [world tic allocation test](../crates/engine/tests/allocations.rs).
@@ -318,6 +315,7 @@ The [Boom to ID24 plan](plans/boom-to-id24.md) holds the steps for UMAPINFO and 
 - [ ] Above ~15k monsters, performance starts degrading. Start conceiving
   a way, or ways, to prevent this too. Hint: theone.wad will never worth
   it, as an independent benchmark has shown to me.
+- [ ] Check if rendering can "learn" from UZDoom - Helion has inherent visual glitches in places like hg.wad MAP06.
 
 ## Documentation maintenance
 
@@ -353,7 +351,7 @@ concrete need and its prerequisites justify design work.
 - [ ] Decide whether a saved game keeps the compatibility flags and ghost monsters it was played with. A game would go on
   under its own rules, but loading would override the player's choice. It needs a new save format number.
 - [ ] Fix the simulation at the classic 35 tics a second and drop `SimulationRate`: play only ever uses
-  `SimulationRate::DEFAULT`. Movers would count in tics, as the original does, which demo playback needs. Tests that
+  `SimulationRate::DEFAULT`. Movers would count in tics, as the original does. Tests that
   run lights, pushers and movers at other rates would go.
 - [ ] Narrow the public API of `World`: the app's cheats and the developer tools still reach in through `level_mut()`
   and `body_mut()`. Give each caller an operation of its own, following the Rust library API guidelines.
@@ -427,25 +425,35 @@ concrete need and its prerequisites justify design work.
 - [ ] Controller and accessibility expansion.
 - [ ] Multiplayer after simulation ownership and determinism are established:
   co-op, deathmatch and the chat line.
-- [ ] Revisit demo recording separately once playback of existing demos
-  is reliable. Prefer an existing format if it can represent the game.
 - [ ] Support press release versions.
 - [ ] Evaluate ZDoom `MAPINFO` and `ZMAPINFO` for campaign and engine settings
   beyond UMAPINFO.
+- [ ] ACS, the compiled map scripts of Hexen and ZDoom, step 4 of the [long-term target](compatibility/status.md#long-term-target). Decided on 2026-12-30: it belongs in Redlink's workspace as its own crate, `redlink-acs`, not in Bloodstone, which knows nothing about Doom. See [crate boundaries](plans/mod-integration.md#crate-boundaries-to-evaluate).
+  - `redlink-acs` loads and runs the bytecode, and its tests use a small game of their own. The engine carries out what scripts ask for. Where ACS and ZScript call each other, Redlink passes the call between `redlink-acs` and Bloodstone.
+  - [ ] First, load maps in Hexen's format.
+  - [ ] Then line specials with arguments, and thing IDs, which scripts use to find things.
+  - [ ] Then Hexen's original instructions, including scripts that wait, and saving and loading them mid-run.
+  - [ ] Then ZDoom's additions to the bytecode and its functions.
+  - Raven's compiler `acc` can build test scripts as a separate program; its `-h` option writes bytecode for Hexen. No license file was found, so take no code, tables or `.acs` headers from it.
 - [ ] ZScript, the last and largest step of the
   [long-term target](compatibility/status.md#long-term-target), through *Bloodstone*: a ZScript
   implementation in Rust, in its own repository under GPL-3.0-or-later. Decided on 2026-12-29.
+  - [ ] If possible, detach the entirety of Bloodstone from running when a non-ZDoom WAD is loaded.
   - Bloodstone proper starts after `v1.0.0`. Preparing Redlink and early work on Bloodstone may start before.
   - It reproduces the behavior of UZDoom's compiler and virtual machine without translating their
-    code, and has no JIT. Code under MIT or Apache-2.0 may be reused with credit.
+    code. A JIT is possible later, if speed needs it, but not planned. Code under MIT or Apache-2.0 may be reused with credit.
   - It knows nothing about Doom: Redlink registers its engine functions by name, and Bloodstone's
     tests use a small game of their own. Few changes then need a commit in both repositories.
   - [ ] Prepare Redlink, which DECORATE needs too: actor classes and actions added at load time,
     one [spawning path](plans/mod-integration.md#evaluate-spawning-first) and PK3 loading.
+  - [ ] Share the ownership of script objects with Bloodstone, as recommended on 2026-12-30: Redlink keeps the fields its own code uses, such as an actor's health, and Bloodstone keeps each object's identity, class and the fields a mod adds. Objects that only scripts use need nothing from Redlink.
+    - [ ] Measure this first, with a small prototype, before Bloodstone builds classes on it: how much slower does a script read `health` from Redlink than a field Bloodstone keeps? UZDoom reads both straight from memory, and being faster than UZDoom is Bloodstone's goal. If it costs too much, reconsider the split.
+    - [ ] Link each actor to its script object, and tell Bloodstone when Redlink removes the actor, so that scripts' references to it become null.
+    - [ ] Save and load both halves of an object together.
   - [ ] Decide whether Redlink ships UZDoom's ZScript library, which mods inherit from, unmodified
     as data. It would need an exception in the
     [provenance rules](engineering-standards.md#source-and-asset-provenance).
-  - Existing Rust parsers. Bloodstone will depend on the first, pinned to a commit:
+  - Existing Rust parsers. Bloodstone grows its own, with credited parts of the first:
     [zscript_parser](https://github.com/UZDoom/zscript_parser) (MIT, active) and
     [DoomFront](https://github.com/jerome-trc/viletech-2022/tree/master/crates/doomfront)
     (MIT or Apache-2.0, stalled; also reads DECORATE).
@@ -466,6 +474,7 @@ concrete need and its prerequisites justify design work.
   later; the workspace check builds only native targets, so it passes.
 - [ ] Should I support other source port features? hg.wad employs Doom Legacy effects.
 - [ ] Evaluate different step/torque/etc algorithms or setups, and if these don't apply, find out, why these can behave differently across ports.
+- [ ] Evaluate whether Redlink should be a "plugin port"? Loading mods real-time?
 
 ## Unhinged ideas for the very far future
 
@@ -476,6 +485,7 @@ concrete need and its prerequisites justify design work.
   independently of the Redlink app.
 - [ ] A save file format setting: plain JSON as now, or a compact format yet to be chosen.
 - [ ] If possible and makes any sense, have first-order support for Jimmy's Jukebox.
+- [ ] Nintendo 3DS (`armv6k-nintendo-3ds`, Rust Tier 3): a separate small program that reuses the game logic from `redlink-engine` with its own software renderer, input and sound, since neither winit nor wgpu supports it. First find out whether the engine builds for it, fits in 128 MB of RAM and holds 35 tics per second.
 
 ## Questions to resolve when relevant
 
