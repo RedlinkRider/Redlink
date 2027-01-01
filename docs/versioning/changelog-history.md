@@ -2,6 +2,82 @@
 
 Newer versions are in the [changelog](../../CHANGELOG.md).
 
+## v0.11.0
+
+Released on 2026-12-25.
+
+Quicksave with F6 and quickload with F9. Redlink now chooses gameplay rules for each
+add-on WAD automatically. Boom support remains partial.
+
+### Breaking changes
+
+- Replace `ResourceStore::decode_texture_definitions` with `decode_animated_definitions` and
+  `decode_switch_pairs`, which returns the switch texture pairs whose textures exist.
+- Pass those switch texture pairs to `RuntimeLevel::start` and `RuntimeLevel::from_map_data`.
+- Pass the compatibility profile to `RuntimeLevel::start`, and the level from `LoadedMap` to
+  `RuntimeLevel::start_profile`.
+- Remove `PlayerSpawnError::InsufficientClearance`: a start without room no longer fails.
+- Rename `ActorClass::cues_at_full_volume` to `sounds_at_full_volume`.
+- Make engine internals private: `Activation::by_use`, `ActorState::enter`, `is_entry` and
+  `following`, `RuntimeLevel::has_switch_texture`, `RuntimeSector::new` and
+  `SectorMovers::take_exit_request`. `TicOutcome::exit_request` reports the exit.
+
+### Features
+
+- Choose Doom 1.9 or Boom rules for each add-on WAD automatically, from its `COMPLVL` lump or the
+  specials its maps use. Boom support is still partial: generalized doors open when used, and
+  `ANIMATED` and `SWITCHES` lumps apply, but most other Boom line actions do nothing yet.
+
+- Quicksave with F6 and quickload with F9. F6 keeps five quicksaves and then replaces the oldest,
+  which `redlink_quicksave_slots` changes, and F9 loads the newest. A save made on a different
+  version of the map lists its WADs and asks before it loads. Both keys ask first unless Options >
+  General Settings > Confirm Quicksave is off. `--save-dir` names another folder, and
+  `--load-game` starts from a file.
+
+- Use doors and switches with a double click of the mouse button bound to forward or strafe, as in
+  the original. Options > Mouse Controls > Double Click to Use turns it on.
+
+- Use on a double click of the mouse button held in `PlayerCommand::mouse_forward_held` or
+  `mouse_strafe_held`, as the original does.
+
+- Show tall skies from add-on WADs with their skyline on the horizon and the rest above it, as
+  Helion does, with Options > Display Options > Dynamic Sky, or `Renderer::set_dynamic_sky` in the
+  library.
+
+- See more of what the game does with `--verbose`: the mounted WADs, the recognized game, and each
+  level start with its rules and size. Given twice, it also lists changed settings and the numbers
+  in a map that have no effect.
+
+- Tell WADs and maps apart with `ResourceStore::mounted_wads`, which lists each file name and MD5
+  checksum, and `DecodedMap::checksum`, which stays the same when a map's nodes are built again.
+
+- Save a running `World` with `World::save` and go on from it with `World::restore`, in the library.
+  `SavedWorld` is written and read with Serde and names definitions such as actor classes, so
+  `LumpName`, `ActorClass`, `StateLabel` and `WeaponType` are too.
+
+- Find an example for every operation of the definitions, resources, engine, render and scene
+  libraries in their API documentation, and the errors of every one that can fail.
+
+### Architecture
+
+- Order the engine's modules so that each uses only the ones before it: line and sector meanings,
+  the level's state, actor rules, the player, sector movers, the world. Actor rules no longer live
+  inside the level. The public names are unchanged.
+- Draw both HUDs and every menu page in `redlink-ui`, from plain values the app passes each frame.
+- Split the audio mixer and callback, and the weapon, state and action definitions, into their own
+  modules, and state the purpose of each module.
+
+### Fixed bugs
+
+- Stop lines without a switch texture from clicking when used or shot, such as the shot door on
+  E1M2.
+- Load maps that name undefined wall textures, such as `hg.wad` MAP05. Those walls count as having
+  no texture, and the log names each one.
+- Load maps whose translucent lines name a table of mixed colors, such as `cchest4.wad` MAP05, MAP11
+  and MAP12. It was taken for a picture.
+- Start maps whose player start is too low or too narrow for the player, such as `hg.wad` MAP06.
+  The player can be stuck there, as in the original, until something moves or `IDCLIP` is on.
+
 ## v0.10.0
 
 Released on 2026-12-21.
